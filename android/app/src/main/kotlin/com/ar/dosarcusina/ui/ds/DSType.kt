@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName") // Design system type scale (DSTextStyle) matching DSType naming.
+
 package com.ar.dosarcusina.ui.ds
 
 import androidx.compose.material3.Typography

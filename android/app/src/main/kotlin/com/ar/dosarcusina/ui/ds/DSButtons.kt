@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName") // Compose button components with their supporting DSButtonRole enum.
+
 package com.ar.dosarcusina.ui.ds
 
 import androidx.compose.foundation.layout.Arrangement

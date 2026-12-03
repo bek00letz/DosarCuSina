@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName") // LockGate seam and RouteLockGate composable live together.
+
 package com.ar.dosarcusina.ui.shell
 
 import androidx.compose.runtime.Composable

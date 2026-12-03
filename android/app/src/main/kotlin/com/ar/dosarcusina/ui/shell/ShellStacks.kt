@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName") // Tab back stack entry (ShellEntry) and ShellTabs composable.
+
 package com.ar.dosarcusina.ui.shell
 
 import androidx.compose.runtime.Composable

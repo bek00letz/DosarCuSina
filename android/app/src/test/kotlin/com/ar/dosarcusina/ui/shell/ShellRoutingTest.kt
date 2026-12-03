@@ -29,7 +29,11 @@ class ShellRoutingTest {
             asset to plan(AppTab.DOSAR, asset),
             AppRoute.AddVisit(Routes.asset) to plan(AppTab.DOSAR, asset, sheet = ShellSheet.AddVisit(Routes.asset)),
             obligation to plan(AppTab.UPCOMING, obligation),
-            completion to plan(AppTab.UPCOMING, obligation, sheet = ShellSheet.Completion(Routes.obligation, Routes.cycle)),
+            completion to plan(
+                AppTab.UPCOMING,
+                obligation,
+                sheet = ShellSheet.Completion(Routes.obligation, Routes.cycle),
+            ),
             entry to plan(AppTab.DOSAR, entry),
             provider to plan(AppTab.DOSAR, AppRoute.Agenda, provider),
             document to plan(AppTab.DOSAR, document),

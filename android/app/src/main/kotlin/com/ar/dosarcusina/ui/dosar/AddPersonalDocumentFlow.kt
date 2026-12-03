@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName") // Compose flow file with its supporting filing mode enum.
+
 package com.ar.dosarcusina.ui.dosar
 
 import androidx.compose.runtime.Composable

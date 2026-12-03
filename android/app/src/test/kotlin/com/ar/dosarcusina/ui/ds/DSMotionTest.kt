@@ -34,6 +34,7 @@ class DSMotionTest {
     }
 
     @Test
+    @Suppress("DosarAnimationOutsideMotion") // Verifies DSMotion's reduced-motion spec equals TweenSpec.
     fun `with remove animations on, every motion is the same short fade`() {
         val fade = TweenSpec<Float>(DSMotion.REDUCED_FADE_MILLIS, easing = LinearOutSlowInEasing)
         DSMotion.entries.forEach { motion -> assertEquals(fade, motion.spec<Float>(reduceMotion = true), "$motion") }

@@ -196,11 +196,16 @@ private fun Boxes() {
 @Composable
 private fun MoreActions() {
     Row(horizontalArrangement = Arrangement.spacedBy(DSSpace.m)) {
-        DSMoreActionsToolbar(listOf(DSMoreAction("move", Word.app("Mută la…").written(), DSSymbol.FOLDER) {}))
+        DSMoreActionsToolbar(listOf(DSMoreAction(ACTION_MOVE_ID, Word.app("Mută la…").written(), DSSymbol.FOLDER) {}))
         DSMoreActionsToolbar(
             listOf(
-                DSMoreAction("move", Word.app("Mută la…").written(), DSSymbol.FOLDER) {},
-                DSMoreAction("delete", Word.app("Șterge").written(), DSSymbol.TRASH, DSButtonRole.DESTRUCTIVE) {},
+                DSMoreAction(ACTION_MOVE_ID, Word.app("Mută la…").written(), DSSymbol.FOLDER) {},
+                DSMoreAction(
+                    ACTION_DELETE_ID,
+                    Word.app("Șterge").written(),
+                    DSSymbol.TRASH,
+                    DSButtonRole.DESTRUCTIVE,
+                ) {},
             ),
         )
     }
@@ -219,5 +224,7 @@ private fun Pinned() {
     }
 }
 
+private const val ACTION_MOVE_ID = "move"
+private const val ACTION_DELETE_ID = "delete"
 private val TOAST_ROOM = 160.dp
 private val PINNED_ROOM = 360.dp
