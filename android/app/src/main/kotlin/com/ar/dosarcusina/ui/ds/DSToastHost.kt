@@ -88,7 +88,13 @@ private fun ToastBar(toast: DSToast, center: DSToastCenter) {
             .draggable(
                 orientation = Orientation.Vertical,
                 state = rememberDraggableState { delta -> drag += delta },
-                onDragStopped = { if (drag > dismissAt) center.dismiss(toast.id) else drag = 0f },
+                onDragStopped = {
+                    if (drag > dismissAt) {
+                        center.dismiss(toast.id)
+                    } else {
+                        drag = 0f
+                    }
+                },
             )
             .shadow(TOAST_ELEVATION, DSShapes.floatingBar)
             .background(colors.surfaceRaised, DSShapes.floatingBar)

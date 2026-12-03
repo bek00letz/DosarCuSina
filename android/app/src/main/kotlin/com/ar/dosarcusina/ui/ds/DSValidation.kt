@@ -27,20 +27,18 @@ import java.util.UUID
  */
 @Immutable
 sealed interface DSValidation {
-    data object Valid : DSValidation
+    /** What the field says under it; null when all is well. */
+    val message: String?
+
+    data object Valid : DSValidation {
+        override val message: String? get() = null
+    }
 
     /** Blocks saving: drawn in the overdue colour, with an error haptic. */
-    data class Invalid(val message: String) : DSValidation
+    data class Invalid(override val message: String) : DSValidation
 
     /** Worth knowing, never blocks saving („Pașaportul expiră în mai puțin de 6 luni.”). */
-    data class Warning(val message: String) : DSValidation
-
-    val message: String?
-        get() = when (this) {
-            Valid -> null
-            is Invalid -> message
-            is Warning -> message
-        }
+    data class Warning(override val message: String) : DSValidation
 
     companion object {
         /** What every required field says when left empty. */

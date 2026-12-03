@@ -113,6 +113,8 @@ internal fun DSOutlinedField(
     var hasLeft by rememberSaveable { mutableStateOf(false) }
     val shown = DSValidationVisibility.shown(look.validation, hasLeft, LocalRevealsValidation.current)
     val focus = remember { FocusRequester() }
+    val hint = look.placeholder
+    val line = shown.message ?: look.footnote
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -125,8 +127,16 @@ internal fun DSOutlinedField(
             }
             .dsValidationTarget((shown as? DSValidation.Invalid)?.message, focus),
         label = { DSText(look.title, DSTextStyle.SUBHEADLINE, color = null) },
-        placeholder = look.placeholder?.let { { DSText(it, DSTextStyle.BODY, color = colors.tertiaryLabel) } },
-        supportingText = (shown.message ?: look.footnote)?.let { line -> { FieldMessage(line, shown) } },
+        placeholder = if (hint != null) {
+            { DSText(hint, DSTextStyle.BODY, color = colors.tertiaryLabel) }
+        } else {
+            null
+        },
+        supportingText = if (line != null) {
+            { FieldMessage(line, shown) }
+        } else {
+            null
+        },
         isError = shown is DSValidation.Invalid,
         singleLine = singleLine,
         readOnly = readOnly,

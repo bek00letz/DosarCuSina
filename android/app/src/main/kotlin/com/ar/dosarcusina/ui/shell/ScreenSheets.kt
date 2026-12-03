@@ -131,7 +131,11 @@ fun DSDialog(
     AlertDialog(
         onDismissRequest = onDismissRequest,
         title = { DSText(title, DSTextStyle.HEADLINE) },
-        text = message?.let { { DSText(it, DSTextStyle.BODY, color = colors.secondaryLabel) } },
+        text = if (message != null) {
+            { DSText(message, DSTextStyle.BODY, color = colors.secondaryLabel) }
+        } else {
+            null
+        },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 val ink = if (role == DSButtonRole.DESTRUCTIVE) colors.statusText.overdue else colors.accent
