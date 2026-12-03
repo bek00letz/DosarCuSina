@@ -5,7 +5,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -168,11 +168,15 @@ internal fun RoutedBottomSheet(
     var onScreen by remember { mutableStateOf(false) }
     LaunchedEffect(visible) { if (visible) onScreen = true }
     if (!onScreen) return
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true) { target ->
-        val heldBack = target == SheetValue.Hidden && handle.isGuarded
-        if (heldBack) handle.attemptClose()
-        !heldBack
-    }
+    val state = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        confirmValueChange = { target ->
+            val heldBack = target == SheetValue.Hidden && handle.isGuarded
+            if (heldBack) handle.attemptClose()
+            !heldBack
+        },
+    )
     LaunchedEffect(visible) {
         if (!visible) {
             state.hide()
