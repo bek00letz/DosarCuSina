@@ -64,7 +64,7 @@ class ShellRouterTest {
     }
 
     @Test
-    fun `a route never lands under a screen's own sheet: it closes it, then lands once it has closed`() {
+    fun `a route never lands under a screen's own sheet — it closes it, then lands once it has closed`() {
         val router = ShellRouter()
         var closed = 0
         router.sheets.screenDidAppear("photo", waitsByItself = false) { closed += 1 }

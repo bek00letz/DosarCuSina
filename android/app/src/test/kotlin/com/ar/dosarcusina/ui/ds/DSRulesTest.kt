@@ -37,7 +37,7 @@ class DSRulesTest {
     }
 
     @Test
-    fun `a page's extra actions: none, one as itself, two or more in a menu`() {
+    fun `a page's extra actions are none, one as itself, two or more in a menu`() {
         assertEquals(DSMoreActionsLayout.NOTHING, DSMoreActionsLayout.of(0))
         assertEquals(DSMoreActionsLayout.DIRECT, DSMoreActionsLayout.of(1))
         assertEquals(DSMoreActionsLayout.MENU, DSMoreActionsLayout.of(2))
