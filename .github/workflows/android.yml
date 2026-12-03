@@ -5,10 +5,12 @@
 #                           as Google Play gets it) and runs every module's unit tests
 #                           on the JVM
 #   android-lint            Android's words are the iOS String Catalogs'
-#                           (scripts/android-words.py), then Android Lint on every module
-#                           and detekt, warnings as errors; detekt's configuration
-#                           (android/config/detekt/detekt.yml) is where the Android
-#                           counterpart of scripts/architecture-check.sh grows
+#                           (scripts/android-words.py), then Android Lint on every module,
+#                           detekt (warnings as errors; android/config/detekt/detekt.yml
+#                           is where the Android counterpart of scripts/architecture-check.sh
+#                           grows), and Animal Sniffer holding the pure Kotlin modules to
+#                           Android 11's API (animalsnifferMain, self-tested by
+#                           :core:animalsnifferSelfTest)
 # Reproduce either with the same Gradle command from android/ (see README).
 name: Android
 
@@ -100,9 +102,9 @@ jobs:
           python3 scripts/android-words.py --self-test
           python3 scripts/android-words.py --check --write-to "$RUNNER_TEMP/android-words"
 
-      - name: Android Lint and detekt
+      - name: Android Lint, detekt and Animal Sniffer
         if: ${{ !cancelled() }}
-        run: ./gradlew --stacktrace lint detekt
+        run: ./gradlew --stacktrace lint detekt animalsnifferMain :core:animalsnifferSelfTest
 
       - name: Keep Android's words made afresh
         if: failure()

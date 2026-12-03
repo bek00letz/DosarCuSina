@@ -8,6 +8,11 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ## 2026-11-26
 
+### Android's shared modules are checked against Android 11's API at build time (owner)
+- **Decided (owner):** the pure Kotlin modules that ship in the Android app (`:core`, `:archive`, `:catalog`, `:store`) are checked at build time against Android 11's public API (`android-api-level-30`, required to match the app's `minSdk`) by Animal Sniffer (`animalsnifferMain` in `android-lint`, proven by `:core:animalsnifferSelfTest` over a failing and a passing fixture).
+- **Why:** Android Lint's `NewApi` check does not inspect pure JVM Kotlin modules, even through `:app` with `checkDependencies`, so four Java calls Android 11 lacks (`java.lang.ref.Cleaner`, `InputStream.readAllBytes`/`readNBytes`, `LocalDate.ofInstant`, `Character.toString(int)`) were only caught by reading.
+- **Alternative not taken:** leaving it to code review or turning the pure modules into Android libraries (which would slow down their fast JVM-only test runs).
+
 ### Android's words are generated from the iOS String Catalogs (owner)
 - **Decided (owner):** Android's words are generated from the iOS String Catalogs (the app's, the Shared table and the widgets'), plurals included, by `scripts/android-words.py`: into the Android app's resources (`strings.xml`) and into `android/core`'s (`words.json`), so the pure Kotlin modules write the same Romanian. The `android-lint` check fails when either is out of date. The words Android must say differently („Face ID” becomes „deblocarea telefonului”, which covers the fingerprint, the face and the phone's PIN alike: the owner's choice over „cu amprenta”) are a short written list, `shared/strings/android-differs.json`, each with why; an entry whose key no catalog has any more fails. The wording engines give a catalog key and its arguments on both apps, and shared cases (`shared/test-vectors/wording/`, written by the iOS tests) compare the finished Romanian text word for word.
 - **Why:** one source of truth, so the words can't drift between the two apps.
