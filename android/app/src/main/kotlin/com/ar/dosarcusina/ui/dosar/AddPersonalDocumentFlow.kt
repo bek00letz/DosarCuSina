@@ -1,33 +1,291 @@
-@file:Suppress("MatchingDeclarationName") // Compose flow file with its supporting filing mode enum.
+@file:Suppress("MatchingDeclarationName") // HolderDocumentFiling and AddPersonalDocumentFlow live together.
 
 package com.ar.dosarcusina.ui.dosar
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
-import com.ar.dosarcusina.ui.ds.DSSymbol
-import com.ar.dosarcusina.ui.shell.ScreenPlaceholder
+import com.ar.dosarcusina.store.BinderSnapshot
+import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
+import com.ar.dosarcusina.store.schema.Asset
+import com.ar.dosarcusina.store.schema.CategoryTemplate
+import com.ar.dosarcusina.ui.add.DocumentFieldsAndAttachmentSection
+import com.ar.dosarcusina.ui.add.DocumentHolderSection
+import com.ar.dosarcusina.ui.add.DocumentTypeSection
+import com.ar.dosarcusina.ui.add.PersonalDocumentDraft
+import com.ar.dosarcusina.ui.add.PickedFileStorage
+import com.ar.dosarcusina.ui.add.ReplaceableDocument
+import com.ar.dosarcusina.ui.ds.DSDiscardGuard
+import com.ar.dosarcusina.ui.ds.DSErrorState
+import com.ar.dosarcusina.ui.ds.DSExamplePrompt
+import com.ar.dosarcusina.ui.ds.DSNotice
+import com.ar.dosarcusina.ui.ds.DSNoticeKind
+import com.ar.dosarcusina.ui.ds.DSPinnedActionScaffold
+import com.ar.dosarcusina.ui.ds.DSPrimaryButton
+import com.ar.dosarcusina.ui.ds.DSRevealsValidation
+import com.ar.dosarcusina.ui.ds.DSSheetTopBar
+import com.ar.dosarcusina.ui.ds.DSSpace
+import com.ar.dosarcusina.ui.ds.DSValidationReveal
+import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.LocalScreenSheet
+import com.ar.dosarcusina.ui.shell.rememberBinderView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.util.UUID
 
-/** How a document added from a person's page is filed, as the iPhone app's `HolderDocumentFiling`. */
+/** Who handles filing a personal document when no holder was preselected. */
 enum class HolderDocumentFiling {
-    /** One of the holder's own documents. */
     HOLDERS_OWN,
-
-    /** Capture decides: one of their own documents, or a paper kept on their page. */
     CAPTURE_DECIDES,
 }
 
 /**
- * A new document for a household member: photo first, or typed in („Scriu eu”). Without a holder
- * (the Acte box), the photo names them. [onFiled] gets the document's id.
- * Placeholder: the Dosar tab's agent replaces it in place.
+ * Adds a personal document under a holder or standalone. Preserves exact enum + signature imported
+ * by `ShellSheetHost`.
  */
-@Suppress("UnusedParameter") // The agreed parameters; the real screen reads them.
 @Composable
 fun AddPersonalDocumentFlow(
     holderId: UUID?,
     filing: HolderDocumentFiling = HolderDocumentFiling.HOLDERS_OWN,
     onFiled: (documentId: UUID) -> Unit,
 ) {
-    ScreenPlaceholder(Word.app("Adaugă un document"), DSSymbol.DOCUMENT)
+    val sheet = LocalScreenSheet.current
+    val (snap, _) = rememberBinderView()
+    val template = remember(snap) { PersonalDocumentDraft.documentTemplate(snap) }
+    if (template == null) {
+        Scaffold(topBar = { DSSheetTopBar(title = Word.app("Un document nou").written()) }) { padding ->
+            DSErrorState(
+                title = Word.app("Nu mai e aici").written(),
+                message = Word.app("Categoria Acte lipsește. Închide aplicația și deschide-o din nou.").written(),
+                onRetry = { sheet?.close() },
+                modifier = Modifier.fillMaxSize().padding(padding),
+            )
+        }
+        return
+    }
+    var hasChanges by remember { mutableStateOf(false) }
+    DSDiscardGuard(hasChanges = hasChanges)
+    Scaffold(topBar = { DSSheetTopBar(title = Word.app("Un document nou").written()) }) { padding ->
+        AddPersonalDocumentContent(
+            holderId = holderId,
+            filing = filing,
+            template = template,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            onHasChanges = { hasChanges = it },
+            onFiled = { docId ->
+                onFiled(docId)
+                sheet?.close()
+            },
+        )
+    }
+}
+
+/** Reusable body shared with [com.ar.dosarcusina.ui.add.ManualAddFlow]. */
+@Composable
+internal fun AddPersonalDocumentContent(
+    holderId: UUID?,
+    filing: HolderDocumentFiling,
+    template: CategoryTemplate,
+    modifier: Modifier = Modifier,
+    onHasChanges: (Boolean) -> Unit = {},
+    onFiled: (documentId: UUID) -> Unit,
+) {
+    val binder = LocalOpenBinder.current
+    val (snap, _) = rememberBinderView()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val holders = remember(snap) { PersonalDocumentDraft.holders(snap) }
+    val fixedHolder = remember(holderId, holders) { holderId?.let { id -> holders.firstOrNull { it.id == id } } }
+    var draft by remember(holderId) { mutableStateOf(PersonalDocumentDraft.initial(holderId, snap)) }
+    var revealAttempt by remember { mutableIntStateOf(0) }
+    var isSaving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
+    var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
+
+    val selectedHolder = fixedHolder ?: draft.holderId?.let { id -> holders.firstOrNull { it.id == id } }
+    val replaceable = remember(selectedHolder?.pk, draft.selectedTypeKey, snap) {
+        PersonalDocumentDraft.replaceableFor(snap, selectedHolder, draft.selectedTypeKey)
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val res = runCatching { withContext(Dispatchers.IO) { PickedFileStorage.prepare(context, uri) } }
+            res.onSuccess { doc ->
+                draft.pickedDocument?.deleteTemp()
+                draft = draft.copy(pickedDocument = doc)
+            }.onFailure { err ->
+                saveError = SaveFailureWording.message(err, formKept = true)
+            }
+        }
+    }
+
+    LaunchedEffect(draft) { onHasChanges(draft.hasUnsavedWork(holderId)) }
+
+    fun submit() {
+        if (!draft.canSave(template)) {
+            revealAttempt += 1
+            return
+        }
+        if (isSaving) return
+        isSaving = true
+        saveError = null
+        scope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    persistPersonalDocument(binder, snap, template, draft, selectedHolder, replaceable)
+                }
+            }
+            isSaving = false
+            result.onSuccess(onFiled)
+                .onFailure { err ->
+                    if (err is ExampleSectionQuestion) exampleQuestion = err
+                    else saveError = SaveFailureWording.message(err, formKept = true)
+                }
+        }
+    }
+
+    DSExamplePrompt(question = exampleQuestion, onDismiss = { exampleQuestion = null }, onKeep = { submit() })
+    PersonalDocumentScaffold(
+        modifier = modifier,
+        template = template,
+        holders = holders,
+        fixedHolder = fixedHolder,
+        allowsNoHolder = filing == HolderDocumentFiling.CAPTURE_DECIDES || holders.isNotEmpty(),
+        draft = draft,
+        replaceable = replaceable,
+        revealAttempt = revealAttempt,
+        isSaving = isSaving,
+        saveError = saveError,
+        onDraftChange = { draft = it },
+        onPickFile = { picker.launch(PickedFileStorage.DOCUMENT_MIME_TYPES) },
+        onRemoveFile = {
+            draft.pickedDocument?.deleteTemp()
+            draft = draft.copy(pickedDocument = null)
+        },
+        onSave = ::submit,
+    )
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun PersonalDocumentScaffold(
+    modifier: Modifier,
+    template: CategoryTemplate,
+    holders: List<Asset>,
+    fixedHolder: Asset?,
+    allowsNoHolder: Boolean,
+    draft: PersonalDocumentDraft,
+    replaceable: ReplaceableDocument?,
+    revealAttempt: Int,
+    isSaving: Boolean,
+    saveError: String?,
+    onDraftChange: (PersonalDocumentDraft) -> Unit,
+    onPickFile: () -> Unit,
+    onRemoveFile: () -> Unit,
+    onSave: () -> Unit,
+) {
+    DSPinnedActionScaffold(
+        modifier = modifier,
+        action = {
+            DSPrimaryButton(
+                title = Word.app("Salvează").written(),
+                onClick = onSave,
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+    ) { innerPadding ->
+        DSRevealsValidation(reveal = DSValidationReveal(revealAttempt)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(innerPadding)
+                    .padding(horizontal = DSSpace.m, vertical = DSSpace.m)
+                    .dsReadableWidth(),
+                verticalArrangement = Arrangement.spacedBy(DSSpace.m),
+            ) {
+                saveError?.let { DSNotice(kind = DSNoticeKind.ERROR, title = it) }
+                DocumentTypeSection(draft = draft, template = template, onDraftChange = onDraftChange)
+                DocumentHolderSection(
+                    holders = holders,
+                    fixedHolder = fixedHolder,
+                    allowsNoHolder = allowsNoHolder,
+                    draft = draft,
+                    onDraftChange = onDraftChange,
+                )
+                if (draft.hasTypeSelected()) {
+                    DocumentFieldsAndAttachmentSection(
+                        template = template,
+                        draft = draft,
+                        replaceable = replaceable,
+                        onDraftChange = onDraftChange,
+                        onPickFile = onPickFile,
+                        onRemoveFile = onRemoveFile,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun persistPersonalDocument(
+    binder: OpenBinder,
+    snap: BinderSnapshot,
+    template: CategoryTemplate,
+    draft: PersonalDocumentDraft,
+    selectedHolder: Asset?,
+    replaceable: ReplaceableDocument?,
+): UUID {
+    val planned = PersonalDocumentDraft.selectedPlannedObligations(
+        binder.assets.plannedObligations(template, draft.values),
+    )
+    val docName = binder.assets.documentName(draft.values) ?: Word.app("Document").written()
+    val newParent = if (selectedHolder == null) PersonalDocumentDraft.buildNewParent(draft, snap) else null
+    val created = binder.assets.create(
+        name = docName,
+        template = template,
+        values = draft.values,
+        notes = draft.notes.trim().ifEmpty { null },
+        obligations = planned,
+        parent = selectedHolder,
+        newParent = newParent,
+    )
+    draft.pickedDocument?.let { picked ->
+        try {
+            val now = Instant.now()
+            binder.unit.perform(now = now) { step ->
+                PickedFileStorage.insertInStep(step, picked, now, assetPk = created.pk)
+            }
+        } finally {
+            picked.deleteTemp()
+        }
+    }
+    if (replaceable != null && draft.closeExistingRenewal) {
+        binder.obligations.complete(replaceable.renewalObligation)
+    }
+    return created.id
 }
