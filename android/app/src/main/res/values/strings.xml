@@ -1143,7 +1143,8 @@
     <string name="app_daca_a_costat_ceva_d247de">Dacă a costat ceva.</string>
     <string name="app_daca_ai_deja_un_dosar_pe_alt_3c2908">Dacă ai deja un dosar pe alt dispozitiv, apare aici. Dacă e gol, poți încărca exemplele după.</string>
     <string name="app_daca_ai_platit_ceva_8cf677">Dacă ai plătit ceva.</string>
-    <string name="app_daca_alegi_inlocuieste_ce_ai_9f018d">Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân.</string>
+    <!-- iOS: Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân. · Android says it differently: Android has no iCloud sync (DECISIONS, 25 November 2026); the backup page in Setări is called „Copie de siguranță”. -->
+    <string name="app_daca_alegi_inlocuieste_ce_ai_9f018d">Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › Copie de siguranță. Codurile PIN de pe acest telefon rămân.</string>
     <string name="app_daca_alegi_inlocuieste_ce_ai_f41826">Dacă alegi „Înlocuiește”, ce ai acum se șterge de pe toate dispozitivele tale și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân.</string>
     <string name="app_daca_e_un_contor_nou_cele_vechi_facb89">Dacă e un contor nou, cele vechi rămân în istoric.</string>
     <string name="app_daca_era_o_estimare_ramane_in_6a2769">Dacă era o estimare, rămâne în istoric, dar nu se mai socotește.</string>

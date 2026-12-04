@@ -9,6 +9,12 @@
     },
     {
       "book": "app",
+      "key": "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân.",
+      "android": "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › Copie de siguranță. Codurile PIN de pe acest telefon rămân.",
+      "why": "Android has no iCloud sync (DECISIONS, 25 November 2026); the backup page in Setări is called „Copie de siguranță”."
+    },
+    {
+      "book": "app",
       "key": "Deschide Dosar cu Șină ca să confirmi cu Face ID.",
       "android": "Deschide Dosar cu Șină ca să confirmi cu deblocarea telefonului.",
       "why": "Android unlocks with the fingerprint, the face or the phone's PIN, and has no Face ID: „deblocarea telefonului” covers all three (the owner's choice, 26 November 2026)."
