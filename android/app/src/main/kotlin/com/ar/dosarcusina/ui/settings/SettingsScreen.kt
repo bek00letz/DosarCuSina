@@ -1,17 +1,196 @@
 package com.ar.dosarcusina.ui.settings
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
+import com.ar.dosarcusina.app.BuildConfig
+import com.ar.dosarcusina.catalog.Box as CatalogBox
+import com.ar.dosarcusina.core.reminders.ReminderClock
 import com.ar.dosarcusina.core.wording.Word
-import com.ar.dosarcusina.ui.ds.DSSymbol
-import com.ar.dosarcusina.ui.shell.ScreenPlaceholder
+import com.ar.dosarcusina.store.BinderSnapshot
+import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.locks.BinderLocks
+import com.ar.dosarcusina.store.templates.behavior
+import com.ar.dosarcusina.store.templates.byKey
+import com.ar.dosarcusina.ui.ds.DS
+import com.ar.dosarcusina.ui.ds.DSSpace
+import com.ar.dosarcusina.ui.ds.DSTopBar
+import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.locks.LockedWording
+import com.ar.dosarcusina.ui.shell.LocalAppGraph
+import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.LocalShellRouter
+import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
+import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import com.ar.dosarcusina.ui.shell.SettingsSection
+import com.ar.dosarcusina.ui.shell.rememberBinderView
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 
 /**
- * Setări, reached from Dosar, as the shell's sheet, open at [initialSection]'s page or its first.
- * Placeholder: the Settings agent replaces it in place.
+ * Settings (`Setări`): hub listing each page with its plain-language status, plus pushed detail
+ * pages matching iOS `SettingsPages.swift` (omitting iOS-only iCloud & Spotlight settings).
  */
-@Suppress("UnusedParameter") // The agreed parameters; the real screen reads them.
 @Composable
 fun SettingsScreen(initialSection: SettingsSection?) {
-    ScreenPlaceholder(Word.app("Setări"), DSSymbol.SETTINGS)
+    val router = LocalShellRouter.current
+    val pages = remember(initialSection) {
+        mutableStateListOf<SettingsPage>().apply {
+            SettingsPage.of(initialSection)?.let(::add)
+        }
+    }
+    val currentPage = pages.lastOrNull()
+
+    fun navigateBack() {
+        if (pages.isNotEmpty()) pages.removeAt(pages.lastIndex) else router.pop()
+    }
+
+    BackHandler(enabled = pages.isNotEmpty(), onBack = ::navigateBack)
+
+    Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {
+        DSTopBar(
+            title = currentPage?.title ?: Word.app("Setări").written(),
+            onBack = ::navigateBack,
+        )
+        if (currentPage == null) {
+            SettingsHub(onOpenPage = { page -> pages.add(page) })
+        } else {
+            SettingsPageBody(
+                page = currentPage,
+                onOpenPage = { page -> pages.add(page) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsHub(onOpenPage: (SettingsPage) -> Unit) {
+    val context = LocalContext.current
+    val graph = LocalAppGraph.current
+    val binder = LocalOpenBinder.current
+    val prefs by graph.preferences.values.collectAsState()
+    val (snapshot, binderLocks) = rememberBinderView()
+    val repairState by binder.repairs.state.collectAsState()
+    val lockGeneration by binder.locks.choices.generation.collectAsState()
+
+    val statusContext = remember(snapshot, binderLocks, prefs, repairState, lockGeneration) {
+        SettingsHubStatus(
+            systemAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled(),
+            notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true,
+            minuteOfDay = (prefs[PREF_REMINDER_MINUTE] as? JsonPrimitive)?.intOrNull
+                ?: ReminderClock.DEFAULT_MINUTE_OF_DAY,
+            appLockOn = (prefs[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true,
+            needsChoosingAgain = binder.locks.choices.needsChoosingAgain,
+            snapshot = snapshot,
+            binderLocks = binderLocks,
+            repairsCount = repairState.pending.size,
+        )
+    }
+    val hasExamples = remember(snapshot) { snapshot.all(Tables.assets).any { it.isExample } }
+    val groups = remember(hasExamples) { SettingsPage.groups(hasExamples) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = DSSpace.m, vertical = DSSpace.m),
+        verticalArrangement = Arrangement.spacedBy(DSSpace.l),
+    ) {
+        groups.forEachIndexed { groupIndex, group ->
+            item(key = "group-$groupIndex") {
+                SettingsSectionBlock(modifier = Modifier.dsReadableWidth()) {
+                    group.forEachIndexed { index, page ->
+                        if (index > 0) SettingsRowDivider()
+                        SettingsNavigationRow(
+                            title = page.title,
+                            subtitle = statusContext.status(page),
+                            symbol = page.symbol,
+                            onClick = { onOpenPage(page) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPageBody(
+    page: SettingsPage,
+    onOpenPage: (SettingsPage) -> Unit,
+) {
+    if (page == SettingsPage.REPAIRS) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            DataRepairsScreen(suggestionsOnly = false)
+        }
+        return
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = DSSpace.m, vertical = DSSpace.m)
+            .dsReadableWidth(),
+        verticalArrangement = Arrangement.spacedBy(DSSpace.l),
+    ) {
+        when (page) {
+            SettingsPage.NOTIFICATIONS -> NotificationsSettingsSection()
+            SettingsPage.PROTECTION -> ProtectionSettingsSection()
+            SettingsPage.DOSAR_SCREEN -> DosarScreenSettingsSection()
+            SettingsPage.BACKUP -> BackupSettingsSection()
+            SettingsPage.AI -> AiSettingsSection(onOpenLearned = { onOpenPage(SettingsPage.LEARNED) })
+            SettingsPage.LEARNED -> IssuerLessonsSection()
+            SettingsPage.EXAMPLES -> ExamplesSettingsSection()
+            SettingsPage.ABOUT -> AboutSettingsSection()
+            SettingsPage.REPAIRS -> Unit
+        }
+    }
+}
+
+private class SettingsHubStatus(
+    private val systemAllowed: Boolean,
+    private val notificationsOn: Boolean,
+    private val minuteOfDay: Int,
+    private val appLockOn: Boolean,
+    private val needsChoosingAgain: Boolean,
+    private val snapshot: BinderSnapshot,
+    private val binderLocks: BinderLocks,
+    private val repairsCount: Int,
+) {
+    fun status(page: SettingsPage): String = when (page) {
+        SettingsPage.NOTIFICATIONS -> SettingsStatus.notifications(systemAllowed, notificationsOn, minuteOfDay)
+        SettingsPage.PROTECTION -> SettingsStatus.protection(
+            appLock = appLockOn,
+            lockedCategories = binderLocks.lockedKeys.size,
+            unlockName = LockedWording.deviceUnlock,
+            needsChoosingAgain = needsChoosingAgain,
+        )
+        SettingsPage.DOSAR_SCREEN -> {
+            val hidden = snapshot.all(Tables.templates).byKey().values
+                .count { it.behavior.box != CatalogBox.INSIDE_OTHER && !it.isOnHome }
+            SettingsStatus.dosarScreen(hidden)
+        }
+        SettingsPage.BACKUP -> SettingsStatus.backup()
+        SettingsPage.AI -> SettingsStatus.ai()
+        SettingsPage.LEARNED -> SettingsStatus.learned(IssuerLessonsHelper.issuers(snapshot, binderLocks).size)
+        SettingsPage.REPAIRS -> SettingsStatus.repairs(repairsCount)
+        SettingsPage.EXAMPLES -> SettingsStatus.examples()
+        SettingsPage.ABOUT -> SettingsStatus.about(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+    }
 }

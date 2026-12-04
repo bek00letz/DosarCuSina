@@ -1,0 +1,349 @@
+package com.ar.dosarcusina.ui.upcoming
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.ar.dosarcusina.app.wording.SaveFailureWording
+import com.ar.dosarcusina.archive.v3.ReminderProfile
+import com.ar.dosarcusina.core.deadlines.defaultProfile
+import com.ar.dosarcusina.core.values.DosarCalendar
+import com.ar.dosarcusina.core.values.RecurrenceInterval
+import com.ar.dosarcusina.core.wording.DayCount
+import com.ar.dosarcusina.core.wording.DosarFormat
+import com.ar.dosarcusina.core.wording.DueWording
+import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.store.BinderSnapshot
+import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
+import com.ar.dosarcusina.store.obligations.DeadlineChoice
+import com.ar.dosarcusina.store.obligations.DeadlineEdit
+import com.ar.dosarcusina.store.obligations.DeadlineReminders
+import com.ar.dosarcusina.store.obligations.ObligationActions
+import com.ar.dosarcusina.store.schema.Obligation
+import com.ar.dosarcusina.ui.ds.DSCard
+import com.ar.dosarcusina.ui.ds.DSCenteredScroll
+import com.ar.dosarcusina.ui.ds.DSCheckRow
+import com.ar.dosarcusina.ui.ds.DSChoiceField
+import com.ar.dosarcusina.ui.ds.DSCompactButton
+import com.ar.dosarcusina.ui.ds.DSDateField
+import com.ar.dosarcusina.ui.ds.DSDelayedProgress
+import com.ar.dosarcusina.ui.ds.DSDiscardGuard
+import com.ar.dosarcusina.ui.ds.DSExamplePrompt
+import com.ar.dosarcusina.ui.ds.DSLinkButton
+import com.ar.dosarcusina.ui.ds.DSNotice
+import com.ar.dosarcusina.ui.ds.DSNoticeKind
+import com.ar.dosarcusina.ui.ds.DSPinnedActionScaffold
+import com.ar.dosarcusina.ui.ds.DSPrimaryButton
+import com.ar.dosarcusina.ui.ds.DSReminderTimeField
+import com.ar.dosarcusina.ui.ds.DSRepeatField
+import com.ar.dosarcusina.ui.ds.DSRevealsValidation
+import com.ar.dosarcusina.ui.ds.DSSheetTopBar
+import com.ar.dosarcusina.ui.ds.DSSpace
+import com.ar.dosarcusina.ui.ds.DSStepsStepper
+import com.ar.dosarcusina.ui.ds.DSText
+import com.ar.dosarcusina.ui.ds.DSTextField
+import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.DSToastTone
+import com.ar.dosarcusina.ui.ds.DSValidation
+import com.ar.dosarcusina.ui.ds.DSValidationReveal
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.RepeatChoice
+import com.ar.dosarcusina.ui.shell.LocalAppGraph
+import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.showUndo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
+
+private const val DEFAULT_CUSTOM_LEAD_DAYS = 10
+
+/**
+ * Sheet editing one deadline's name & importance (only when [Obligation.isPersonsOwn]), due day,
+ * repeat rule, reminder lead days, follow-up, and own reminder time via [ObligationActions.edit].
+ */
+@Composable
+fun DeadlineEditSheet(obligationId: UUID, onDismiss: () -> Unit) {
+    val (snap, _) = rememberBinderView()
+    val obligation = remember(snap, obligationId) {
+        snap.all(Tables.obligations).firstOrNull { it.id == obligationId }
+    } ?: return
+    LoadedDeadlineEditSheet(snap = snap, obligation = obligation, onDismiss = onDismiss)
+}
+
+@Composable
+private fun LoadedDeadlineEditSheet(
+    snap: BinderSnapshot,
+    obligation: Obligation,
+    onDismiss: () -> Unit,
+) {
+    val binder = LocalOpenBinder.current
+    val graph = LocalAppGraph.current
+    val toastCenter = LocalToastCenter.current
+    val zone = remember { DosarCalendar.zone() }
+    val usualMinute = remember(graph) { UpcomingSnapshotBuilder.usualReminderMinute(graph.preferences) }
+
+    val start = remember(snap, obligation, zone) { DeadlineEdit.of(snap, obligation, zone) }
+    val restorable = remember(snap, obligation) { DeadlineReminders.restorable(snap, obligation) }
+    var draft by remember(obligation.id) { mutableStateOf(start) }
+    var reveal by remember { mutableStateOf(DSValidationReveal()) }
+    var isSaving by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
+    val scope = rememberCoroutineScope()
+
+    val saveEdit: () -> Unit = {
+        if (!draft.canSave) {
+            reveal = reveal.revealed()
+        } else {
+            scope.launch {
+                isSaving = true
+                failure = null
+                val result = saveDeadlineEdit(binder.obligations, obligation, draft, start)
+                isSaving = false
+                result.onSuccess { receipt ->
+                    if (receipt != null) {
+                        val msg = if (draft.dueDay != start.dueDay) {
+                            Word.app("Termenul e acum pe %@.", Word.text(DosarFormat.longDay(draft.dueDay))).written()
+                        } else {
+                            Word.app("Salvează").written()
+                        }
+                        toastCenter?.showUndo(msg, receipt, DSToastTone.DONE)
+                    }
+                    onDismiss()
+                }.onFailure { err ->
+                    if (err is ExampleSectionQuestion) exampleQuestion = err
+                    else failure = SaveFailureWording.message(err, formKept = true)
+                }
+            }
+        }
+    }
+
+    DSDiscardGuard(hasChanges = draft != start && !isSaving)
+    DSExamplePrompt(question = exampleQuestion, onDismiss = { exampleQuestion = null }, onKeep = saveEdit)
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        DSSheetTopBar(title = Word.app("Editează termenul").written())
+        DeadlineEditBody(draft, start, { draft = it }, restorable, usualMinute, reveal, isSaving, failure, saveEdit)
+    }
+}
+
+@Composable
+private fun DeadlineEditBody(
+    draft: DeadlineEdit,
+    start: DeadlineEdit,
+    onDraftChange: (DeadlineEdit) -> Unit,
+    restorable: ReminderProfile?,
+    usualMinute: Int,
+    reveal: DSValidationReveal,
+    isSaving: Boolean,
+    failure: String?,
+    onSave: () -> Unit,
+) {
+    DSPinnedActionScaffold(
+        action = {
+            DSPrimaryButton(
+                title = Word.app("Salvează").written(),
+                onClick = onSave,
+                enabled = !isSaving && draft != start,
+            )
+        },
+    ) { padding ->
+        DSRevealsValidation(reveal) {
+            DSCenteredScroll(modifier = Modifier.padding(padding)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(DSSpace.m),
+                    verticalArrangement = Arrangement.spacedBy(DSSpace.m),
+                ) {
+                    failure?.let { DSNotice(DSNoticeKind.ERROR, it) }
+                    IdentityAndScheduleCard(draft = draft, onDraftChange = onDraftChange)
+                    RemindersEditCard(draft, onDraftChange, restorable, usualMinute)
+                    if (isSaving) DSDelayedProgress()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdentityAndScheduleCard(
+    draft: DeadlineEdit,
+    onDraftChange: (DeadlineEdit) -> Unit,
+) {
+    DSCard {
+        Column(verticalArrangement = Arrangement.spacedBy(DSSpace.m)) {
+            if (draft.isPersonsOwn) {
+                DSTextField(
+                    title = Word.app("Ce termen").written(),
+                    value = draft.title,
+                    onValueChange = { onDraftChange(draft.copy(title = it)) },
+                    validation = if (draft.title.isBlank()) {
+                        DSValidation.Invalid(Word.app("Scrie ce trebuie făcut, apoi salvează.").written())
+                    } else {
+                        DSValidation.Valid
+                    },
+                )
+            }
+            val currentImportance = draft.importance
+            if (draft.offersImportance && currentImportance != null) {
+                DSChoiceField(
+                    title = Word.app("Cât de important e").written(),
+                    options = DeadlineChoice.Importance.entries,
+                    optionTitle = ::deadlineImportanceTitle,
+                    selection = currentImportance,
+                    onChoose = { picked -> picked?.let { onDraftChange(draft.choosing(it)) } },
+                    footnote = DueWording.consequence(currentImportance.kind.defaultProfile.consequence),
+                )
+            }
+            DSDateField(
+                title = Word.app("Când e termenul").written(),
+                day = draft.dueDay,
+                onDayChange = { picked -> picked?.let { onDraftChange(draft.copy(dueDay = it)) } },
+                isRequired = true,
+                allowsClearing = false,
+            )
+            if (draft.offersRepeat) {
+                val repeatChoice = RepeatChoice.fromRule(draft.recurrence) ?: RepeatChoice.NEVER
+                DSRepeatField(
+                    choice = repeatChoice,
+                    onChoiceChange = { next -> onDraftChange(draft.copy(recurrence = next.rule)) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemindersEditCard(
+    draft: DeadlineEdit,
+    onDraftChange: (DeadlineEdit) -> Unit,
+    restorable: ReminderProfile?,
+    usualMinute: Int,
+) {
+    var addingCustomDay by remember { mutableStateOf(false) }
+    var customDays by remember { mutableIntStateOf(DEFAULT_CUSTOM_LEAD_DAYS) }
+    var restoredNote by remember { mutableStateOf<String?>(null) }
+
+    DSCard {
+        Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
+            DSText(Word.app("Când te anunț").written(), DSTextStyle.HEADLINE)
+            ReminderPreset.rows(draft.reminders.leadDays).forEach { day ->
+                DSCheckRow(
+                    title = ReminderWording.rowTitle(day),
+                    isOn = day in draft.reminders.leadDays,
+                    onToggle = {
+                        val updated = ReminderPreset.toggling(day, draft.reminders.leadDays)
+                        onDraftChange(draft.copy(reminders = updatingProfile(draft.reminders, leadDays = updated)))
+                    },
+                )
+            }
+            CustomLeadDaySection(
+                isOpen = addingCustomDay,
+                customDays = customDays,
+                onToggleOpen = { addingCustomDay = !addingCustomDay },
+                onValueChange = { customDays = it },
+                onAdd = {
+                    val updated = (draft.reminders.leadDays + customDays).distinct().sortedDescending()
+                    onDraftChange(draft.copy(reminders = updatingProfile(draft.reminders, leadDays = updated)))
+                    addingCustomDay = false
+                },
+            )
+            DSCheckRow(
+                title = Word.app("Amintește-mi și a doua zi după termen").written(),
+                isOn = draft.reminders.followUpAfterLapse,
+                onToggle = { checked ->
+                    onDraftChange(draft.copy(reminders = updatingProfile(draft.reminders, followUp = checked)))
+                },
+            )
+            DSReminderTimeField(
+                minuteOfDay = draft.reminderMinuteOfDay,
+                onMinuteChange = { onDraftChange(draft.copy(reminderMinuteOfDay = it)) },
+                usualMinuteOfDay = usualMinute,
+                startsCollapsed = true,
+            )
+            if (restorable != null && draft.reminders != restorable) {
+                DSLinkButton(
+                    title = Word.app("Revino la cele obișnuite").written(),
+                    onClick = {
+                        onDraftChange(draft.copy(reminders = restorable))
+                        restoredNote = ReminderWording.summary(restorable.leadDays)
+                    },
+                )
+            }
+            restoredNote?.let {
+                DSText(Word.app("Am pus la loc cele obișnuite. %@", Word.text(it)).written(), DSTextStyle.FOOTNOTE)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomLeadDaySection(
+    isOpen: Boolean,
+    customDays: Int,
+    onToggleOpen: () -> Unit,
+    onValueChange: (Int) -> Unit,
+    onAdd: () -> Unit,
+) {
+    if (!isOpen) {
+        DSLinkButton(title = Word.app("Altă zi").written(), onClick = onToggleOpen)
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(DSSpace.s),
+        ) {
+            DSStepsStepper(
+                value = customDays,
+                onValueChange = onValueChange,
+                range = ReminderPreset.customRange,
+                unit = RecurrenceInterval.Unit.DAY,
+                label = Word.app("Altă zi").written(),
+                valueText = DayCount.phrase(customDays),
+                modifier = Modifier.weight(1f),
+            )
+            DSCompactButton(title = Word.app("Adaugă").written(), onClick = onAdd)
+        }
+    }
+}
+
+private fun updatingProfile(
+    profile: ReminderProfile,
+    leadDays: List<Int> = profile.leadDays,
+    followUp: Boolean = profile.followUpAfterLapse,
+): ReminderProfile = ReminderProfile(
+    leadDays = leadDays,
+    consequence = profile.consequence,
+    graceDays = profile.graceDays,
+    followUpAfterLapse = followUp,
+    travelMarginDays = profile.travelMarginDays,
+)
+
+private suspend fun saveDeadlineEdit(
+    obligations: ObligationActions,
+    obligation: Obligation,
+    edited: DeadlineEdit,
+    startedFrom: DeadlineEdit,
+) = withContext(Dispatchers.IO) {
+    runCatching { obligations.edit(obligation, edited, startedFrom) }
+}
+
+internal fun deadlineImportanceTitle(importance: DeadlineChoice.Importance): String = when (importance) {
+    DeadlineChoice.Importance.LEGAL -> Word.app("Obligatoriu prin lege").written()
+    DeadlineChoice.Importance.MONEY -> Word.app("Ține de bani").written()
+    DeadlineChoice.Importance.HEALTH -> Word.app("Ține de sănătate").written()
+    DeadlineChoice.Importance.REMINDER -> Word.app("Doar să nu uit").written()
+}

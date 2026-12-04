@@ -1,18 +1,365 @@
 package com.ar.dosarcusina.ui.upcoming
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.ar.dosarcusina.core.deadlines.CompletionShape
+import com.ar.dosarcusina.core.urgency.Consequence
+import com.ar.dosarcusina.core.urgency.UrgencyRule
+import com.ar.dosarcusina.core.values.CalendarDay
+import com.ar.dosarcusina.core.values.DosarCalendar
+import com.ar.dosarcusina.core.values.ObligationKind
+import com.ar.dosarcusina.core.values.ObligationStatus
+import com.ar.dosarcusina.core.wording.DosarFormat
+import com.ar.dosarcusina.core.wording.DueWording
 import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.store.BinderSnapshot
+import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.UndoReceipt
+import com.ar.dosarcusina.store.obligations.DeadlineCategory
+import com.ar.dosarcusina.store.obligations.dueDay
+import com.ar.dosarcusina.store.obligations.kind
+import com.ar.dosarcusina.store.obligations.recurrence
+import com.ar.dosarcusina.store.obligations.status
+import com.ar.dosarcusina.store.obligations.urgencyRule
+import com.ar.dosarcusina.store.schema.Asset
+import com.ar.dosarcusina.store.schema.Obligation
+import com.ar.dosarcusina.store.schema.reminders
+import com.ar.dosarcusina.store.schema.snoozedUntil
+import com.ar.dosarcusina.ui.ds.DSActionValueRow
+import com.ar.dosarcusina.ui.ds.DSCard
+import com.ar.dosarcusina.ui.ds.DSCenteredScroll
+import com.ar.dosarcusina.ui.ds.DSDueBadge
+import com.ar.dosarcusina.ui.ds.DSExpiryBadge
+import com.ar.dosarcusina.ui.ds.DSListRow
+import com.ar.dosarcusina.ui.ds.DSMoreActionsToolbar
+import com.ar.dosarcusina.ui.ds.DSNotice
+import com.ar.dosarcusina.ui.ds.DSNoticeKind
+import com.ar.dosarcusina.ui.ds.DSPinnedActionScaffold
+import com.ar.dosarcusina.ui.ds.DSPrimaryButton
+import com.ar.dosarcusina.ui.ds.DSReadOnlyValueRow
+import com.ar.dosarcusina.ui.ds.DSRowSeparator
+import com.ar.dosarcusina.ui.ds.DSSectionHeader
+import com.ar.dosarcusina.ui.ds.DSSpace
+import com.ar.dosarcusina.ui.ds.DSStatus
+import com.ar.dosarcusina.ui.ds.DSStatusBadge
 import com.ar.dosarcusina.ui.ds.DSSymbol
-import com.ar.dosarcusina.ui.shell.ScreenPlaceholder
+import com.ar.dosarcusina.ui.ds.DSText
+import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.DSTopBar
+import com.ar.dosarcusina.ui.ds.DSValueAction
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.RepeatWording
+import com.ar.dosarcusina.ui.locks.SectionRowGate
+import com.ar.dosarcusina.ui.shell.AppRoute
+import com.ar.dosarcusina.ui.shell.LocalAppGraph
+import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.LocalShellRouter
+import com.ar.dosarcusina.ui.shell.LocalShellSheets
+import com.ar.dosarcusina.ui.shell.RouteLock
+import com.ar.dosarcusina.ui.shell.RouteLockGate
+import com.ar.dosarcusina.ui.shell.ScreenLock
+import com.ar.dosarcusina.ui.shell.ShellSheet
+import com.ar.dosarcusina.ui.shell.rememberBinderView
 import java.util.UUID
 
 /**
- * A deadline's page, with „Editează” and „Am rezolvat”. It draws its own locked state
- * (`RouteLock.DrawnByItsScreen`) and declares its sheets' lock with `ScreenLock`.
- * Placeholder: the Urmează tab's agent replaces it in place.
+ * Deadline detail screen (`Termen`), enforcing [RouteLock.DrawnByItsScreen] behind [ScreenLock].
  */
-@Suppress("UnusedParameter") // The agreed parameters; the real screen reads them.
 @Composable
 fun ObligationScreen(obligationId: UUID) {
-    ScreenPlaceholder(Word.app("Termen"), DSSymbol.CALENDAR)
+    val router = LocalShellRouter.current
+    val (snap, _) = rememberBinderView()
+    val obligation = remember(snap, obligationId) {
+        snap.all(Tables.obligations).firstOrNull { it.id == obligationId }
+    }
+    val asset = remember(snap, obligation) { obligation?.asset?.let { snap.row(Tables.assets, it) } }
+    val lock = remember(obligation, asset) {
+        when {
+            obligation == null -> RouteLock.UnknownSection
+            asset != null -> RouteLock.Section(asset.id)
+            else -> RouteLock.Open
+        }
+    }
+    RouteLockGate(lock = lock, inSheet = false, onClose = { router.pop() }) {
+        ScreenLock(lock) {
+            if (obligation == null) {
+                MissingObligationContent(onBack = { router.pop() })
+            } else {
+                ObligationDetailContent(snap = snap, obligation = obligation, asset = asset)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ObligationDetailContent(snap: BinderSnapshot, obligation: Obligation, asset: Asset?) {
+    val binder = LocalOpenBinder.current
+    val graph = LocalAppGraph.current
+    val router = LocalShellRouter.current
+    val sheets = LocalShellSheets.current
+    val toastCenter = LocalToastCenter.current
+    val context = LocalContext.current
+    val zone = remember { DosarCalendar.zone() }
+    val today = remember { DosarCalendar.today() }
+    val usualMinute = remember(graph) { UpcomingSnapshotBuilder.usualReminderMinute(graph.preferences) }
+
+    val kind = remember(snap, obligation) { DeadlineCategory.completionKind(snap, obligation) }
+    val facts = remember(snap, obligation, zone) { DeadlinePageFacts.of(snap, obligation, zone) }
+    val requirements = remember(snap, obligation) { ObligationRequirements.list(snap, obligation) }
+    val dueDay = remember(obligation, zone) { obligation.dueDay(zone) }
+    val showReplacement = remember(snap, obligation, kind.shape) {
+        obligation.status == ObligationStatus.DONE &&
+            kind.shape.replacement?.let { !ObligationRequirements.hasSuccessor(snap, obligation, it) } == true
+    }
+    var activeModal by remember { mutableStateOf<ObligationModal?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val runAction: (String, Boolean, suspend () -> UndoReceipt) -> Unit = { msg, popAfter, block ->
+        launchUndoableAction(scope, toastCenter, router, msg, popAfter, block)
+    }
+    val actions = buildDetailActions(
+        obligation = obligation, asset = asset, context = context, toastCenter = toastCenter,
+        onModal = { activeModal = it }, onDelete = { confirmDelete = true },
+        onTogglePause = {
+            val paused = obligation.status == ObligationStatus.PAUSED
+            runAction(pauseStatusMessage(paused, obligation.title), false) {
+                if (paused) binder.obligations.resume(obligation) else binder.obligations.pause(obligation)
+            }
+        },
+        onArchive = {
+            runAction(Word.app("Mutat în arhivă").written(), true) { binder.obligations.archive(obligation) }
+        },
+    )
+    ObligationModalsHost(
+        obligation, activeModal, confirmDelete, dueDay, today, binder.obligations,
+        { activeModal = null }, { confirmDelete = false }, runAction,
+    )
+    Column(modifier = Modifier.fillMaxSize()) {
+        DSTopBar(title = obligation.title, onBack = { router.pop() }, trailing = { DSMoreActionsToolbar(actions) })
+        ObligationDetailBody(
+            obligation, asset, dueDay, today, usualMinute, facts, requirements, kind.shape, showReplacement,
+            onCompleteClick = { activeModal = ObligationModal.COMPLETE },
+            onResumeClick = {
+                val msg = Word.app("Am readus %@ în Urmează.", Word.text(obligation.title)).written()
+                runAction(msg, false) { binder.obligations.resume(obligation) }
+            },
+            onAddReplacement = {
+                val holder = holderIdForReplacement(snap, asset, kind.shape.replacement)
+                sheets?.present(ShellSheet.AddPersonalDocument(holder))
+            },
+            onOpenAsset = { asset?.let { router.push(AppRoute.Asset(it.id)) } },
+        )
+    }
+}
+
+@Composable
+private fun ObligationDetailBody(
+    obligation: Obligation,
+    asset: Asset?,
+    dueDay: CalendarDay,
+    today: CalendarDay,
+    usualMinute: Int,
+    facts: DeadlinePageFacts,
+    requirements: List<RequirementStatus>,
+    shape: CompletionShape,
+    showReplacementCard: Boolean,
+    onCompleteClick: () -> Unit,
+    onResumeClick: () -> Unit,
+    onAddReplacement: () -> Unit,
+    onOpenAsset: () -> Unit,
+) {
+    val isPaused = obligation.status == ObligationStatus.PAUSED
+    val isActive = obligation.status == ObligationStatus.ACTIVE
+    if (isActive || isPaused) {
+        DSPinnedActionScaffold(
+            action = {
+                DSPrimaryButton(
+                    title = if (isPaused) Word.app("Pornește din nou").written()
+                    else CompletionWording.actionTitle(shape),
+                    onClick = if (isPaused) onResumeClick else onCompleteClick,
+                )
+            },
+        ) { padding ->
+            ObligationDetailSections(
+                padding, obligation, asset, dueDay, today, usualMinute,
+                facts, requirements, shape, showReplacementCard, onAddReplacement, onOpenAsset,
+            )
+        }
+    } else {
+        ObligationDetailSections(
+            PaddingValues(), obligation, asset, dueDay, today, usualMinute,
+            facts, requirements, shape, showReplacementCard, onAddReplacement, onOpenAsset,
+        )
+    }
+}
+
+@Composable
+private fun ObligationDetailSections(
+    padding: PaddingValues,
+    obligation: Obligation,
+    asset: Asset?,
+    dueDay: CalendarDay,
+    today: CalendarDay,
+    usualMinute: Int,
+    facts: DeadlinePageFacts,
+    requirements: List<RequirementStatus>,
+    shape: CompletionShape,
+    showReplacementCard: Boolean,
+    onAddReplacement: () -> Unit,
+    onOpenAsset: () -> Unit,
+) {
+    DSCenteredScroll(modifier = Modifier.padding(padding)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(DSSpace.m),
+            verticalArrangement = Arrangement.spacedBy(DSSpace.l),
+        ) {
+            ObligationHeaderCard(obligation = obligation, dueDay = dueDay, today = today, shape = shape)
+            if (showReplacementCard) DocumentReplacementCard(onAddNewDocument = onAddReplacement)
+            ObligationScheduleCard(obligation = obligation, usualMinute = usualMinute)
+            facts.lastCompletion?.let { LastCompletionCard(it) }
+            PolicyAndDocumentsCard(facts = facts)
+            ObligationRequirementsCard(items = requirements)
+            if (asset != null) LinkedSectionCard(asset = asset, onOpenAsset = onOpenAsset)
+        }
+    }
+}
+
+@Composable
+private fun ObligationHeaderCard(
+    obligation: Obligation,
+    dueDay: CalendarDay,
+    today: CalendarDay,
+    shape: CompletionShape,
+) {
+    val rule = obligation.urgencyRule(DosarCalendar.zone())
+    val travelLines = DueWording.travelLines(dueDay, rule, today)
+    val snoozedUntil = obligation.snoozedUntil?.takeIf { it > today }
+    DSCard {
+        Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
+            ObligationStatusHeaderBadge(obligation, dueDay, today, rule)
+            if (travelLines != null) {
+                travelLines.forEach { DSText(it, DSTextStyle.BODY) }
+            } else {
+                DSText(DueWording.line(obligation.kind, dueDay, today), DSTextStyle.BODY)
+            }
+            DSText(DueWording.consequence(Consequence.stored(obligation.reminders.consequence)), DSTextStyle.FOOTNOTE)
+            if (obligation.status == ObligationStatus.PAUSED) {
+                DSNotice(DSNoticeKind.INFO, Word.app("Nu-ți mai amintesc de el până îl pornești din nou.").written())
+            }
+            snoozedUntil?.let { until ->
+                DSNotice(
+                    DSNoticeKind.INFO,
+                    Word.app("Amânat. Îți amintesc din nou pe %@.", Word.text(DosarFormat.longDay(until))).written(),
+                )
+            }
+            obligation.notes?.takeIf { it.isNotBlank() && !shape.replacesDocument }?.let {
+                DSText(it, DSTextStyle.SUBHEADLINE)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ObligationStatusHeaderBadge(
+    obligation: Obligation,
+    dueDay: CalendarDay,
+    today: CalendarDay,
+    rule: UrgencyRule,
+) {
+    val daysRemaining = today.daysTo(dueDay)
+    val urgency = rule.urgency(dueDay, today)
+    when (obligation.status) {
+        ObligationStatus.ACTIVE -> if (obligation.kind == ObligationKind.RENEWAL) {
+            DSExpiryBadge(urgency = urgency, daysRemaining = daysRemaining, today = today)
+        } else {
+            DSDueBadge(urgency = urgency, daysRemaining = daysRemaining, today = today)
+        }
+        ObligationStatus.PAUSED -> DSStatusBadge(DSStatus.SOON, Word.app("Pe pauză").written())
+        ObligationStatus.DONE -> DSStatusBadge(DSStatus.DONE, Word.app("Rezolvat").written())
+        ObligationStatus.ARCHIVED -> DSStatusBadge(DSStatus.DONE, Word.app("Arhivat").written())
+    }
+}
+
+@Composable
+private fun ObligationScheduleCard(obligation: Obligation, usualMinute: Int) {
+    val spring = obligation.reminderMinuteOfDay?.let { ReminderWording.springForward(it) }
+    Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
+        DSSectionHeader(title = Word.app("Cum se repetă și când te anunț").written())
+        DSCard {
+            Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
+                DSText(RepeatWording.sentence(obligation.recurrence), DSTextStyle.BODY)
+                DSText(
+                    ReminderWording.sentence(obligation.reminders, obligation.reminderMinuteOfDay, usualMinute),
+                    DSTextStyle.SUBHEADLINE,
+                )
+                spring?.let { DSText(it, DSTextStyle.FOOTNOTE) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LastCompletionCard(last: DeadlinePageFacts.LastCompletion) {
+    Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
+        DSSectionHeader(title = Word.app("Data trecută").written())
+        DSCard {
+            Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
+                DSText(last.dateText, DSTextStyle.HEADLINE)
+                last.detailText?.let { DSText(it, DSTextStyle.SUBHEADLINE) }
+                last.noteText?.let { DSText(it, DSTextStyle.BODY) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PolicyAndDocumentsCard(facts: DeadlinePageFacts) {
+    if (facts.policyRows.isEmpty() && facts.documents.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
+        DSSectionHeader(title = facts.cardTitle)
+        DSCard {
+            facts.policyRows.forEachIndexed { idx, row ->
+                if (idx > 0) DSRowSeparator()
+                when {
+                    row.phoneNumber != null -> DSActionValueRow(row.label, row.value, DSValueAction.CALL)
+                    row.label == Word.app("Număr poliță").written() ->
+                        DSActionValueRow(row.label, row.value, DSValueAction.COPY)
+                    else -> DSReadOnlyValueRow(row.label, row.value)
+                }
+            }
+            facts.documents.forEachIndexed { idx, doc ->
+                if (facts.policyRows.isNotEmpty() || idx > 0) DSRowSeparator()
+                DSListRow(title = doc.title, subtitle = doc.subtitle, symbol = DSSymbol.DOCUMENT)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkedSectionCard(asset: Asset, onOpenAsset: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
+        DSSectionHeader(title = Word.app("Secțiunea").written())
+        DSCard {
+            SectionRowGate(asset = asset) {
+                DSListRow(
+                    title = asset.name,
+                    showsChevron = true,
+                    modifier = Modifier.clickable(onClick = onOpenAsset),
+                )
+            }
+        }
+    }
 }

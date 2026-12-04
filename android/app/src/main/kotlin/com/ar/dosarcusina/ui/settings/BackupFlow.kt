@@ -1,0 +1,236 @@
+package com.ar.dosarcusina.ui.settings
+
+import com.ar.dosarcusina.app.BuildConfig
+import com.ar.dosarcusina.app.graph.AppPlaces
+import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.wording.AppFieldFormatter
+import com.ar.dosarcusina.app.wording.SaveFailureWording
+import com.ar.dosarcusina.archive.ArchiveEncryption
+import com.ar.dosarcusina.archive.ArchiveError
+import com.ar.dosarcusina.archive.ArchiveFileSource
+import com.ar.dosarcusina.archive.ArchiveImportMode
+import com.ar.dosarcusina.archive.ArchiveImportResult
+import com.ar.dosarcusina.archive.ArchiveSummary
+import com.ar.dosarcusina.core.values.DosarCalendar
+import com.ar.dosarcusina.core.wording.DosarFormat
+import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.ui.ds.DSValidation
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+
+/** Validation for an optional backup password when exporting a `.dosar` archive. */
+data class BackupPasswordRule(val password: String, val repeated: String) {
+    val isReady: Boolean
+        get() = password.length >= ArchiveEncryption.MINIMUM_PASSWORD_LENGTH && password == repeated
+
+    val passwordValidation: DSValidation
+        get() = if (password.isNotEmpty() && password.length < ArchiveEncryption.MINIMUM_PASSWORD_LENGTH) {
+            DSValidation.Invalid(
+                Word.app(
+                    "Parola are cel puțin %lld caractere.",
+                    Word.count(ArchiveEncryption.MINIMUM_PASSWORD_LENGTH),
+                ).written(),
+            )
+        } else {
+            DSValidation.Valid
+        }
+
+    val repeatValidation: DSValidation
+        get() = if (repeated.isNotEmpty() && repeated != password) {
+            DSValidation.Invalid(Word.app("Parolele nu se potrivesc.").written())
+        } else {
+            DSValidation.Valid
+        }
+}
+
+/** Plain-language summary and warnings for `.dosar` backups. */
+object BackupWording {
+    fun summary(summary: ArchiveSummary): String {
+        val day = DosarFormat.day(DosarCalendar.day(summary.exportedAt))
+        val counts = AppFieldFormatter.formatList(
+            listOf(
+                Word.app("%lld secțiuni", Word.count(summary.counts.assets)).written(),
+                Word.app("%lld termene", Word.count(summary.counts.obligations)).written(),
+                Word.app("%lld documente", Word.count(summary.counts.attachments)).written(),
+            ),
+        )
+        return Word.app("Copia e din %@ și are %@.", Word.text(day), Word.text(counts)).written()
+    }
+
+    @Suppress("MaxLineLength")
+    fun replaceWarning(): String = Word.app(
+        "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân.",
+    ).written()
+
+    fun result(result: ArchiveImportResult): String {
+        val base = Word.app(
+            "Copia e pusă înapoi. Noi: %lld. Actualizate: %lld.",
+            Word.count(result.inserted),
+            Word.count(result.updated),
+        ).written()
+        if (result.movedToTop <= 0) return base
+        val extra = Word.app(
+            "%lld secțiuni nu și-au găsit locul din copie și sunt acum direct în dosar.",
+            Word.count(result.movedToTop),
+        ).written()
+        return "$base $extra"
+    }
+}
+
+/**
+ * Safety copies kept locally before destructive replace or reset (`places.keptCopies`), keeping the
+ * newest [MAX_KEPT] copies.
+ */
+object KeptCopies {
+    const val MAX_KEPT: Int = 3
+    private const val PREFIX = "dosar-siguranta-"
+    private const val SUFFIX = ".dosar"
+    private val TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC)
+
+    fun list(folder: File): List<File> =
+        folder.listFiles()
+            ?.filter { it.isFile && it.name.endsWith(SUFFIX) }
+            ?.sortedByDescending { it.lastModified() }
+            .orEmpty()
+
+    fun keptAt(file: File): Instant? =
+        file.takeIf { it.isFile }?.lastModified()?.takeIf { it > 0L }?.let(Instant::ofEpochMilli)
+
+    fun saveSafetyCopy(binder: OpenBinder, folder: File, now: Instant = Instant.now()): File {
+        folder.mkdirs()
+        val name = "$PREFIX${TIMESTAMP_FORMAT.format(now)}-${UUID.randomUUID().toString().take(SHORT_ID)}$SUFFIX"
+        val target = File(folder, name)
+        binder.archiveService.export(target, password = null, appVersion = BuildConfig.VERSION_NAME)
+        trim(folder)
+        return target
+    }
+
+    fun trim(folder: File) {
+        val sorted = list(folder)
+        sorted.drop(MAX_KEPT).forEach { it.delete() }
+    }
+
+    private const val SHORT_ID = 6
+}
+
+/** Pure state and transitions for `.dosar` backup export and import. */
+object BackupOperations {
+    const val EXPORT_MIME_TYPE: String = "application/octet-stream"
+    const val OPEN_MIME_TYPE: String = "*/*"
+    const val BACKUPS_PROVIDER_BUCKET: String = "backups"
+
+    enum class PasswordAsked { FIRST, WRONG, NOTHING_TYPED }
+
+    data class LockedFile(val file: File, val asked: PasswordAsked = PasswordAsked.FIRST)
+
+    data class PendingImport(val file: File, val password: String?, val summary: ArchiveSummary)
+
+    sealed interface InspectOutcome {
+        data class Ready(val pending: PendingImport) : InspectOutcome
+        data class NeedsPassword(val locked: LockedFile) : InspectOutcome
+        data class Failed(val message: String) : InspectOutcome
+    }
+
+    fun exportFileName(now: Instant = Instant.now()): String {
+        val day = DosarCalendar.day(now)
+        return "DosarCuSina-$day.dosar"
+    }
+
+    suspend fun exportToBackupsCache(
+        binder: OpenBinder,
+        places: AppPlaces,
+        password: String?,
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            places.backups.mkdirs()
+            val out = File(places.backups, "export-${UUID.randomUUID()}.dosar")
+            var succeeded = false
+            try {
+                binder.archiveService.export(out, password, BuildConfig.VERSION_NAME)
+                succeeded = true
+                out
+            } finally {
+                if (!succeeded) out.delete()
+            }
+        }
+    }
+
+    suspend fun inspectWithService(
+        binder: OpenBinder,
+        file: File,
+        password: String?,
+    ): InspectOutcome = withContext(Dispatchers.IO) {
+        try {
+            val summary = ArchiveFileSource(file).use { source ->
+                binder.archiveService.inspect(source, password)
+            }
+            InspectOutcome.Ready(PendingImport(file, password, summary))
+        } catch (error: ArchiveError) {
+            when (error) {
+                ArchiveError.NeedsPassword ->
+                    InspectOutcome.NeedsPassword(LockedFile(file, PasswordAsked.FIRST))
+                ArchiveError.WrongPassword ->
+                    InspectOutcome.NeedsPassword(LockedFile(file, PasswordAsked.WRONG))
+                ArchiveError.NoPasswordTyped ->
+                    InspectOutcome.NeedsPassword(LockedFile(file, PasswordAsked.NOTHING_TYPED))
+                else -> {
+                    file.delete()
+                    InspectOutcome.Failed(SaveFailureWording.message(error, formKept = false))
+                }
+            }
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+            file.delete()
+            InspectOutcome.Failed(SaveFailureWording.message(error, formKept = false))
+        }
+    }
+
+    suspend fun importPending(
+        binder: OpenBinder,
+        places: AppPlaces,
+        pending: PendingImport,
+        mode: ArchiveImportMode,
+        keepSafetyCopy: Boolean = true,
+    ): Result<ArchiveImportResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (mode == ArchiveImportMode.REPLACE && keepSafetyCopy) {
+                KeptCopies.saveSafetyCopy(binder, places.keptCopies)
+            }
+            places.backups.mkdirs()
+            val result = ArchiveFileSource(pending.file).use { source ->
+                binder.archiveService.importArchive(
+                    source = source,
+                    password = pending.password,
+                    mode = mode,
+                    staging = places.backups,
+                )
+            }
+            binder.refreshSnapshot()
+            result
+        }.also {
+            if (pending.file.parentFile == places.backups) {
+                pending.file.delete()
+            }
+        }
+    }
+
+    suspend fun copyIntoStaging(places: AppPlaces, copyBlock: (File) -> Unit): Result<File> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                places.backups.mkdirs()
+                val staged = File(places.backups, "import-${UUID.randomUUID()}.dosar")
+                var succeeded = false
+                try {
+                    copyBlock(staged)
+                    succeeded = true
+                    staged
+                } finally {
+                    if (!succeeded) staged.delete()
+                }
+            }
+        }
+}
