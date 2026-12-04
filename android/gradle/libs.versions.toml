@@ -9,6 +9,8 @@ navigation3 = "1.2.2"
 junit = "6.1.3"
 # JSON trees that keep a number's text as written, for values a newer version wrote.
 kotlinx-serialization = "1.13.0"
+# The app's own background work (opening the binder at start); Room and Compose bring it too.
+kotlinx-coroutines = "1.10.2"
 # detekt 2 is the first built for Kotlin 2.4 and AGP 9; 1.23.8 stops at Kotlin 2.0.
 detekt = "2.0.0-alpha.6"
 # The household database: Room 3 (Kotlin first, coroutines, a SQLite driver of its own) on the
@@ -17,6 +19,15 @@ room = "3.0.3"
 sqlite = "2.7.1"
 # Room's code generation. KSP 2.3 is built apart from Kotlin's versions.
 ksp = "2.3.14"
+# The oldest Android the app runs on (the app's minSdk), and the one the pure Kotlin modules are
+# held to: android-api-signature below must be this level's, or the build stops.
+android-min-sdk = "30"
+# Animal Sniffer holds the pure Kotlin modules to what Android 11 has (docs/DECISIONS.md,
+# 2026-11-26): the Gradle plugin, the checker it runs, and Android 11's API as a signature.
+# Build time only: nothing of it reaches the app.
+animalsniffer-gradle = "2.0.1"
+animal-sniffer = "1.29.1"
+android-api-signature = "11_r3"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
@@ -31,6 +42,7 @@ androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runt
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
 detekt-api = { module = "dev.detekt:detekt-api", version.ref = "detekt" }
 detekt-test = { module = "dev.detekt:detekt-test", version.ref = "detekt" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }
@@ -38,6 +50,8 @@ sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sql
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+# Android 11's public API (API level 30), as Animal Sniffer reads it.
+android-api-signature = { module = "net.sf.androidscents.signature:android-api-level-30", version.ref = "android-api-signature" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -47,3 +61,4 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 detekt = { id = "dev.detekt", version.ref = "detekt" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room3", version.ref = "room" }
+animalsniffer = { id = "ru.vyarus.animalsniffer", version.ref = "animalsniffer-gradle" }
