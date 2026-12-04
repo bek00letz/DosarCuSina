@@ -1,13 +1,14 @@
 package com.ar.dosarcusina.app
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.w3c.dom.Element
 
 /** What the manifest promises: the app that opens the binder, its name from the strings, and no internet. */
 class ManifestTest {
-    private val application =
-        AppSources.xml("AndroidManifest.xml").getElementsByTagName("application").item(0) as Element
+    private val document = AppSources.xml("AndroidManifest.xml")
+    private val application = document.getElementsByTagName("application").item(0) as Element
 
     @Test
     fun `the application opens the binder, in the app's one language, under its name`() {
@@ -24,9 +25,19 @@ class ManifestTest {
 
     @Test
     fun `the internet stays out`() {
-        val permissions = AppSources.xml("AndroidManifest.xml").getElementsByTagName("uses-permission")
+        val permissions = document.getElementsByTagName("uses-permission")
         val asked = (0 until permissions.length).map { permissions.item(it) as Element }
         assertEquals(listOf("android.permission.INTERNET"), asked.map { it.getAttribute("android:name") })
         assertEquals("remove", asked.single().getAttribute("tools:node"))
+    }
+
+    @Test
+    fun `deep links and share file provider are declared once`() {
+        val dataTags = document.getElementsByTagName("data")
+        val schemes = (0 until dataTags.length).map { (dataTags.item(it) as Element).getAttribute("android:scheme") }
+        assertTrue("dosarcusina" in schemes)
+        val providers = document.getElementsByTagName("provider")
+        assertEquals(1, providers.length)
+        assertEquals(".phone.ShareFileProvider", (providers.item(0) as Element).getAttribute("android:name"))
     }
 }

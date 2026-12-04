@@ -2,10 +2,13 @@ package com.ar.dosarcusina.ui.ds
 
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.ar.dosarcusina.archive.v3.RecurrenceRule
 import com.ar.dosarcusina.core.urgency.AttentionUrgency
 import com.ar.dosarcusina.core.values.CalendarDay
+import com.ar.dosarcusina.core.values.RecurrenceInterval
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -68,5 +71,30 @@ class DSRulesTest {
         assertEquals(2, first.revealed().attempt)
         assertFalse(DSValidationReveal().isOn)
         assertEquals("Completează acest câmp.", DSValidation.requiredMissing.message)
+    }
+
+    @Test
+    fun `RepeatChoice keeps or resets every when switching frequencies and round-trips rules`() {
+        val yearly = RepeatChoice.fromRule(
+            RecurrenceRule.Interval(2, "year", "completion"),
+        )
+        assertEquals(RepeatChoice(RepeatChoice.Frequency.YEAR, 2, RepeatAnchor.COMPLETION), yearly)
+        assertEquals(
+            RecurrenceRule.Interval(2, "year", "completion"),
+            yearly?.rule,
+        )
+        assertNull(RepeatChoice.fromRule(RecurrenceRule.Legal("vehicleITP")))
+        assertEquals(RepeatChoice.Frequency.NEVER, RepeatChoice.NEVER.choosing(RepeatChoice.Frequency.DAY).let {
+            assertEquals(1, it.every)
+            it.choosing(RepeatChoice.Frequency.NEVER).frequency
+        })
+        assertTrue(RepeatChoice.stepped(1, up = true, unit = RecurrenceInterval.Unit.MONTH, range = 1..120) == 2)
+        assertEquals("La fiecare 2 ani, de la data rezolvării.", RepeatWording.sentence(yearly!!.rule))
+    }
+
+    @Test
+    fun `CalendarDay UTC millis round-trip preserves calendar day across zones`() {
+        val day = CalendarDay(2026, 6, 15)
+        assertEquals(day, fromUtcMillis(toUtcMillis(day)))
     }
 }

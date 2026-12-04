@@ -13,10 +13,21 @@ import java.io.File
  *   apart from the store, so starting the binder again leaves them.
  * - [undo]: the pictures an undoable step took, kept only while its "Anulează" can bring them back, in
  *   the app's cache, which the phone may empty and a move never brings.
+ * - [backups]: kept safety copies and staged imports/exports in cache.
+ * - [share]: neutral temporary files prepared for „Trimite”.
  */
-data class AppPlaces(val binder: File, val preferences: File, val undo: File) {
+data class AppPlaces(
+    val binder: File,
+    val preferences: File,
+    val undo: File,
+    val backups: File = File(undo.parentFile ?: undo, "backups"),
+    val share: File = File(undo.parentFile ?: undo, "share"),
+) {
     /** The binder's database file, which the lock choices and the repair ledger sit beside. */
     val database: File get() = File(binder, BinderStore.DATABASE_NAME)
+
+    /** Safety copies kept before „Înlocuiește tot” (newest three stay). */
+    val keptCopies: File get() = File(binder.parentFile ?: binder, "kept-copies")
 
     companion object {
         /** The places under the app's files folder ([files]) and cache folder ([cache]). */
@@ -24,6 +35,8 @@ data class AppPlaces(val binder: File, val preferences: File, val undo: File) {
             binder = File(files, "binder"),
             preferences = File(files, "preferences.json"),
             undo = File(cache, "Anulare"),
+            backups = File(cache, "backups"),
+            share = File(cache, "share"),
         )
     }
 }

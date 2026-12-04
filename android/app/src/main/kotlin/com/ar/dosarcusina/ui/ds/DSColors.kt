@@ -126,3 +126,44 @@ object DSTint {
     /** The add box's dashed outline. */
     const val ADD_OUTLINE: Float = 0.55f
 }
+
+/** Category box tints matching the iOS `TemplateTint` palette. */
+object DSTemplateTint {
+    private val LIGHT = mapOf(
+        "blue" to Color(0xFF007AFF),
+        "orange" to Color(0xFFFF9500),
+        "pink" to Color(0xFFFF2D55),
+        "brown" to Color(0xFFA2845E),
+        "indigo" to Color(0xFF5856D6),
+        "teal" to Color(0xFF30B0C7),
+        "purple" to Color(0xFFAF52DE),
+        "green" to Color(0xFF34C759),
+        "red" to Color(0xFFFF3B30),
+        "yellow" to Color(0xFFFFCC00),
+        "mint" to Color(0xFF00C7BE),
+        "cyan" to Color(0xFF32ADE6),
+        "gray" to Color(0xFF8E8E93),
+    )
+
+    private val DARK = mapOf(
+        "blue" to Color(0xFF0A84FF),
+        "orange" to Color(0xFFFF9F0A),
+        "pink" to Color(0xFFFF375F),
+        "brown" to Color(0xFFAC8E68),
+        "indigo" to Color(0xFF5E5CE6),
+        "teal" to Color(0xFF40CBE0),
+        "purple" to Color(0xFFBF5AF2),
+        "green" to Color(0xFF30D158),
+        "red" to Color(0xFFFF453A),
+        "yellow" to Color(0xFFFFD60A),
+        "mint" to Color(0xFF63E6E2),
+        "cyan" to Color(0xFF64D2FF),
+        "gray" to Color(0xFF98989D),
+    )
+
+    /** Resolves a stored `tintRaw` (`blue`, `orange`, …) to the theme-appropriate colour. */
+    fun color(tintRaw: String?, colors: DSColors): Color {
+        val table = if (colors.isDark) DARK else LIGHT
+        return tintRaw?.let(table::get) ?: colors.accent
+    }
+}

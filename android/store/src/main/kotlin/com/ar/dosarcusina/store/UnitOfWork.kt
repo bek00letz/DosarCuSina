@@ -4,10 +4,15 @@ import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import com.ar.dosarcusina.catalog.Catalog
 import com.ar.dosarcusina.store.schema.StoredMoment
+import com.ar.dosarcusina.store.search.SearchChanges
 import com.ar.dosarcusina.store.security.SecretsKeptSealed
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * A question for the person that a step must ask before its unit opens (a lower counter,
@@ -65,6 +70,17 @@ class UnitOfWork(
     /** Whether a unit of work is open on this thread. */
     val isOpen: Boolean get() = store.openScope.get() != null
 
+    private val generationState = MutableStateFlow(0L)
+    private val savedListeners = CopyOnWriteArrayList<(SearchChanges) -> Unit>()
+
+    /** Increments after every unit that wrote changes to the store. */
+    val generation: StateFlow<Long> = generationState.asStateFlow()
+
+    /** Registers [listener] to run after every unit that wrote changes to the store. */
+    fun onSaved(listener: (SearchChanges) -> Unit) {
+        savedListeners += listener
+    }
+
     /** A failure the next save is to meet, for tests: cleared after one use. */
     @Volatile
     private var failingCommit: Throwable? = null
@@ -119,7 +135,7 @@ class UnitOfWork(
     /** Runs [action] once the open unit has saved, or right away when none is open; nothing, when the unit fails. */
     fun afterCommit(action: () -> Unit) {
         val scope = store.openScope.get()
-        if (scope != null) scope.afterCommit += action else afterSaving(listOf(action))
+        if (scope != null) scope.afterCommit += action else afterSaving(log, listOf(action))
     }
 
     private fun <T> run(origin: ChangeOrigin, now: Instant?, receipt: UndoReceipt?, work: (Step) -> T): T {
@@ -127,11 +143,13 @@ class UnitOfWork(
         val scope = Scope(origin, now, Step(store.database, store.files), receipt)
         store.openScope.set(scope)
         var wrote = false
+        var changes = SearchChanges()
         val result = try {
             val outcome = runCatching { work(scope.step) }
-            outcome.exceptionOrNull()?.let { noteQuestionAskedLate(it, scope.step) }
+            outcome.exceptionOrNull()?.let { noteQuestionAskedLate(log, it, scope.step) }
             val value = outcome.getOrThrow()
             wrote = commit(scope)
+            if (wrote) changes = scope.step.searchChanges()
             value
         } finally {
             store.openScope.remove()
@@ -139,12 +157,16 @@ class UnitOfWork(
             scope.step.close()
             try {
                 // What no record names any more goes: what a failed step kept, what a saved one let go of.
-                if (wrote || keptFiles) store.files.keepOnly(namedFiles())
+                if (wrote || keptFiles) store.files.keepOnly(namedFiles(store))
             } finally {
                 store.writing.unlock()
             }
         }
-        afterSaving(scope.afterCommit)
+        if (wrote) {
+            generationState.value += 1L
+            for (listener in savedListeners) log.attempt("Notifying save listener") { listener(changes) }
+        }
+        afterSaving(log, scope.afterCommit)
         return result
     }
 
@@ -186,22 +208,23 @@ class UnitOfWork(
         }
     }
 
-    private fun namedFiles(): Set<String> =
-        runBlocking { store.database.withReadTransaction { store.database.files().named().toSet() } }
+}
 
-    private fun afterSaving(actions: List<() -> Unit>) {
-        for (action in actions) log.attempt("Work after a save", action)
-    }
+private fun namedFiles(store: BinderStore): Set<String> =
+    runBlocking { store.database.withReadTransaction { store.database.files().named().toSet() } }
 
-    /**
-     * A question thrown after the step wrote is a step that didn't ask first. It is only logged:
-     * nothing of the step is kept, and a person must never lose their work to a development check.
-     */
-    private fun noteQuestionAskedLate(error: Throwable, step: Step) {
-        if (error !is StepQuestion || !step.hasChanges) return
-        val kind = PersistenceLog.kindOf(error)
-        log.write(PersistenceLog.Entry(PersistenceLog.Level.FAULT, "A question asked after its unit wrote", kind))
-    }
+private fun afterSaving(log: PersistenceLog, actions: List<() -> Unit>) {
+    for (action in actions) log.attempt("Work after a save", action)
+}
+
+/**
+ * A question thrown after the step wrote is a step that didn't ask first. It is only logged:
+ * nothing of the step is kept, and a person must never lose their work to a development check.
+ */
+private fun noteQuestionAskedLate(log: PersistenceLog, error: Throwable, step: Step) {
+    if (error !is StepQuestion || !step.hasChanges) return
+    val kind = PersistenceLog.kindOf(error)
+    log.write(PersistenceLog.Entry(PersistenceLog.Level.FAULT, "A question asked after its unit wrote", kind))
 }
 
 /**

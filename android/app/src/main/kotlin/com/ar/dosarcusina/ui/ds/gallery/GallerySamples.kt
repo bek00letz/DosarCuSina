@@ -22,6 +22,8 @@ object GallerySamples {
     const val ADD_DETAIL = "Acte, Garanții, Abonamente, Mașini…"
     const val NOTE = "O notă scrisă de mână, destul de lungă cât să se rupă pe două rânduri."
     const val KEY = "sk-0000"
+    const val PIN = "0000"
+    const val PHONE = "0712000000"
     const val SECTION = "Acte"
 
     /** A long list of choices (more than a menu holds), as countries would be. */
