@@ -1,0 +1,813 @@
+@file:Suppress("TooManyFunctions") // Edit section, move section, key facts editor, secret rows, and full pocket lists.
+
+package com.ar.dosarcusina.ui.dosar
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.ar.dosarcusina.app.wording.SaveFailureWording
+import com.ar.dosarcusina.archive.v3.CustomFact
+import com.ar.dosarcusina.archive.v3.FieldDefinition
+import com.ar.dosarcusina.archive.v3.FieldSection
+import com.ar.dosarcusina.archive.v3.FieldValue
+import com.ar.dosarcusina.archive.v3.FieldValues
+import com.ar.dosarcusina.catalog.SectionPocket
+import com.ar.dosarcusina.core.readings.LowerReadingAnswer
+import com.ar.dosarcusina.core.readings.LowerReadingQuestion
+import com.ar.dosarcusina.core.text.PaymentCardNumbers
+import com.ar.dosarcusina.core.values.DosarCalendar
+import com.ar.dosarcusina.core.values.MeasurementUnit
+import com.ar.dosarcusina.core.values.Money
+import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.store.BinderSnapshot
+import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
+import com.ar.dosarcusina.store.locks.BinderLocks
+import com.ar.dosarcusina.store.readings.LowerReadingAsked
+import com.ar.dosarcusina.store.schema.Asset
+import com.ar.dosarcusina.store.schema.CategoryTemplate
+import com.ar.dosarcusina.store.schema.keptFacts
+import com.ar.dosarcusina.store.schema.keptSections
+import com.ar.dosarcusina.store.schema.keptValues
+import com.ar.dosarcusina.store.sections.MoveTarget
+import com.ar.dosarcusina.store.sections.SectionEditStart
+import com.ar.dosarcusina.store.sections.SectionPlaces
+import com.ar.dosarcusina.ui.ds.Clipboard
+import com.ar.dosarcusina.ui.ds.DS
+import com.ar.dosarcusina.ui.ds.DSActionValueRow
+import com.ar.dosarcusina.ui.ds.DSButtonRole
+import com.ar.dosarcusina.ui.ds.DSCancelButton
+import com.ar.dosarcusina.ui.ds.DSCard
+import com.ar.dosarcusina.ui.ds.DSCheckRow
+import com.ar.dosarcusina.ui.ds.DSChoiceField
+import com.ar.dosarcusina.ui.ds.DSDateField
+import com.ar.dosarcusina.ui.ds.DSDiscardGuard
+import com.ar.dosarcusina.ui.ds.DSErrorState
+import com.ar.dosarcusina.ui.ds.DSExamplePrompt
+import com.ar.dosarcusina.ui.ds.DSLinkButton
+import com.ar.dosarcusina.ui.ds.DSMoneyField
+import com.ar.dosarcusina.ui.ds.DSMultiChoiceField
+import com.ar.dosarcusina.ui.ds.DSNumberField
+import com.ar.dosarcusina.ui.ds.DSPinnedActionScaffold
+import com.ar.dosarcusina.ui.ds.DSPrimaryButton
+import com.ar.dosarcusina.ui.ds.DSReadingPrompt
+import com.ar.dosarcusina.ui.ds.DSRevealsValidation
+import com.ar.dosarcusina.ui.ds.DSRowSeparator
+import com.ar.dosarcusina.ui.ds.DSSecretField
+import com.ar.dosarcusina.ui.ds.DSSecretValueRow
+import com.ar.dosarcusina.ui.ds.DSSectionHeader
+import com.ar.dosarcusina.ui.ds.DSSheetTopBar
+import com.ar.dosarcusina.ui.ds.DSSpace
+import com.ar.dosarcusina.ui.ds.DSText
+import com.ar.dosarcusina.ui.ds.DSTextField
+import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.DSToggleField
+import com.ar.dosarcusina.ui.ds.DSValidation
+import com.ar.dosarcusina.ui.ds.DSValidationReveal
+import com.ar.dosarcusina.ui.ds.DSValueAction
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.SecretRevealOutcome
+import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.locks.LocalUnlockSession
+import com.ar.dosarcusina.ui.locks.SectionRowGate
+import com.ar.dosarcusina.ui.locks.UnlockResult
+import com.ar.dosarcusina.ui.shell.AppRoute
+import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.LocalShellRouter
+import com.ar.dosarcusina.ui.shell.showUndo
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+private const val TYPE_TOGGLE = "toggle"
+private const val TYPE_DATE = "date"
+private const val TYPE_MONEY = "money"
+private const val TYPE_NUMBER = "number"
+private const val TYPE_METRIC = "metric"
+private const val TYPE_YEAR = "year"
+
+@Suppress("MaxLineLength")
+@Composable
+fun KeyFactsRowsList(
+    rows: List<FactRow>,
+    copyKind: Clipboard.Kind,
+    onEditFact: (FactRow) -> Unit,
+) {
+    val session = LocalUnlockSession.current
+    rows.forEachIndexed { idx, row ->
+        if (idx > 0) DSRowSeparator()
+        if (row.isSecret) {
+            DSSecretValueRow(
+                title = row.label,
+                isSet = !row.sealed.isNullOrEmpty(),
+                onOpen = {
+                    val result = session.unlock(Word.app("Cod secret").written())
+                    if (result != UnlockResult.SUCCESS) {
+                        SecretRevealOutcome.NotAuthenticated
+                    } else {
+                        SecretRevealOutcome.Failed(
+                            Word.app("Nu am putut salva. Încearcă din nou; dacă tot nu merge, repornește aplicația.")
+                                .written(),
+                        )
+                    }
+                },
+                modifier = Modifier.padding(horizontal = DSSpace.m, vertical = DSSpace.s),
+            )
+        } else {
+            val action = if (row.isCallable) DSValueAction.CALL else DSValueAction.COPY
+            DSActionValueRow(
+                title = row.label,
+                value = row.text,
+                action = action,
+                copyKind = if (row.isSensitive) Clipboard.Kind.PERSONAL else copyKind,
+                modifier = Modifier
+                    .then(if (row.isCustom) Modifier.clickable { onEditFact(row) } else Modifier)
+                    .padding(horizontal = DSSpace.m, vertical = DSSpace.s),
+            )
+        }
+    }
+}
+
+@Suppress("MaxLineLength")
+@Composable
+fun SecretFieldsCard(asset: Asset, fields: List<FieldDefinition>, onEdit: () -> Unit) {
+    val secretFields = remember(fields) { fields.filter { it.isSecret && it.applies(asset.keptValues.value) } }
+    if (secretFields.isEmpty()) return
+    val session = LocalUnlockSession.current
+    val values = asset.keptValues.value
+    Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
+        DSSectionHeader(Word.app("Coduri PIN").written())
+        DSCard(padding = DSSpace.s) {
+            secretFields.forEachIndexed { idx, field ->
+                if (idx > 0) DSRowSeparator()
+                val raw = values[field.key]?.textValue
+                DSSecretValueRow(
+                    title = field.label,
+                    isSet = !raw.isNullOrEmpty(),
+                    onOpen = {
+                        val unlock = session.unlock(field.label)
+                        if (unlock != UnlockResult.SUCCESS) {
+                            SecretRevealOutcome.NotAuthenticated
+                        } else {
+                            SecretRevealOutcome.Failed(
+                                Word.app("Nu am putut salva. Încearcă din nou; dacă tot nu merge, repornește aplicația.").written(),
+                            )
+                        }
+                    },
+                    footnote = if (raw.isNullOrEmpty()) {
+                        Word.app("Detaliile le completezi oricând din pagina secțiunii, cu Editează.").written()
+                    } else {
+                        null
+                    },
+                    modifier = Modifier.clickable { if (raw.isNullOrEmpty()) onEdit() },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun AssetEditSheet(
+    asset: Asset,
+    template: CategoryTemplate?,
+    snap: BinderSnapshot,
+    onDismiss: () -> Unit,
+) {
+    val binder = LocalOpenBinder.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val start = remember(asset) { SectionEditStart.of(asset) }
+    val sections = remember(template, snap, asset) { template?.keptSections?.items ?: emptyList() }
+    var name by remember(asset) { mutableStateOf(asset.name) }
+    var notes by remember(asset) { mutableStateOf(asset.notes.orEmpty()) }
+    val valueMap = remember(asset) {
+        mutableStateMapOf<String, FieldValue>().apply { putAll(asset.keptValues.value.storage) }
+    }
+    var reveal by remember { mutableStateOf(DSValidationReveal()) }
+    var readingPrompt by remember { mutableStateOf<LowerReadingQuestion?>(null) }
+    var examplePrompt by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            val file = DocumentMedia.readPickedPhoto(context, uri) ?: return@launch
+            runCatching { binder.assets.setPhoto(asset, file) }
+                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
+        }
+    }
+
+    val currentValues = FieldValues(valueMap.toMap())
+    DSDiscardGuard(
+        hasChanges = name.trim() != start.name ||
+            notes.trim() != start.notes.orEmpty() ||
+            currentValues != start.values,
+    )
+    fun save(lowerAnswer: LowerReadingAnswer? = null) {
+        if (name.isBlank()) {
+            reveal = reveal.revealed()
+            return
+        }
+        runCatching {
+            binder.assets.update(
+                asset = asset, name = name.trim(), values = currentValues,
+                notes = notes.trim().takeIf { it.isNotEmpty() }, startedFrom = start, lowerReading = lowerAnswer,
+            )
+        }.onSuccess { onDismiss() }.onFailure { err ->
+            when (err) {
+                is LowerReadingAsked -> readingPrompt = err.question
+                is ExampleSectionQuestion -> examplePrompt = err
+                else -> errorMessage = SaveFailureWording.message(err, formKept = true)
+            }
+        }
+    }
+    DSRevealsValidation(reveal) {
+        DSPinnedActionScaffold(
+            action = {
+                DSPrimaryButton(Word.app("Salvează").written(), onClick = { save() }, enabled = name.isNotBlank())
+            },
+        ) {
+            AssetEditFormBody(
+                name, notes, asset.photoData != null, sections, valueMap, currentValues, errorMessage,
+                { name = it }, { notes = it },
+                { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                { binder.assets.setPhoto(asset, null) },
+            )
+        }
+    }
+    DSReadingPrompt(readingPrompt, onDismiss = { readingPrompt = null }) { ans -> readingPrompt = null; save(ans) }
+    DSExamplePrompt(examplePrompt, onDismiss = { examplePrompt = null }) {
+        examplePrompt?.let { binder.examples.adopt(it.sectionId) }
+        examplePrompt = null
+        save()
+    }
+}
+
+@Suppress("LongParameterList", "MaxLineLength")
+@Composable
+private fun AssetEditFormBody(
+    name: String,
+    notes: String,
+    hasPhoto: Boolean,
+    sections: List<FieldSection>,
+    valueMap: MutableMap<String, FieldValue>,
+    currentValues: FieldValues,
+    errorMessage: String?,
+    onNameChange: (String) -> Unit,
+    onNotesChange: (String) -> Unit,
+    onPickPhoto: () -> Unit,
+    onRemovePhoto: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .dsReadableWidth()
+            .padding(DSSpace.m),
+        verticalArrangement = Arrangement.spacedBy(DSSpace.m),
+    ) {
+        DSSheetTopBar(title = Word.app("Editează").written(), trailing = { DSCancelButton() })
+        AssetIdentityEditCard(name, hasPhoto, onNameChange, onPickPhoto, onRemovePhoto)
+        for (section in sections) {
+            val applicable = section.fields.filter { it.applies(currentValues) }
+            if (applicable.isEmpty()) continue
+            Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
+                DSSectionHeader(section.title)
+                DSCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(DSSpace.m)) {
+                        for (field in applicable) {
+                            DynamicFieldInput(field, valueMap[field.key]) { updated ->
+                                if (updated == null) valueMap.remove(field.key) else valueMap[field.key] = updated
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        DSCard {
+            DSTextField(
+                title = Word.app("Note").written(),
+                value = notes,
+                onValueChange = onNotesChange,
+                placeholder = Word.app("Orice vrei să ții minte").written(),
+                singleLine = false,
+            )
+        }
+        errorMessage?.let { DSText(it, DSTextStyle.FOOTNOTE, color = DS.colors.status.overdue) }
+    }
+}
+
+@Composable
+private fun AssetIdentityEditCard(
+    name: String,
+    hasPhoto: Boolean,
+    onNameChange: (String) -> Unit,
+    onPickPhoto: () -> Unit,
+    onRemovePhoto: () -> Unit,
+) {
+    DSCard {
+        Column(verticalArrangement = Arrangement.spacedBy(DSSpace.m)) {
+            DSTextField(
+                title = Word.app("Nume").written(),
+                value = name,
+                onValueChange = onNameChange,
+                validation = if (name.isBlank()) {
+                    DSValidation.Invalid(Word.app("Cum se numește").written())
+                } else {
+                    DSValidation.Valid
+                },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(DSSpace.s)) {
+                val photoLabel = if (hasPhoto) {
+                    Word.app("Schimbă poza").written()
+                } else {
+                    Word.app("Alege o poză").written()
+                }
+                DSLinkButton(title = photoLabel, onClick = onPickPhoto)
+                if (hasPhoto) {
+                    DSLinkButton(
+                        title = Word.app("Scoate poza").written(),
+                        role = DSButtonRole.DESTRUCTIVE,
+                        onClick = onRemovePhoto,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DynamicFieldInput(field: FieldDefinition, value: FieldValue?, onChange: (FieldValue?) -> Unit) {
+    when (field.type) {
+        FieldDefinition.CHOICE, FieldDefinition.MULTI_CHOICE -> DynamicChoiceInput(field, value, onChange)
+        TYPE_TOGGLE -> DSToggleField(
+            title = field.label,
+            isOn = (value as? FieldValue.Toggle)?.value ?: false,
+            onToggle = { onChange(FieldValue.Toggle(it)) },
+            footnote = field.footnote,
+        )
+        TYPE_DATE -> DSDateField(
+            title = field.label,
+            day = (value as? FieldValue.Day)?.value,
+            onDayChange = { onChange(it?.let(FieldValue::Day)) },
+            footnote = field.footnote,
+        )
+        TYPE_MONEY -> DSMoneyField(
+            title = field.label,
+            amount = (value as? FieldValue.Amount)?.value?.amount,
+            onAmountChange = { amt ->
+                val cur = (value as? FieldValue.Amount)?.value?.currency ?: Money.DEFAULT_CURRENCY
+                onChange(amt?.let { FieldValue.Amount(Money(it, cur)) })
+            },
+            currencyCode = (value as? FieldValue.Amount)?.value?.currency ?: Money.DEFAULT_CURRENCY,
+            onCurrencyChange = { cur ->
+                val amt = (value as? FieldValue.Amount)?.value?.amount ?: return@DSMoneyField
+                onChange(FieldValue.Amount(Money(amt, cur)))
+            },
+            footnote = field.footnote,
+        )
+        TYPE_NUMBER, TYPE_METRIC, TYPE_YEAR -> DSNumberField(
+            title = field.label,
+            value = (value as? FieldValue.Number)?.value,
+            onValueChange = { onChange(it?.let(FieldValue::Number)) },
+            unit = field.unit?.let(MeasurementUnit::of),
+            groupsDigits = field.type != TYPE_YEAR,
+            footnote = field.footnote,
+        )
+        FieldDefinition.SECRET -> DSSecretField(
+            title = field.label,
+            value = (value as? FieldValue.Text)?.value.orEmpty(),
+            onValueChange = { onChange(it.takeIf { s -> s.isNotEmpty() }?.let(FieldValue::Text)) },
+            footnote = field.footnote,
+        )
+        else -> DSTextField(
+            title = field.label,
+            value = (value as? FieldValue.Text)?.value.orEmpty(),
+            onValueChange = { onChange(it.takeIf { s -> s.isNotEmpty() }?.let(FieldValue::Text)) },
+            placeholder = field.placeholder,
+            footnote = field.footnote,
+        )
+    }
+}
+
+@Composable
+private fun DynamicChoiceInput(field: FieldDefinition, value: FieldValue?, onChange: (FieldValue?) -> Unit) {
+    val options = field.options.orEmpty()
+    if (field.type == FieldDefinition.CHOICE) {
+        val selected = (value as? FieldValue.Text)?.value?.let { key -> options.firstOrNull { it.key == key } }
+        DSChoiceField(
+            title = field.label,
+            options = options,
+            optionTitle = { it.label },
+            selection = selected,
+            onChoose = { onChange(it?.let { opt -> FieldValue.Text(opt.key) }) },
+            allowsNone = true,
+            footnote = field.footnote,
+        )
+    } else {
+        val keys = (value as? FieldValue.Choices)?.value.orEmpty().toSet()
+        val selected = options.filter { it.key in keys }.toSet()
+        DSMultiChoiceField(
+            title = field.label,
+            options = options,
+            optionTitle = { it.label },
+            selection = selected,
+            onSelectionChange = { set ->
+                val chosen = set.map { it.key }
+                onChange(if (chosen.isEmpty()) null else FieldValue.Choices(chosen))
+            },
+            footnote = field.footnote,
+        )
+    }
+}
+
+@Composable
+fun MoveAssetSheet(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
+    val binder = LocalOpenBinder.current
+    val toasts = LocalToastCenter.current
+    val destinations = remember(snap, asset) { SectionPlaces.moveDestinations(snap, asset) }
+    val offersNewMember = remember(snap, asset) { SectionPlaces.offersNewMember(snap, asset) }
+    val offersStandalone = remember(snap, asset) { SectionPlaces.offersStandalone(snap, asset) }
+    var selectedTarget by remember { mutableStateOf<MoveTarget?>(null) }
+    var newMemberName by remember { mutableStateOf("") }
+    var renameDoc by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val canConfirm = selectedTarget != null && (selectedTarget !is MoveTarget.NewMember || newMemberName.isNotBlank())
+
+    DSPinnedActionScaffold(
+        action = {
+            DSPrimaryButton(
+                title = Word.app("Mută aici").written(),
+                enabled = canConfirm,
+                onClick = {
+                    executeMove(
+                        snap = snap,
+                        asset = asset,
+                        chosen = selectedTarget,
+                        newMemberName = newMemberName,
+                        renameDoc = renameDoc,
+                        destinations = destinations,
+                        onRun = { target, renamed -> binder.assets.move(asset, target, renamed) },
+                        onSuccess = { receipt ->
+                            toasts?.showUndo(Word.app("Acte mutate").written(), receipt)
+                            onDismiss()
+                        },
+                        onError = { errorMessage = SaveFailureWording.message(it, formKept = true) },
+                    )
+                },
+            )
+        },
+    ) {
+        MoveAssetBody(
+            destinations = destinations,
+            offersNewMember = offersNewMember,
+            offersStandalone = offersStandalone,
+            selectedTarget = selectedTarget,
+            newMemberName = newMemberName,
+            renameDoc = renameDoc,
+            errorMessage = errorMessage,
+            onSelect = { selectedTarget = it },
+            onNewMemberNameChange = { newMemberName = it },
+            onRenameToggle = { renameDoc = it },
+        )
+    }
+}
+
+@Suppress("LongParameterList")
+private fun executeMove(
+    snap: BinderSnapshot,
+    asset: Asset,
+    chosen: MoveTarget?,
+    newMemberName: String,
+    renameDoc: Boolean,
+    destinations: List<Asset>,
+    onRun: (MoveTarget, String?) -> com.ar.dosarcusina.store.UndoReceipt,
+    onSuccess: (com.ar.dosarcusina.store.UndoReceipt) -> Unit,
+    onError: (Throwable) -> Unit,
+) {
+    chosen ?: return
+    val finalTarget = if (chosen is MoveTarget.NewMember) MoveTarget.NewMember(newMemberName.trim()) else chosen
+    val targetName = when (finalTarget) {
+        is MoveTarget.ToSection -> destinations.firstOrNull { it.id == finalTarget.id }?.name
+        is MoveTarget.NewMember -> finalTarget.name
+        MoveTarget.Standalone -> null
+    }
+    val renamed = if (renameDoc && targetName != null) SectionPlaces.renamedForHolder(snap, asset, targetName) else null
+    runCatching { onRun(finalTarget, renamed) }.onSuccess(onSuccess).onFailure(onError)
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun MoveAssetBody(
+    destinations: List<Asset>,
+    offersNewMember: Boolean,
+    offersStandalone: Boolean,
+    selectedTarget: MoveTarget?,
+    newMemberName: String,
+    renameDoc: Boolean,
+    errorMessage: String?,
+    onSelect: (MoveTarget) -> Unit,
+    onNewMemberNameChange: (String) -> Unit,
+    onRenameToggle: (Boolean) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).dsReadableWidth().padding(DSSpace.m),
+        verticalArrangement = Arrangement.spacedBy(DSSpace.m),
+    ) {
+        DSSheetTopBar(title = Word.app("Mută la…").written(), trailing = { DSCancelButton() })
+        if (destinations.isEmpty() && !offersNewMember && !offersStandalone) {
+            DSErrorState(
+                title = Word.app("Nu ai unde să-l muți").written(),
+                message = Word.app("Mai adaugă una de același fel în Dosar, apoi îl poți muta acolo.").written(),
+            )
+            return
+        }
+        DSCard(padding = DSSpace.xs) {
+            destinations.forEachIndexed { idx, dest ->
+                if (idx > 0) DSRowSeparator()
+                val target = MoveTarget.ToSection(dest.id)
+                DSCheckRow(dest.name, selectedTarget == target, { onSelect(target) }, isRadio = true)
+            }
+            if (offersNewMember) {
+                if (destinations.isNotEmpty()) DSRowSeparator()
+                DSCheckRow(
+                    Word.app("O persoană nouă").written(),
+                    selectedTarget is MoveTarget.NewMember,
+                    { onSelect(MoveTarget.NewMember("")) },
+                    isRadio = true,
+                )
+            }
+            if (offersStandalone) {
+                if (destinations.isNotEmpty() || offersNewMember) DSRowSeparator()
+                DSCheckRow(
+                    Word.app("Unde e păstrat").written(),
+                    selectedTarget == MoveTarget.Standalone,
+                    { onSelect(MoveTarget.Standalone) },
+                    isRadio = true,
+                )
+            }
+        }
+        if (selectedTarget is MoveTarget.NewMember) {
+            DSCard {
+                DSTextField(
+                    title = Word.app("Nume și prenume").written(),
+                    value = newMemberName,
+                    onValueChange = onNewMemberNameChange,
+                    placeholder = Word.app("Numele persoanei").written(),
+                )
+            }
+        }
+        if (selectedTarget is MoveTarget.ToSection || selectedTarget is MoveTarget.NewMember) {
+            DSToggleField(title = Word.app("Schimbă și numele").written(), isOn = renameDoc, onToggle = onRenameToggle)
+        }
+        errorMessage?.let { DSText(it, DSTextStyle.FOOTNOTE, color = DS.colors.status.overdue) }
+    }
+}
+
+@Suppress("MaxLineLength")
+@Composable
+fun KeyFactEditorSheet(asset: Asset, editingFactId: UUID?, onDismiss: () -> Unit) {
+    val binder = LocalOpenBinder.current
+    val toasts = LocalToastCenter.current
+    val existing = remember(asset, editingFactId) {
+        editingFactId?.let { id -> asset.keptFacts.items.firstOrNull { it.id == id } }
+    }
+    var label by remember(existing) { mutableStateOf(existing?.label.orEmpty()) }
+    var value by remember(existing) { mutableStateOf(existing?.value.orEmpty()) }
+    var isSecret by remember(existing) { mutableStateOf(existing?.isSecret ?: false) }
+    var isSensitive by remember(existing) { mutableStateOf(existing?.isSensitive ?: false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    DSPinnedActionScaffold(
+        action = {
+            DSPrimaryButton(
+                title = Word.app("Salvează").written(),
+                enabled = label.isNotBlank() && value.isNotBlank(),
+                onClick = {
+                    val current = asset.keptFacts.items
+                    val clean = PaymentCardNumbers.redact(value.trim())
+                    val made = CustomFact(existing?.id ?: UUID.randomUUID(), label.trim(), clean, isSecret || isSensitive, isSecret)
+                    val updated = if (existing == null) current + made else current.map { if (it.id == existing.id) made else it }
+                    runCatching { binder.assets.setCustomFacts(asset, updated, current) }
+                        .onSuccess { receipt ->
+                            toasts?.showUndo(Word.app("Date importante").written(), receipt)
+                            onDismiss()
+                        }
+                        .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
+                },
+            )
+        },
+    ) {
+        KeyFactEditorBody(
+            label = label,
+            value = value,
+            isSecret = isSecret,
+            isSensitive = isSensitive,
+            canDelete = existing != null,
+            errorMessage = errorMessage,
+            onLabelChange = { label = it },
+            onValueChange = { value = it },
+            onSecretToggle = { isSecret = it },
+            onSensitiveToggle = { isSensitive = it },
+            onDelete = {
+                val current = asset.keptFacts.items
+                val updated = current.filterNot { it.id == existing?.id }
+                runCatching { binder.assets.setCustomFacts(asset, updated, current) }
+                    .onSuccess { receipt ->
+                        toasts?.showUndo(Word.app("Șterge rândul").written(), receipt)
+                        onDismiss()
+                    }
+                    .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
+            },
+        )
+    }
+}
+
+@Suppress("LongParameterList", "MaxLineLength")
+@Composable
+private fun KeyFactEditorBody(
+    label: String,
+    value: String,
+    isSecret: Boolean,
+    isSensitive: Boolean,
+    canDelete: Boolean,
+    errorMessage: String?,
+    onLabelChange: (String) -> Unit,
+    onValueChange: (String) -> Unit,
+    onSecretToggle: (Boolean) -> Unit,
+    onSensitiveToggle: (Boolean) -> Unit,
+    onDelete: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).dsReadableWidth().padding(DSSpace.m),
+        verticalArrangement = Arrangement.spacedBy(DSSpace.m),
+    ) {
+        DSSheetTopBar(title = Word.app("Date importante").written(), trailing = { DSCancelButton() })
+        DSCard {
+            Column(verticalArrangement = Arrangement.spacedBy(DSSpace.m)) {
+                DSTextField(
+                    title = Word.app("Ce este").written(),
+                    value = label,
+                    onValueChange = onLabelChange,
+                    placeholder = Word.app("Număr contract, cod alarmă, parolă Wi-Fi").written(),
+                )
+                if (isSecret) {
+                    DSSecretField(title = Word.app("Codul").written(), value = value, onValueChange = onValueChange)
+                } else {
+                    DSTextField(title = Word.app("Valoarea").written(), value = value, onValueChange = onValueChange)
+                }
+                DSToggleField(
+                    title = Word.app("Cod secret").written(),
+                    isOn = isSecret,
+                    onToggle = onSecretToggle,
+                    footnote = Word.app("Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.").written(),
+                )
+                if (!isSecret) {
+                    DSToggleField(title = Word.app("Nu arăta în căutare").written(), isOn = isSensitive, onToggle = onSensitiveToggle)
+                }
+            }
+        }
+        if (canDelete) {
+            DSLinkButton(title = Word.app("Șterge rândul").written(), role = DSButtonRole.DESTRUCTIVE, onClick = onDelete)
+        }
+        errorMessage?.let { DSText(it, DSTextStyle.FOOTNOTE, color = DS.colors.status.overdue) }
+    }
+}
+
+@Composable
+fun PocketFullListSheet(
+    pocket: PagePocket,
+    asset: Asset,
+    snap: BinderSnapshot,
+    locks: BinderLocks,
+    onDismiss: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(DS.colors.background)
+            .verticalScroll(rememberScrollState())
+            .dsReadableWidth()
+            .padding(DSSpace.m),
+        verticalArrangement = Arrangement.spacedBy(DSSpace.m),
+    ) {
+        DSSheetTopBar(title = pocket.title(), cancelTitle = Word.app("Închide").written())
+        when (pocket) {
+            is PagePocket.Category -> PocketChildrenFullCard(pocket, asset, snap, onDismiss)
+            is PagePocket.Listed -> when (pocket.pocket) {
+                SectionPocket.UPCOMING -> PocketUpcomingFullCard(asset, snap, onDismiss)
+                SectionPocket.DOCUMENTS -> PocketDocumentsFullCards(asset, snap, onDismiss)
+                SectionPocket.HISTORY -> PocketHistoryFullCard(asset, snap, onDismiss)
+                SectionPocket.PEOPLE -> PocketPeopleFullCard(asset, snap, locks, onDismiss)
+                else -> PocketChildrenFullCard(pocket, asset, snap, onDismiss)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PocketUpcomingFullCard(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
+    val router = LocalShellRouter.current
+    val today = DosarCalendar.today()
+    val items = DosarSnapshotQueries.obligationsOf(snap, asset)
+    DSCard(padding = DSSpace.xs) {
+        items.forEachIndexed { idx, ob ->
+            if (idx > 0) DSRowSeparator()
+            ObligationPocketRow(ob, today) {
+                onDismiss()
+                router.push(AppRoute.Obligation(ob.id))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PocketDocumentsFullCards(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
+    val router = LocalShellRouter.current
+    val templates = remember(snap) { DosarSnapshotQueries.templatesByKey(snap) }
+    val personal = SectionPapers.personal(snap, asset, templates)
+    val active = SectionPapers.listed(snap, asset)
+    val archived = SectionPapers.archived(snap, asset)
+    if (personal.isNotEmpty() || active.isNotEmpty()) {
+        DSCard(padding = DSSpace.xs) {
+            var drawn = 0
+            for (doc in personal) {
+                if (drawn > 0) DSRowSeparator()
+                SectionRowGate(asset = doc) {
+                    PersonalDocumentRow(snap, doc) { onDismiss(); router.push(AppRoute.Asset(doc.id)) }
+                }
+                drawn += 1
+            }
+            for (att in active) {
+                if (drawn > 0) DSRowSeparator()
+                AttachmentRow(att) { onDismiss(); router.push(AppRoute.Document(att.id)) }
+                drawn += 1
+            }
+        }
+    }
+    if (archived.isNotEmpty()) {
+        DSSectionHeader(Word.app("Arhivate").written(), count = archived.size)
+        DSCard(padding = DSSpace.xs) {
+            archived.forEachIndexed { idx, att ->
+                if (idx > 0) DSRowSeparator()
+                AttachmentRow(att) { onDismiss(); router.push(AppRoute.Document(att.id)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PocketHistoryFullCard(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
+    val router = LocalShellRouter.current
+    val entries = DosarSnapshotQueries.historyOf(snap, asset)
+    DSCard(padding = DSSpace.xs) {
+        entries.forEachIndexed { idx, entry ->
+            if (idx > 0) DSRowSeparator()
+            HistoryPocketRow(snap, entry) { onDismiss(); router.push(AppRoute.HistoryEntry(entry.id)) }
+        }
+    }
+}
+
+@Composable
+private fun PocketPeopleFullCard(asset: Asset, snap: BinderSnapshot, locks: BinderLocks, onDismiss: () -> Unit) {
+    val router = LocalShellRouter.current
+    val providers = DosarSnapshotQueries.providersForSection(snap, asset)
+    DSCard(padding = DSSpace.xs) {
+        providers.forEachIndexed { idx, p ->
+            if (idx > 0) DSRowSeparator()
+            ProviderPocketRow(snap, p, locks) { onDismiss(); router.push(AppRoute.Provider(p.id)) }
+        }
+    }
+}
+
+@Composable
+private fun PocketChildrenFullCard(pocket: PagePocket, asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
+    val router = LocalShellRouter.current
+    val templates = remember(snap) { DosarSnapshotQueries.templatesByKey(snap) }
+    val children = ChildrenPocket.contents(snap, asset, pocket, templates).children
+    val fields = children.firstOrNull()?.let { DosarSnapshotQueries.categoryFields(snap, it) }.orEmpty()
+    DSCard(padding = DSSpace.xs) {
+        children.forEachIndexed { idx, child ->
+            if (idx > 0) DSRowSeparator()
+            SectionRowGate(asset = child) {
+                ChildAssetRow(child, fields) { onDismiss(); router.push(AppRoute.Asset(child.id)) }
+            }
+        }
+    }
+}
