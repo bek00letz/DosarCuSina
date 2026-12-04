@@ -1,6 +1,7 @@
 import dev.detekt.gradle.extensions.DetektExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import ru.vyarus.gradle.plugin.animalsniffer.AnimalSnifferExtension
 
 plugins {
     alias(libs.plugins.android.application) apply false
@@ -10,6 +11,16 @@ plugins {
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.room) apply false
+    alias(libs.plugins.animalsniffer) apply false
+}
+
+// The pure Kotlin modules are held to the API of the oldest Android the app runs on (its minSdk):
+// the signature has to be that level's, so raising minSdk without it stops here.
+val androidMinSdk = libs.versions.android.min.sdk.get()
+val androidApiSignature = libs.android.api.signature.get()
+check(androidApiSignature.module.name == "android-api-level-$androidMinSdk") {
+    "${androidApiSignature.module} isn't Android $androidMinSdk's API, the app's minSdk: " +
+        "use android-api-level-$androidMinSdk in gradle/libs.versions.toml."
 }
 
 // What the app ships never talks to anyone: no Google Play services, Firebase or ML Kit
@@ -63,6 +74,21 @@ subprojects {
             "testImplementation"(platform(libs.junit.bom))
             "testImplementation"(libs.junit.jupiter)
             "testRuntimeOnly"(libs.junit.platform.launcher)
+        }
+
+        // They are built for the JVM, where Android Lint can't tell what Android lacks: Animal
+        // Sniffer reads their compiled main code and fails on any call to the Java library that
+        // Android 11 doesn't have (`animalsnifferMain`). Build-only `:detekt-rules` runs in Gradle
+        // rather than on Android and is skipped. Proven by :core's animalsnifferSelfTest.
+        if (path != ":detekt-rules") {
+            apply(plugin = "ru.vyarus.animalsniffer")
+            extensions.configure<AnimalSnifferExtension> {
+                toolVersion = libs.versions.animal.sniffer.get()
+                defaultTargets("main")
+            }
+            dependencies {
+                "signature"(variantOf(libs.android.api.signature) { artifactType("signature") })
+            }
         }
     }
 

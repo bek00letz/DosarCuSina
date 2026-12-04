@@ -15,7 +15,8 @@ android {
     defaultConfig {
         // The iPhone app's id, never the first Android version's (docs/DECISIONS.md, 2026-11-25).
         applicationId = "com.ar.dosarcusina.app"
-        minSdk = 30
+        // Android 11, the one level the pure Kotlin modules are held to as well (Animal Sniffer).
+        minSdk = libs.versions.android.min.sdk.get().toInt()
         targetSdk = 37
         versionCode = 1
         versionName = "0.1"
