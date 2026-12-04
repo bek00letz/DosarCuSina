@@ -41,6 +41,9 @@ subprojects {
         buildUponDefaultConfig.set(true)
         config.setFrom(rootProject.file("config/detekt/detekt.yml"))
     }
+    // The app's own rules (android/detekt-rules), on every module, the rules' own included, so
+    // every module's configuration knows the `dosar` rule set.
+    dependencies.add("detektPlugins", project(":detekt-rules"))
 
     configurations
         .matching { it.name == "runtimeClasspath" || it.name.endsWith("RuntimeClasspath") }
