@@ -1,0 +1,230 @@
+package com.ar.dosarcusina.app.capture
+
+import com.ar.dosarcusina.core.capture.CaptureBarcode
+import com.ar.dosarcusina.core.capture.MRZParser
+import com.ar.dosarcusina.core.capture.RecognizedLine
+import com.ar.dosarcusina.core.capture.TextBox
+import com.ar.dosarcusina.core.capture.TextLayout
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Raw ARGB pixel buffer for an image page, usable on both Android (`Bitmap`) and JVM tests
+ * (`BufferedImage`) without coupling recognition or perspective math to Android UI classes.
+ */
+class CapturePixelBuffer(
+    val width: Int,
+    val height: Int,
+    val argb: IntArray,
+) {
+    init {
+        require(width > 0 && height > 0) { "Image dimensions must be positive ($width x $height)" }
+        require(argb.size == width * height) { "Expected ${width * height} pixels, got ${argb.size}" }
+    }
+
+    val longEdge: Int get() = max(width, height)
+
+    /** Crops the rectangle `[left, top, right, bottom)` clamped to image bounds. */
+    fun crop(left: Int, top: Int, right: Int, bottom: Int): CapturePixelBuffer {
+        val x0 = left.coerceIn(0, width - 1)
+        val y0 = top.coerceIn(0, height - 1)
+        val x1 = right.coerceIn(x0 + 1, width)
+        val y1 = bottom.coerceIn(y0 + 1, height)
+        val cw = x1 - x0
+        val ch = y1 - y0
+        val out = IntArray(cw * ch)
+        for (row in 0 until ch) {
+            System.arraycopy(argb, (y0 + row) * width + x0, out, row * cw, cw)
+        }
+        return CapturePixelBuffer(cw, ch, out)
+    }
+
+    /** Bilinearly scales the image to `[targetWidth] x [targetHeight]`. */
+    fun resizeBilinear(targetWidth: Int, targetHeight: Int): CapturePixelBuffer {
+        if (targetWidth == width && targetHeight == height) return this
+        val tw = max(1, targetWidth)
+        val th = max(1, targetHeight)
+        val out = IntArray(tw * th)
+        val scaleX = if (tw > 1) (width - 1).toDouble() / (tw - 1) else 0.0
+        val scaleY = if (th > 1) (height - 1).toDouble() / (th - 1) else 0.0
+        for (y in 0 until th) {
+            val sy = y * scaleY
+            val y0 = sy.toInt().coerceIn(0, height - 1)
+            val y1 = min(y0 + 1, height - 1)
+            val fy = sy - y0
+            val rowOffset = y * tw
+            for (x in 0 until tw) {
+                val sx = x * scaleX
+                val x0 = sx.toInt().coerceIn(0, width - 1)
+                val x1 = min(x0 + 1, width - 1)
+                val fx = sx - x0
+                out[rowOffset + x] = sampleBilinear(x0, y0, x1, y1, fx, fy)
+            }
+        }
+        return CapturePixelBuffer(tw, th, out)
+    }
+
+    /** Samples an ARGB pixel at floating-point `(sx, sy)` with bilinear interpolation. */
+    fun sampleBilinearAt(sx: Double, sy: Double): Int {
+        val cx = sx.coerceIn(0.0, (width - 1).toDouble())
+        val cy = sy.coerceIn(0.0, (height - 1).toDouble())
+        val x0 = cx.toInt().coerceIn(0, width - 1)
+        val y0 = cy.toInt().coerceIn(0, height - 1)
+        val x1 = min(x0 + 1, width - 1)
+        val y1 = min(y0 + 1, height - 1)
+        return sampleBilinear(x0, y0, x1, y1, cx - x0, cy - y0)
+    }
+
+    private fun sampleBilinear(x0: Int, y0: Int, x1: Int, y1: Int, fx: Double, fy: Double): Int {
+        val p00 = argb[y0 * width + x0]
+        val p10 = argb[y0 * width + x1]
+        val p01 = argb[y1 * width + x0]
+        val p11 = argb[y1 * width + x1]
+        val w00 = (1.0 - fx) * (1.0 - fy)
+        val w10 = fx * (1.0 - fy)
+        val w01 = (1.0 - fx) * fy
+        val w11 = fx * fy
+        val r = (((p00 ushr SHIFT_R) and BYTE_MASK) * w00 +
+            ((p10 ushr SHIFT_R) and BYTE_MASK) * w10 +
+            ((p01 ushr SHIFT_R) and BYTE_MASK) * w01 +
+            ((p11 ushr SHIFT_R) and BYTE_MASK) * w11 + HALF).toInt().coerceIn(0, BYTE_MASK)
+        val g = (((p00 ushr SHIFT_G) and BYTE_MASK) * w00 +
+            ((p10 ushr SHIFT_G) and BYTE_MASK) * w10 +
+            ((p01 ushr SHIFT_G) and BYTE_MASK) * w01 +
+            ((p11 ushr SHIFT_G) and BYTE_MASK) * w11 + HALF).toInt().coerceIn(0, BYTE_MASK)
+        val b = ((p00 and BYTE_MASK) * w00 +
+            (p10 and BYTE_MASK) * w10 +
+            (p01 and BYTE_MASK) * w01 +
+            (p11 and BYTE_MASK) * w11 + HALF).toInt().coerceIn(0, BYTE_MASK)
+        return ALPHA_OPAQUE or (r shl SHIFT_R) or (g shl SHIFT_G) or b
+    }
+
+    /** Rotates clockwise by [quarterTurns] (0..3) 90-degree increments. */
+    fun rotated(quarterTurns: Int): CapturePixelBuffer {
+        val turns = ((quarterTurns % QUARTER_CIRCLE) + QUARTER_CIRCLE) % QUARTER_CIRCLE
+        return when (turns) {
+            0 -> this
+            1 -> rotate90()
+            2 -> rotate180()
+            else -> rotate270()
+        }
+    }
+
+    private fun rotate90(): CapturePixelBuffer {
+        val out = IntArray(width * height)
+        for (y in 0 until height) {
+            val rowOffset = y * width
+            val destCol = height - 1 - y
+            for (x in 0 until width) {
+                out[x * height + destCol] = argb[rowOffset + x]
+            }
+        }
+        return CapturePixelBuffer(height, width, out)
+    }
+
+    private fun rotate180(): CapturePixelBuffer {
+        val out = IntArray(argb.size)
+        val last = argb.size - 1
+        for (i in argb.indices) {
+            out[i] = argb[last - i]
+        }
+        return CapturePixelBuffer(width, height, out)
+    }
+
+    private fun rotate270(): CapturePixelBuffer {
+        val out = IntArray(width * height)
+        for (y in 0 until height) {
+            val rowOffset = y * width
+            for (x in 0 until width) {
+                val destRow = width - 1 - x
+                out[destRow * height + y] = argb[rowOffset + x]
+            }
+        }
+        return CapturePixelBuffer(height, width, out)
+    }
+
+    private companion object {
+        const val BYTE_MASK = 0xFF
+        const val ALPHA_OPAQUE = 0xFF shl 24
+        const val SHIFT_R = 16
+        const val SHIFT_G = 8
+        const val HALF = 0.5
+        const val QUARTER_CIRCLE = 4
+    }
+}
+
+/** The text and codes recognized on one page. */
+data class RecognizedPage(
+    val items: List<RecognizedLine>,
+    val barcodes: List<CaptureBarcode> = emptyList(),
+) {
+    val lines: List<String> get() = items.map { it.text }
+    val text: String get() = lines.joinToString("\n")
+}
+
+/** Reads text and codes from an image page offline. */
+fun interface CaptureRecognizing {
+    suspend fun recognize(image: CapturePixelBuffer): RecognizedPage
+}
+
+/** Optional offline barcode/QR detector hook (zero Google dependencies). */
+fun interface CaptureBarcodeDetecting {
+    suspend fun detect(image: CapturePixelBuffer): List<CaptureBarcode>
+
+    companion object {
+        val NONE: CaptureBarcodeDetecting = CaptureBarcodeDetecting { emptyList() }
+    }
+}
+
+/**
+ * Locates the machine-readable zone near the bottom of an identity document so it can be
+ * cropped, enlarged, and kept last without coordinates (never misread under a printed label).
+ */
+object MachineReadableBand {
+    const val READING_WIDTH = 2400
+    private const val MIN_FILLER_LINE = 20
+    private const val MIN_FILLERS = 3
+    private const val MIN_PLAIN_MRZ_LINE = 28
+    private const val LOWER_HALF_MID_Y = 0.5
+    private const val MULTI_LINE_PAD = 0.8
+    private const val SINGLE_LINE_PAD = 1.8
+
+    fun looksLikeZone(line: RecognizedLine): Boolean {
+        val compact = line.text.uppercase().filterNot { it.isWhitespace() }
+        val fillers = compact.count { it == '<' || it == '«' }
+        if (compact.length >= MIN_FILLER_LINE && (fillers >= MIN_FILLERS || "<<" in compact)) return true
+        val box = line.box ?: return false
+        if (compact.length < MIN_PLAIN_MRZ_LINE || box.midY <= LOWER_HALF_MID_Y) return false
+        return fillers >= 1 && compact.all { (it in 'A'..'Z') || (it in '0'..'9') || it == '<' || it == '«' }
+    }
+
+    fun find(inLines: List<RecognizedLine>): TextBox? {
+        val boxes = inLines.filter(::looksLikeZone).mapNotNull { it.box }
+        val first = boxes.firstOrNull() ?: return null
+        val union = boxes.drop(1).fold(first) { acc, box -> acc.union(box) }
+        val lineHeight = boxes.sumOf { it.height } / boxes.size
+        val padding = lineHeight * if (boxes.size >= 2) MULTI_LINE_PAD else SINGLE_LINE_PAD
+        val top = max(0.0, union.minY - padding)
+        val bottom = min(1.0, union.maxY + padding)
+        return TextBox(x = 0.0, y = top, width = 1.0, height = bottom - top)
+    }
+
+    fun score(lines: List<String>): Int {
+        val result = MRZParser.parse(lines.joinToString("\n")) ?: return 0
+        return 1 + result.passingChecks
+    }
+
+    fun arrangeWithMrz(lines: List<RecognizedLine>, enlargedMrzLines: List<String>? = null): List<RecognizedLine> {
+        val arranged = TextLayout.arrange(lines)
+        val band = find(arranged)
+        var mrz = arranged.filter(::looksLikeZone).map { RecognizedLine(it.text) }
+        if (enlargedMrzLines != null && score(enlargedMrzLines) >= score(mrz.map { it.text })) {
+            mrz = enlargedMrzLines.map { RecognizedLine(it) }
+        }
+        val body = arranged.filterNot { line ->
+            val box = line.box
+            '<' in line.text || (band != null && box != null && box in band)
+        }
+        return TextLayout.arrange(body) + mrz
+    }
+}
