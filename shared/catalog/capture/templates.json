@@ -1,0 +1,4684 @@
+{
+  "cardExpiryCaptions" : [
+    "valid thru",
+    "valid through",
+    "valid until",
+    "good thru",
+    "expires end",
+    "exp. date"
+  ],
+  "composite" : {
+    "greenCardNumber" : [
+      {
+        "type" : "words",
+        "value" : "codul tarii / codul asiguratorului / seria si numarul politei"
+      },
+      {
+        "type" : "words",
+        "value" : "codul tarii/codul asiguratorului/seria si numarul politei"
+      },
+      {
+        "type" : "words",
+        "value" : "codul tarii / codul asiguratorului / numarul"
+      },
+      {
+        "type" : "words",
+        "value" : "codul tarii/codul asiguratorului/numarul"
+      },
+      {
+        "type" : "words",
+        "value" : "country code / insurer's code / serial and policy numbers"
+      },
+      {
+        "type" : "words",
+        "value" : "country code / insurer's code / number"
+      },
+      {
+        "type" : "words",
+        "value" : "country code/insurer's code/number"
+      },
+      {
+        "type" : "words",
+        "value" : "codul tarii"
+      },
+      {
+        "type" : "words",
+        "value" : "country code"
+      }
+    ],
+    "otherFields" : [
+      {
+        "type" : "words",
+        "value" : "nr. inmatriculare"
+      },
+      {
+        "type" : "words",
+        "value" : "nr inmatriculare"
+      },
+      {
+        "type" : "words",
+        "value" : "numar de inmatriculare"
+      },
+      {
+        "type" : "words",
+        "value" : "numar inmatriculare"
+      },
+      {
+        "type" : "words",
+        "value" : "nr. de inmatriculare"
+      },
+      {
+        "type" : "words",
+        "value" : "nr. inregistrare"
+      },
+      {
+        "type" : "words",
+        "value" : "numar de inregistrare"
+      },
+      {
+        "type" : "words",
+        "value" : "nr. identificare"
+      },
+      {
+        "type" : "words",
+        "value" : "nr identificare"
+      },
+      {
+        "type" : "words",
+        "value" : "numar de identificare"
+      },
+      {
+        "type" : "words",
+        "value" : "nr. de identificare"
+      },
+      {
+        "type" : "words",
+        "value" : "serie sasiu"
+      },
+      {
+        "type" : "words",
+        "value" : "seria sasiu"
+      },
+      {
+        "type" : "words",
+        "value" : "seria de sasiu"
+      },
+      {
+        "type" : "words",
+        "value" : "serie de sasiu"
+      },
+      {
+        "type" : "words",
+        "value" : "serie civ"
+      },
+      {
+        "type" : "words",
+        "value" : "seria civ"
+      },
+      {
+        "type" : "words",
+        "value" : "serie motor"
+      },
+      {
+        "type" : "words",
+        "value" : "seria motor"
+      },
+      {
+        "type" : "words",
+        "value" : "serie contor"
+      },
+      {
+        "type" : "words",
+        "value" : "seria contor"
+      },
+      {
+        "type" : "words",
+        "value" : "seria contorului"
+      },
+      {
+        "type" : "words",
+        "value" : "seria si numarul contorului"
+      },
+      {
+        "type" : "words",
+        "value" : "serie si numar contor"
+      },
+      {
+        "type" : "words",
+        "value" : "serie/numar contor"
+      },
+      {
+        "type" : "words",
+        "value" : "serie produs"
+      },
+      {
+        "type" : "words",
+        "value" : "seria produs"
+      },
+      {
+        "type" : "words",
+        "value" : "nr. contract"
+      },
+      {
+        "type" : "words",
+        "value" : "numar contract"
+      },
+      {
+        "type" : "words",
+        "value" : "nr. client"
+      },
+      {
+        "type" : "words",
+        "value" : "cod client"
+      },
+      {
+        "type" : "words",
+        "value" : "nr. telefon"
+      },
+      {
+        "type" : "words",
+        "value" : "nr. de telefon"
+      },
+      {
+        "type" : "words",
+        "value" : "nr. crt"
+      },
+      {
+        "type" : "words",
+        "value" : "nr. rate"
+      },
+      {
+        "type" : "words",
+        "value" : "nr. rata"
+      }
+    ],
+    "partWords" : [
+      "NR",
+      "NO",
+      "NUMAR",
+      "NUMARUL",
+      "NUMBER",
+      "SERIA",
+      "SERIE",
+      "SERIES"
+    ],
+    "shapes" : {
+      "contract" : {
+        "example" : "12345/2026",
+        "joiner" : " ",
+        "number" : "(?=[A-Z0-9/.-]*\\d)[A-Z0-9][A-Z0-9/.-]{1,28}[A-Z0-9]",
+        "requiresSeries" : false,
+        "series" : null
+      },
+      "identityCard" : {
+        "example" : "XT123456",
+        "joiner" : "",
+        "number" : "\\d{6,7}",
+        "requiresSeries" : true,
+        "series" : "[A-Z]{2}"
+      },
+      "invoice" : {
+        "example" : "EXM 0012345",
+        "joiner" : " ",
+        "number" : "(?=[A-Z0-9-]*\\d)[A-Z0-9][A-Z0-9-]{0,23}[A-Z0-9]",
+        "requiresSeries" : false,
+        "series" : "[A-Z]{1,8}"
+      },
+      "policy" : {
+        "example" : "RO/00/X00/XX 123456789",
+        "joiner" : " ",
+        "number" : "\\d{5,12}",
+        "requiresSeries" : false,
+        "series" : "[A-Z]{1,4}(?:/[A-Z0-9]{1,6}|-[A-Z0-9]{1,3}){0,4}"
+      },
+      "vehicleCard" : {
+        "example" : "J123456",
+        "joiner" : "",
+        "number" : "\\d{6,7}",
+        "requiresSeries" : true,
+        "series" : "[A-Z]{1,2}"
+      }
+    }
+  },
+  "contractRules" : [
+    {
+      "earliest" : {
+        "type" : "yearsFromToday",
+        "years" : -40
+      },
+      "field" : "startDate",
+      "latest" : {
+        "type" : "yearsFromToday",
+        "years" : 1
+      },
+      "outside" : "drop",
+      "type" : "within"
+    },
+    {
+      "earliest" : {
+        "type" : "yearsFromToday",
+        "years" : -40
+      },
+      "field" : "minimumPeriodEnd",
+      "latest" : {
+        "type" : "yearsFromToday",
+        "years" : 11
+      },
+      "outside" : "drop",
+      "type" : "within"
+    },
+    {
+      "anchor" : "startDate",
+      "field" : "minimumPeriodEnd",
+      "type" : "after"
+    }
+  ],
+  "drivingCategories" : [
+    "A",
+    "A1",
+    "A2",
+    "AM",
+    "B",
+    "B1",
+    "BE",
+    "C",
+    "C1",
+    "C1E",
+    "CE",
+    "D",
+    "D1",
+    "D1E",
+    "DE",
+    "TB",
+    "TR",
+    "TV"
+  ],
+  "generalRules" : [
+    {
+      "anchor" : "birthDate",
+      "field" : "issueDate",
+      "type" : "differs"
+    },
+    {
+      "anchor" : "birthDate",
+      "field" : "startDate",
+      "type" : "differs"
+    },
+    {
+      "anchor" : "birthDate",
+      "field" : "expiryDate",
+      "type" : "differs"
+    },
+    {
+      "field" : "issueDate",
+      "type" : "notInFuture"
+    },
+    {
+      "anchor" : "birthDate",
+      "field" : "issueDate",
+      "type" : "after"
+    },
+    {
+      "anchor" : "issueDate",
+      "field" : "expiryDate",
+      "type" : "after"
+    },
+    {
+      "anchor" : "birthDate",
+      "field" : "expiryDate",
+      "type" : "after"
+    },
+    {
+      "earliest" : {
+        "type" : "yearsFromToday",
+        "years" : -120
+      },
+      "field" : "birthDate",
+      "latest" : {
+        "type" : "today"
+      },
+      "outside" : "drop",
+      "type" : "within"
+    }
+  ],
+  "identityTemplates" : [
+    {
+      "agreements" : [
+        {
+          "earliest" : {
+            "day" : 1,
+            "month" : 1,
+            "type" : "day",
+            "year" : 2000
+          },
+          "field" : "expiryDate",
+          "latest" : {
+            "type" : "yearsFromToday",
+            "years" : 15
+          },
+          "outside" : "drop",
+          "type" : "within"
+        },
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -15
+          },
+          "field" : "issueDate",
+          "latest" : {
+            "type" : "today"
+          },
+          "outside" : "verify",
+          "type" : "within"
+        },
+        {
+          "anchor" : "birthDate",
+          "field" : "issueDate",
+          "type" : "atLeastYearsAfter",
+          "years" : 14
+        }
+      ],
+      "distinctive" : [
+        "surname",
+        "given names",
+        "document no",
+        "date of expiry",
+        "holder's signature",
+        "semnatura titularului"
+      ],
+      "documentVariant" : "documentVariant.idCard.electronic",
+      "fields" : [
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "surname",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "nume / surname"
+            },
+            {
+              "type" : "words",
+              "value" : "nume/surname"
+            },
+            {
+              "type" : "words",
+              "value" : "nume de familie"
+            },
+            {
+              "type" : "words",
+              "value" : "nume"
+            },
+            {
+              "type" : "words",
+              "value" : "surname"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "givenNames",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "prenume / given names"
+            },
+            {
+              "type" : "words",
+              "value" : "prenume/given names"
+            },
+            {
+              "type" : "words",
+              "value" : "prenume"
+            },
+            {
+              "type" : "words",
+              "value" : "given names"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "sex"
+          },
+          "key" : "sex",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "sex / sex"
+            },
+            {
+              "type" : "words",
+              "value" : "sex/sex"
+            },
+            {
+              "type" : "words",
+              "value" : "sex"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "country"
+          },
+          "key" : "nationality",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "cetatenie / nationality"
+            },
+            {
+              "type" : "words",
+              "value" : "cetatenie/nationality"
+            },
+            {
+              "type" : "words",
+              "value" : "cetatenie"
+            },
+            {
+              "type" : "words",
+              "value" : "nationality"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "birthDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "data nasterii / date of birth"
+            },
+            {
+              "type" : "words",
+              "value" : "data nasterii"
+            },
+            {
+              "type" : "words",
+              "value" : "date of birth"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "personalNumber"
+          },
+          "key" : "personalNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "cnp / pin"
+            },
+            {
+              "type" : "words",
+              "value" : "cnp/pin"
+            },
+            {
+              "type" : "words",
+              "value" : "cnp"
+            },
+            {
+              "type" : "words",
+              "value" : "pin"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "composite" : "identityCard",
+            "type" : "composite"
+          },
+          "key" : "documentNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "nr. document / document no"
+            },
+            {
+              "type" : "words",
+              "value" : "nr. document/document no"
+            },
+            {
+              "type" : "words",
+              "value" : "nr. document"
+            },
+            {
+              "type" : "words",
+              "value" : "document no"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "expiryDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "data expirarii / date of expiry"
+            },
+            {
+              "type" : "words",
+              "value" : "data expirarii"
+            },
+            {
+              "type" : "words",
+              "value" : "date of expiry"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "issueDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "data emiterii / date of issue"
+            },
+            {
+              "type" : "words",
+              "value" : "data emiterii"
+            },
+            {
+              "type" : "words",
+              "value" : "date of issue"
+            },
+            {
+              "type" : "words",
+              "value" : "data eliberarii"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "text"
+          },
+          "key" : "issuer",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "emisa de / issued by"
+            },
+            {
+              "type" : "words",
+              "value" : "emisa de"
+            },
+            {
+              "type" : "words",
+              "value" : "issued by"
+            },
+            {
+              "type" : "words",
+              "value" : "autoritatea emitenta"
+            },
+            {
+              "type" : "words",
+              "value" : "issuing authority"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        }
+      ],
+      "id" : "ro.cei",
+      "kind" : "identityCard",
+      "machineReadableCodes" : [
+        "I"
+      ],
+      "machineReadableFormats" : [
+        "td1"
+      ],
+      "otherLabels" : [
+        {
+          "type" : "words",
+          "value" : "romania"
+        },
+        {
+          "type" : "words",
+          "value" : "carte de identitate"
+        },
+        {
+          "type" : "words",
+          "value" : "carte electronica de identitate"
+        },
+        {
+          "type" : "words",
+          "value" : "identity card"
+        },
+        {
+          "type" : "words",
+          "value" : "semnatura titularului"
+        },
+        {
+          "type" : "words",
+          "value" : "semnatura"
+        },
+        {
+          "type" : "words",
+          "value" : "holder's signature"
+        },
+        {
+          "type" : "words",
+          "value" : "signature"
+        },
+        {
+          "type" : "words",
+          "value" : "domiciliu"
+        },
+        {
+          "type" : "words",
+          "value" : "address"
+        },
+        {
+          "type" : "words",
+          "value" : "loc nastere"
+        },
+        {
+          "type" : "words",
+          "value" : "locul nasterii"
+        },
+        {
+          "type" : "words",
+          "value" : "place of birth"
+        }
+      ],
+      "signals" : [
+        {
+          "weight" : 4,
+          "word" : "carte de identitate"
+        },
+        {
+          "weight" : 4,
+          "word" : "carte electronica de identitate"
+        },
+        {
+          "weight" : 3,
+          "word" : "identity card"
+        },
+        {
+          "weight" : 2,
+          "word" : "buletin"
+        },
+        {
+          "weight" : 1,
+          "word" : "cnp"
+        }
+      ]
+    },
+    {
+      "agreements" : [
+        {
+          "earliest" : {
+            "day" : 1,
+            "month" : 1,
+            "type" : "day",
+            "year" : 2000
+          },
+          "field" : "expiryDate",
+          "latest" : {
+            "type" : "yearsFromToday",
+            "years" : 15
+          },
+          "outside" : "drop",
+          "type" : "within"
+        },
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -15
+          },
+          "field" : "issueDate",
+          "latest" : {
+            "type" : "today"
+          },
+          "outside" : "verify",
+          "type" : "within"
+        },
+        {
+          "anchor" : "birthDate",
+          "field" : "issueDate",
+          "type" : "atLeastYearsAfter",
+          "years" : 14
+        }
+      ],
+      "distinctive" : [
+        "seria",
+        "last name",
+        "first name",
+        "nom",
+        "prenom",
+        "valabilitate",
+        "validite",
+        "delivree par",
+        "lieu de naissance"
+      ],
+      "documentVariant" : "documentVariant.idCard.withoutChip",
+      "fields" : [
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "surname",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "nume/nom/last name"
+            },
+            {
+              "type" : "words",
+              "value" : "nume/nom"
+            },
+            {
+              "type" : "words",
+              "value" : "nume"
+            },
+            {
+              "type" : "words",
+              "value" : "last name"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "givenNames",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "prenume/prenom/first name"
+            },
+            {
+              "type" : "words",
+              "value" : "prenume/prenom"
+            },
+            {
+              "type" : "words",
+              "value" : "prenume"
+            },
+            {
+              "type" : "words",
+              "value" : "first name"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "sex"
+          },
+          "key" : "sex",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "sex/sexe/sex"
+            },
+            {
+              "type" : "words",
+              "value" : "sex"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "country"
+          },
+          "key" : "nationality",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "cetatenie/nationalite/nationality"
+            },
+            {
+              "type" : "words",
+              "value" : "cetatenie"
+            },
+            {
+              "type" : "words",
+              "value" : "nationality"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "personalNumber"
+          },
+          "key" : "personalNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "cnp / pin"
+            },
+            {
+              "type" : "words",
+              "value" : "cnp/pin"
+            },
+            {
+              "type" : "words",
+              "value" : "cnp"
+            },
+            {
+              "type" : "words",
+              "value" : "pin"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "composite" : "identityCard",
+            "type" : "composite"
+          },
+          "key" : "documentNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "seria"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "start" : "issueDate",
+            "type" : "dateRange"
+          },
+          "key" : "expiryDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "valabilitate/validite/validity"
+            },
+            {
+              "type" : "words",
+              "value" : "valabilitate"
+            },
+            {
+              "type" : "words",
+              "value" : "validity"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "text"
+          },
+          "key" : "issuer",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "emisa de/delivree par/issued by"
+            },
+            {
+              "type" : "words",
+              "value" : "emisa de"
+            },
+            {
+              "type" : "words",
+              "value" : "issued by"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        }
+      ],
+      "id" : "ro.ci",
+      "kind" : "identityCard",
+      "machineReadableCodes" : [
+        "I"
+      ],
+      "machineReadableFormats" : [
+        "td2"
+      ],
+      "otherLabels" : [
+        {
+          "type" : "words",
+          "value" : "loc nastere/lieu de naissance/place of birth"
+        },
+        {
+          "type" : "words",
+          "value" : "loc nastere"
+        },
+        {
+          "type" : "words",
+          "value" : "place of birth"
+        },
+        {
+          "type" : "words",
+          "value" : "domiciliu/adresse/address"
+        },
+        {
+          "type" : "words",
+          "value" : "domiciliu"
+        },
+        {
+          "type" : "words",
+          "value" : "address"
+        },
+        {
+          "type" : "words",
+          "value" : "romania"
+        },
+        {
+          "type" : "words",
+          "value" : "roumanie"
+        },
+        {
+          "type" : "words",
+          "value" : "carte de identitate"
+        },
+        {
+          "type" : "words",
+          "value" : "identity card"
+        },
+        {
+          "type" : "words",
+          "value" : "carte d'identite"
+        }
+      ],
+      "signals" : [
+        {
+          "weight" : 4,
+          "word" : "carte de identitate"
+        },
+        {
+          "weight" : 4,
+          "word" : "carte electronica de identitate"
+        },
+        {
+          "weight" : 3,
+          "word" : "identity card"
+        },
+        {
+          "weight" : 2,
+          "word" : "buletin"
+        },
+        {
+          "weight" : 1,
+          "word" : "cnp"
+        }
+      ]
+    },
+    {
+      "agreements" : [
+        {
+          "earliest" : {
+            "day" : 1,
+            "month" : 1,
+            "type" : "day",
+            "year" : 2000
+          },
+          "field" : "expiryDate",
+          "latest" : {
+            "type" : "yearsFromToday",
+            "years" : 15
+          },
+          "outside" : "drop",
+          "type" : "within"
+        },
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -15
+          },
+          "field" : "issueDate",
+          "latest" : {
+            "type" : "today"
+          },
+          "outside" : "verify",
+          "type" : "within"
+        }
+      ],
+      "distinctive" : [
+        "passport no",
+        "date of issue",
+        "authority"
+      ],
+      "documentVariant" : null,
+      "fields" : [
+        {
+          "format" : {
+            "pattern" : "\\b(\\d{8,9}|[A-Z]{1,2}\\d{6,8})\\b",
+            "type" : "documentNumber"
+          },
+          "key" : "documentNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "nr. pasaport / passport no"
+            },
+            {
+              "type" : "words",
+              "value" : "nr. pasaport"
+            },
+            {
+              "type" : "words",
+              "value" : "passport no"
+            },
+            {
+              "type" : "words",
+              "value" : "pasaport nr"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "surname",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "nume / surname"
+            },
+            {
+              "type" : "words",
+              "value" : "nume/surname"
+            },
+            {
+              "type" : "words",
+              "value" : "nume"
+            },
+            {
+              "type" : "words",
+              "value" : "surname"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "givenNames",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "prenume / given names"
+            },
+            {
+              "type" : "words",
+              "value" : "prenume/given names"
+            },
+            {
+              "type" : "words",
+              "value" : "prenume"
+            },
+            {
+              "type" : "words",
+              "value" : "given names"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "country"
+          },
+          "key" : "nationality",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "cetatenie / nationality"
+            },
+            {
+              "type" : "words",
+              "value" : "cetatenie"
+            },
+            {
+              "type" : "words",
+              "value" : "nationality"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "birthDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "data nasterii / date of birth"
+            },
+            {
+              "type" : "words",
+              "value" : "data nasterii"
+            },
+            {
+              "type" : "words",
+              "value" : "date of birth"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "personalNumber"
+          },
+          "key" : "personalNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "cnp / personal no"
+            },
+            {
+              "type" : "words",
+              "value" : "cnp"
+            },
+            {
+              "type" : "words",
+              "value" : "personal no"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "type" : "sex"
+          },
+          "key" : "sex",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "sex / sex"
+            },
+            {
+              "type" : "words",
+              "value" : "sex"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "issueDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "data eliberarii / date of issue"
+            },
+            {
+              "type" : "words",
+              "value" : "data eliberarii"
+            },
+            {
+              "type" : "words",
+              "value" : "date of issue"
+            },
+            {
+              "type" : "words",
+              "value" : "data emiterii"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "expiryDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "data expirarii / date of expiry"
+            },
+            {
+              "type" : "words",
+              "value" : "data expirarii"
+            },
+            {
+              "type" : "words",
+              "value" : "date of expiry"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "text"
+          },
+          "key" : "issuer",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "autoritatea / authority"
+            },
+            {
+              "type" : "words",
+              "value" : "autoritatea"
+            },
+            {
+              "type" : "words",
+              "value" : "authority"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        }
+      ],
+      "id" : "ro.passport",
+      "kind" : "passport",
+      "machineReadableCodes" : [
+        "P"
+      ],
+      "machineReadableFormats" : [
+        "td3"
+      ],
+      "otherLabels" : [
+        {
+          "type" : "words",
+          "value" : "tip / type"
+        },
+        {
+          "type" : "words",
+          "value" : "tip"
+        },
+        {
+          "type" : "words",
+          "value" : "type"
+        },
+        {
+          "type" : "words",
+          "value" : "cod tara / code"
+        },
+        {
+          "type" : "words",
+          "value" : "cod tara"
+        },
+        {
+          "type" : "words",
+          "value" : "code"
+        },
+        {
+          "type" : "words",
+          "value" : "locul nasterii / place of birth"
+        },
+        {
+          "type" : "words",
+          "value" : "locul nasterii"
+        },
+        {
+          "type" : "words",
+          "value" : "place of birth"
+        },
+        {
+          "type" : "words",
+          "value" : "semnatura titularului"
+        },
+        {
+          "type" : "words",
+          "value" : "semnatura"
+        },
+        {
+          "type" : "words",
+          "value" : "signature"
+        },
+        {
+          "type" : "words",
+          "value" : "pasaport"
+        },
+        {
+          "type" : "words",
+          "value" : "passport"
+        },
+        {
+          "type" : "words",
+          "value" : "romania"
+        }
+      ],
+      "signals" : [
+        {
+          "weight" : 3,
+          "word" : "pasaport"
+        },
+        {
+          "weight" : 3,
+          "word" : "passport"
+        },
+        {
+          "weight" : 2,
+          "word" : "passeport"
+        }
+      ]
+    },
+    {
+      "agreements" : [
+        {
+          "earliest" : {
+            "day" : 1,
+            "month" : 1,
+            "type" : "day",
+            "year" : 2000
+          },
+          "field" : "expiryDate",
+          "latest" : {
+            "type" : "yearsFromToday",
+            "years" : 15
+          },
+          "outside" : "drop",
+          "type" : "within"
+        },
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -15
+          },
+          "field" : "issueDate",
+          "latest" : {
+            "type" : "today"
+          },
+          "outside" : "verify",
+          "type" : "within"
+        }
+      ],
+      "distinctive" : [
+        "permis de sedere",
+        "residence permit",
+        "tipul permisului",
+        "type of permit",
+        "carte de rezidenta",
+        "residence card"
+      ],
+      "documentVariant" : null,
+      "fields" : [
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "surname",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "nume / surname"
+            },
+            {
+              "type" : "words",
+              "value" : "nume/surname"
+            },
+            {
+              "type" : "words",
+              "value" : "nume"
+            },
+            {
+              "type" : "words",
+              "value" : "surname"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "givenNames",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "prenume / given names"
+            },
+            {
+              "type" : "words",
+              "value" : "prenume/given names"
+            },
+            {
+              "type" : "words",
+              "value" : "prenume"
+            },
+            {
+              "type" : "words",
+              "value" : "given names"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "country"
+          },
+          "key" : "nationality",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "cetatenie / nationality"
+            },
+            {
+              "type" : "words",
+              "value" : "cetatenie/nationality"
+            },
+            {
+              "type" : "words",
+              "value" : "cetatenie"
+            },
+            {
+              "type" : "words",
+              "value" : "nationality"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "sex"
+          },
+          "key" : "sex",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "sex / sex"
+            },
+            {
+              "type" : "words",
+              "value" : "sex/sex"
+            },
+            {
+              "type" : "words",
+              "value" : "sex"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "birthDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "data nasterii / date of birth"
+            },
+            {
+              "type" : "words",
+              "value" : "data nasterii"
+            },
+            {
+              "type" : "words",
+              "value" : "date of birth"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "personalNumber"
+          },
+          "key" : "personalNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "cnp / pin"
+            },
+            {
+              "type" : "words",
+              "value" : "cnp/pin"
+            },
+            {
+              "type" : "words",
+              "value" : "cnp"
+            },
+            {
+              "type" : "words",
+              "value" : "pin"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "pattern" : "\\b([A-Z]{1,3}\\d{6,9})\\b",
+            "type" : "documentNumber"
+          },
+          "key" : "documentNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "nr. document / document no"
+            },
+            {
+              "type" : "words",
+              "value" : "nr. document"
+            },
+            {
+              "type" : "words",
+              "value" : "document no"
+            },
+            {
+              "type" : "words",
+              "value" : "nr. permis"
+            },
+            {
+              "type" : "words",
+              "value" : "permit no"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "expiryDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "valabil pana la / valid until"
+            },
+            {
+              "type" : "words",
+              "value" : "valabil pana la"
+            },
+            {
+              "type" : "words",
+              "value" : "valid until"
+            },
+            {
+              "type" : "words",
+              "value" : "data expirarii"
+            },
+            {
+              "type" : "words",
+              "value" : "date of expiry"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "issueDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "locul si data eliberarii / place and date of issue"
+            },
+            {
+              "type" : "words",
+              "value" : "locul si data eliberarii"
+            },
+            {
+              "type" : "words",
+              "value" : "place and date of issue"
+            },
+            {
+              "type" : "words",
+              "value" : "data eliberarii"
+            },
+            {
+              "type" : "words",
+              "value" : "date of issue"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "text"
+          },
+          "key" : "issuer",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "emis de / issued by"
+            },
+            {
+              "type" : "words",
+              "value" : "emis de"
+            },
+            {
+              "type" : "words",
+              "value" : "issued by"
+            },
+            {
+              "type" : "words",
+              "value" : "autoritatea emitenta"
+            },
+            {
+              "type" : "words",
+              "value" : "issuing authority"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        }
+      ],
+      "id" : "ro.residencePermit",
+      "kind" : "residencePermit",
+      "machineReadableCodes" : [
+        "IR"
+      ],
+      "machineReadableFormats" : [
+        "td1"
+      ],
+      "otherLabels" : [
+        {
+          "type" : "words",
+          "value" : "permis de sedere"
+        },
+        {
+          "type" : "words",
+          "value" : "residence permit"
+        },
+        {
+          "type" : "words",
+          "value" : "carte de rezidenta"
+        },
+        {
+          "type" : "words",
+          "value" : "residence card"
+        },
+        {
+          "type" : "words",
+          "value" : "tipul permisului / type of permit"
+        },
+        {
+          "type" : "words",
+          "value" : "tipul permisului"
+        },
+        {
+          "type" : "words",
+          "value" : "type of permit"
+        },
+        {
+          "type" : "words",
+          "value" : "observatii / remarks"
+        },
+        {
+          "type" : "words",
+          "value" : "observatii"
+        },
+        {
+          "type" : "words",
+          "value" : "remarks"
+        },
+        {
+          "type" : "words",
+          "value" : "domiciliu / address"
+        },
+        {
+          "type" : "words",
+          "value" : "domiciliu"
+        },
+        {
+          "type" : "words",
+          "value" : "adresa"
+        },
+        {
+          "type" : "words",
+          "value" : "address"
+        },
+        {
+          "type" : "words",
+          "value" : "locul nasterii"
+        },
+        {
+          "type" : "words",
+          "value" : "place of birth"
+        },
+        {
+          "type" : "words",
+          "value" : "semnatura titularului"
+        },
+        {
+          "type" : "words",
+          "value" : "semnatura"
+        },
+        {
+          "type" : "words",
+          "value" : "signature"
+        },
+        {
+          "type" : "words",
+          "value" : "romania"
+        }
+      ],
+      "signals" : [
+        {
+          "weight" : 6,
+          "word" : "permis de sedere"
+        },
+        {
+          "weight" : 5,
+          "word" : "residence permit"
+        },
+        {
+          "weight" : 6,
+          "word" : "permis de sedere temporara"
+        },
+        {
+          "weight" : 6,
+          "word" : "permis de sedere pe termen lung"
+        },
+        {
+          "weight" : 3,
+          "word" : "tipul permisului"
+        },
+        {
+          "weight" : 3,
+          "word" : "type of permit"
+        },
+        {
+          "weight" : 4,
+          "word" : "inspectoratul general pentru imigrari"
+        },
+        {
+          "weight" : 6,
+          "word" : "carte de rezidenta"
+        },
+        {
+          "weight" : 5,
+          "word" : "residence card"
+        },
+        {
+          "weight" : 4,
+          "word" : "articolul 50 tue"
+        },
+        {
+          "weight" : 4,
+          "word" : "article 50 teu"
+        },
+        {
+          "weight" : 4,
+          "word" : "article 18(1) withdrawal agreement"
+        }
+      ]
+    },
+    {
+      "agreements" : [
+        {
+          "earliest" : {
+            "day" : 1,
+            "month" : 1,
+            "type" : "day",
+            "year" : 2000
+          },
+          "field" : "expiryDate",
+          "latest" : {
+            "type" : "yearsFromToday",
+            "years" : 15
+          },
+          "outside" : "drop",
+          "type" : "within"
+        },
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -15
+          },
+          "field" : "issueDate",
+          "latest" : {
+            "type" : "today"
+          },
+          "outside" : "verify",
+          "type" : "within"
+        },
+        {
+          "anchor" : "birthDate",
+          "field" : "issueDate",
+          "type" : "atLeastYearsAfter",
+          "years" : 14
+        }
+      ],
+      "distinctive" : [
+
+      ],
+      "documentVariant" : null,
+      "fields" : [
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "surname",
+          "labels" : [
+            {
+              "type" : "numbered",
+              "value" : "1"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "givenNames",
+          "labels" : [
+            {
+              "type" : "numbered",
+              "value" : "2"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "birthDate",
+          "labels" : [
+            {
+              "type" : "numbered",
+              "value" : "3"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "issueDate",
+          "labels" : [
+            {
+              "type" : "numbered",
+              "value" : "4a"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "expiryDate",
+          "labels" : [
+            {
+              "type" : "numbered",
+              "value" : "4b"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "text"
+          },
+          "key" : "issuer",
+          "labels" : [
+            {
+              "type" : "numbered",
+              "value" : "4c"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "personalNumber"
+          },
+          "key" : "personalNumber",
+          "labels" : [
+            {
+              "type" : "numbered",
+              "value" : "4d"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "pattern" : "\\b([A-Z0-9]{5,14})\\b",
+            "type" : "documentNumber"
+          },
+          "key" : "documentNumber",
+          "labels" : [
+            {
+              "type" : "numbered",
+              "value" : "5"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "categories"
+          },
+          "key" : "licenceCategories",
+          "labels" : [
+            {
+              "type" : "numbered",
+              "value" : "9"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        }
+      ],
+      "id" : "eu.drivingLicence",
+      "kind" : "drivingLicence",
+      "machineReadableCodes" : [
+
+      ],
+      "machineReadableFormats" : [
+
+      ],
+      "otherLabels" : [
+        {
+          "type" : "numbered",
+          "value" : "6"
+        },
+        {
+          "type" : "numbered",
+          "value" : "7"
+        },
+        {
+          "type" : "numbered",
+          "value" : "8"
+        }
+      ],
+      "signals" : [
+        {
+          "weight" : 4,
+          "word" : "permis de conducere"
+        },
+        {
+          "weight" : 3,
+          "word" : "driving licence"
+        },
+        {
+          "weight" : 1,
+          "word" : "permis"
+        },
+        {
+          "weight" : 1,
+          "word" : "4b."
+        },
+        {
+          "weight" : 1,
+          "word" : "4a."
+        }
+      ]
+    },
+    {
+      "agreements" : [
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -10
+          },
+          "field" : "issueDate",
+          "latest" : {
+            "type" : "today"
+          },
+          "outside" : "verify",
+          "type" : "within"
+        }
+      ],
+      "distinctive" : [
+        "cazier judiciar",
+        "cazierul judiciar",
+        "ministerul afacerilor interne"
+      ],
+      "documentVariant" : "documentVariant.criminalRecord.judicial",
+      "fields" : [
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "holderName",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "numele si prenumele"
+            },
+            {
+              "type" : "words",
+              "value" : "nume si prenume"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "surname",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "numele"
+            },
+            {
+              "type" : "words",
+              "value" : "nume"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "givenNames",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "prenumele"
+            },
+            {
+              "type" : "words",
+              "value" : "prenume"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "birthDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "data nasterii"
+            },
+            {
+              "type" : "words",
+              "value" : "nascut la"
+            },
+            {
+              "type" : "words",
+              "value" : "nascuta la"
+            },
+            {
+              "type" : "words",
+              "value" : "nascut(a) la"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "personalNumber"
+          },
+          "key" : "personalNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "cod numeric personal"
+            },
+            {
+              "type" : "words",
+              "value" : "cnp"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "pattern" : "\\b([A-Z]{0,4}\\s?\\d{3,12}(?:/\\d{1,6})?)\\b",
+            "type" : "documentNumber"
+          },
+          "key" : "documentNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "nr. certificat"
+            },
+            {
+              "type" : "words",
+              "value" : "certificat nr."
+            },
+            {
+              "type" : "words",
+              "value" : "certificat nr"
+            },
+            {
+              "type" : "words",
+              "value" : "numarul certificatului"
+            },
+            {
+              "type" : "words",
+              "value" : "numar certificat"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "issueDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "data eliberarii"
+            },
+            {
+              "type" : "words",
+              "value" : "eliberat la"
+            },
+            {
+              "type" : "words",
+              "value" : "eliberat astazi"
+            },
+            {
+              "type" : "words",
+              "value" : "data emiterii"
+            },
+            {
+              "type" : "words",
+              "value" : "emis la"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "text"
+          },
+          "key" : "issuer",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "eliberat de"
+            },
+            {
+              "type" : "words",
+              "value" : "emis de"
+            },
+            {
+              "type" : "words",
+              "value" : "unitatea emitenta"
+            },
+            {
+              "type" : "words",
+              "value" : "emitent"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "recordResult"
+          },
+          "key" : "recordResult",
+          "labels" : [
+
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        }
+      ],
+      "id" : "ro.cazier.judiciar",
+      "kind" : "criminalRecord",
+      "machineReadableCodes" : [
+
+      ],
+      "machineReadableFormats" : [
+
+      ],
+      "otherLabels" : [
+        {
+          "type" : "words",
+          "value" : "romania"
+        },
+        {
+          "type" : "words",
+          "value" : "ministerul afacerilor interne"
+        },
+        {
+          "type" : "words",
+          "value" : "agentia nationala de administrare fiscala"
+        },
+        {
+          "type" : "words",
+          "value" : "certificat de cazier judiciar"
+        },
+        {
+          "type" : "words",
+          "value" : "certificat de cazier fiscal"
+        },
+        {
+          "type" : "words",
+          "value" : "prenumele parintilor"
+        },
+        {
+          "type" : "words",
+          "value" : "prenume tata"
+        },
+        {
+          "type" : "words",
+          "value" : "prenume mama"
+        },
+        {
+          "type" : "words",
+          "value" : "locul nasterii"
+        },
+        {
+          "type" : "words",
+          "value" : "domiciliul"
+        },
+        {
+          "type" : "words",
+          "value" : "domiciliu"
+        },
+        {
+          "type" : "words",
+          "value" : "scopul"
+        },
+        {
+          "type" : "words",
+          "value" : "solicitat pentru"
+        },
+        {
+          "type" : "words",
+          "value" : "semnatura"
+        },
+        {
+          "type" : "words",
+          "value" : "stampila"
+        }
+      ],
+      "signals" : [
+        {
+          "weight" : 5,
+          "word" : "cazier judiciar"
+        },
+        {
+          "weight" : 4,
+          "word" : "cazierul judiciar"
+        },
+        {
+          "weight" : 4,
+          "word" : "certificat de cazier"
+        },
+        {
+          "weight" : 5,
+          "word" : "cazier fiscal"
+        },
+        {
+          "weight" : 4,
+          "word" : "cazierul fiscal"
+        },
+        {
+          "weight" : 5,
+          "word" : "cazier auto"
+        },
+        {
+          "weight" : 4,
+          "word" : "cazier rutier"
+        },
+        {
+          "weight" : 2,
+          "word" : "nu figureaza"
+        }
+      ]
+    },
+    {
+      "agreements" : [
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -10
+          },
+          "field" : "issueDate",
+          "latest" : {
+            "type" : "today"
+          },
+          "outside" : "verify",
+          "type" : "within"
+        }
+      ],
+      "distinctive" : [
+        "cazier fiscal",
+        "cazierul fiscal",
+        "agentia nationala de administrare fiscala",
+        "anaf"
+      ],
+      "documentVariant" : "documentVariant.criminalRecord.fiscal",
+      "fields" : [
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "holderName",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "numele si prenumele"
+            },
+            {
+              "type" : "words",
+              "value" : "nume si prenume"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "surname",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "numele"
+            },
+            {
+              "type" : "words",
+              "value" : "nume"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "givenNames",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "prenumele"
+            },
+            {
+              "type" : "words",
+              "value" : "prenume"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "birthDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "data nasterii"
+            },
+            {
+              "type" : "words",
+              "value" : "nascut la"
+            },
+            {
+              "type" : "words",
+              "value" : "nascuta la"
+            },
+            {
+              "type" : "words",
+              "value" : "nascut(a) la"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "personalNumber"
+          },
+          "key" : "personalNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "cod numeric personal"
+            },
+            {
+              "type" : "words",
+              "value" : "cnp"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "pattern" : "\\b([A-Z]{0,4}\\s?\\d{3,12}(?:/\\d{1,6})?)\\b",
+            "type" : "documentNumber"
+          },
+          "key" : "documentNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "nr. certificat"
+            },
+            {
+              "type" : "words",
+              "value" : "certificat nr."
+            },
+            {
+              "type" : "words",
+              "value" : "certificat nr"
+            },
+            {
+              "type" : "words",
+              "value" : "numarul certificatului"
+            },
+            {
+              "type" : "words",
+              "value" : "numar certificat"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "issueDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "data eliberarii"
+            },
+            {
+              "type" : "words",
+              "value" : "eliberat la"
+            },
+            {
+              "type" : "words",
+              "value" : "eliberat astazi"
+            },
+            {
+              "type" : "words",
+              "value" : "data emiterii"
+            },
+            {
+              "type" : "words",
+              "value" : "emis la"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "text"
+          },
+          "key" : "issuer",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "eliberat de"
+            },
+            {
+              "type" : "words",
+              "value" : "emis de"
+            },
+            {
+              "type" : "words",
+              "value" : "unitatea emitenta"
+            },
+            {
+              "type" : "words",
+              "value" : "emitent"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "recordResult"
+          },
+          "key" : "recordResult",
+          "labels" : [
+
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        }
+      ],
+      "id" : "ro.cazier.fiscal",
+      "kind" : "criminalRecord",
+      "machineReadableCodes" : [
+
+      ],
+      "machineReadableFormats" : [
+
+      ],
+      "otherLabels" : [
+        {
+          "type" : "words",
+          "value" : "romania"
+        },
+        {
+          "type" : "words",
+          "value" : "ministerul afacerilor interne"
+        },
+        {
+          "type" : "words",
+          "value" : "agentia nationala de administrare fiscala"
+        },
+        {
+          "type" : "words",
+          "value" : "certificat de cazier judiciar"
+        },
+        {
+          "type" : "words",
+          "value" : "certificat de cazier fiscal"
+        },
+        {
+          "type" : "words",
+          "value" : "prenumele parintilor"
+        },
+        {
+          "type" : "words",
+          "value" : "prenume tata"
+        },
+        {
+          "type" : "words",
+          "value" : "prenume mama"
+        },
+        {
+          "type" : "words",
+          "value" : "locul nasterii"
+        },
+        {
+          "type" : "words",
+          "value" : "domiciliul"
+        },
+        {
+          "type" : "words",
+          "value" : "domiciliu"
+        },
+        {
+          "type" : "words",
+          "value" : "scopul"
+        },
+        {
+          "type" : "words",
+          "value" : "solicitat pentru"
+        },
+        {
+          "type" : "words",
+          "value" : "semnatura"
+        },
+        {
+          "type" : "words",
+          "value" : "stampila"
+        }
+      ],
+      "signals" : [
+        {
+          "weight" : 5,
+          "word" : "cazier judiciar"
+        },
+        {
+          "weight" : 4,
+          "word" : "cazierul judiciar"
+        },
+        {
+          "weight" : 4,
+          "word" : "certificat de cazier"
+        },
+        {
+          "weight" : 5,
+          "word" : "cazier fiscal"
+        },
+        {
+          "weight" : 4,
+          "word" : "cazierul fiscal"
+        },
+        {
+          "weight" : 5,
+          "word" : "cazier auto"
+        },
+        {
+          "weight" : 4,
+          "word" : "cazier rutier"
+        },
+        {
+          "weight" : 2,
+          "word" : "nu figureaza"
+        }
+      ]
+    },
+    {
+      "agreements" : [
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -10
+          },
+          "field" : "issueDate",
+          "latest" : {
+            "type" : "today"
+          },
+          "outside" : "verify",
+          "type" : "within"
+        }
+      ],
+      "distinctive" : [
+        "cazier auto",
+        "cazier rutier",
+        "cazierul auto",
+        "cazierul rutier"
+      ],
+      "documentVariant" : "documentVariant.criminalRecord.driving",
+      "fields" : [
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "holderName",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "numele si prenumele"
+            },
+            {
+              "type" : "words",
+              "value" : "nume si prenume"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "surname",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "numele"
+            },
+            {
+              "type" : "words",
+              "value" : "nume"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "givenNames",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "prenumele"
+            },
+            {
+              "type" : "words",
+              "value" : "prenume"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "birthDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "data nasterii"
+            },
+            {
+              "type" : "words",
+              "value" : "nascut la"
+            },
+            {
+              "type" : "words",
+              "value" : "nascuta la"
+            },
+            {
+              "type" : "words",
+              "value" : "nascut(a) la"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "personalNumber"
+          },
+          "key" : "personalNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "cod numeric personal"
+            },
+            {
+              "type" : "words",
+              "value" : "cnp"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "pattern" : "\\b([A-Z]{0,4}\\s?\\d{3,12}(?:/\\d{1,6})?)\\b",
+            "type" : "documentNumber"
+          },
+          "key" : "documentNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "nr. certificat"
+            },
+            {
+              "type" : "words",
+              "value" : "certificat nr."
+            },
+            {
+              "type" : "words",
+              "value" : "certificat nr"
+            },
+            {
+              "type" : "words",
+              "value" : "numarul certificatului"
+            },
+            {
+              "type" : "words",
+              "value" : "numar certificat"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "issueDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "data eliberarii"
+            },
+            {
+              "type" : "words",
+              "value" : "eliberat la"
+            },
+            {
+              "type" : "words",
+              "value" : "eliberat astazi"
+            },
+            {
+              "type" : "words",
+              "value" : "data emiterii"
+            },
+            {
+              "type" : "words",
+              "value" : "emis la"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "text"
+          },
+          "key" : "issuer",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "eliberat de"
+            },
+            {
+              "type" : "words",
+              "value" : "emis de"
+            },
+            {
+              "type" : "words",
+              "value" : "unitatea emitenta"
+            },
+            {
+              "type" : "words",
+              "value" : "emitent"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "recordResult"
+          },
+          "key" : "recordResult",
+          "labels" : [
+
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        }
+      ],
+      "id" : "ro.cazier.auto",
+      "kind" : "criminalRecord",
+      "machineReadableCodes" : [
+
+      ],
+      "machineReadableFormats" : [
+
+      ],
+      "otherLabels" : [
+        {
+          "type" : "words",
+          "value" : "romania"
+        },
+        {
+          "type" : "words",
+          "value" : "ministerul afacerilor interne"
+        },
+        {
+          "type" : "words",
+          "value" : "agentia nationala de administrare fiscala"
+        },
+        {
+          "type" : "words",
+          "value" : "certificat de cazier judiciar"
+        },
+        {
+          "type" : "words",
+          "value" : "certificat de cazier fiscal"
+        },
+        {
+          "type" : "words",
+          "value" : "prenumele parintilor"
+        },
+        {
+          "type" : "words",
+          "value" : "prenume tata"
+        },
+        {
+          "type" : "words",
+          "value" : "prenume mama"
+        },
+        {
+          "type" : "words",
+          "value" : "locul nasterii"
+        },
+        {
+          "type" : "words",
+          "value" : "domiciliul"
+        },
+        {
+          "type" : "words",
+          "value" : "domiciliu"
+        },
+        {
+          "type" : "words",
+          "value" : "scopul"
+        },
+        {
+          "type" : "words",
+          "value" : "solicitat pentru"
+        },
+        {
+          "type" : "words",
+          "value" : "semnatura"
+        },
+        {
+          "type" : "words",
+          "value" : "stampila"
+        }
+      ],
+      "signals" : [
+        {
+          "weight" : 5,
+          "word" : "cazier judiciar"
+        },
+        {
+          "weight" : 4,
+          "word" : "cazierul judiciar"
+        },
+        {
+          "weight" : 4,
+          "word" : "certificat de cazier"
+        },
+        {
+          "weight" : 5,
+          "word" : "cazier fiscal"
+        },
+        {
+          "weight" : 4,
+          "word" : "cazierul fiscal"
+        },
+        {
+          "weight" : 5,
+          "word" : "cazier auto"
+        },
+        {
+          "weight" : 4,
+          "word" : "cazier rutier"
+        },
+        {
+          "weight" : 2,
+          "word" : "nu figureaza"
+        }
+      ]
+    },
+    {
+      "agreements" : [
+        {
+          "earliest" : {
+            "day" : 1,
+            "month" : 1,
+            "type" : "day",
+            "year" : 2007
+          },
+          "field" : "expiryDate",
+          "latest" : {
+            "type" : "yearsFromToday",
+            "years" : 10
+          },
+          "outside" : "drop",
+          "type" : "within"
+        }
+      ],
+      "distinctive" : [
+
+      ],
+      "documentVariant" : null,
+      "fields" : [
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "surname",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "3. nume"
+            },
+            {
+              "type" : "words",
+              "value" : "3.nume"
+            },
+            {
+              "type" : "words",
+              "value" : "3 nume"
+            },
+            {
+              "type" : "words",
+              "value" : "nume"
+            },
+            {
+              "type" : "words",
+              "value" : "3. name"
+            },
+            {
+              "type" : "words",
+              "value" : "3.name"
+            },
+            {
+              "type" : "words",
+              "value" : "3 name"
+            },
+            {
+              "type" : "words",
+              "value" : "name"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "givenNames",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "4. prenume"
+            },
+            {
+              "type" : "words",
+              "value" : "4.prenume"
+            },
+            {
+              "type" : "words",
+              "value" : "4 prenume"
+            },
+            {
+              "type" : "words",
+              "value" : "prenume"
+            },
+            {
+              "type" : "words",
+              "value" : "4. given names"
+            },
+            {
+              "type" : "words",
+              "value" : "4.given names"
+            },
+            {
+              "type" : "words",
+              "value" : "4 given names"
+            },
+            {
+              "type" : "words",
+              "value" : "given names"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "birthDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "5. data nasterii"
+            },
+            {
+              "type" : "words",
+              "value" : "5.data nasterii"
+            },
+            {
+              "type" : "words",
+              "value" : "5 data nasterii"
+            },
+            {
+              "type" : "words",
+              "value" : "data nasterii"
+            },
+            {
+              "type" : "words",
+              "value" : "5. date of birth"
+            },
+            {
+              "type" : "words",
+              "value" : "5.date of birth"
+            },
+            {
+              "type" : "words",
+              "value" : "5 date of birth"
+            },
+            {
+              "type" : "words",
+              "value" : "date of birth"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "personalNumber"
+          },
+          "key" : "personalNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "6. codul personal de identificare"
+            },
+            {
+              "type" : "words",
+              "value" : "6.codul personal de identificare"
+            },
+            {
+              "type" : "words",
+              "value" : "6 codul personal de identificare"
+            },
+            {
+              "type" : "words",
+              "value" : "codul personal de identificare"
+            },
+            {
+              "type" : "words",
+              "value" : "6. cod personal de identificare"
+            },
+            {
+              "type" : "words",
+              "value" : "6.cod personal de identificare"
+            },
+            {
+              "type" : "words",
+              "value" : "6 cod personal de identificare"
+            },
+            {
+              "type" : "words",
+              "value" : "cod personal de identificare"
+            },
+            {
+              "type" : "words",
+              "value" : "6. personal identification number"
+            },
+            {
+              "type" : "words",
+              "value" : "6.personal identification number"
+            },
+            {
+              "type" : "words",
+              "value" : "6 personal identification number"
+            },
+            {
+              "type" : "words",
+              "value" : "personal identification number"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "type" : "text"
+          },
+          "key" : "issuer",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "7. numarul de identificare al institutiei"
+            },
+            {
+              "type" : "words",
+              "value" : "7.numarul de identificare al institutiei"
+            },
+            {
+              "type" : "words",
+              "value" : "7 numarul de identificare al institutiei"
+            },
+            {
+              "type" : "words",
+              "value" : "numarul de identificare al institutiei"
+            },
+            {
+              "type" : "words",
+              "value" : "7. identification number of the institution"
+            },
+            {
+              "type" : "words",
+              "value" : "7.identification number of the institution"
+            },
+            {
+              "type" : "words",
+              "value" : "7 identification number of the institution"
+            },
+            {
+              "type" : "words",
+              "value" : "identification number of the institution"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "pattern" : "\\b(\\d{10,20})\\b",
+            "type" : "documentNumber"
+          },
+          "key" : "documentNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "8. numarul de identificare al cardului"
+            },
+            {
+              "type" : "words",
+              "value" : "8.numarul de identificare al cardului"
+            },
+            {
+              "type" : "words",
+              "value" : "8 numarul de identificare al cardului"
+            },
+            {
+              "type" : "words",
+              "value" : "numarul de identificare al cardului"
+            },
+            {
+              "type" : "words",
+              "value" : "8. identification number of the card"
+            },
+            {
+              "type" : "words",
+              "value" : "8.identification number of the card"
+            },
+            {
+              "type" : "words",
+              "value" : "8 identification number of the card"
+            },
+            {
+              "type" : "words",
+              "value" : "identification number of the card"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "expiryDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "9. data expirarii"
+            },
+            {
+              "type" : "words",
+              "value" : "9.data expirarii"
+            },
+            {
+              "type" : "words",
+              "value" : "9 data expirarii"
+            },
+            {
+              "type" : "words",
+              "value" : "data expirarii"
+            },
+            {
+              "type" : "words",
+              "value" : "9. expiry date"
+            },
+            {
+              "type" : "words",
+              "value" : "9.expiry date"
+            },
+            {
+              "type" : "words",
+              "value" : "9 expiry date"
+            },
+            {
+              "type" : "words",
+              "value" : "expiry date"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        }
+      ],
+      "id" : "eu.ehic",
+      "kind" : "healthInsuranceCard",
+      "machineReadableCodes" : [
+
+      ],
+      "machineReadableFormats" : [
+
+      ],
+      "otherLabels" : [
+        {
+          "type" : "words",
+          "value" : "card european de asigurari de sanatate"
+        },
+        {
+          "type" : "words",
+          "value" : "european health insurance card"
+        },
+        {
+          "type" : "words",
+          "value" : "casa nationala de asigurari de sanatate"
+        },
+        {
+          "type" : "words",
+          "value" : "www.ceass.ro"
+        },
+        {
+          "type" : "words",
+          "value" : "ceass.ro"
+        }
+      ],
+      "signals" : [
+        {
+          "weight" : 6,
+          "word" : "card european de asigurari de sanatate"
+        },
+        {
+          "weight" : 6,
+          "word" : "card european de asigurari sociale de sanatate"
+        },
+        {
+          "weight" : 6,
+          "word" : "cardul european de asigurari sociale de sanatate"
+        },
+        {
+          "weight" : 5,
+          "word" : "european health insurance card"
+        },
+        {
+          "weight" : 3,
+          "word" : "ceass"
+        }
+      ]
+    },
+    {
+      "agreements" : [
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -5
+          },
+          "field" : "expiryDate",
+          "latest" : {
+            "type" : "yearsFromToday",
+            "years" : 10
+          },
+          "outside" : "drop",
+          "type" : "within"
+        }
+      ],
+      "distinctive" : [
+
+      ],
+      "documentVariant" : null,
+      "fields" : [
+        {
+          "format" : {
+            "type" : "cardLastFour"
+          },
+          "key" : "cardLastFour",
+          "labels" : [
+
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "type" : "cardExpiry"
+          },
+          "key" : "expiryDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "valid thru"
+            },
+            {
+              "type" : "words",
+              "value" : "valid through"
+            },
+            {
+              "type" : "words",
+              "value" : "valid until"
+            },
+            {
+              "type" : "words",
+              "value" : "good thru"
+            },
+            {
+              "type" : "words",
+              "value" : "expires end"
+            },
+            {
+              "type" : "words",
+              "value" : "exp. date"
+            },
+            {
+              "type" : "words",
+              "value" : "expira la"
+            },
+            {
+              "type" : "words",
+              "value" : "valabil pana la"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "type" : "cardNetwork"
+          },
+          "key" : "cardNetwork",
+          "labels" : [
+
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "type" : "bankName"
+          },
+          "key" : "issuer",
+          "labels" : [
+
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        }
+      ],
+      "id" : "card.bank",
+      "kind" : "bankCard",
+      "machineReadableCodes" : [
+
+      ],
+      "machineReadableFormats" : [
+
+      ],
+      "otherLabels" : [
+        {
+          "type" : "words",
+          "value" : "debit"
+        },
+        {
+          "type" : "words",
+          "value" : "credit"
+        },
+        {
+          "type" : "words",
+          "value" : "contactless"
+        },
+        {
+          "type" : "words",
+          "value" : "business"
+        },
+        {
+          "type" : "words",
+          "value" : "member since"
+        },
+        {
+          "type" : "words",
+          "value" : "client din"
+        }
+      ],
+      "signals" : [
+        {
+          "weight" : 4,
+          "word" : "valid thru"
+        },
+        {
+          "weight" : 4,
+          "word" : "valid through"
+        },
+        {
+          "weight" : 4,
+          "word" : "good thru"
+        },
+        {
+          "weight" : 3,
+          "word" : "expires end"
+        },
+        {
+          "weight" : 3,
+          "word" : "mastercard"
+        },
+        {
+          "weight" : 3,
+          "word" : "maestro"
+        },
+        {
+          "weight" : 2,
+          "word" : "visa"
+        },
+        {
+          "weight" : 1,
+          "word" : "debit"
+        },
+        {
+          "weight" : 1,
+          "word" : "credit"
+        },
+        {
+          "weight" : 1,
+          "word" : "contactless"
+        }
+      ]
+    },
+    {
+      "agreements" : [
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -5
+          },
+          "field" : "expiryDate",
+          "latest" : {
+            "type" : "yearsFromToday",
+            "years" : 10
+          },
+          "outside" : "drop",
+          "type" : "within"
+        }
+      ],
+      "distinctive" : [
+        "debit"
+      ],
+      "documentVariant" : "documentVariant.bankCard.debit",
+      "fields" : [
+        {
+          "format" : {
+            "type" : "cardLastFour"
+          },
+          "key" : "cardLastFour",
+          "labels" : [
+
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "type" : "cardExpiry"
+          },
+          "key" : "expiryDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "valid thru"
+            },
+            {
+              "type" : "words",
+              "value" : "valid through"
+            },
+            {
+              "type" : "words",
+              "value" : "valid until"
+            },
+            {
+              "type" : "words",
+              "value" : "good thru"
+            },
+            {
+              "type" : "words",
+              "value" : "expires end"
+            },
+            {
+              "type" : "words",
+              "value" : "exp. date"
+            },
+            {
+              "type" : "words",
+              "value" : "expira la"
+            },
+            {
+              "type" : "words",
+              "value" : "valabil pana la"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "type" : "cardNetwork"
+          },
+          "key" : "cardNetwork",
+          "labels" : [
+
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "type" : "bankName"
+          },
+          "key" : "issuer",
+          "labels" : [
+
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        }
+      ],
+      "id" : "card.debit",
+      "kind" : "bankCard",
+      "machineReadableCodes" : [
+
+      ],
+      "machineReadableFormats" : [
+
+      ],
+      "otherLabels" : [
+        {
+          "type" : "words",
+          "value" : "debit"
+        },
+        {
+          "type" : "words",
+          "value" : "credit"
+        },
+        {
+          "type" : "words",
+          "value" : "contactless"
+        },
+        {
+          "type" : "words",
+          "value" : "business"
+        },
+        {
+          "type" : "words",
+          "value" : "member since"
+        },
+        {
+          "type" : "words",
+          "value" : "client din"
+        }
+      ],
+      "signals" : [
+        {
+          "weight" : 4,
+          "word" : "valid thru"
+        },
+        {
+          "weight" : 4,
+          "word" : "valid through"
+        },
+        {
+          "weight" : 4,
+          "word" : "good thru"
+        },
+        {
+          "weight" : 3,
+          "word" : "expires end"
+        },
+        {
+          "weight" : 3,
+          "word" : "mastercard"
+        },
+        {
+          "weight" : 3,
+          "word" : "maestro"
+        },
+        {
+          "weight" : 2,
+          "word" : "visa"
+        },
+        {
+          "weight" : 1,
+          "word" : "debit"
+        },
+        {
+          "weight" : 1,
+          "word" : "credit"
+        },
+        {
+          "weight" : 1,
+          "word" : "contactless"
+        }
+      ]
+    },
+    {
+      "agreements" : [
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -5
+          },
+          "field" : "expiryDate",
+          "latest" : {
+            "type" : "yearsFromToday",
+            "years" : 10
+          },
+          "outside" : "drop",
+          "type" : "within"
+        }
+      ],
+      "distinctive" : [
+        "credit"
+      ],
+      "documentVariant" : "documentVariant.bankCard.credit",
+      "fields" : [
+        {
+          "format" : {
+            "type" : "cardLastFour"
+          },
+          "key" : "cardLastFour",
+          "labels" : [
+
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "type" : "cardExpiry"
+          },
+          "key" : "expiryDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "valid thru"
+            },
+            {
+              "type" : "words",
+              "value" : "valid through"
+            },
+            {
+              "type" : "words",
+              "value" : "valid until"
+            },
+            {
+              "type" : "words",
+              "value" : "good thru"
+            },
+            {
+              "type" : "words",
+              "value" : "expires end"
+            },
+            {
+              "type" : "words",
+              "value" : "exp. date"
+            },
+            {
+              "type" : "words",
+              "value" : "expira la"
+            },
+            {
+              "type" : "words",
+              "value" : "valabil pana la"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "type" : "cardNetwork"
+          },
+          "key" : "cardNetwork",
+          "labels" : [
+
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "type" : "bankName"
+          },
+          "key" : "issuer",
+          "labels" : [
+
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        }
+      ],
+      "id" : "card.credit",
+      "kind" : "bankCard",
+      "machineReadableCodes" : [
+
+      ],
+      "machineReadableFormats" : [
+
+      ],
+      "otherLabels" : [
+        {
+          "type" : "words",
+          "value" : "debit"
+        },
+        {
+          "type" : "words",
+          "value" : "credit"
+        },
+        {
+          "type" : "words",
+          "value" : "contactless"
+        },
+        {
+          "type" : "words",
+          "value" : "business"
+        },
+        {
+          "type" : "words",
+          "value" : "member since"
+        },
+        {
+          "type" : "words",
+          "value" : "client din"
+        }
+      ],
+      "signals" : [
+        {
+          "weight" : 4,
+          "word" : "valid thru"
+        },
+        {
+          "weight" : 4,
+          "word" : "valid through"
+        },
+        {
+          "weight" : 4,
+          "word" : "good thru"
+        },
+        {
+          "weight" : 3,
+          "word" : "expires end"
+        },
+        {
+          "weight" : 3,
+          "word" : "mastercard"
+        },
+        {
+          "weight" : 3,
+          "word" : "maestro"
+        },
+        {
+          "weight" : 2,
+          "word" : "visa"
+        },
+        {
+          "weight" : 1,
+          "word" : "debit"
+        },
+        {
+          "weight" : 1,
+          "word" : "credit"
+        },
+        {
+          "weight" : 1,
+          "word" : "contactless"
+        }
+      ]
+    },
+    {
+      "agreements" : [
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -5
+          },
+          "field" : "expiryDate",
+          "latest" : {
+            "type" : "yearsFromToday",
+            "years" : 2
+          },
+          "outside" : "drop",
+          "type" : "within"
+        },
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -6
+          },
+          "field" : "startDate",
+          "latest" : {
+            "type" : "yearsFromToday",
+            "years" : 1
+          },
+          "outside" : "verify",
+          "type" : "within"
+        }
+      ],
+      "distinctive" : [
+
+      ],
+      "documentVariant" : null,
+      "fields" : [
+        {
+          "format" : {
+            "type" : "nameBeforeAddress"
+          },
+          "key" : "holderName",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "numele si adresa asiguratului (sau a utilizatorului)"
+            },
+            {
+              "type" : "words",
+              "value" : "numele si adresa asiguratului"
+            },
+            {
+              "type" : "words",
+              "value" : "numele si adresa titularului"
+            },
+            {
+              "type" : "words",
+              "value" : "name and address of the policyholder (or user of the vehicle)"
+            },
+            {
+              "type" : "words",
+              "value" : "name and address of the policyholder"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "composite" : "policy",
+            "type" : "composite"
+          },
+          "key" : "documentNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "codul tarii / codul asiguratorului / seria si numarul politei"
+            },
+            {
+              "type" : "words",
+              "value" : "codul tarii/codul asiguratorului/seria si numarul politei"
+            },
+            {
+              "type" : "words",
+              "value" : "codul tarii / codul asiguratorului / numarul"
+            },
+            {
+              "type" : "words",
+              "value" : "codul tarii/codul asiguratorului/numarul"
+            },
+            {
+              "type" : "words",
+              "value" : "country code / insurer's code / serial and policy numbers"
+            },
+            {
+              "type" : "words",
+              "value" : "country code / insurer's code / number"
+            },
+            {
+              "type" : "words",
+              "value" : "country code/insurer's code/number"
+            },
+            {
+              "type" : "words",
+              "value" : "codul tarii"
+            },
+            {
+              "type" : "words",
+              "value" : "country code"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "licensePlate"
+          },
+          "key" : "licensePlate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "nr. de inmatriculare/inregistrare, (daca nu are) seria de sasiu sau de motor"
+            },
+            {
+              "type" : "words",
+              "value" : "registration no. (or if none) chassis or engine no."
+            },
+            {
+              "type" : "words",
+              "value" : "registration no. (and or if not) chassis or engine no."
+            },
+            {
+              "type" : "words",
+              "value" : "nr. de inmatriculare/inregistrare"
+            },
+            {
+              "type" : "words",
+              "value" : "nr. de inmatriculare"
+            },
+            {
+              "type" : "words",
+              "value" : "numar de inmatriculare"
+            },
+            {
+              "type" : "words",
+              "value" : "nr. inmatriculare"
+            },
+            {
+              "type" : "words",
+              "value" : "registration no"
+            },
+            {
+              "type" : "words",
+              "value" : "registration number"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "start" : "startDate",
+            "type" : "dateRange"
+          },
+          "key" : "expiryDate",
+          "labels" : [
+            {
+              "type" : "numbered",
+              "value" : "3"
+            },
+            {
+              "type" : "words",
+              "value" : "valabilitate / valid"
+            },
+            {
+              "type" : "words",
+              "value" : "valabilitate/valid"
+            },
+            {
+              "type" : "words",
+              "value" : "perioada de valabilitate"
+            },
+            {
+              "type" : "words",
+              "value" : "valabilitate"
+            },
+            {
+              "type" : "words",
+              "value" : "period of validity"
+            },
+            {
+              "type" : "words",
+              "value" : "valabila de la"
+            },
+            {
+              "type" : "words",
+              "value" : "valid from"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "text"
+          },
+          "key" : "issuer",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "aceasta carte a fost emisa de"
+            },
+            {
+              "type" : "words",
+              "value" : "aceasta asigurare a fost emisa de"
+            },
+            {
+              "type" : "words",
+              "value" : "this card has been issued by"
+            },
+            {
+              "type" : "words",
+              "value" : "numele si adresa asiguratorului"
+            },
+            {
+              "type" : "words",
+              "value" : "name and address of the insurer"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        }
+      ],
+      "id" : "cobx.greenCard",
+      "kind" : "greenCard",
+      "machineReadableCodes" : [
+
+      ],
+      "machineReadableFormats" : [
+
+      ],
+      "otherLabels" : [
+        {
+          "type" : "words",
+          "value" : "carte verde"
+        },
+        {
+          "type" : "words",
+          "value" : "green card"
+        },
+        {
+          "type" : "words",
+          "value" : "international motor insurance card"
+        },
+        {
+          "type" : "words",
+          "value" : "carte internationale d'assurance automobile"
+        },
+        {
+          "type" : "words",
+          "value" : "categoria si marca vehiculului"
+        },
+        {
+          "type" : "words",
+          "value" : "categoria vehiculului"
+        },
+        {
+          "type" : "words",
+          "value" : "marca vehiculului"
+        },
+        {
+          "type" : "words",
+          "value" : "category and make of vehicle"
+        },
+        {
+          "type" : "words",
+          "value" : "category of vehicle"
+        },
+        {
+          "type" : "words",
+          "value" : "category of vehicles"
+        },
+        {
+          "type" : "words",
+          "value" : "make of vehicle"
+        },
+        {
+          "type" : "words",
+          "value" : "valabilitate teritoriala"
+        },
+        {
+          "type" : "words",
+          "value" : "territorial validity"
+        },
+        {
+          "type" : "words",
+          "value" : "semnatura asiguratorului"
+        },
+        {
+          "type" : "words",
+          "value" : "signature of insurer"
+        },
+        {
+          "type" : "words",
+          "value" : "signature of the insurer"
+        },
+        {
+          "type" : "words",
+          "value" : "cele doua date sunt incluse"
+        },
+        {
+          "type" : "words",
+          "value" : "both dates inclusive"
+        }
+      ],
+      "signals" : [
+        {
+          "weight" : 5,
+          "word" : "carte verde"
+        },
+        {
+          "weight" : 4,
+          "word" : "cartea verde"
+        },
+        {
+          "weight" : 4,
+          "word" : "green card"
+        },
+        {
+          "weight" : 6,
+          "word" : "international motor insurance card"
+        },
+        {
+          "weight" : 5,
+          "word" : "carte internationale d'assurance automobile"
+        },
+        {
+          "weight" : 5,
+          "word" : "carte internationala de asigurare"
+        },
+        {
+          "weight" : 2,
+          "word" : "territorial validity"
+        }
+      ]
+    },
+    {
+      "agreements" : [
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -5
+          },
+          "field" : "expiryDate",
+          "latest" : {
+            "type" : "yearsFromToday",
+            "years" : 5
+          },
+          "outside" : "drop",
+          "type" : "within"
+        },
+        {
+          "earliest" : {
+            "type" : "yearsFromToday",
+            "years" : -8
+          },
+          "field" : "issueDate",
+          "latest" : {
+            "type" : "today"
+          },
+          "outside" : "verify",
+          "type" : "within"
+        }
+      ],
+      "distinctive" : [
+
+      ],
+      "documentVariant" : null,
+      "fields" : [
+        {
+          "format" : {
+            "type" : "name"
+          },
+          "key" : "holderName",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "titularul certificatului"
+            },
+            {
+              "type" : "words",
+              "value" : "titular certificat"
+            },
+            {
+              "type" : "words",
+              "value" : "nume titular"
+            },
+            {
+              "type" : "words",
+              "value" : "titular"
+            },
+            {
+              "type" : "words",
+              "value" : "emis pentru"
+            },
+            {
+              "type" : "words",
+              "value" : "emis catre"
+            },
+            {
+              "type" : "words",
+              "value" : "issued to"
+            },
+            {
+              "type" : "words",
+              "value" : "nume si prenume"
+            },
+            {
+              "type" : "words",
+              "value" : "numele si prenumele"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "personalNumber"
+          },
+          "key" : "personalNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "cod numeric personal"
+            },
+            {
+              "type" : "words",
+              "value" : "cnp"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : true
+        },
+        {
+          "format" : {
+            "pattern" : "\\b([0-9A-F]{2}(?:[ :]?[0-9A-F]{2}){3,24})\\b",
+            "type" : "documentNumber"
+          },
+          "key" : "documentNumber",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "numar serial"
+            },
+            {
+              "type" : "words",
+              "value" : "numarul serial"
+            },
+            {
+              "type" : "words",
+              "value" : "numar de serie"
+            },
+            {
+              "type" : "words",
+              "value" : "numarul de serie"
+            },
+            {
+              "type" : "words",
+              "value" : "serie certificat"
+            },
+            {
+              "type" : "words",
+              "value" : "seria certificatului"
+            },
+            {
+              "type" : "words",
+              "value" : "serial number"
+            },
+            {
+              "type" : "words",
+              "value" : "serial no"
+            },
+            {
+              "type" : "words",
+              "value" : "nr. serie"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "issueDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "valabil de la"
+            },
+            {
+              "type" : "words",
+              "value" : "valabilitate de la"
+            },
+            {
+              "type" : "words",
+              "value" : "valid from"
+            },
+            {
+              "type" : "words",
+              "value" : "not before"
+            },
+            {
+              "type" : "words",
+              "value" : "data emiterii"
+            },
+            {
+              "type" : "words",
+              "value" : "emis la"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "date"
+          },
+          "key" : "expiryDate",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "valabil pana la"
+            },
+            {
+              "type" : "words",
+              "value" : "valabilitate pana la"
+            },
+            {
+              "type" : "words",
+              "value" : "valid to"
+            },
+            {
+              "type" : "words",
+              "value" : "valid until"
+            },
+            {
+              "type" : "words",
+              "value" : "not after"
+            },
+            {
+              "type" : "words",
+              "value" : "data expirarii"
+            },
+            {
+              "type" : "words",
+              "value" : "expira la"
+            },
+            {
+              "type" : "words",
+              "value" : "pana la"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        },
+        {
+          "format" : {
+            "type" : "text"
+          },
+          "key" : "issuer",
+          "labels" : [
+            {
+              "type" : "words",
+              "value" : "furnizor de servicii de incredere calificat"
+            },
+            {
+              "type" : "words",
+              "value" : "furnizor de servicii de incredere"
+            },
+            {
+              "type" : "words",
+              "value" : "emitent"
+            },
+            {
+              "type" : "words",
+              "value" : "emis de"
+            },
+            {
+              "type" : "words",
+              "value" : "issued by"
+            },
+            {
+              "type" : "words",
+              "value" : "furnizor"
+            },
+            {
+              "type" : "words",
+              "value" : "autoritatea de certificare"
+            },
+            {
+              "type" : "words",
+              "value" : "certification authority"
+            }
+          ],
+          "region" : null,
+          "searchesEverywhere" : false
+        }
+      ],
+      "id" : "eidas.qualifiedCertificate",
+      "kind" : "electronicSignature",
+      "machineReadableCodes" : [
+
+      ],
+      "machineReadableFormats" : [
+
+      ],
+      "otherLabels" : [
+        {
+          "type" : "words",
+          "value" : "certificat calificat"
+        },
+        {
+          "type" : "words",
+          "value" : "certificat digital calificat"
+        },
+        {
+          "type" : "words",
+          "value" : "qualified certificate"
+        },
+        {
+          "type" : "words",
+          "value" : "e-mail"
+        },
+        {
+          "type" : "words",
+          "value" : "email"
+        },
+        {
+          "type" : "words",
+          "value" : "adresa de e-mail"
+        },
+        {
+          "type" : "words",
+          "value" : "telefon"
+        },
+        {
+          "type" : "words",
+          "value" : "algoritm"
+        },
+        {
+          "type" : "words",
+          "value" : "algorithm"
+        },
+        {
+          "type" : "words",
+          "value" : "cheie publica"
+        },
+        {
+          "type" : "words",
+          "value" : "public key"
+        },
+        {
+          "type" : "words",
+          "value" : "amprenta"
+        },
+        {
+          "type" : "words",
+          "value" : "thumbprint"
+        },
+        {
+          "type" : "words",
+          "value" : "fingerprint"
+        },
+        {
+          "type" : "words",
+          "value" : "versiune"
+        },
+        {
+          "type" : "words",
+          "value" : "version"
+        },
+        {
+          "type" : "words",
+          "value" : "dispozitiv"
+        },
+        {
+          "type" : "words",
+          "value" : "token"
+        },
+        {
+          "type" : "words",
+          "value" : "semnatura"
+        },
+        {
+          "type" : "words",
+          "value" : "signature"
+        }
+      ],
+      "signals" : [
+        {
+          "weight" : 6,
+          "word" : "semnatura electronica calificata"
+        },
+        {
+          "weight" : 5,
+          "word" : "certificat calificat"
+        },
+        {
+          "weight" : 6,
+          "word" : "certificat digital calificat"
+        },
+        {
+          "weight" : 3,
+          "word" : "semnatura electronica"
+        },
+        {
+          "weight" : 5,
+          "word" : "qualified certificate"
+        },
+        {
+          "weight" : 3,
+          "word" : "furnizor de servicii de incredere"
+        },
+        {
+          "weight" : 5,
+          "word" : "qualified electronic signature"
+        },
+        {
+          "weight" : 2,
+          "word" : "certificat digital"
+        }
+      ]
+    }
+  ],
+  "phoneOnlyDecisiveWeight" : 4,
+  "phoneOnlyDecisiveWords" : [
+    "valid thru",
+    "valid through",
+    "good thru"
+  ],
+  "writtenBy" : "ios/DosarCuSinaTests/CaptureLexiconExportTests.swift"
+}

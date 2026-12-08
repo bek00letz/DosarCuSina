@@ -1,0 +1,217 @@
+{
+  "cases" : [
+    {
+      "modelAnswer" : {
+        "documentKind" : "serviceInvoice",
+        "invoiceNumber" : "AUT 004512",
+        "lineItems" : [
+          {
+            "amount" : 320,
+            "description" : "Plăcuțe frână față Bosch"
+          },
+          {
+            "amount" : 150,
+            "description" : "Manoperă"
+          }
+        ],
+        "odometer" : 86420,
+        "total" : {
+          "amount" : 470,
+          "currency" : "RON"
+        },
+        "vin" : "WVWZZZAUZJW000000"
+      },
+      "modelMappedFields" : [
+        {
+          "confidence" : 0.8,
+          "key" : "invoiceNumber",
+          "needsCheck" : false,
+          "tier" : "cloudModel",
+          "value" : {
+            "type" : "text",
+            "value" : "AUT 004512"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "lineItems",
+          "needsCheck" : false,
+          "tier" : "cloudModel",
+          "value" : {
+            "items" : [
+              {
+                "amount" : {
+                  "amount" : "320",
+                  "currency" : "RON",
+                  "type" : "money"
+                },
+                "componentKey" : "brakes.padsFront",
+                "description" : "Plăcuțe frână față Bosch",
+                "isLabour" : false,
+                "quantity" : null
+              },
+              {
+                "amount" : {
+                  "amount" : "150",
+                  "currency" : "RON",
+                  "type" : "money"
+                },
+                "componentKey" : null,
+                "description" : "Manoperă",
+                "isLabour" : true,
+                "quantity" : null
+              }
+            ],
+            "type" : "lineItems"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "odometer",
+          "needsCheck" : false,
+          "tier" : "cloudModel",
+          "value" : {
+            "type" : "metric",
+            "unit" : "km",
+            "value" : "86420"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "total",
+          "needsCheck" : false,
+          "tier" : "cloudModel",
+          "value" : {
+            "amount" : "470",
+            "currency" : "RON",
+            "type" : "money"
+          }
+        },
+        {
+          "confidence" : 0.5,
+          "key" : "vin",
+          "needsCheck" : true,
+          "tier" : "cloudModel",
+          "value" : {
+            "type" : "text",
+            "value" : "WVWZZZAUZJW000000"
+          }
+        }
+      ],
+      "routingReminder" : null,
+      "serviceFields" : [
+        {
+          "confidence" : 0.78,
+          "key" : "invoiceNumber",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "AUT 004512"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "issueDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2025-03-14"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "licensePlate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "B 123 ABC"
+          }
+        },
+        {
+          "confidence" : 0.6,
+          "key" : "lineItems",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "items" : [
+              {
+                "amount" : {
+                  "amount" : "320",
+                  "currency" : "RON",
+                  "type" : "money"
+                },
+                "componentKey" : "brakes.padsFront",
+                "description" : "Plăcuțe frână față Bosch",
+                "isLabour" : false,
+                "quantity" : "2"
+              },
+              {
+                "amount" : {
+                  "amount" : "150",
+                  "currency" : "RON",
+                  "type" : "money"
+                },
+                "componentKey" : null,
+                "description" : "Manoperă",
+                "isLabour" : true,
+                "quantity" : "1.5"
+              }
+            ],
+            "type" : "lineItems"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "odometer",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "metric",
+            "unit" : "km",
+            "value" : "86420"
+          }
+        },
+        {
+          "confidence" : 0.65,
+          "key" : "provider",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "Service Auto Nord S.R.L."
+          }
+        },
+        {
+          "confidence" : 0.97,
+          "key" : "providerTaxID",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "RO12345674"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "total",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "amount" : "470",
+            "currency" : "RON",
+            "type" : "money"
+          }
+        }
+      ],
+      "serviceKind" : "serviceInvoice",
+      "serviceText" : "Service Auto Nord S.R.L.\nCUI RO12345674\nFACTURĂ FISCALĂ seria AUT nr. 004512\nData facturii: 14.03.2025\nClient: Ion Exemplu\nAuto: VW Golf, Nr. înmatriculare B 123 ABC\nKm bord: 86.420\nPlăcuțe frână față Bosch 2 buc 320,00\nManoperă 1,5 ore 150,00\nTotal de plată: 470,00 lei"
+    }
+  ],
+  "rule" : "CaptureAnalyzer.standard(), CaptureRouter and ModelAnswerMapper",
+  "shape" : "{ serviceKind, serviceFields, routingReminder, modelMappedFields }",
+  "source" : "CaptureAnalyzer.swift, CaptureRouter.swift, ModelAnswerMapper.swift",
+  "writtenBy" : "ios/DosarCuSinaTests/CaptureVectorsTests.swift"
+}

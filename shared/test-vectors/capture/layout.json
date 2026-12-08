@@ -1,0 +1,68 @@
+{
+  "cases" : [
+    {
+      "arrangedLines" : [
+        "12 03 2025",
+        "Prenume",
+        "Total",
+        "125,00 lei",
+        "Given names",
+        "CORINA",
+        "IOANA"
+      ],
+      "composites" : [
+        {
+          "id" : "policy-full",
+          "input" : "Seria: RO/25/X25/AB Nr: 012345678",
+          "normalized" : "RO/25/X25/AB 012345678",
+          "number" : "012345678",
+          "series" : "RO/25/X25/AB",
+          "shape" : "policy"
+        },
+        {
+          "id" : "policy-pad",
+          "input" : "SERIA: RA-000 NR: 0000000012",
+          "normalized" : "RA-000 0000000012",
+          "number" : "0000000012",
+          "series" : "RA-000",
+          "shape" : "policy"
+        },
+        {
+          "id" : "id-card",
+          "input" : "SERIA XT NR 123456",
+          "normalized" : "XT123456",
+          "number" : "123456",
+          "series" : "XT",
+          "shape" : "identityCard"
+        },
+        {
+          "id" : "invoice-two",
+          "input" : "seria AUT nr. 004512",
+          "normalized" : "AUT 004512",
+          "number" : "004512",
+          "series" : "AUT",
+          "shape" : "invoice"
+        },
+        {
+          "id" : "contract-single",
+          "input" : "EX-2026-000123",
+          "normalized" : "EX-2026-000123",
+          "number" : "EX-2026-000123",
+          "series" : null,
+          "shape" : "contract"
+        }
+      ],
+      "rowJoinedLines" : [
+        "12 03 2025",
+        "Prenume Total 125,00 lei",
+        "Given names",
+        "CORINA",
+        "IOANA"
+      ]
+    }
+  ],
+  "rule" : "TextLayout merging/reading order and CompositeValue parts/normalization",
+  "shape" : "{ arrangedLines, rowJoinedLines, composites }",
+  "source" : "TextLayout.swift, CompositeValue.swift",
+  "writtenBy" : "ios/DosarCuSinaTests/CaptureVectorsTests.swift"
+}

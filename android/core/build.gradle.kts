@@ -67,6 +67,8 @@ tasks.test {
         .withPropertyName("subscriptionCatalog")
     inputs.dir(shared.resolve("catalog/documents")).withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("documentCatalog")
+    inputs.dir(shared.resolve("catalog/capture")).withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("captureCatalog")
     systemProperty("dosar.shared", shared.canonicalPath)
 }
 

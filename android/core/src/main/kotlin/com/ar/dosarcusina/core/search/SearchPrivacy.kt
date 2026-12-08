@@ -157,6 +157,12 @@ object SearchPrivacy {
         return characters.joinToString("""[^\p{L}\p{N}]*""") { Pattern.quote(it) }
     }
 
+    /** Whether [text] contains any run of thirteen ASCII digits on its own (CNP-shaped). */
+    fun containsCnpShaped(text: String): Boolean {
+        val characters = TextRules.characters(text)
+        return characters.any(TextRules::isNumber) && withoutCnpShaped(characters) != text
+    }
+
     /** [characters] without the runs of exactly thirteen ASCII digits that aren't part of a longer number. */
     private fun withoutCnpShaped(characters: List<String>): String {
         val kept = StringBuilder()

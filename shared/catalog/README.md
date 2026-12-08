@@ -14,7 +14,7 @@ The categories that ship with the app (Mașini, Locuințe, Acte and the rest), d
 | [`ownCategories.json`](ownCategories.json) | What a category of one's own is made of besides the answers to its switches. |
 | [`household.json`](household.json) | The household's own deadlines, which belong to no section. |
 | [`subscriptions/subscriptions.json`](subscriptions/subscriptions.json) | What a subscription can be: its services, codes, groups and billing cycles. Written by [`SubscriptionCatalogExportTests`](../../ios/DosarCuSinaTests/SubscriptionCatalogExportTests.swift) (see below). |
-| [`capture/lexicon.json`](capture/lexicon.json) | The words capture's shared readers look for that are no one kind's: today what a line of work is that is never a part. Written by [`CaptureLexiconExportTests`](../../ios/DosarCuSinaTests/CaptureLexiconExportTests.swift) (see below). |
+| [`capture/`](capture/) | Capture's shared word lists (`lexicon.json`), 21 kind profiles & label tables (`kinds.json`), identity templates, composite shapes & consistency rules (`templates.json`), and utility/bank/insurer tables (`providers.json`). Written by [`CaptureLexiconExportTests`](../../ios/DosarCuSinaTests/CaptureLexiconExportTests.swift) (see below). |
 | [`documents/documents.json`](documents/documents.json) | What a personal document can be: its types, variants, the names they give and the app's other rules on them. Written by [`DocumentCatalogExportTests`](../../ios/DosarCuSinaTests/DocumentCatalogExportTests.swift) (see below). |
 | [`examples/household.json`](examples/household.json) | The example household ("Explore with examples"): every step its loader takes. Written by [`ExampleHouseholdExportTests`](../../ios/DosarCuSinaTests/ExampleHouseholdExportTests.swift) (see below). |
 
@@ -88,14 +88,16 @@ A type's travel data (its travel margin, whether a variant travels and until whe
 
 [`DocumentCatalogExportTests`](../../ios/DosarCuSinaTests/DocumentCatalogExportTests.swift) writes it fresh or fails, by the same switch (`TEST_RUNNER_CATALOG_WRITE=1`, or `CATALOG_WRITE=1` in Xcode, running `DocumentCatalogExportTests`); a failed run on GitHub keeps it made afresh in `test-results` as `catalog/documents/`. Android's `core` module copies it into its resources (the `documentCatalogResources` task) and reads it into `DocumentTypeCatalog.builtIn` ([`core.documents`](../../android/core/src/main/kotlin/com/ar/dosarcusina/core/documents)), the one copy the section actions, the field rules and the trip check read; every part must read whole, and no Android code asks for a type by name.
 
-### `capture/lexicon.json`
+### `capture/` (`lexicon.json`, `kinds.json`, `templates.json`, `providers.json`)
 
-The words capture's shared readers look for that are no one kind's, declared once in the iOS code (`CaptureLexicon` in [`CaptureLexicon.swift`](../../ios/DosarCuSina/Services/Capture/CaptureLexicon.swift)), in a folder of its own:
+Capture's shared words, kind profiles, label tables, identity templates, composite shapes, consistency rules and providers, declared once in the iOS code (`CaptureLexicon`, `CaptureKindProfile`, `DocumentClassifier`, `IdentityTemplates`, `CompositeLabels`, `CompositeValue`, `UtilityProviders`, `RomanianBanks`, `InsuranceCover`, `ContractReader`, `ModelQuestions`), in a folder of their own:
 
-- **`labourWords`:** the words of a line that is the work itself, never a part (`LabourLine`: „Manoperă”, „mână de lucru”, hours worked), folded, each matching only where a word starts. Wherever a line item is written, one that is labour is kept as the visit's labour cost and never listed as a part.
-- **`writtenBy`:** the test that writes the file.
+- **`lexicon.json`:** `labourWords`, `nonItemWords`, `buyerLabels`, `issuerPrefixes`, `companyForms`, `supplyAddressLabels`, `holderAddressLabels`, `policyholderNeighbourLabels`, `identityWords` and `wholeSignalWords`.
+- **`kinds.json`:** the 21 `CaptureKindProfile` definitions, shared & per-kind label tables, `DocumentClassifier` signals, `coverDeadlines`, `subscriptionCodes` and `ModelQuestions` schemas.
+- **`templates.json`:** `IdentityTemplates`, `IdentityFormat`, `CompositeLabels`, `CompositeValue` shapes, `CaptureConsistency` date rules and `PhoneOnlyReading` decisive words.
+- **`providers.json`:** `UtilityProviders`, `RomanianBanks`, `catalogInsurers`, `InsuranceCover` options/words/sole insurers, `ContractReader.serviceSignals` and `directDebit` rules.
 
-[`CaptureLexiconExportTests`](../../ios/DosarCuSinaTests/CaptureLexiconExportTests.swift) writes it fresh or fails, by the same switch (`TEST_RUNNER_CATALOG_WRITE=1`); a failed run on GitHub keeps it made afresh in `test-results` as `catalog/capture/`. Android's `core` module copies it into its resources (the `captureLexiconResources` task) and reads it into `CaptureLexicon.builtIn` ([`core.capture`](../../android/core/src/main/kotlin/com/ar/dosarcusina/core/capture)). Capture's other words (the label tables, the buyer's block, an issuer's prefixes) join it with capture's port.
+[`CaptureLexiconExportTests`](../../ios/DosarCuSinaTests/CaptureLexiconExportTests.swift) writes them fresh or fails, by the same switch (`TEST_RUNNER_CATALOG_WRITE=1`); a failed run on GitHub keeps them made afresh in `test-results` as `catalog/capture/`. Android's `core` module copies them into its resources (the `captureLexiconResources` task) and reads them into `CaptureLexicon.builtIn` / `CaptureCatalog.builtIn` ([`core.capture`](../../android/core/src/main/kotlin/com/ar/dosarcusina/core/capture)).
 
 ### `examples/household.json`
 

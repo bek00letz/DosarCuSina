@@ -1,0 +1,145 @@
+{
+  "cases" : [
+    {
+      "cardCues" : [
+        {
+          "evidence" : "withCues",
+          "id" : "grouped-visa",
+          "text" : "Card Visa\n4111 1111 1111 1111\nVALID THRU 08/28"
+        },
+        {
+          "evidence" : "bare",
+          "id" : "bare-chip",
+          "text" : "Microcip: {luhn:64200000000123}"
+        },
+        {
+          "evidence" : "withCues",
+          "id" : "chip-with-cue",
+          "text" : "Microcip {luhn:64200000000123}\nVALID THRU 08/28"
+        }
+      ],
+      "cnps" : [
+        {
+          "birthDate" : "1980-01-01",
+          "cnp" : "1800101990006",
+          "sex" : "M",
+          "valid" : true
+        },
+        {
+          "birthDate" : "1980-01-01",
+          "cnp" : "1800101990007",
+          "sex" : "M",
+          "valid" : false
+        },
+        {
+          "birthDate" : "1985-12-31",
+          "cnp" : "2851231990018",
+          "sex" : "F",
+          "valid" : true
+        },
+        {
+          "birthDate" : "2005-05-05",
+          "cnp" : "5050505990000",
+          "sex" : "M",
+          "valid" : false
+        }
+      ],
+      "cuis" : [
+        {
+          "cui" : "12345674",
+          "valid" : true
+        },
+        {
+          "cui" : "98765438",
+          "valid" : true
+        },
+        {
+          "cui" : "12345670",
+          "valid" : false
+        },
+        {
+          "cui" : "11111110",
+          "valid" : true
+        }
+      ],
+      "dates" : [
+        {
+          "days" : [
+            "2025-03-14"
+          ],
+          "line" : "Data emiterii: 14.03.2025"
+        },
+        {
+          "days" : [
+            "1983-07-03"
+          ],
+          "line" : "03 07 1983"
+        },
+        {
+          "days" : [
+            "2031-06-12"
+          ],
+          "line" : "12 IUN/JUN 31"
+        },
+        {
+          "days" : [
+            "2026-03-15"
+          ],
+          "line" : "15 martie 2026"
+        },
+        {
+          "days" : [
+            "2018-03-12",
+            "2028-12-31"
+          ],
+          "line" : "Valabilitate 12.03.18-31.12.28"
+        },
+        {
+          "days" : [
+            "2026-11-02"
+          ],
+          "line" : "2026-11-02"
+        }
+      ],
+      "plates" : [
+        {
+          "line" : "B 123 ABC",
+          "plate" : "B 123 ABC"
+        },
+        {
+          "line" : "Nr. B-12-XYZ",
+          "plate" : "B 12 XYZ"
+        },
+        {
+          "line" : "CJ 45 ABC",
+          "plate" : "CJ 45 ABC"
+        },
+        {
+          "line" : "Invalid IX 12 III",
+          "plate" : null
+        }
+      ],
+      "vins" : [
+        {
+          "checksumValid" : false,
+          "input" : "WVWZZZAUZJW000000",
+          "value" : "WVWZZZAUZJW000000"
+        },
+        {
+          "checksumValid" : true,
+          "input" : "1M8GDM9AXKP042788",
+          "value" : "1M8GDM9AXKP042788"
+        },
+        {
+          "checksumValid" : false,
+          "input" : "INVALIDVIN0000000",
+          "value" : null
+        }
+      ]
+    }
+  ],
+  "rule" : "Romanian field extractors: dates, CUI, CNP, VIN, plates, CardNumberCues",
+  "shape" : "{ dates, cuis, cnps, vins, plates, cardCues }",
+  "source" : "RomanianFieldExtractor.swift, CardNumberCues.swift",
+  "writtenBy" : "ios/DosarCuSinaTests/CaptureVectorsTests.swift"
+}

@@ -9,20 +9,27 @@ import kotlinx.serialization.json.JsonPrimitive
 /** The capture lexicon the build carries can't be read: a broken build, never something to guess around. */
 class CaptureLexiconError(message: String) : IllegalStateException(message)
 
+/** Address label role on bills, contracts, and policies. */
+enum class AddressLabelRole { PLACE, OTHER }
+
 /**
- * The words the shared readers look for that are no one kind's, as the iOS app declares them once
+ * The words capture's shared readers look for that are no one kind's, as the iOS app declares them once
  * (`CaptureLexicon` in ios/DosarCuSina/Services/Capture/CaptureLexicon.swift): exported by its tests to
  * `shared/catalog/capture/lexicon.json` (`CaptureLexiconExportTests`), copied into this module's resources
- * as it is built, and read here. Android never keeps a list of its own. Today it holds what a line of work
- * is that is never a part ([labourWords]); capture's other words come with capture (Phase 5).
+ * as it is built, and read here. Android never keeps a list of its own.
  */
+@Suppress("LongParameterList")
 class CaptureLexicon private constructor(
-    /**
-     * Words of a line that is the work itself, never a part or a job done to one: the labour ("Manoperă
-     * 1,5 ore", „mână de lucru”, hours worked), folded. Each matches only where a word starts, so it reaches
-     * its endings („manoperei”) and nothing longer: never "labor", which a laboratory's „laborator” starts with.
-     */
     val labourWords: List<String>,
+    val nonItemWords: List<String>,
+    val buyerLabels: List<String>,
+    val issuerPrefixes: List<String>,
+    val companyForms: List<String>,
+    val supplyAddressLabels: List<Pair<AddressLabelRole, List<String>>>,
+    val holderAddressLabels: List<String>,
+    val policyholderNeighbourLabels: List<String>,
+    val identityWords: List<String>,
+    val wholeSignalWords: Set<String>,
 ) {
     companion object {
         private const val RESOURCE = "/com/ar/dosarcusina/core/capture/lexicon.json"
@@ -34,23 +41,48 @@ class CaptureLexicon private constructor(
             read(stream.use { it.readBytes().decodeToString() })
         }
 
+        private fun fail(message: String): Nothing = throw CaptureLexiconError(message)
+
         /** The lexicon in [text], as `lexicon.json` writes it. */
         fun read(text: String): CaptureLexicon {
-            val words = ((MachineText.parseOrNull(text) as? JsonObject)?.get("labourWords") as? JsonArray)
-                ?.map { word -> (word as? JsonPrimitive)?.takeIf { it.isString }?.content }
-            val text = words?.filterNotNull()?.takeIf { it.size == words.size }
-                ?: throw CaptureLexiconError("lexicon.json's labourWords aren't text")
-            return CaptureLexicon(text)
+            val root = MachineText.parseOrNull(text) as? JsonObject ?: fail("lexicon.json isn't a JSON object")
+            val supplyArray = root["supplyAddressLabels"] as? JsonArray
+                ?: fail("lexicon.json missing supplyAddressLabels")
+            val supply = supplyArray.map { element ->
+                val obj = element as? JsonObject ?: fail("supplyAddressLabels entry isn't object")
+                val roleName = (obj["role"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                    ?: fail("supplyAddressLabels entry missing role")
+                val role = if (roleName == "place") AddressLabelRole.PLACE else AddressLabelRole.OTHER
+                role to stringList(obj, "labels")
+            }
+
+            return CaptureLexicon(
+                labourWords = stringList(root, "labourWords"),
+                nonItemWords = stringList(root, "nonItemWords"),
+                buyerLabels = stringList(root, "buyerLabels"),
+                issuerPrefixes = stringList(root, "issuerPrefixes"),
+                companyForms = stringList(root, "companyForms"),
+                supplyAddressLabels = supply,
+                holderAddressLabels = stringList(root, "holderAddressLabels"),
+                policyholderNeighbourLabels = stringList(root, "policyholderNeighbourLabels"),
+                identityWords = stringList(root, "identityWords"),
+                wholeSignalWords = stringList(root, "wholeSignalWords").toSet(),
+            )
+        }
+
+        private fun stringList(obj: JsonObject, key: String): List<String> {
+            val array = obj[key] as? JsonArray
+                ?: throw CaptureLexiconError("lexicon.json missing $key")
+            return array.map { item ->
+                (item as? JsonPrimitive)?.takeIf { it.isString }?.content
+                    ?: throw CaptureLexiconError("lexicon.json's $key contains non-string")
+            }
         }
     }
 }
 
 /**
- * Labour lines aren't parts, so they never get a part's key, as the iOS app's `LabourLine`
- * (ios/DosarCuSina/Services/Capture/CaptureComponentResolver.swift): wherever a line item is written (a
- * captured invoice's line, a row the person typed, an import), one this rule calls labour is kept as the
- * visit's labour cost, and nothing that lists parts (Istoric's pocket, search's „Piese și lucrări”, when a
- * part was last done) counts it. Its words are capture's ([CaptureLexicon.labourWords]).
+ * Labour lines aren't parts, so they never get a part's key, as the iOS app's `LabourLine`.
  */
 object LabourLine {
     /** Whether [description] is labour: one of the lexicon's words starts a word of it, in order. */

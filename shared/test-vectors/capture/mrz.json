@@ -1,0 +1,118 @@
+{
+  "cases" : [
+    {
+      "id" : "td3-passport",
+      "result" : {
+        "allChecksValid" : true,
+        "birthDate" : "1974-08-12",
+        "birthDateValid" : true,
+        "compositeValid" : true,
+        "documentCode" : "P",
+        "documentNumber" : "L898902C3",
+        "documentNumberValid" : true,
+        "expiryDate" : "2031-04-15",
+        "expiryDateValid" : true,
+        "format" : "td3",
+        "givenNames" : "ANNA MARIA",
+        "issuingCountry" : "UTO",
+        "nationality" : "UTO",
+        "optionalData" : "ZE184226B",
+        "sex" : "F",
+        "surname" : "ERIKSSON"
+      },
+      "text" : "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\nL898902C36UTO7408122F3104150ZE184226B<<<<<16"
+    },
+    {
+      "id" : "td3-ro-cnp",
+      "result" : {
+        "allChecksValid" : false,
+        "birthDate" : "1980-01-01",
+        "birthDateValid" : false,
+        "compositeValid" : false,
+        "documentCode" : "P",
+        "documentNumber" : "012345678",
+        "documentNumberValid" : false,
+        "expiryDate" : "2031-12-31",
+        "expiryDateValid" : false,
+        "format" : "td3",
+        "givenNames" : "ION ANDREI",
+        "issuingCountry" : "ROU",
+        "nationality" : "ROU",
+        "optionalData" : "1800101990006",
+        "sex" : "M",
+        "surname" : "EXEMPLU"
+      },
+      "text" : "P<ROUEXEMPLU<<ION<ANDREI<<<<<<<<<<<<<<<<<<<<\n0123456789ROU8001012M31123161800101990006<52"
+    },
+    {
+      "id" : "td1-cei",
+      "result" : {
+        "allChecksValid" : false,
+        "birthDate" : "1980-01-01",
+        "birthDateValid" : false,
+        "compositeValid" : false,
+        "documentCode" : "I",
+        "documentNumber" : "XY123456",
+        "documentNumberValid" : false,
+        "expiryDate" : "2032-03-15",
+        "expiryDateValid" : true,
+        "format" : "td1",
+        "givenNames" : "ION ANDREI",
+        "issuingCountry" : "ROU",
+        "nationality" : "ROU",
+        "optionalData" : "",
+        "sex" : "M",
+        "surname" : "EXEMPLU"
+      },
+      "text" : "I<ROUXY123456<7<<<<<<<<<<<<<<<\n8001012M3203156ROU<<<<<<<<<<<4\nEXEMPLU<<ION<ANDREI<<<<<<<<<<<"
+    },
+    {
+      "id" : "td2-ci-repaired",
+      "result" : {
+        "allChecksValid" : false,
+        "birthDate" : "1985-12-31",
+        "birthDateValid" : false,
+        "compositeValid" : false,
+        "documentCode" : "I",
+        "documentNumber" : "XT12345O",
+        "documentNumberValid" : false,
+        "expiryDate" : "2028-12-31",
+        "expiryDateValid" : false,
+        "format" : "td2",
+        "givenNames" : "MARIA",
+        "issuingCountry" : "ROU",
+        "nationality" : "ROU",
+        "optionalData" : "",
+        "sex" : "F",
+        "surname" : "EXEMPLU"
+      },
+      "text" : "I<ROUEXEMPLU<<MARIA<<<<<<<<<<<<<<<<<\nXT12345O<6ROU8512312F2812310<<<<<<<4"
+    },
+    {
+      "id" : "bad-check",
+      "result" : {
+        "allChecksValid" : false,
+        "birthDate" : "1974-08-12",
+        "birthDateValid" : true,
+        "compositeValid" : false,
+        "documentCode" : "P",
+        "documentNumber" : "L898902C3",
+        "documentNumberValid" : false,
+        "expiryDate" : "2031-04-15",
+        "expiryDateValid" : true,
+        "format" : "td3",
+        "givenNames" : "ANNA MARIA",
+        "issuingCountry" : "UTO",
+        "nationality" : "UTO",
+        "optionalData" : "ZE184226B",
+        "sex" : "F",
+        "surname" : "ERIKSSON"
+      },
+      "text" : "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\nL898902C39UTO7408122F3104150ZE184226B<<<<<16"
+    }
+  ],
+  "rule" : "ICAO Doc 9303 TD1/TD2/TD3 MRZ parsing and check-digit-guided OCR-B repair",
+  "shape" : "{ id, text, result }",
+  "source" : "MRZParser.swift",
+  "writtenBy" : "ios/DosarCuSinaTests/CaptureVectorsTests.swift"
+}

@@ -1,0 +1,850 @@
+{
+  "directDebit" : {
+    "denials" : [
+      "nu",
+      "fara",
+      "inactiv",
+      "inactiva",
+      "dezactivat",
+      "dezactivata",
+      "neactivat",
+      "neactivata",
+      "anulat",
+      "anulata",
+      "niciun",
+      "nicio",
+      "www",
+      "http",
+      "https",
+      "modalitati",
+      "metode",
+      "variante",
+      "optiuni",
+      "moduri",
+      "numerar",
+      "ghiseu",
+      "card",
+      "cardul",
+      "online",
+      "ordin de plata"
+    ],
+    "headings" : [
+      "plata prin debit direct",
+      "plata prin debitare directa",
+      "plata prin domiciliere"
+    ],
+    "offers" : [
+      "activeaz",
+      "activati",
+      "activeaza",
+      "inscrie",
+      "inscrieti",
+      "alege",
+      "alegeti",
+      "poti",
+      "puteti",
+      "doresti",
+      "doriti",
+      "vrei",
+      "vreti",
+      "afla",
+      "aflati",
+      "solicita",
+      "beneficiaz",
+      "opteaz",
+      "optati",
+      "incearca",
+      "descopera",
+      "seteaz"
+    ],
+    "statements" : [
+      "se achita prin debit direct",
+      "se va achita prin debit direct",
+      "achitata prin debit direct",
+      "achitat prin debit direct",
+      "se plateste prin debit direct",
+      "se va plati prin debit direct",
+      "platita prin debit direct",
+      "platit prin debit direct",
+      "se incaseaza prin debit direct",
+      "se va incasa prin debit direct",
+      "incasata prin debit direct",
+      "incasat prin debit direct",
+      "plata se face prin debit direct",
+      "plata se va face prin debit direct",
+      "plata se efectueaza prin debit direct",
+      "plata se va efectua prin debit direct",
+      "plata facturii se face prin debit direct",
+      "plata facturii se va face prin debit direct",
+      "aveti debit direct activ",
+      "ai debit direct activ",
+      "debitul direct este activ",
+      "debitul direct este activat",
+      "factura domiciliata",
+      "factura este domiciliata",
+      "se achita prin domiciliere",
+      "se plateste prin domiciliere",
+      "mandat de debitare directa nr",
+      "mandat de debit direct nr",
+      "mandat debit direct nr",
+      "va fi debitata din contul",
+      "va fi debitat din contul",
+      "se va debita din contul",
+      "se debiteaza din contul",
+      "plata prin debit direct da",
+      "plata prin debit direct activ",
+      "plata prin debit direct activa",
+      "plata prin debit direct activat",
+      "plata prin debit direct activata",
+      "debit direct da",
+      "debit direct activ",
+      "debit direct activa",
+      "debit direct activat",
+      "debit direct activata",
+      "debitare directa da",
+      "debitare directa activ",
+      "debitare directa activa",
+      "debitare directa activat",
+      "debitare directa activata",
+      "domiciliere da",
+      "domiciliere activ",
+      "domiciliere activa",
+      "domiciliere activat",
+      "domiciliere activata",
+      "domiciliere facturi da",
+      "domiciliere facturi activ",
+      "domiciliere facturi activa",
+      "domiciliere facturi activat",
+      "domiciliere facturi activata",
+      "modalitate de plata debit direct",
+      "modalitate de plata debitare directa",
+      "modalitate de plata domiciliere",
+      "modalitatea de plata debit direct",
+      "modalitatea de plata debitare directa",
+      "modalitatea de plata domiciliere",
+      "mod de plata debit direct",
+      "mod de plata debitare directa",
+      "mod de plata domiciliere",
+      "metoda de plata debit direct",
+      "metoda de plata debitare directa",
+      "metoda de plata domiciliere",
+      "forma de plata debit direct",
+      "forma de plata debitare directa",
+      "forma de plata domiciliere",
+      "tip plata debit direct",
+      "tip plata debitare directa",
+      "tip plata domiciliere",
+      "tip de plata debit direct",
+      "tip de plata debitare directa",
+      "tip de plata domiciliere"
+    ]
+  },
+  "insuranceCovers" : {
+    "options" : [
+      {
+        "aliases" : [
+          "Răspundere civilă auto",
+          "Asigurare obligatorie auto"
+        ],
+        "key" : "coverage.rca",
+        "label" : "RCA"
+      },
+      {
+        "aliases" : [
+          "Asigurare facultativă auto"
+        ],
+        "key" : "coverage.casco",
+        "label" : "CASCO"
+      },
+      {
+        "aliases" : [
+          "PAD",
+          "PAID"
+        ],
+        "key" : "coverage.pad",
+        "label" : "Asigurare obligatorie a locuinței (PAD)"
+      },
+      {
+        "aliases" : [
+          "Facultativă",
+          "Asigurare locuință"
+        ],
+        "key" : "coverage.home",
+        "label" : "Asigurare facultativă a locuinței"
+      }
+    ],
+    "soleInsurers" : {
+      "coverage.pad" : "paid"
+    },
+    "words" : [
+      {
+        "cover" : "coverage.casco",
+        "names" : [
+          "casco"
+        ]
+      },
+      {
+        "cover" : "coverage.pad",
+        "names" : [
+          "pad",
+          "paid",
+          "asigurare obligatorie a locuintei",
+          "asigurarea obligatorie a locuintei",
+          "asigurarea obligatorie a locuintelor"
+        ]
+      },
+      {
+        "cover" : "coverage.rca",
+        "names" : [
+          "rca",
+          "raspundere civila auto",
+          "raspunderii civile auto"
+        ]
+      },
+      {
+        "cover" : "coverage.home",
+        "names" : [
+          "asigurare facultativa",
+          "locuinta",
+          "locuintei",
+          "bunuri",
+          "imobil"
+        ]
+      }
+    ]
+  },
+  "insurers" : [
+    {
+      "id" : "allianz",
+      "name" : "Allianz-Țiriac Asigurări",
+      "words" : [
+        "allianz"
+      ]
+    },
+    {
+      "id" : "groupama",
+      "name" : "Groupama Asigurări",
+      "words" : [
+        "groupama"
+      ]
+    },
+    {
+      "id" : "omniasig",
+      "name" : "Omniasig VIG",
+      "words" : [
+        "omniasig"
+      ]
+    },
+    {
+      "id" : "generali",
+      "name" : "Generali România",
+      "words" : [
+        "generali"
+      ]
+    },
+    {
+      "id" : "asirom",
+      "name" : "Asirom VIG",
+      "words" : [
+        "asirom"
+      ]
+    },
+    {
+      "id" : "grawe",
+      "name" : "Grawe România",
+      "words" : [
+        "grawe"
+      ]
+    },
+    {
+      "id" : "axeria",
+      "name" : "Axeria IARD",
+      "words" : [
+        "axeria"
+      ]
+    },
+    {
+      "id" : "hellas",
+      "name" : "Hellas Direct",
+      "words" : [
+        "hellas"
+      ]
+    },
+    {
+      "id" : "eurolife",
+      "name" : "Eurolife FFH",
+      "words" : [
+        "eurolife"
+      ]
+    },
+    {
+      "id" : "paid",
+      "name" : "PAID România (PAD Locuințe)",
+      "words" : [
+        "paid",
+        "pool-ul de asigurare impotriva dezastrelor naturale",
+        "pool ul de asigurare impotriva dezastrelor naturale",
+        "poolul de asigurare impotriva dezastrelor naturale"
+      ]
+    }
+  ],
+  "romanianBanks" : [
+    {
+      "name" : "Banca Transilvania",
+      "words" : "banca transilvania"
+    },
+    {
+      "name" : "BCR",
+      "words" : "banca comerciala romana"
+    },
+    {
+      "name" : "BCR",
+      "words" : "bcr"
+    },
+    {
+      "name" : "BRD",
+      "words" : "brd groupe societe generale"
+    },
+    {
+      "name" : "BRD",
+      "words" : "brd"
+    },
+    {
+      "name" : "ING Bank",
+      "words" : "ing bank"
+    },
+    {
+      "name" : "ING Bank",
+      "words" : "ing"
+    },
+    {
+      "name" : "Raiffeisen Bank",
+      "words" : "raiffeisen bank"
+    },
+    {
+      "name" : "Raiffeisen Bank",
+      "words" : "raiffeisen"
+    },
+    {
+      "name" : "CEC Bank",
+      "words" : "cec bank"
+    },
+    {
+      "name" : "UniCredit Bank",
+      "words" : "unicredit bank"
+    },
+    {
+      "name" : "UniCredit Bank",
+      "words" : "unicredit"
+    },
+    {
+      "name" : "Alpha Bank",
+      "words" : "alpha bank"
+    },
+    {
+      "name" : "OTP Bank",
+      "words" : "otp bank"
+    },
+    {
+      "name" : "Libra Internet Bank",
+      "words" : "libra internet bank"
+    },
+    {
+      "name" : "Garanti BBVA",
+      "words" : "garanti bbva"
+    },
+    {
+      "name" : "First Bank",
+      "words" : "first bank"
+    },
+    {
+      "name" : "Patria Bank",
+      "words" : "patria bank"
+    },
+    {
+      "name" : "Vista Bank",
+      "words" : "vista bank"
+    },
+    {
+      "name" : "Exim Banca Românească",
+      "words" : "exim banca romaneasca"
+    },
+    {
+      "name" : "Banca Românească",
+      "words" : "banca romaneasca"
+    },
+    {
+      "name" : "ProCredit Bank",
+      "words" : "procredit bank"
+    },
+    {
+      "name" : "Intesa Sanpaolo Bank",
+      "words" : "intesa sanpaolo"
+    },
+    {
+      "name" : "Credit Europe Bank",
+      "words" : "credit europe bank"
+    },
+    {
+      "name" : "Salt Bank",
+      "words" : "salt bank"
+    },
+    {
+      "name" : "Revolut",
+      "words" : "revolut"
+    },
+    {
+      "name" : "TBI Bank",
+      "words" : "tbi bank"
+    }
+  ],
+  "serviceSignals" : [
+    {
+      "service" : "service.gas",
+      "words" : [
+        {
+          "weight" : 3,
+          "word" : "gaze naturale"
+        },
+        {
+          "weight" : 3,
+          "word" : "gaz natural"
+        },
+        {
+          "weight" : 3,
+          "word" : "furnizare gaze"
+        },
+        {
+          "weight" : 2,
+          "word" : "cod loc de consum (clc)"
+        },
+        {
+          "weight" : 2,
+          "word" : "mc gaz"
+        },
+        {
+          "weight" : 2,
+          "word" : "consum gaz"
+        },
+        {
+          "weight" : 2,
+          "word" : "pod gaz"
+        }
+      ]
+    },
+    {
+      "service" : "service.electricity",
+      "words" : [
+        {
+          "weight" : 3,
+          "word" : "energie electrica"
+        },
+        {
+          "weight" : 3,
+          "word" : "energie activa"
+        },
+        {
+          "weight" : 3,
+          "word" : "energiei electrice"
+        },
+        {
+          "weight" : 2,
+          "word" : "kwh"
+        },
+        {
+          "weight" : 2,
+          "word" : "certificate verzi"
+        }
+      ]
+    },
+    {
+      "service" : "service.water",
+      "words" : [
+        {
+          "weight" : 3,
+          "word" : "apa potabila"
+        },
+        {
+          "weight" : 2,
+          "word" : "apa rece"
+        },
+        {
+          "weight" : 3,
+          "word" : "canalizare"
+        },
+        {
+          "weight" : 3,
+          "word" : "apa-canal"
+        },
+        {
+          "weight" : 3,
+          "word" : "apa canal"
+        },
+        {
+          "weight" : 3,
+          "word" : "apa nova"
+        },
+        {
+          "weight" : 3,
+          "word" : "apavital"
+        }
+      ]
+    },
+    {
+      "service" : "service.heating",
+      "words" : [
+        {
+          "weight" : 3,
+          "word" : "energie termica"
+        },
+        {
+          "weight" : 3,
+          "word" : "agent termic"
+        },
+        {
+          "weight" : 3,
+          "word" : "termoficare"
+        },
+        {
+          "weight" : 2,
+          "word" : "gcal"
+        },
+        {
+          "weight" : 2,
+          "word" : "incalzire"
+        },
+        {
+          "weight" : 1,
+          "word" : "apa calda"
+        }
+      ]
+    },
+    {
+      "service" : "service.sanitation",
+      "words" : [
+        {
+          "weight" : 3,
+          "word" : "salubrizare"
+        },
+        {
+          "weight" : 3,
+          "word" : "salubritate"
+        },
+        {
+          "weight" : 3,
+          "word" : "colectare deseuri"
+        },
+        {
+          "weight" : 2,
+          "word" : "deseuri"
+        },
+        {
+          "weight" : 2,
+          "word" : "gunoi"
+        }
+      ]
+    },
+    {
+      "service" : "service.mobile",
+      "words" : [
+        {
+          "weight" : 3,
+          "word" : "telefonie mobila"
+        },
+        {
+          "weight" : 3,
+          "word" : "abonament mobil"
+        },
+        {
+          "weight" : 2,
+          "word" : "date mobile"
+        },
+        {
+          "weight" : 2,
+          "word" : "trafic date"
+        },
+        {
+          "weight" : 2,
+          "word" : "minute nationale"
+        },
+        {
+          "weight" : 2,
+          "word" : "roaming"
+        },
+        {
+          "weight" : 2,
+          "word" : "msisdn"
+        },
+        {
+          "weight" : 2,
+          "word" : "cartela sim"
+        },
+        {
+          "weight" : 1,
+          "word" : "convorbiri"
+        },
+        {
+          "weight" : 1,
+          "word" : "sms"
+        }
+      ]
+    },
+    {
+      "service" : "service.internetTV",
+      "words" : [
+        {
+          "weight" : 3,
+          "word" : "internet fix"
+        },
+        {
+          "weight" : 3,
+          "word" : "fibra optica"
+        },
+        {
+          "weight" : 3,
+          "word" : "televiziune"
+        },
+        {
+          "weight" : 3,
+          "word" : "cablu tv"
+        },
+        {
+          "weight" : 3,
+          "word" : "tv prin cablu"
+        },
+        {
+          "weight" : 3,
+          "word" : "televiziune prin cablu"
+        },
+        {
+          "weight" : 2,
+          "word" : "tv box"
+        },
+        {
+          "weight" : 3,
+          "word" : "telefonie fixa"
+        },
+        {
+          "weight" : 2,
+          "word" : "internet"
+        },
+        {
+          "weight" : 2,
+          "word" : "canale tv"
+        },
+        {
+          "weight" : 2,
+          "word" : "canale hd"
+        },
+        {
+          "weight" : 2,
+          "word" : "decodor"
+        },
+        {
+          "weight" : 2,
+          "word" : "set-top box"
+        },
+        {
+          "weight" : 1,
+          "word" : "router"
+        },
+        {
+          "weight" : 1,
+          "word" : "tv"
+        }
+      ]
+    },
+    {
+      "service" : "service.transport",
+      "words" : [
+        {
+          "weight" : 3,
+          "word" : "abonament de transport"
+        },
+        {
+          "weight" : 3,
+          "word" : "transport public"
+        },
+        {
+          "weight" : 3,
+          "word" : "titlu de calatorie"
+        },
+        {
+          "weight" : 3,
+          "word" : "abonament metrou"
+        },
+        {
+          "weight" : 3,
+          "word" : "abonament parcare"
+        },
+        {
+          "weight" : 3,
+          "word" : "legitimatie de calatorie"
+        }
+      ]
+    },
+    {
+      "service" : "service.streaming",
+      "words" : [
+        {
+          "weight" : 3,
+          "word" : "streaming"
+        },
+        {
+          "weight" : 1,
+          "word" : "aplicatie"
+        },
+        {
+          "weight" : 3,
+          "word" : "stocare in cloud"
+        },
+        {
+          "weight" : 1,
+          "word" : "abonament premium"
+        }
+      ]
+    }
+  ],
+  "utilityProviders" : [
+    {
+      "name" : "Hidroelectrica",
+      "signatures" : [
+        {
+          "alongside" : [
+
+          ],
+          "words" : "hidroelectrica"
+        },
+        {
+          "alongside" : [
+
+          ],
+          "words" : "speeh"
+        }
+      ]
+    },
+    {
+      "name" : "Digi (RCS & RDS)",
+      "signatures" : [
+        {
+          "alongside" : [
+
+          ],
+          "words" : "rcs & rds"
+        },
+        {
+          "alongside" : [
+            "romania",
+            "telecom",
+            "factura",
+            "servicii"
+          ],
+          "words" : "digi"
+        }
+      ]
+    },
+    {
+      "name" : "PPC / Enel",
+      "signatures" : [
+        {
+          "alongside" : [
+
+          ],
+          "words" : "ppc energie"
+        },
+        {
+          "alongside" : [
+
+          ],
+          "words" : "ppc"
+        },
+        {
+          "alongside" : [
+
+          ],
+          "words" : "enel energie"
+        },
+        {
+          "alongside" : [
+
+          ],
+          "words" : "enel"
+        }
+      ]
+    },
+    {
+      "name" : "ENGIE Romania",
+      "signatures" : [
+        {
+          "alongside" : [
+
+          ],
+          "words" : "engie"
+        },
+        {
+          "alongside" : [
+
+          ],
+          "words" : "gdf suez"
+        }
+      ]
+    },
+    {
+      "name" : "E.ON Energie",
+      "signatures" : [
+        {
+          "alongside" : [
+
+          ],
+          "words" : "e.on"
+        },
+        {
+          "alongside" : [
+
+          ],
+          "words" : "eon energie"
+        },
+        {
+          "alongside" : [
+
+          ],
+          "words" : "eon"
+        }
+      ]
+    },
+    {
+      "name" : "Vodafone Romania",
+      "signatures" : [
+        {
+          "alongside" : [
+
+          ],
+          "words" : "vodafone"
+        }
+      ]
+    },
+    {
+      "name" : "Orange Romania",
+      "signatures" : [
+        {
+          "alongside" : [
+
+          ],
+          "words" : "orange"
+        }
+      ]
+    },
+    {
+      "name" : "Telekom Romania",
+      "signatures" : [
+        {
+          "alongside" : [
+
+          ],
+          "words" : "telekom"
+        }
+      ]
+    }
+  ],
+  "writtenBy" : "ios/DosarCuSinaTests/CaptureLexiconExportTests.swift"
+}
