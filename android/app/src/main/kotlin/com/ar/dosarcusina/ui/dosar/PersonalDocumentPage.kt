@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.catalog.SectionPocket
+import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
 import com.ar.dosarcusina.core.urgency.DateUrgency
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.Word
@@ -47,6 +48,7 @@ import com.ar.dosarcusina.store.schema.keptFraming
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.sections.ChildrenOnDelete
 import com.ar.dosarcusina.store.sections.SectionPlaces
+import com.ar.dosarcusina.ui.capture.PhotoFirstCaptureHost
 import com.ar.dosarcusina.ui.ds.Clipboard
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSActionValueRow
@@ -81,9 +83,9 @@ import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
-import com.ar.dosarcusina.ui.shell.ShellSheet
 import com.ar.dosarcusina.ui.shell.showUndo
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 private const val CARD_PREVIEW_RATIO = 1.58f
 private const val ACTION_DOC_MOVE = "move"
@@ -118,6 +120,11 @@ fun PersonalDocumentPage(
     var confirmingDelete by remember { mutableStateOf(false) }
     var activeDialog by remember { mutableStateOf<SectionSheetState?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var captureTargetId by remember(document.id) { mutableStateOf<UUID?>(document.id) }
+    val keepsBackSide = remember(document) {
+        val docType = document.keptValues.value[DocumentTypeCatalog.builtIn.typeField]?.textValue
+        DocumentTypeCatalog.builtIn.keepsBackSide(docType)
+    }
 
     val toolbarActions = remember(canMove) {
         buildList {
@@ -143,69 +150,88 @@ fun PersonalDocumentPage(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {
-        DSTopBar(
-            title = document.name,
-            onBack = router::pop,
-            trailing = {
-                DSCompactButton(Word.app("Editează").written(), onClick = { isEditing = true })
-                DSMoreActionsToolbar(toolbarActions)
-            },
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .dsReadableWidth()
-                .padding(DSSpace.m),
-            verticalArrangement = Arrangement.spacedBy(DSSpace.xl),
-        ) {
-            replacement?.let { info ->
-                DocumentReplacementCard(
-                    holder = holder,
-                    info = info,
-                    hasSuccessor = DocumentPageFacts.hasSuccessor(snap, document, templates),
-                    onDeleteOld = { confirmingDelete = true },
-                )
-            }
-            if (picture != null) {
-                DocumentPictureSection(picture, snap) { errorMessage = it }
-            } else {
-                DocumentPhotoPromptCard(
-                    onAddPhoto = {
-                        router.sheets.present(ShellSheet.AddPersonalDocument(holderId = holder?.id))
-                    },
-                )
-            }
-            DocumentValuesCard(document, fields, snap, locks) { isEditing = true }
-            SecretFieldsCard(document, fields) { isEditing = true }
-            val otherPockets = template.orderedPockets().filter { it != SectionPocket.DOCUMENTS }
-            if (otherPockets.isNotEmpty()) {
-                SectionPocketList(
-                    asset = document,
-                    template = template,
-                    snap = snap,
-                    locks = locks,
-                    pockets = otherPockets,
-                    revealed = emptySet(),
-                    onAddition = { add ->
-                        handlePocketAddition(add, document, holder?.id, router) { activeDialog = it }
-                    },
-                    onSeeAll = { pocket -> activeDialog = SectionSheetState.FullList(pocket) },
-                    onEditFact = { row ->
-                        activeDialog = SectionSheetState.KeyFact(
-                            row.id.let { raw -> runCatching { java.util.UUID.fromString(raw) }.getOrNull() },
-                        )
-                    },
-                )
-            }
-            OlderPicturesCard(olderPictures) { att -> router.push(AppRoute.Document(att.id)) }
-            DSSecondaryButton(
-                title = Word.app("Șterge actul").written(),
-                onClick = { confirmingDelete = true },
-                symbol = DSSymbol.TRASH,
-                role = DSButtonRole.DESTRUCTIVE,
+    PhotoFirstCaptureHost(
+        preferredAssetId = captureTargetId,
+        filesAsPersonalDocument = true,
+        onError = { errorMessage = it },
+    ) { openCaptureChooser, _, _, _ ->
+        Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {
+            DSTopBar(
+                title = document.name,
+                onBack = router::pop,
+                trailing = {
+                    DSCompactButton(Word.app("Editează").written(), onClick = { isEditing = true })
+                    DSMoreActionsToolbar(toolbarActions)
+                },
             )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .dsReadableWidth()
+                    .padding(DSSpace.m),
+                verticalArrangement = Arrangement.spacedBy(DSSpace.xl),
+            ) {
+                replacement?.let { info ->
+                    DocumentReplacementCard(
+                        info = info,
+                        hasSuccessor = DocumentPageFacts.hasSuccessor(snap, document, templates),
+                        onAddReplacement = {
+                            captureTargetId = holder?.id
+                            openCaptureChooser()
+                        },
+                        onDeleteOld = { confirmingDelete = true },
+                    )
+                }
+                if (picture != null) {
+                    DocumentPictureSection(
+                        attachment = picture,
+                        snap = snap,
+                        canAddBackSide = keepsBackSide,
+                        onAddBackSide = {
+                            captureTargetId = document.id
+                            openCaptureChooser()
+                        },
+                        onError = { errorMessage = it },
+                    )
+                } else {
+                    DocumentPhotoPromptCard(
+                        onAddPhoto = {
+                            captureTargetId = document.id
+                            openCaptureChooser()
+                        },
+                    )
+                }
+                DocumentValuesCard(document, fields, snap, locks) { isEditing = true }
+                SecretFieldsCard(document, fields) { isEditing = true }
+                val otherPockets = template.orderedPockets().filter { it != SectionPocket.DOCUMENTS }
+                if (otherPockets.isNotEmpty()) {
+                    SectionPocketList(
+                        asset = document,
+                        template = template,
+                        snap = snap,
+                        locks = locks,
+                        pockets = otherPockets,
+                        revealed = emptySet(),
+                        onAddition = { add ->
+                            handlePocketAddition(add, document, holder?.id, router) { activeDialog = it }
+                        },
+                        onSeeAll = { pocket -> activeDialog = SectionSheetState.FullList(pocket) },
+                        onEditFact = { row ->
+                            activeDialog = SectionSheetState.KeyFact(
+                                row.id.let { raw -> runCatching { UUID.fromString(raw) }.getOrNull() },
+                            )
+                        },
+                    )
+                }
+                OlderPicturesCard(olderPictures) { att -> router.push(AppRoute.Document(att.id)) }
+                DSSecondaryButton(
+                    title = Word.app("Șterge actul").written(),
+                    onClick = { confirmingDelete = true },
+                    symbol = DSSymbol.TRASH,
+                    role = DSButtonRole.DESTRUCTIVE,
+                )
+            }
         }
     }
 
@@ -255,12 +281,11 @@ fun PersonalDocumentPage(
 
 @Composable
 private fun DocumentReplacementCard(
-    holder: Asset?,
     info: DocumentPageFacts.ReplacementInfo,
     hasSuccessor: Boolean,
+    onAddReplacement: () -> Unit,
     onDeleteOld: () -> Unit,
 ) {
-    val router = LocalShellRouter.current
     DSCard {
         Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
             DSText(info.title, DSTextStyle.HEADLINE)
@@ -268,7 +293,7 @@ private fun DocumentReplacementCard(
             if (!hasSuccessor) {
                 DSPrimaryButton(
                     title = info.addTitle,
-                    onClick = { router.sheets.present(ShellSheet.AddPersonalDocument(holderId = holder?.id)) },
+                    onClick = onAddReplacement,
                     symbol = DSSymbol.ADD,
                 )
             }
@@ -289,6 +314,8 @@ private fun DocumentReplacementCard(
 private fun DocumentPictureSection(
     attachment: Attachment,
     snap: BinderSnapshot,
+    canAddBackSide: Boolean,
+    onAddBackSide: () -> Unit,
     onError: (String) -> Unit,
 ) {
     val binder = LocalOpenBinder.current
@@ -403,6 +430,10 @@ private fun DocumentPictureSection(
                         )
                     }
                 }
+                DocumentBackSidePrompt(
+                    visible = !isPdf && canAddBackSide && totalPages <= 1,
+                    onAddBackSide = onAddBackSide,
+                )
             }
         }
     }
@@ -418,6 +449,24 @@ private fun DocumentPictureSection(
             launchShare()
         },
         onDismissRequest = { confirmingCareShare = false },
+    )
+}
+
+@Composable
+private fun DocumentBackSidePrompt(
+    visible: Boolean,
+    onAddBackSide: () -> Unit,
+) {
+    if (!visible) return
+    DSSecondaryButton(
+        title = Word.app("Adaugă spatele").written(),
+        onClick = onAddBackSide,
+        symbol = DSSymbol.CAMERA,
+    )
+    DSText(
+        text = Word.app("Ai și o poză cu spatele? Acolo e codul care confirmă datele.").written(),
+        style = DSTextStyle.FOOTNOTE,
+        color = DS.colors.secondaryLabel,
     )
 }
 
