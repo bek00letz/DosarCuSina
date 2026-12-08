@@ -2,11 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Nothing leaves the phone yet: no library may add the internet. The optional AI
-         provider brings it in a later phase, and that change removes this line. -->
-    <uses-permission
-        android:name="android.permission.INTERNET"
-        tools:node="remove" />
+    <!-- User-initiated BYOK AI reading only; nothing else leaves the phone. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Optional document camera capture; devices without a camera still pick photos and files. -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-permission android:name="android.permission.CAMERA" />
 
     <!-- Backups: never Android's automatic cloud backup (25 MB per app would bring a
          binder back without its documents); phone-to-phone transfer brings it all.

@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
 import com.ar.dosarcusina.app.BuildConfig
+import com.ar.dosarcusina.app.ai.AIProvider
+import com.ar.dosarcusina.app.ai.AISettingsStore
 import com.ar.dosarcusina.catalog.Box as CatalogBox
 import com.ar.dosarcusina.core.reminders.ReminderClock
 import com.ar.dosarcusina.core.wording.Word
@@ -90,8 +92,12 @@ private fun SettingsHub(onOpenPage: (SettingsPage) -> Unit) {
     val (snapshot, binderLocks) = rememberBinderView()
     val repairState by binder.repairs.state.collectAsState()
     val lockGeneration by binder.locks.choices.generation.collectAsState()
+    val aiSettings = remember(context, graph.preferences) {
+        AISettingsStore.forGraph(context, graph.preferences)
+    }
+    val aiRevision by aiSettings.revision.collectAsState()
 
-    val statusContext = remember(snapshot, binderLocks, prefs, repairState, lockGeneration) {
+    val statusContext = remember(snapshot, binderLocks, prefs, repairState, lockGeneration, aiRevision) {
         SettingsHubStatus(
             systemAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled(),
             notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true,
@@ -102,6 +108,7 @@ private fun SettingsHub(onOpenPage: (SettingsPage) -> Unit) {
             snapshot = snapshot,
             binderLocks = binderLocks,
             repairsCount = repairState.pending.size,
+            readyAIProvider = aiSettings.current?.provider,
         )
     }
     val hasExamples = remember(snapshot) { snapshot.all(Tables.assets).any { it.isExample } }
@@ -172,6 +179,7 @@ private class SettingsHubStatus(
     private val snapshot: BinderSnapshot,
     private val binderLocks: BinderLocks,
     private val repairsCount: Int,
+    private val readyAIProvider: AIProvider?,
 ) {
     fun status(page: SettingsPage): String = when (page) {
         SettingsPage.NOTIFICATIONS -> SettingsStatus.notifications(systemAllowed, notificationsOn, minuteOfDay)
@@ -187,7 +195,7 @@ private class SettingsHubStatus(
             SettingsStatus.dosarScreen(hidden)
         }
         SettingsPage.BACKUP -> SettingsStatus.backup()
-        SettingsPage.AI -> SettingsStatus.ai()
+        SettingsPage.AI -> readyAIProvider?.displayName ?: SettingsStatus.ai()
         SettingsPage.LEARNED -> SettingsStatus.learned(IssuerLessonsHelper.issuers(snapshot, binderLocks).size)
         SettingsPage.REPAIRS -> SettingsStatus.repairs(repairsCount)
         SettingsPage.EXAMPLES -> SettingsStatus.examples()

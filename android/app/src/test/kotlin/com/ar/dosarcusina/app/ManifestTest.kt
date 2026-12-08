@@ -5,7 +5,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.w3c.dom.Element
 
-/** What the manifest promises: the app that opens the binder, its name from the strings, and no internet. */
+/**
+ * What the manifest promises: the app that opens the binder, its name from the strings,
+ * BYOK internet, and optional camera hardware.
+ */
 class ManifestTest {
     private val document = AppSources.xml("AndroidManifest.xml")
     private val application = document.getElementsByTagName("application").item(0) as Element
@@ -24,11 +27,19 @@ class ManifestTest {
     }
 
     @Test
-    fun `the internet stays out`() {
+    fun `manifest declares exact permissions and optional camera feature`() {
         val permissions = document.getElementsByTagName("uses-permission")
         val asked = (0 until permissions.length).map { permissions.item(it) as Element }
-        assertEquals(listOf("android.permission.INTERNET"), asked.map { it.getAttribute("android:name") })
-        assertEquals("remove", asked.single().getAttribute("tools:node"))
+        assertEquals(
+            listOf("android.permission.INTERNET", "android.permission.CAMERA"),
+            asked.map { it.getAttribute("android:name") },
+        )
+        assertTrue(asked.all { it.getAttribute("tools:node").isEmpty() })
+
+        val features = document.getElementsByTagName("uses-feature")
+        val featureElements = (0 until features.length).map { features.item(it) as Element }
+        assertEquals(listOf("android.hardware.camera"), featureElements.map { it.getAttribute("android:name") })
+        assertEquals("false", featureElements.single().getAttribute("android:required"))
     }
 
     @Test
