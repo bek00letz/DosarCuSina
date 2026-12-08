@@ -52,6 +52,17 @@ junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 # Android 11's public API (API level 30), as Animal Sniffer reads it.
 android-api-signature = { module = "net.sf.androidscents.signature:android-api-level-30", version.ref = "android-api-signature" }
+# On-device OCR inference (PP-OCRv5 ONNX models bundled in assets/ocr/, Apache-2.0).
+onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version = "1.22.0" }
+onnxruntime-jvm = { module = "com.microsoft.onnxruntime:onnxruntime", version = "1.22.0" }
+# Document scanner camera pipeline (Apache-2.0 Jetpack CameraX, offline).
+androidx-camera-core = { module = "androidx.camera:camera-core", version = "1.6.2" }
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version = "1.6.2" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version = "1.6.2" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version = "1.6.2" }
+androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version = "1.4.2" }
+# Digital PDF text & layout extraction (Apache-2.0, zero Google Play/ML Kit dependencies).
+pdfbox-android = { module = "com.tom-roush:pdfbox-android", version = "2.0.27.0" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
