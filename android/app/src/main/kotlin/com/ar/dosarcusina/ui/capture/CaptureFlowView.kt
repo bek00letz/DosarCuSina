@@ -111,6 +111,7 @@ fun CaptureFlowView(
     val aiSettings = remember(context, graph.preferences) {
         AISettingsStore.forGraph(context, graph.preferences)
     }
+    val lessonBook = remember(snap, binderLocks) { binder.issuerLessons.book(snap, binderLocks) }
     val processingPort = remember { CapturePortsRegistry.processingPort }
     val filingPort = remember(binder) { CapturePortsRegistry.filingPortFactory(binder) }
     val cloudExtractor = remember(aiSettings) { CloudCaptureExtractor(aiSettings) }
@@ -123,6 +124,7 @@ fun CaptureFlowView(
             aiSettings = aiSettings,
             cloudExtractor = cloudExtractor,
             ownerId = input.preferredAssetId,
+            lessons = lessonBook,
         )
     }
 
