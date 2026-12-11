@@ -84,4 +84,20 @@ class ManifestTest {
             (0 until types.length).map { (types.item(it) as Element).getAttribute("android:mimeType") },
         )
     }
+
+    @Test
+    fun `the day changing is heard through the midnight alarm, never the manifest's date broadcast`() {
+        val receivers = document.getElementsByTagName("receiver")
+        val all = (0 until receivers.length).map { receivers.item(it) as Element }
+        val actions = all.flatMap { receiver ->
+            val tags = receiver.getElementsByTagName("action")
+            (0 until tags.length).map { (tags.item(it) as Element).getAttribute("android:name") }
+        }
+        // Android 8 and later deliver it to no receiver in the manifest.
+        assertTrue("android.intent.action.DATE_CHANGED" !in actions)
+        assertTrue("android.intent.action.TIME_SET" in actions)
+        assertTrue("android.intent.action.TIMEZONE_CHANGED" in actions)
+        val newDay = all.single { it.getAttribute("android:name") == ".sideeffects.NewDayReceiver" }
+        assertEquals("false", newDay.getAttribute("android:exported"))
+    }
 }

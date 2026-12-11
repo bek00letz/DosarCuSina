@@ -10,6 +10,7 @@ import com.ar.dosarcusina.ui.capture.InboxPreviewing
 import com.ar.dosarcusina.ui.capture.IntakeInbox
 import com.ar.dosarcusina.ui.shell.InboxLanding
 import com.ar.dosarcusina.app.sideeffects.InMemoryNotificationClient
+import com.ar.dosarcusina.app.sideeffects.MidnightAlarm
 import com.ar.dosarcusina.app.sideeffects.NotificationClient
 import com.ar.dosarcusina.app.sideeffects.OutsideActionEngine
 import com.ar.dosarcusina.app.sideeffects.OutsideActionFailures
@@ -94,6 +95,8 @@ class AppGraph(
     inboxNoticeCenter: InboxNoticeCenter = InboxNoticeCenter.NONE,
     /** Reads a shared item's first page for De verificat ([CaptureInboxPreviewer] in [DosarApplication]). */
     inboxPreviewer: InboxPreviewing = InboxPreviewing.NONE,
+    /** The next midnight's pass ([AndroidMidnightAlarm] in [DosarApplication]); none in tests. */
+    midnightAlarm: MidnightAlarm = MidnightAlarm.NONE,
     /** The moment a step saves when it has no clock of its own. */
     private val clock: () -> Instant = Instant::now,
 ) {
@@ -128,6 +131,7 @@ class AppGraph(
         clock = clock,
         inbox = inbox,
         inboxNotice = inboxNoticeCenter,
+        midnightAlarm = midnightAlarm,
     )
 
     /** The person's order of the binder's boxes, on this phone. */

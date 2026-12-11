@@ -11,7 +11,9 @@ import com.ar.dosarcusina.app.locale.AppLocale
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.app.share.AndroidInboxNoticeCenter
 import com.ar.dosarcusina.app.share.CaptureInboxPreviewer
+import com.ar.dosarcusina.app.sideeffects.AndroidMidnightAlarm
 import com.ar.dosarcusina.app.sideeffects.AndroidNotificationClient
+import com.ar.dosarcusina.app.sideeffects.TimeChanges
 import com.ar.dosarcusina.app.sideeffects.WidgetUpdater
 import com.ar.dosarcusina.app.widgets.UpcomingWidgetProvider
 import kotlinx.coroutines.CoroutineScope
@@ -51,8 +53,10 @@ class DosarApplication : Application() {
             widgetUpdater = WidgetUpdater { UpcomingWidgetProvider.updateAll(this) },
             inboxNoticeCenter = AndroidInboxNoticeCenter(this),
             inboxPreviewer = CaptureInboxPreviewer(this),
+            midnightAlarm = AndroidMidnightAlarm(this),
         )
         graph.start(scope)
+        TimeChanges.listenWhileRunning(this)
     }
 
     private fun preferencesThread(work: Runnable) = Thread(work, "Preferences").apply { isDaemon = true }

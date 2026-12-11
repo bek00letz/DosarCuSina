@@ -221,7 +221,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
     }
 }
 
-/** Re-schedules alarms and refreshes widgets after reboot, time/timezone change, or app update. */
+/** Re-schedules alarms and refreshes widgets after reboot, time/timezone change, or app update ([TimeChanges]). */
 class SystemRescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // Only the system's own news, as the manifest lists it: anything else sent here does nothing.
@@ -250,7 +250,6 @@ private val SYSTEM_CHANGES = setOf(
     Intent.ACTION_MY_PACKAGE_REPLACED,
     Intent.ACTION_TIME_CHANGED,
     Intent.ACTION_TIMEZONE_CHANGED,
-    Intent.ACTION_DATE_CHANGED,
 )
 
 /** What leaves the phone without the app's alarms. */

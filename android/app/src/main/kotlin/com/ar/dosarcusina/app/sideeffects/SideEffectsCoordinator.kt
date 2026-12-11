@@ -96,6 +96,8 @@ class SideEffectsCoordinator(
     private val inbox: ShareInbox? = null,
     /** The share's notice on the phone ([InboxNotice]). */
     private val inboxNotice: InboxNoticeCenter = InboxNoticeCenter.NONE,
+    /** The next midnight's pass ([TimeChanges]), set again by every pass. */
+    private val midnightAlarm: MidnightAlarm = MidnightAlarm.NONE,
 ) {
     private val reconciler = NotificationReconciler(notificationClient)
     private val reconcileMutex = Mutex()
@@ -130,6 +132,8 @@ class SideEffectsCoordinator(
             val now = clock()
             val zone = zoneProvider()
             val today = CalendarDay.of(now, zone)
+            // The day changes at midnight where the phone is now: the next pass is then.
+            midnightAlarm.setFor(TimeChanges.nextMidnight(now, zone))
             val prefs = preferences.values.value
             val notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true
             val appLockOn = (prefs[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true

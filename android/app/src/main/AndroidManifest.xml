@@ -83,7 +83,8 @@
             android:exported="false" />
 
         <!-- Alarms are forgotten when the phone restarts or the app updates, and a reminder's day
-             moves with the clock and the time zone: each plans them again. -->
+             moves with the clock and the time zone: each plans them again. The date changing reaches
+             no receiver here from Android 8 on: the next midnight's alarm runs that pass. -->
         <receiver
             android:name=".sideeffects.SystemRescheduleReceiver"
             android:exported="true">
@@ -92,9 +93,11 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                <action android:name="android.intent.action.DATE_CHANGED" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".sideeffects.NewDayReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".widgets.UpcomingWidgetProvider"
