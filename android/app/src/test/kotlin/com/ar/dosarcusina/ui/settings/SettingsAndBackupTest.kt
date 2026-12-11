@@ -1,0 +1,192 @@
+package com.ar.dosarcusina.ui.settings
+
+import com.ar.dosarcusina.app.graph.AppGraph
+import com.ar.dosarcusina.app.graph.AppPlaces
+import com.ar.dosarcusina.app.graph.BinderState
+import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.graph.PhoneLog
+import com.ar.dosarcusina.archive.ArchiveEncryption
+import com.ar.dosarcusina.archive.ArchiveImportMode
+import com.ar.dosarcusina.store.BinderSnapshot
+import com.ar.dosarcusina.store.DatabaseBuilders
+import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.locks.LockLowering
+import com.ar.dosarcusina.store.repairs.DataRepairGroup
+import com.ar.dosarcusina.store.schema.IssuerLesson
+import com.ar.dosarcusina.ui.locks.LockPrompt
+import com.ar.dosarcusina.ui.locks.LockedWording
+import com.ar.dosarcusina.ui.locks.UnlockResult
+import com.ar.dosarcusina.ui.locks.UnlockSession
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.time.Instant
+import java.util.concurrent.Executor
+
+class SettingsAndBackupTest {
+    @TempDir
+    lateinit var tempDir: File
+
+    private val places by lazy { AppPlaces.under(File(tempDir, "files"), File(tempDir, "cache")) }
+
+    private fun openBinder(): Pair<AppGraph, OpenBinder> {
+        val graph = AppGraph(
+            places = places,
+            databases = DatabaseBuilders.JVM,
+            log = PhoneLog {},
+            preferencesWriter = Executor { it.run() },
+            clock = { Instant.parse("2026-06-15T09:00:00Z") },
+        )
+        val state = graph.open()
+        assertInstanceOf(BinderState.Ready::class.java, state)
+        return graph to (state as BinderState.Ready).binder
+    }
+
+    @Test
+    fun `a firm learned of in a category that isn't there stays protected, and still counts`() {
+        val (_, binder) = openBinder()
+        binder.unit.perform { step ->
+            step.insert(
+                IssuerLesson(
+                    issuerKey = "cui:RO123",
+                    issuerName = "ENGIE Romania S.A.",
+                    fieldKey = "total",
+                    label = "Total de plată",
+                    categoryKey = "o-categorie-care-nu-exista",
+                ),
+            )
+        }
+        val snapshot = runBlocking { BinderSnapshot.read(binder.store.database) }
+        val issuer = IssuerLessonsHelper.issuers(snapshot, binder.locks).single()
+        assertTrue(issuer.isProtected)
+        assertEquals(1, IssuerLessonsHelper.issuerCount(snapshot))
+    }
+
+    @Test
+    fun `backup password rule enforces length and matching repeat`() {
+        assertFalse(BackupPasswordRule("", "").isReady)
+        assertFalse(BackupPasswordRule("short", "short").isReady)
+        assertNotNull(BackupPasswordRule("short", "short").passwordValidation.message)
+        assertFalse(BackupPasswordRule("abcdefgh", "abcdefgi").isReady)
+        assertNotNull(BackupPasswordRule("abcdefgh", "abcdefgi").repeatValidation.message)
+        val valid = BackupPasswordRule("parola12", "parola12")
+        assertTrue(valid.isReady)
+        assertNull(valid.passwordValidation.message)
+        assertNull(valid.repeatValidation.message)
+        assertEquals(8, ArchiveEncryption.MINIMUM_PASSWORD_LENGTH)
+    }
+
+    @Test
+    fun `encrypted backup inspection handles missing wrong and valid passwords and replace keeps safety copy`() =
+        runBlocking {
+            val (_, binder) = openBinder()
+            try {
+                binder.examples.loadExamples()
+                val exported = BackupOperations.exportToBackupsCache(binder, places, "parola12").getOrThrow()
+
+                val firstAttempt = BackupOperations.inspectWithService(binder, exported, password = null)
+                val lockedFirst = assertInstanceOf(
+                    BackupOperations.InspectOutcome.NeedsPassword::class.java,
+                    firstAttempt,
+                )
+                assertEquals(BackupOperations.PasswordAsked.FIRST, lockedFirst.locked.asked)
+
+                val blankAttempt = BackupOperations.inspectWithService(binder, exported, password = "")
+                val lockedBlank = assertInstanceOf(
+                    BackupOperations.InspectOutcome.NeedsPassword::class.java,
+                    blankAttempt,
+                )
+                assertEquals(BackupOperations.PasswordAsked.NOTHING_TYPED, lockedBlank.locked.asked)
+
+                val wrongAttempt = BackupOperations.inspectWithService(binder, exported, password = "wrongpass")
+                val lockedWrong = assertInstanceOf(
+                    BackupOperations.InspectOutcome.NeedsPassword::class.java,
+                    wrongAttempt,
+                )
+                assertEquals(BackupOperations.PasswordAsked.WRONG, lockedWrong.locked.asked)
+
+                val rightAttempt = BackupOperations.inspectWithService(binder, exported, password = "parola12")
+                val ready = assertInstanceOf(BackupOperations.InspectOutcome.Ready::class.java, rightAttempt)
+                assertTrue(BackupWording.summary(ready.pending.summary).isNotBlank())
+
+                val imported = BackupOperations.importPending(
+                    binder = binder,
+                    places = places,
+                    pending = ready.pending,
+                    mode = ArchiveImportMode.REPLACE,
+                    keepSafetyCopy = true,
+                ).getOrThrow()
+                assertTrue(BackupWording.result(imported).isNotBlank())
+                assertEquals(1, KeptCopies.list(places.keptCopies).size)
+            } finally {
+                binder.store.close()
+            }
+        }
+
+    @Test
+    fun `kept copies trims older safety backups above limit`() {
+        val (_, binder) = openBinder()
+        try {
+            repeat(5) { idx ->
+                KeptCopies.saveSafetyCopy(
+                    binder = binder,
+                    folder = places.keptCopies,
+                    now = Instant.parse("2026-06-1${idx}T09:00:00Z"),
+                )
+            }
+            assertEquals(KeptCopies.MAX_KEPT, KeptCopies.list(places.keptCopies).size)
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
+    fun `lowering a category lock requires biometric confirmation`() = runBlocking {
+        val (_, binder) = openBinder()
+        try {
+            val tpl = binder.snapshot.value.all(Tables.templates).first()
+            binder.templates.setSensitive(tpl, isSensitive = true)
+            assertTrue(binder.locks.isSensitive(tpl))
+
+            val deniedSession = UnlockSession(LockPrompt { UnlockResult.CANCELLED })
+            assertNull(deniedSession.confirmLowering("Confirmă că ești tu."))
+            assertThrows(LockLowering.Needed::class.java) {
+                binder.templates.setSensitive(tpl, isSensitive = false, lowering = null)
+            }
+            assertTrue(binder.locks.isSensitive(tpl))
+
+            val approvedSession = UnlockSession(LockPrompt.Direct)
+            val lowering = approvedSession.confirmLowering("Confirmă că ești tu.")
+            assertNotNull(lowering)
+            binder.templates.setSensitive(tpl, isSensitive = false, lowering = lowering)
+            assertFalse(binder.locks.isSensitive(tpl))
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
+    fun `settings status and repair group wordings are android neutral and complete`() {
+        val status = SettingsStatus.protection(
+            appLock = false,
+            lockedCategories = 2,
+            unlockName = LockedWording.deviceUnlock,
+            needsChoosingAgain = false,
+        )
+        assertTrue(status.contains("Codul telefonului"))
+        assertFalse(status.contains("Face ID"))
+        assertFalse(status.contains("iPhone"))
+
+        for (group in DataRepairGroup.entries) {
+            assertTrue(DataRepairWording.groupTitle(group).isNotBlank(), "Empty title for $group")
+        }
+    }
+}

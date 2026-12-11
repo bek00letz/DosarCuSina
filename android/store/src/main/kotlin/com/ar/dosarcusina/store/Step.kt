@@ -5,6 +5,7 @@ import androidx.room3.withReadTransaction
 import com.ar.dosarcusina.archive.v3.StoredFile
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.schema.BinderDatabase
+import com.ar.dosarcusina.store.search.SearchChanges
 import kotlinx.coroutines.runBlocking
 import java.util.TreeMap
 
@@ -216,6 +217,20 @@ class Step internal constructor(
     internal val hasChanges: Boolean
         get() = Tables.all.any { !changes(it).isEmpty } || Tables.manyLinks.any { changedOwners(it).isNotEmpty() }
 
+    /** Every record this step made, changed or deleted, for [com.ar.dosarcusina.store.search.SearchIndexer]. */
+    internal fun searchChanges(): SearchChanges {
+        val changed = LinkedHashSet<RecordRef>()
+        val deleted = LinkedHashSet<RecordRef>()
+        var everything = false
+        for (table in Tables.all) {
+            if (collectTableSearchChanges(this, table, changed, deleted)) everything = true
+        }
+        for (link in Tables.manyLinks) {
+            for (owner in changedOwners(link)) changed += RecordRef(link.owner.type, owner)
+        }
+        return SearchChanges(changed = changed, deleted = deleted, everything = everything)
+    }
+
     /** Writes everything the step changed, inside the unit's write transaction. */
     internal suspend fun write() {
         for (table in Tables.all) writeRows(table)
@@ -308,4 +323,16 @@ class Step internal constructor(
 
     @Suppress("UNCHECKED_CAST")
     private fun <R> cast(record: Any): R = record as R
+}
+
+private fun <R : Any> collectTableSearchChanges(
+    step: Step,
+    table: Table<R>,
+    changed: MutableSet<RecordRef>,
+    deleted: MutableSet<RecordRef>,
+): Boolean {
+    val tableChanges = step.changes(table)
+    for (record in tableChanges.saved) changed += RecordRef.of(table, record)
+    for (record in tableChanges.deleted) deleted += RecordRef.of(table, record)
+    return table === Tables.templates && !tableChanges.isEmpty
 }

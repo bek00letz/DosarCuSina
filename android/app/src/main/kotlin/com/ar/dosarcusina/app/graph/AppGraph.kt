@@ -7,6 +7,7 @@ import com.ar.dosarcusina.app.phone.PhoneTrips
 import com.ar.dosarcusina.app.wording.AppHistoryWording
 import com.ar.dosarcusina.catalog.Catalog
 import com.ar.dosarcusina.core.readiness.TripPlans
+import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.BinderStore
 import com.ar.dosarcusina.store.ChangeOrigin
 import com.ar.dosarcusina.store.DatabaseBuilders
@@ -27,6 +28,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.Executor
 import kotlin.coroutines.CoroutineContext
@@ -96,6 +101,28 @@ class AppGraph(
         else -> null
     }
 
+    /** Retries opening the binder after an error. */
+    suspend fun retryOpening(): BinderState = withContext(Dispatchers.IO) {
+        state.value = BinderState.Opening
+        open().also { state.value = it }
+    }
+
+    /**
+     * Closes the binder and sets it aside, untouched ([BinderAside]: never deleted), keeping the
+     * lock files and the repair ledger, then opens a new, empty binder („Pornește cu un dosar gol”).
+     * When the binder can't be set aside, nothing is lost: it opens again as it was.
+     */
+    suspend fun resetBinder(): BinderState = withContext(Dispatchers.IO) {
+        (state.value as? BinderState.Ready)?.binder?.store?.close()
+        state.value = BinderState.Opening
+        try {
+            BinderAside.move(places.binder, clock())
+        } catch (error: IOException) {
+            log.failed("binder.setAside", error)
+        }
+        open().also { state.value = it }
+    }
+
     /**
      * What [start] does, on the thread that calls it: what an earlier run left for undo goes, this
      * phone's preferences are read, the store opens with its unit of work, locks and repair list, and
@@ -103,11 +130,14 @@ class AppGraph(
      */
     internal fun open(): BinderState {
         UndoFiles.removeLeftovers(places.undo)
+        places.share.deleteRecursively()
         preferences.load()
         return try {
-            val binder = assemble(BinderStore.open(places.binder, databases))
+            val store = BinderStore.open(places.binder, databases)
+            val binder = assemble(store)
             reads(binder)
             binder.launch.prepare(clock())
+            binder.refreshSnapshot()
             BinderState.Ready(binder)
         } catch (
             // Whatever stops the store opening is shown as one state, and logged by its kind.
@@ -129,7 +159,8 @@ class AppGraph(
         val locks = CategoryLocks(store.locks, Catalog.builtIn)
         val unit = UnitOfWork(store, locks, log, clock, places.undo)
         val repairs = DataRepairCenter(DataRepairs(unit, DataRepairLedger.forStore(places.database)))
-        return OpenBinder(store, unit, locks, repairs, wording)
+        val initial = runBlocking { BinderSnapshot.read(store.database) }
+        return OpenBinder(store, unit, locks, repairs, wording, initial, log, clock)
     }
 
     private companion object {

@@ -27,6 +27,7 @@ import com.ar.dosarcusina.ui.ds.DSErrorState
 import com.ar.dosarcusina.ui.ds.DSLockedState
 import com.ar.dosarcusina.ui.ds.DSMoreAction
 import com.ar.dosarcusina.ui.ds.DSMoreActionsToolbar
+import com.ar.dosarcusina.ui.ds.DSMultiChoiceField
 import com.ar.dosarcusina.ui.ds.DSNotice
 import com.ar.dosarcusina.ui.ds.DSNoticeKind
 import com.ar.dosarcusina.ui.ds.DSPinnedActionScaffold
@@ -43,6 +44,7 @@ import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSToast
 import com.ar.dosarcusina.ui.ds.DSToastCenter
 import com.ar.dosarcusina.ui.ds.DSToastHost
+import com.ar.dosarcusina.ui.ds.DSToggleField
 import com.ar.dosarcusina.ui.ds.DSUndo
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
@@ -57,11 +59,11 @@ internal object GalleryComponents {
         GalleryEntry("DSToast, DSToastHost") { Toasts() },
         GalleryEntry("DSCheckRow") { Checks() },
         GalleryEntry("DSTextField, DSSecretField, DSRevealsValidation") { Fields() },
-        GalleryEntry("DSChoiceField") { Choices() },
+        GalleryEntry("DSChoiceField, DSMultiChoiceField, DSToggleField") { Choices() },
         GalleryEntry("DSBox, DSAddBox, DSStatusLine") { Boxes() },
         GalleryEntry("DSMoreActionsToolbar") { MoreActions() },
         GalleryEntry("DSPinnedActionScaffold") { Pinned() },
-    )
+    ) + GalleryMoreComponents.all
 }
 
 @Composable
@@ -153,6 +155,8 @@ private fun Fields() {
 private fun Choices() {
     var colour by remember { mutableStateOf<String?>(GallerySamples.colours.first()) }
     var country by remember { mutableStateOf<String?>(null) }
+    var multi by remember { mutableStateOf(setOf(GallerySamples.colours.first())) }
+    var toggled by remember { mutableStateOf(true) }
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
         DSChoiceField(Word.app("Notă").written(), GallerySamples.colours, { it }, colour, { colour = it })
         DSChoiceField(
@@ -163,6 +167,8 @@ private fun Choices() {
             { country = it },
             allowsNone = true,
         )
+        DSMultiChoiceField(Word.app("Țara").written(), GallerySamples.colours, { it }, multi, { multi = it })
+        DSToggleField(GallerySamples.CAR, toggled, { toggled = it }, footnote = GallerySamples.NOTE)
     }
 }
 

@@ -1,0 +1,75 @@
+@file:Suppress("MatchingDeclarationName") // App locals and undo toast bridges live together.
+
+package com.ar.dosarcusina.ui.shell
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.ar.dosarcusina.app.graph.AppGraph
+import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.store.BinderSnapshot
+import com.ar.dosarcusina.store.UndoReceipt
+import com.ar.dosarcusina.store.locks.BinderLocks
+import com.ar.dosarcusina.ui.ds.DSToast
+import com.ar.dosarcusina.ui.ds.DSToastCenter
+import com.ar.dosarcusina.ui.ds.DSToastTone
+import com.ar.dosarcusina.ui.ds.DSUndo
+
+/** The app's graph, provided by [AppRoot]. */
+val LocalAppGraph = staticCompositionLocalOf<AppGraph> {
+    error("No AppGraph: screens draw inside AppRoot")
+}
+
+/** The open binder, provided once [BinderState.Ready] is open. */
+val LocalOpenBinder = staticCompositionLocalOf<OpenBinder> {
+    error("No OpenBinder: screens draw once the binder is ready")
+}
+
+/**
+ * Observes the current [BinderSnapshot] and [BinderLocks] together, recomposing whenever any save
+ * writes to the database or any lock changes on this phone.
+ */
+@Composable
+fun rememberBinderView(): Pair<BinderSnapshot, BinderLocks> {
+    val binder = LocalOpenBinder.current
+    val snap by binder.snapshot.collectAsState()
+    val lockGeneration by binder.locks.choices.generation.collectAsState()
+    return remember(snap, lockGeneration) {
+        snap to binder.binderLocks(snap)
+    }
+}
+
+/** Wraps a store [UndoReceipt] for [DSToast]. */
+fun UndoReceipt.asDSUndo(): DSUndo = object : DSUndo {
+    override val canUndo: Boolean get() = this@asDSUndo.canUndo
+
+    override fun undo() = this@asDSUndo.undo()
+}
+
+/** Shows an undoable toast via [DSToastCenter] and discards [receipt] when the toast leaves unused. */
+fun DSToastCenter.showUndo(
+    title: String,
+    receipt: UndoReceipt,
+    tone: DSToastTone = DSToastTone.DONE,
+    offer: DSToast.Offer? = null,
+    afterUndo: (() -> Unit)? = null,
+    durationMillis: Long = if (tone == DSToastTone.DELETED || offer != null) {
+        DSToast.LONGER_MILLIS
+    } else {
+        DSToast.STANDARD_MILLIS
+    },
+) {
+    show(
+        DSToast(
+            title = title,
+            tone = tone,
+            undo = receipt.asDSUndo(),
+            afterUndo = afterUndo,
+            offer = offer,
+            whenGone = { receipt.discard() },
+            durationMillis = durationMillis,
+        ),
+    )
+}
