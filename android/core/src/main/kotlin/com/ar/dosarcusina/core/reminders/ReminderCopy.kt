@@ -63,6 +63,25 @@ object ReminderCopy {
         return ReminderMessage(title = title, body = body, routePath = route)
     }
 
+    /**
+     * What a reminder says when its deadline can't be read as it fires (the binder didn't open): a
+     * locked category's generic words about its cycle, never a name, so nothing a later change
+     * renamed or locked can show. One with no deadline or cycle says what [describe] says of it.
+     */
+    fun withoutItsDeadline(reminder: PlannedReminder, zone: ZoneId): ReminderMessage {
+        val cycle = reminder.cycle
+        val id = reminder.obligationId
+        if (reminder.purpose == ReminderPurpose.CONTINUE || cycle == null || id == null) {
+            return describe(reminder, null, zone)
+        }
+        val fireDay = CalendarDay.of(reminder.fireAt, zone)
+        return ReminderMessage(
+            title = genericTitle(fireDay.daysTo(cycle), fireDay),
+            body = Word.app("Deschide Dosar cu Șină pentru detalii.").written(),
+            routePath = "dosarcusina://obligation/${id.toString().lowercase()}",
+        )
+    }
+
     private fun describeTravel(
         deadline: DeadlineSnapshot,
         fireDay: CalendarDay,

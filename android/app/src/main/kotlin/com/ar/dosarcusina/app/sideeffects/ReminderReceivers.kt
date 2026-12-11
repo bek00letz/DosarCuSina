@@ -6,15 +6,11 @@ import android.content.Intent
 import com.ar.dosarcusina.app.DosarApplication
 import com.ar.dosarcusina.core.reminders.PlannedReminder
 import com.ar.dosarcusina.core.reminders.ReminderActions
-import com.ar.dosarcusina.core.reminders.ReminderCopy
 import com.ar.dosarcusina.core.reminders.ReminderIdentifiers
 import com.ar.dosarcusina.core.reminders.ReminderMessage
 import com.ar.dosarcusina.core.reminders.ReminderPurpose
-import com.ar.dosarcusina.core.reminders.TriggerParts
-import com.ar.dosarcusina.core.urgency.DeadlineSnapshot
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
-import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.core.values.StoredDay
 import com.ar.dosarcusina.ui.dosar.DosarSnapshotQueries
 import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
@@ -29,8 +25,10 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * Fires when an `AlarmManager` reminder alarm triggers, re-validating lock status and open cycle
- * against the live binder before posting a notification.
+ * Fires when an `AlarmManager` reminder alarm triggers. The alarm names which reminder it is, never
+ * what it says: the words are written now, from the deadline as the binder has it
+ * ([ReminderAtFireTime]), so a deadline renamed or a category locked since it was scheduled never
+ * shows its old title, as the iPhone app's reconciler plans each reminder's words on every pass.
  */
 class ReminderAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -49,42 +47,34 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         }
     }
 
-    private data class AlarmPayload(
-        val identifier: String,
-        val purpose: ReminderPurpose,
-        val obligationId: UUID?,
-        val cycle: CalendarDay?,
-        val fireAt: Instant,
-        val fallbackTitle: String,
-        val fallbackBody: String,
-        val fallbackRoute: String,
-        val isTimeSensitive: Boolean,
-        val extraProtected: Boolean,
-        val extraClosesInApp: Boolean,
-    )
+    /** The words the alarm carried when it was scheduled: the way back, switched off ([ALARM_CARRIES_WORDS]). */
+    private data class CarriedWords(val title: String, val body: String, val route: String)
 
-    private fun extractPayload(intent: Intent): AlarmPayload? {
+    private fun extractAlarm(intent: Intent): ReminderAlarm? {
         val identifier = intent.getStringExtra(EXTRA_IDENTIFIER) ?: return null
         val purposeName = intent.getStringExtra(EXTRA_PURPOSE)
         val purpose = ReminderPurpose.entries.firstOrNull { it.name == purposeName } ?: ReminderPurpose.LEAD
-        return AlarmPayload(
+        return ReminderAlarm(
             identifier = identifier,
             purpose = purpose,
             obligationId = intent.getStringExtra(EXTRA_OBLIGATION_ID)?.let(::parseUuid)
                 ?: ReminderIdentifiers.obligationId(identifier),
             cycle = StoredDay.day(intent.getStringExtra(EXTRA_CYCLE_ISO)),
             fireAt = Instant.ofEpochMilli(intent.getLongExtra(EXTRA_FIRE_AT_MILLIS, System.currentTimeMillis())),
-            fallbackTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
-            fallbackBody = intent.getStringExtra(EXTRA_BODY).orEmpty(),
-            fallbackRoute = intent.getStringExtra(EXTRA_ROUTE) ?: "dosarcusina://upcoming",
             isTimeSensitive = intent.getBooleanExtra(EXTRA_TIME_SENSITIVE, false),
-            extraProtected = intent.getBooleanExtra(EXTRA_PROTECTED, false),
-            extraClosesInApp = intent.getBooleanExtra(EXTRA_CLOSES_IN_APP, false),
+            wasProtected = intent.getBooleanExtra(EXTRA_PROTECTED, false),
+            closesInTheApp = intent.getBooleanExtra(EXTRA_CLOSES_IN_APP, false),
         )
     }
 
+    private fun carriedWords(intent: Intent): CarriedWords = CarriedWords(
+        title = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
+        body = intent.getStringExtra(EXTRA_BODY).orEmpty(),
+        route = intent.getStringExtra(EXTRA_ROUTE) ?: "dosarcusina://upcoming",
+    )
+
     private suspend fun handleAlarm(app: DosarApplication, intent: Intent) {
-        val payload = extractPayload(intent) ?: return
+        val alarm = extractAlarm(intent) ?: return
         val graph = app.graph
         val prefs = graph.preferences.values.value
         val notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true
@@ -92,59 +82,28 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         val appLockOn = (prefs[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
         val zone = DosarCalendar.zone()
         val binder = graph.ready()
-        if (binder == null || payload.obligationId == null) {
-            postFallback(graph.notificationClient, payload, appLockOn, zone)
+        val deadlines = binder?.let {
+            val snap = it.snapshot.value
+            DosarSnapshotQueries.deadlines(snap, it.binderLocks(snap), zone)
+        }
+        if (ALARM_CARRIES_WORDS && binder == null) {
+            val words = carriedWords(intent)
+            val planned = ReminderAtFireTime.planned(alarm, alarm.wasProtected || appLockOn, alarm.closesInTheApp, zone)
+            graph.notificationClient.showReminder(planned, ReminderMessage(words.title, words.body, words.route))
             return
         }
-        val snap = binder.snapshot.value
-        val deadline = DeadlineSnapshot.forOutside(
-            DosarSnapshotQueries.deadlines(snap, binder.binderLocks(snap), zone),
-        ).firstOrNull { it.id == payload.obligationId } ?: return
-        val cycleMatches = deadline.status == ObligationStatus.ACTIVE &&
-            (payload.cycle == null || deadline.dueDay == payload.cycle)
-        if (!cycleMatches) return
-
-        val planned = PlannedReminder(
-            identifier = payload.identifier,
-            purpose = payload.purpose,
-            obligationId = deadline.id,
-            cycle = deadline.dueDay,
-            day = CalendarDay.of(payload.fireAt, zone),
-            fireAt = payload.fireAt,
-            trigger = TriggerParts.of(payload.fireAt, zone),
-            isTimeSensitive = payload.isTimeSensitive,
-            isProtected = deadline.isSensitive || appLockOn,
-            closesInTheApp = deadline.closesInTheApp || deadline.isExample,
-        )
-        graph.notificationClient.showReminder(planned, ReminderCopy.describe(planned, deadline, zone))
-        graph.sideEffects.reconcileNow(binder)
-    }
-
-    private fun postFallback(
-        client: NotificationClient,
-        payload: AlarmPayload,
-        appLockOn: Boolean,
-        zone: java.time.ZoneId,
-    ) {
-        val protectedReminder = PlannedReminder(
-            identifier = payload.identifier,
-            purpose = payload.purpose,
-            obligationId = payload.obligationId,
-            cycle = payload.cycle,
-            day = CalendarDay.of(payload.fireAt, zone),
-            fireAt = payload.fireAt,
-            trigger = TriggerParts.of(payload.fireAt, zone),
-            isTimeSensitive = payload.isTimeSensitive,
-            isProtected = payload.extraProtected || appLockOn,
-            closesInTheApp = payload.extraClosesInApp,
-        )
-        client.showReminder(
-            protectedReminder,
-            ReminderMessage(payload.fallbackTitle, payload.fallbackBody, payload.fallbackRoute),
-        )
+        val (planned, message) = ReminderAtFireTime.reminder(alarm, deadlines, appLockOn, zone) ?: return
+        graph.notificationClient.showReminder(planned, message)
+        binder?.let { graph.sideEffects.reconcileNow(it) }
     }
 
     companion object {
+        /**
+         * The alarm carried its words from when it was scheduled, shown when the binder couldn't be
+         * read as it fired. Switched off: it could show a title renamed or locked since.
+         */
+        private const val ALARM_CARRIES_WORDS = false
+
         private const val ACTION_TRIGGER = "com.ar.dosarcusina.action.REMINDER_TRIGGER"
         private const val EXTRA_IDENTIFIER = "dosar.alarm.identifier"
         private const val EXTRA_PURPOSE = "dosar.alarm.purpose"
@@ -170,9 +129,11 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 planned.obligationId?.let { putExtra(EXTRA_OBLIGATION_ID, it.toString().lowercase()) }
                 planned.cycle?.let { putExtra(EXTRA_CYCLE_ISO, it.isoString) }
                 putExtra(EXTRA_FIRE_AT_MILLIS, planned.fireAt.toEpochMilli())
-                putExtra(EXTRA_TITLE, message.title)
-                putExtra(EXTRA_BODY, message.body)
-                putExtra(EXTRA_ROUTE, message.routePath)
+                if (ALARM_CARRIES_WORDS) {
+                    putExtra(EXTRA_TITLE, message.title)
+                    putExtra(EXTRA_BODY, message.body)
+                    putExtra(EXTRA_ROUTE, message.routePath)
+                }
                 putExtra(EXTRA_TIME_SENSITIVE, planned.isTimeSensitive)
                 putExtra(EXTRA_PROTECTED, planned.isProtected)
                 putExtra(EXTRA_CLOSES_IN_APP, planned.closesInTheApp)
