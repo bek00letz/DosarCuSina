@@ -31,6 +31,7 @@ import com.ar.dosarcusina.store.BinderView
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.view
 import com.ar.dosarcusina.store.capture.CaptureDocumentStore
+import com.ar.dosarcusina.store.capture.CaptureFilingError
 import com.ar.dosarcusina.store.capture.EncodedPage
 import com.ar.dosarcusina.store.capture.StoreDocumentRef
 import com.ar.dosarcusina.store.capture.StoredDocument
@@ -48,6 +49,7 @@ import com.ar.dosarcusina.ui.capture.CaptureReminderPreview
 import com.ar.dosarcusina.ui.capture.CaptureReviewState
 import com.ar.dosarcusina.ui.capture.StandaloneCaptureFilingPort
 import com.ar.dosarcusina.ui.capture.StandaloneCaptureProcessingPort
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -115,20 +117,30 @@ class OnnxCaptureProcessingPort internal constructor(
         payload: UiCapturePayload,
         ownerId: UUID?,
         lessons: LessonBook,
-    ): CaptureResult = withContext(Dispatchers.IO) {
-        val resolved = resolvePayload(context, payload)
-        val appPayload = toAppPayload(resolved)
-        val processor = CaptureInputProcessor(
-            recognizer = recognizer(context),
-            componentResolver = resolver,
-            pdfRasterizer = AndroidPdfRasterizer(cacheDirOverride ?: context.cacheDir),
-        )
-        val output = processor.process(
-            payload = appPayload,
-            options = CaptureProcessOptions(referenceAt = Instant.now(), lessons = lessons),
-        )
-        val coreRef = stageDocument(resolved, output)
-        output.result.copy(document = coreRef, source = output.source)
+    ): CaptureResult {
+        var staged: CapturedDocumentRef? = null
+        try {
+            return withContext(Dispatchers.IO) {
+                val resolved = resolvePayload(context, payload)
+                val appPayload = toAppPayload(resolved)
+                val processor = CaptureInputProcessor(
+                    recognizer = recognizer(context),
+                    componentResolver = resolver,
+                    pdfRasterizer = AndroidPdfRasterizer(cacheDirOverride ?: context.cacheDir),
+                )
+                val output = processor.process(
+                    payload = appPayload,
+                    options = CaptureProcessOptions(referenceAt = Instant.now(), lessons = lessons),
+                )
+                val coreRef = stageDocument(resolved, output)
+                staged = coreRef
+                output.result.copy(document = coreRef, source = output.source)
+            }
+        } catch (cancelled: CancellationException) {
+            // Nobody will hold a reading that was stopped: its staged pages go now.
+            staged?.let(::release)
+            throw cancelled
+        }
     }
 
     override suspend fun firstPageJpeg(context: Context, payload: UiCapturePayload): ByteArray? =
@@ -142,6 +154,10 @@ class OnnxCaptureProcessingPort internal constructor(
 
     override fun appendPages(existing: UiCapturePayload, added: UiCapturePayload): UiCapturePayload? =
         helperPort.appendPages(existing, added)
+
+    override fun release(document: CapturedDocumentRef) {
+        StoreDocumentRef.fromCore(document)?.let(stagingDocuments::release)
+    }
 
     private fun resolvePayload(context: Context, payload: UiCapturePayload): UiCapturePayload {
         if (payload !is UiCapturePayload.ContentUri) return payload
@@ -308,22 +324,36 @@ class StoreCaptureFilingPort(
         review: CaptureReviewState,
         payload: UiCapturePayload,
         lowerReading: LowerReadingAnswer?,
+        opensLocked: suspend () -> Boolean,
     ): CaptureFilingOutcome = withContext(Dispatchers.IO) {
         val view = binder.unit.view()
-        val (coreRef, stagingRefToRelease) = if (review.keepsPhoto) {
+        // A locked section the filing writes into, or moves a kept copy out of, opens first: nothing
+        // is written when the person doesn't open it (iOS `CaptureFiler.openLockedSections`).
+        val asStaged = toStoreReview(review, view)
+        if (binder.captureFiler.opensLockedSection(asStaged, view, binder.binderLocks(binder.snapshot.value)) &&
+            !opensLocked()
+        ) {
+            throw CaptureFilingError.Locked()
+        }
+        val staged = review.result.document?.let(StoreDocumentRef::fromCore) as? StoreDocumentRef.Pending
+        val (coreRef, binderCopy) = if (review.keepsPhoto) {
             transferToBinderStore(context, review, payload, view)
         } else {
             null to null
         }
-        val storeReview = toStoreReview(review, view, documentRef = coreRef)
-        val outcome = binder.captureFiler.fileReview(
-            review = storeReview,
-            lowerReading = lowerReading,
-            renewExisting = !review.isAnotherBill,
-        )
-        if (stagingRefToRelease != null) {
-            stagingDocuments?.release(stagingRefToRelease)
+        val outcome = try {
+            binder.captureFiler.fileReview(
+                review = toStoreReview(review, view, documentRef = coreRef),
+                lowerReading = lowerReading,
+            )
+        } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
+            // Nothing was kept: the copy made for the binder goes; the staged pages stay with the
+            // review, which can save again (after a question) or lets go of them when it closes.
+            binderCopy?.let(binder.captureDocuments::release)
+            throw failure
         }
+        // Kept, or saved without its photo: the staged pages are no longer needed.
+        staged?.let { stagingDocuments?.release(it) }
         CaptureFilingOutcome(
             assetId = outcome.asset?.id,
             assetName = outcome.asset?.name,
@@ -337,6 +367,8 @@ class StoreCaptureFilingPort(
         payload: UiCapturePayload,
         view: BinderView,
     ): Pair<CapturedDocumentRef?, StoreDocumentRef.Pending?> {
+        // Returns the document the filer is handed, and the copy this save put in the binder's store
+        // (none when the document was already there), which goes again if the filing fails.
         val docRef = review.result.document
         val parsed = docRef?.let(StoreDocumentRef::fromCore)
         val inBinderOrKept = parsed is StoreDocumentRef.Kept ||
@@ -352,12 +384,12 @@ class StoreCaptureFilingPort(
                         staged.originalFile.contentType,
                         max(1, staged.pages.size),
                     )
-                    core to parsed
+                    core to (binderRef as? StoreDocumentRef.Pending)
                 } else {
-                    storeFallbackPayload(context, review, payload, view) to null
+                    storeFallbackPayload(context, review, payload, view)
                 }
             }
-            else -> storeFallbackPayload(context, review, payload, view) to null
+            else -> storeFallbackPayload(context, review, payload, view)
         }
     }
 
@@ -384,7 +416,7 @@ class StoreCaptureFilingPort(
         review: CaptureReviewState,
         payload: UiCapturePayload,
         view: BinderView,
-    ): CapturedDocumentRef? {
+    ): Pair<CapturedDocumentRef?, StoreDocumentRef.Pending?> {
         val resolved = resolveFallbackPayload(context, payload)
         val extracted = review.result.recognizedText.takeIf { it.isNotBlank() }
         return when (resolved) {
@@ -398,11 +430,11 @@ class StoreCaptureFilingPort(
                     extractedText = extracted,
                     existingInBinder = { sha -> existingAttachmentId(view, sha) },
                 )
-                ref.toCore(name, DocumentDraft.CONTENT_PDF, 1)
+                ref.toCore(name, DocumentDraft.CONTENT_PDF, 1) to (ref as? StoreDocumentRef.Pending)
             }
             is UiCapturePayload.Images -> {
                 val encoded = resolved.pages.map { EncodedPage(it.bytes, "jpg") }
-                if (encoded.isEmpty()) return null
+                if (encoded.isEmpty()) return null to null
                 val name = resolved.pages.firstOrNull()?.displayName ?: "document.jpg"
                 val ref = binder.captureDocuments.store(
                     pages = encoded,
@@ -411,9 +443,9 @@ class StoreCaptureFilingPort(
                     extractedText = extracted,
                     existingInBinder = { sha -> existingAttachmentId(view, sha) },
                 )
-                ref.toCore(name, DocumentDraft.CONTENT_JPEG, encoded.size)
+                ref.toCore(name, DocumentDraft.CONTENT_JPEG, encoded.size) to (ref as? StoreDocumentRef.Pending)
             }
-            is UiCapturePayload.Text, is UiCapturePayload.ContentUri -> null
+            is UiCapturePayload.Text, is UiCapturePayload.ContentUri -> null to null
         }
     }
 
@@ -449,6 +481,7 @@ class StoreCaptureFilingPort(
         review.title = uiReview.title
         review.rememberBillDeadline = uiReview.remindsToPay
         review.keepsPhoto = uiReview.keepsPhoto
+        review.isAnotherBill = uiReview.isAnotherBill
 
         syncFieldsAndProvider(review, uiReview)
         applyDestination(review, uiReview, view)
@@ -569,8 +602,7 @@ class StoreCaptureFilingPort(
 
     private fun planReminderDay(deadline: StoreCaptureFilingPlan.Deadline?): CalendarDay? = when (deadline) {
         is StoreCaptureFilingPlan.Deadline.Create -> deadline.due
-        is StoreCaptureFilingPlan.Deadline.Update -> deadline.newDue
-        is StoreCaptureFilingPlan.Deadline.AskContinuation -> deadline.newDue
+        is StoreCaptureFilingPlan.Deadline.Renew -> deadline.newDue
         is StoreCaptureFilingPlan.Deadline.ReplaceDocument -> deadline.newDue
         null -> null
     }

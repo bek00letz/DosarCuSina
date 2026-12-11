@@ -33,6 +33,7 @@ import com.ar.dosarcusina.core.capture.PhoneOnlyReading
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.UndoReceipt
+import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSCard
@@ -142,19 +143,12 @@ fun CaptureFlowView(
     }
 
     val headsForProtected = remember(snap, binderLocks, input.preferredAssetId, input.filesAsPersonalDocument) {
-        if (input.filesAsPersonalDocument) {
-            true
-        } else {
-            val id = input.preferredAssetId ?: return@remember false
-            var current = snap.all(Tables.assets).firstOrNull { it.id == id }
-            while (current != null) {
-                if (binderLocks.isLocked(current.templateKey)) return@remember true
-                current = current.parent?.let { parentPk ->
-                    snap.all(Tables.assets).firstOrNull { it.pk == parentPk }
-                }
-            }
-            false
-        }
+        input.filesAsPersonalDocument ||
+            headsForLocked(
+                input.preferredAssetId?.let { CaptureDestination.ExistingAsset(it) } ?: CaptureDestination.None,
+                snap,
+                binderLocks,
+            )
     }
 
     LaunchedEffect(input.id) {
@@ -195,9 +189,30 @@ fun CaptureFlowView(
                 filingPort = filingPort,
                 aiSettings = aiSettings,
                 startsOnPhoneOnly = startsOnPhoneOnly,
+                headsForProtected = headsForProtected,
+                binderLocks = binderLocks,
                 onClose = onClose,
             )
         }
+    }
+}
+
+/**
+ * Whether [destination] is a locked section, or under one, or a new section of a locked category:
+ * what reading with the AI provider asks about first, by the one lock rule ([BinderLocks]).
+ */
+private fun headsForLocked(
+    destination: CaptureDestination,
+    snap: com.ar.dosarcusina.store.BinderSnapshot,
+    binderLocks: BinderLocks,
+): Boolean = when (destination) {
+    CaptureDestination.None -> false
+    is CaptureDestination.NewAsset -> binderLocks.isLocked(destination.templateKey)
+    is CaptureDestination.ExistingAsset -> {
+        val assets = snap.all(Tables.assets)
+        generateSequence(assets.firstOrNull { it.id == destination.assetId }) { node ->
+            node.parent?.let { parentPk -> assets.firstOrNull { it.pk == parentPk } }
+        }.any { binderLocks.isLocked(it.templateKey) }
     }
 }
 
@@ -212,6 +227,8 @@ private fun CaptureFlowReadPhase(
     filingPort: CaptureFilingPort,
     aiSettings: AISettingsStore,
     startsOnPhoneOnly: Boolean,
+    headsForProtected: Boolean,
+    binderLocks: BinderLocks,
     onClose: (CaptureFlowResult) -> Unit,
 ) {
     val rereading by coordinator.rereading.collectAsState()
@@ -246,6 +263,14 @@ private fun CaptureFlowReadPhase(
             )
             review = freshReview.carryingEdits(previous = review, filingPort = filingPort, snap = snap)
         }
+    }
+    // Reading with the AI provider asks about the section the person chose in the review, not only
+    // the one the capture started from.
+    val chosenIsProtected = remember(review.destination, snap, binderLocks) {
+        headsForLocked(review.destination, snap, binderLocks)
+    }
+    LaunchedEffect(chosenIsProtected, headsForProtected) {
+        coordinator.destinationProtected = headsForProtected || chosenIsProtected
     }
     CaptureReviewView(
         review = review,

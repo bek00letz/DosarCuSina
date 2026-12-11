@@ -137,17 +137,18 @@ private fun LoadedUpcomingRoot(
             },
             onOpenLater = { fullListKind = UpcomingListKind.LATER },
             onOpenHidden = { fullListKind = UpcomingListKind.HIDDEN },
-            onOpenCalmNote = { note -> router.push(calmNoteRoute(note)) },
+            onOpenCalmNote = { note -> router.push(note.route) },
             onOpenTrip = { router.push(AppRoute.Readiness(ReadinessRoute.Trip(null))) },
         )
     }
 }
 
 /** Where a calm note in Din timp opens. */
-private fun calmNoteRoute(note: CalmNote): AppRoute = when (note) {
-    is CalmNote.MissingBill -> AppRoute.Asset(note.sectionId)
-    is CalmNote.Suggestions -> AppRoute.Settings(SettingsSection.REPAIRS)
-}
+private val CalmNote.route: AppRoute
+    get() = when (this) {
+        is CalmNote.MissingBill -> AppRoute.Asset(sectionId)
+        is CalmNote.Suggestions -> AppRoute.Settings(SettingsSection.REPAIRS)
+    }
 
 /** [key] opened if it was closed, closed if it was open. */
 private fun Set<String>.toggling(key: String): Set<String> = if (key in this) this - key else this + key

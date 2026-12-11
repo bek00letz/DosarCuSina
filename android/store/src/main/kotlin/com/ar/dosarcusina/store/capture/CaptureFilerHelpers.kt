@@ -22,6 +22,18 @@ import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.KeptList
 import com.ar.dosarcusina.core.values.KeptObject
 import com.ar.dosarcusina.core.values.ObligationStatus
+import com.ar.dosarcusina.catalog.drivingField
+import com.ar.dosarcusina.catalog.recurrenceRule
+import com.ar.dosarcusina.core.values.Money
+import com.ar.dosarcusina.store.BinderView
+import com.ar.dosarcusina.store.obligations.dueDay
+import com.ar.dosarcusina.store.obligations.recurrence
+import com.ar.dosarcusina.store.obligations.status
+import com.ar.dosarcusina.store.schema.HistoryEntry
+import com.ar.dosarcusina.store.schema.keptBlueprints
+import com.ar.dosarcusina.store.sections.AssetActions
+import com.ar.dosarcusina.store.sections.SectionEditStart
+import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.store.Step
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.obligations.DeadlineMutations
@@ -92,11 +104,62 @@ internal object CaptureFilerHelpers {
         travelData: TravelData,
         sealer: SecretSealer,
     ): Pair<FieldValues, String> {
+        val values = laidOver(
+            current.keptValues.value, review, current.templateKey, role, blueprint, definitions,
+            documentTypes, travelData,
+        )
+        val allDefs = definitions.values.toList()
+        val normalized = FieldRules.normalizingChoices(values, allDefs)
+        val ruled = FieldRules.applying(normalized, allDefs, current.keptValues.value, documentTypes)
+        val sealed = SecretFields.sealing(ruled, allDefs, sealer)
+        val newName = subscriptionNameOverride(review, current, sealed)
+        return sealed to newName
+    }
+
+    /**
+     * A section's values as filing [review] leaves them, before any rule runs: what [section] has (none
+     * for a new one), with what was read on top, mapped into the category [templateKey]. What the
+     * filing plan reads to know whether a deadline applies and is worth making, as iOS
+     * `CaptureFilingPlan.make` reads `CaptureFiler.values(from:for:)`; the filer writes the same values
+     * ([mergedAssetValues]).
+     */
+    fun valuesAfterFiling(
+        review: CaptureReview,
+        section: Asset?,
+        templateKey: String,
+        view: BinderView,
+        blueprint: ObligationBlueprint?,
+        documentTypes: DocumentTypeCatalog,
+        travelData: TravelData,
+    ): FieldValues {
+        val template = view.all(Tables.templates).byKey()[templateKey]
+        return laidOver(
+            section?.keptValues?.value ?: FieldValues(),
+            review,
+            templateKey,
+            template?.behavior?.role,
+            blueprint,
+            CaptureMapping.fieldDefinitions(template),
+            documentTypes,
+            travelData,
+        )
+    }
+
+    private fun laidOver(
+        stored: FieldValues,
+        review: CaptureReview,
+        templateKey: String,
+        role: Role?,
+        blueprint: ObligationBlueprint?,
+        definitions: Map<String, FieldDefinition>,
+        documentTypes: DocumentTypeCatalog,
+        travelData: TravelData,
+    ): FieldValues {
         val isPersonalDoc = review.kind.isPersonalDocument || role == Role.PERSONAL_DOCUMENT
-        var values = current.keptValues.value
+        var values = stored
         for (field in review.fields) {
             val mapped = mappedField(
-                field.key, field.value, current.templateKey, role, blueprint, isPersonalDoc,
+                field.key, field.value, templateKey, role, blueprint, isPersonalDoc,
                 definitions, travelData,
             ) ?: continue
             values = values.with(mapped.first, mapped.second)
@@ -106,12 +169,7 @@ internal object CaptureFilerHelpers {
             review.fieldValue(CaptureFieldKeys.DOCUMENT_VARIANT)?.text
                 ?.let { values = values.with(documentTypes.variantField, FieldValue.Text(it)) }
         }
-        val allDefs = definitions.values.toList()
-        val normalized = FieldRules.normalizingChoices(values, allDefs)
-        val ruled = FieldRules.applying(normalized, allDefs, current.keptValues.value, documentTypes)
-        val sealed = SecretFields.sealing(ruled, allDefs, sealer)
-        val newName = subscriptionNameOverride(review, current, sealed)
-        return sealed to newName
+        return values
     }
 
     private fun mappedField(
@@ -171,29 +229,95 @@ internal object CaptureFilerHelpers {
         }
     }
 
+    /**
+     * Carries out the plan's deadline in [step]: a new one is made, or the section's own goes on to the
+     * document's day by the one rule ([renew]). Returns the deadline and the completion a closed cycle
+     * wrote in Istoric.
+     */
     fun applyDeadlinePlan(
         step: Step,
         obligations: ObligationActions,
+        assets: AssetActions,
         review: CaptureReview,
         plan: CaptureFilingPlan.Deadline,
         section: Asset,
-        renewExisting: Boolean,
         provider: Provider?,
         paperMoment: Instant,
         now: Instant,
         zone: ZoneId,
         catalog: Catalog,
-    ): Obligation? = when (plan) {
+    ): Pair<Obligation?, HistoryEntry?> = when (plan) {
         is CaptureFilingPlan.Deadline.Create ->
-            createDeadline(step, obligations, plan, review, section, provider, now, zone, catalog)
-        is CaptureFilingPlan.Deadline.Update -> {
-            obligations.reschedule(plan.obligation, plan.newDue)
-            step.row(Tables.obligations, plan.obligation.pk)
+            createDeadline(step, obligations, plan, review, section, provider, now, zone, catalog) to null
+        is CaptureFilingPlan.Deadline.Renew -> {
+            val current = step.row(Tables.obligations, plan.obligation.pk) ?: plan.obligation
+            // A bill reminder paused while the bank paid: this bill asks for one again.
+            if (ObligationStatus.stored(current.statusRaw) == ObligationStatus.PAUSED) obligations.resume(current)
+            val completion = renew(step, obligations, assets, current, plan.newDue, review.total, now, zone, catalog)
+            step.row(Tables.obligations, plan.obligation.pk) to completion
         }
-        is CaptureFilingPlan.Deadline.AskContinuation ->
-            continueOrReschedule(step, obligations, plan, review, renewExisting, provider, paperMoment, now, zone)
         is CaptureFilingPlan.Deadline.ReplaceDocument ->
-            replaceDocumentDeadline(step, obligations, plan, section, paperMoment, now, zone, catalog)
+            replaceDocumentDeadline(step, obligations, plan, section, paperMoment, now, zone, catalog) to null
+    }
+
+    /**
+     * The one rule for what a new document's date does to the deadline it renews, as iOS
+     * `CaptureFiler.renew` for the review: an older or the same date changes nothing; a repeating
+     * deadline closes the cycle that was due (a completion in Istoric) and goes on from the document's
+     * date (a date already past still sets the next day, late as it is); a one-off moves to it; a
+     * deadline whose date comes from a field has the field take the new date too, so the section and
+     * the deadline agree. Returns the completion written.
+     */
+    @Suppress("LongParameterList")
+    fun renew(
+        step: Step,
+        obligations: ObligationActions,
+        assets: AssetActions,
+        obligation: Obligation,
+        day: CalendarDay,
+        cost: Money?,
+        now: Instant,
+        zone: ZoneId,
+        catalog: Catalog,
+    ): HistoryEntry? {
+        val row = step.row(Tables.obligations, obligation.pk) ?: return null
+        if (day <= row.dueDay(zone)) return null
+        val field = fieldDrivingDueDate(step, row, catalog)
+        var entry: HistoryEntry? = null
+        if (row.recurrence.repeats) {
+            val today = CalendarDay.of(now, zone)
+            val continuing = day.takeIf { ObligationActions.continues(it, today) }
+            entry = obligations.complete(row, cost = cost, continuingOn = continuing).value
+            // A paper dated before today (an old report read now) still sets the next day, late as it is.
+            val after = step.row(Tables.obligations, row.pk)?.takeIf { it.status == ObligationStatus.ACTIVE }
+            if (continuing == null && after != null && after.dueDay(zone) != day) obligations.reschedule(after, day)
+        } else if (field == null) {
+            obligations.reschedule(row, day)
+        }
+        val asset = row.asset?.let { step.row(Tables.assets, it) }
+        if (field != null && asset != null && asset.keptValues.value[field] != FieldValue.Day(day)) {
+            // The field the deadline follows takes the day too (`AssetActions.update` moves it).
+            assets.update(
+                asset = asset,
+                name = asset.name,
+                values = asset.keptValues.value.with(field, FieldValue.Day(day)),
+                notes = asset.notes,
+                startedFrom = SectionEditStart.of(asset),
+            )
+        }
+        return entry
+    }
+
+    /** The section field a one-off deadline takes its date from (a document's expiry); none for any other. */
+    private fun fieldDrivingDueDate(step: Step, obligation: Obligation, catalog: Catalog): String? {
+        val key = obligation.blueprintKey ?: return null
+        val asset = obligation.asset?.let { step.row(Tables.assets, it) } ?: return null
+        val stored = step.all(Tables.templates).byKey()[asset.templateKey]
+        val blueprint = stored?.keptBlueprints?.items?.firstOrNull { it.key == key }
+            ?: catalog.definition(asset.templateKey)?.blueprints?.firstOrNull { it.key == key }
+            ?: return null
+        if (blueprint.recurrenceRule.repeats) return null
+        return blueprint.drivingField
     }
 
     private fun createDeadline(
@@ -208,6 +332,7 @@ internal object CaptureFilerHelpers {
         catalog: Catalog,
     ): Obligation {
         val today = CalendarDay.of(now, zone)
+        // A section made by this filing may already have it, from the values just written.
         val existing = activeObligationForBlueprint(step, section, plan.blueprint.key)
         val created = if (existing != null) {
             if (existing.dueDay != plan.due) {
@@ -229,36 +354,6 @@ internal object CaptureFilerHelpers {
         )
         if (updated != created) step.update(updated)
         return updated
-    }
-
-    private fun continueOrReschedule(
-        step: Step,
-        obligations: ObligationActions,
-        plan: CaptureFilingPlan.Deadline.AskContinuation,
-        review: CaptureReview,
-        renewExisting: Boolean,
-        provider: Provider?,
-        paperMoment: Instant,
-        now: Instant,
-        zone: ZoneId,
-    ): Obligation? {
-        if (!renewExisting) {
-            obligations.reschedule(plan.obligation, plan.newDue)
-        } else {
-            val today = CalendarDay.of(now, zone)
-            if (!ObligationActions.continues(plan.newDue, today)) {
-                throw CaptureFilingError.ContinuationDayHasPassed()
-            }
-            obligations.complete(
-                obligation = plan.obligation,
-                on = paperMoment,
-                cost = review.total,
-                providers = listOfNotNull(provider),
-                cycle = plan.currentDue,
-                continuingOn = plan.newDue,
-            )
-        }
-        return step.row(Tables.obligations, plan.obligation.pk)
     }
 
     private fun replaceDocumentDeadline(

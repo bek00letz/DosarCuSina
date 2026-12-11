@@ -285,6 +285,12 @@ object CaptureReviewWording {
     val foundInSearch: String get() = Word.app("Îl găsești în Caută.").written()
     val keepOnlySubtitle: String get() = Word.app("Fără secțiune; îl găsești în Caută.").written()
     val sectionGone: String get() = Word.app("Secțiune ștearsă").written()
+
+    /** Why the unlock session asks before saving into a locked section (iOS `CaptureFiler.openLockedSections`). */
+    val openToSave: String get() = Word.app("Deschide secțiunea protejată ca să salvez documentul.").written()
+
+    /** Why the unlock session asks when a locked section is chosen in "Unde îl pun". */
+    val openLockedSection: String get() = Word.app("Deschide secțiunea protejată.").written()
     val withPersonsDocuments: String get() = Word.app("Documentul stă la documentele acestei persoane.").written()
     fun newPerson(name: String): String = Word.app("Persoană nouă: %@", Word.text(name)).written()
     fun newSection(inCategory: String): String = Word.app("Secțiune nouă în %@", Word.text(inCategory)).written()

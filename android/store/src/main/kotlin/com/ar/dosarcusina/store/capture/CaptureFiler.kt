@@ -10,7 +10,6 @@ import com.ar.dosarcusina.core.capture.CaptureComponentResolving
 import com.ar.dosarcusina.core.capture.CaptureDocumentKind
 import com.ar.dosarcusina.core.capture.CaptureFieldKeys
 import com.ar.dosarcusina.core.capture.CaptureLessonLearner
-import com.ar.dosarcusina.core.capture.CaptureReadingSource
 import com.ar.dosarcusina.core.capture.CaptureValue
 import com.ar.dosarcusina.core.deadlines.HistoryKind
 import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
@@ -36,6 +35,10 @@ import com.ar.dosarcusina.store.history.LineItemDraft
 import com.ar.dosarcusina.store.history.VisitRecord
 import com.ar.dosarcusina.store.learning.HouseholdValues
 import com.ar.dosarcusina.store.learning.IssuerLessons
+import com.ar.dosarcusina.store.learning.LessonLocks
+import com.ar.dosarcusina.store.locks.BinderLocks
+import com.ar.dosarcusina.store.locks.DocumentSections
+import com.ar.dosarcusina.store.locks.isLocked
 import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.providers.ProviderActions
 import com.ar.dosarcusina.store.providers.ProviderTrade
@@ -69,12 +72,17 @@ sealed class CaptureFilingError(message: String) : Exception(message) {
 
     /** Continuing a deadline onto a day that has already passed. */
     class ContinuationDayHasPassed : CaptureFilingError("The next due date must be after today")
+
+    /** The filing writes into a locked section, or moves a document out of one, and it wasn't opened. */
+    class Locked : CaptureFilingError("A locked section the filing writes into wasn't opened")
 }
 
 /**
  * Atomically files a reviewed capture into the binder (sections, field values, deadlines, history
- * entries, service items, providers, meter/odometer readings and attachments), and records issuer
- * label lessons afterward. Matching iOS `CaptureFiler`.
+ * entries, service items, providers, meter/odometer readings and attachments), matching iOS
+ * `CaptureFiler`. What the review's paper teaches the phone's reader ([CaptureLessonLearner]) is
+ * worked out before the unit opens and kept in it, so "Anulează" takes the lessons back too.
+ * Opening a locked section the filing writes into is asked first ([opensLockedSection]).
  */
 @Suppress("TooManyFunctions", "LongParameterList")
 class CaptureFiler(
@@ -94,7 +102,6 @@ class CaptureFiler(
         data class FileReview(
             val review: CaptureReview,
             val lowerReading: LowerReadingAnswer? = null,
-            val renewExisting: Boolean = true,
         ) : Intent
 
         data class CompleteDeadline(
@@ -133,9 +140,51 @@ class CaptureFiler(
     fun plan(review: CaptureReview): CaptureFilingPlan =
         CaptureFilingPlan.make(review, unit.view(), catalog, documentTypes, zone(), CalendarDay.of(now(), zone()))
 
-    /** Files [intent] in one atomic undoable transaction and learns issuer labels afterward. */
+    /**
+     * Whether filing [review] writes into a locked section that already exists, or moves a kept document
+     * out of one, by the one answer for each ([BinderLocks]): the section it goes to and every section
+     * above it, the person a personal document joins, the person whose bonus-malus class the policy
+     * brings, and every section the kept document belongs to ([DocumentSections]). A new section reveals
+     * nothing, so it doesn't count. As iOS `CaptureFiler.openLockedSections`: the screen opens the unlock
+     * session first when this holds, and nothing is written when the person doesn't open it.
+     */
+    fun opensLockedSection(review: CaptureReview, view: BinderView, locks: BinderLocks): Boolean {
+        val written = buildList {
+            when (val destination = review.destination) {
+                is CaptureReview.Destination.Section -> add(destination.asset)
+                is CaptureReview.Destination.UnderHome -> add(destination.home)
+                is CaptureReview.Destination.NewSection -> review.selectedHolder?.let(::add)
+                CaptureReview.Destination.AttachOnly -> Unit
+            }
+            plan(review, view).bonusMalus?.person?.let(::add)
+        }
+        val writesIntoLocked = written.any { section ->
+            generateSequence(view.row(Tables.assets, section.pk) ?: section) { node ->
+                node.parent?.let { view.row(Tables.assets, it) }
+            }.any { locks.isLocked(it.templateKey) }
+        }
+        return writesIntoLocked || keptDocumentIsLocked(review, view, locks)
+    }
+
+    private fun keptDocumentIsLocked(review: CaptureReview, view: BinderView, locks: BinderLocks): Boolean {
+        val kept = review.result.document?.let(StoreDocumentRef::fromCore) as? StoreDocumentRef.Kept ?: return false
+        val document = view.all(Tables.attachments).firstOrNull { it.id == kept.attachmentId } ?: return false
+        val sections = DocumentSections(
+            view.all(Tables.assets),
+            view.all(Tables.obligations),
+            view.all(Tables.history),
+            view.all(Tables.items),
+            view.all(Tables.readings),
+        )
+        return locks.isLocked(document, sections)
+    }
+
+    private fun plan(review: CaptureReview, view: BinderView): CaptureFilingPlan =
+        CaptureFilingPlan.make(review, view, catalog, documentTypes, zone(), CalendarDay.of(now(), zone()))
+
+    /** Files [intent] in one atomic undoable transaction. */
     fun file(intent: Intent): Outcome = when (intent) {
-        is Intent.FileReview -> fileReview(intent.review, intent.lowerReading, intent.renewExisting)
+        is Intent.FileReview -> fileReview(intent.review, intent.lowerReading)
         is Intent.CompleteDeadline ->
             fileCompletion(intent.obligation, intent.cycle, intent.review, intent.lowerReading)
         is Intent.FileVisit -> fileVisit(intent.review, intent.asset, intent.visitKind, intent.lowerReading)
@@ -145,7 +194,6 @@ class CaptureFiler(
     fun fileReview(
         review: CaptureReview,
         lowerReading: LowerReadingAnswer? = null,
-        renewExisting: Boolean = true,
     ): Outcome {
         val view = unit.view()
         val capturedDoc = resolveCapturedDocument(review, view)
@@ -157,14 +205,21 @@ class CaptureFiler(
 
         val plannedMeter = prepareMeterReading(view, initialPlan, lowerReading)
         val plannedOdometer = prepareOdometerReading(view, review, existing, lowerReading)
+        // What the paper teaches takes time too: worked out now, before anything is written.
+        val lessons = lessons(review, view)
+        val locks = LessonLocks.of(view, unit.locks::binder)
 
+        // From here nothing waits: one step, everything or nothing, the lessons included.
         val undoable = unit.performUndoable(now()) { step ->
-            performFileReview(
-                step, review, initialPlan, capturedDoc, plannedMeter, plannedOdometer, lowerReading, renewExisting,
+            val pending = performFileReview(
+                step, review, initialPlan, capturedDoc, plannedMeter, plannedOdometer, lowerReading,
             )
+            if (lessons != null) {
+                IssuerLessons(unit, now).record(step, lessons, pending.asset?.templateKey, locks)
+            }
+            pending
         }
         releasePendingDocument(review)
-        learnLessonsAfterCommit(review, undoable.value.asset)
         return undoable.value.toOutcome(undoable.receipt)
     }
 
@@ -177,14 +232,13 @@ class CaptureFiler(
         plannedMeter: PlannedSectionReading?,
         plannedOdometer: PlannedSectionReading?,
         lowerReading: LowerReadingAnswer?,
-        renewExisting: Boolean,
     ): PendingOutcome {
         val target = routeDestination(step, review)
         val provider = resolveProvider(step, initialPlan.provider, target)
         val recorded = if (review.kind.profile.isBill && target != null) {
             logAndFinishBill(step, review, initialPlan, target, provider, plannedMeter, lowerReading)
         } else {
-            fileNonBill(step, review, initialPlan, target, provider, plannedOdometer, lowerReading, renewExisting)
+            fileNonBill(step, review, initialPlan, target, provider, plannedOdometer, lowerReading)
         }
         if (initialPlan.bonusMalus != null) CaptureFilerHelpers.keepBonusMalus(step, initialPlan.bonusMalus)
         if (review.kind.isPersonalDocument) CaptureFilerHelpers.keepCitizenship(step, review, target, travelData)
@@ -212,20 +266,22 @@ class CaptureFiler(
         provider: Provider?,
         odometerReading: PlannedSectionReading?,
         lowerReading: LowerReadingAnswer?,
-        renewExisting: Boolean,
     ): RecordedWork {
         if (target != null) {
+            // The section's values, its counter reading among them: recorded once, here.
             writeValues(step, target, review, review.deadlineBlueprint(step, catalog), odometerReading, lowerReading)
         }
-        val ob = if (target != null && plan.deadline != null) {
+        val (ob, completion) = if (target != null && plan.deadline != null) {
             CaptureFilerHelpers.applyDeadlinePlan(
-                step, obligations, review, plan.deadline, target, renewExisting, provider,
+                step, obligations, assets, review, plan.deadline, target, provider,
                 paperMoment(review), now(), zone(), catalog,
             )
         } else {
-            null
+            null to null
         }
-        val entry = if (review.kind.profile.logsHistory && target != null) {
+        // A paper whose date closed its deadline's cycle goes with that record in Istoric (iOS `renew`);
+        // it logs no second one.
+        val entry = completion ?: if (review.kind.profile.logsHistory && target != null) {
             logNonBillHistory(step, review, target, provider)
         } else {
             null
@@ -279,7 +335,6 @@ class CaptureFiler(
             PendingOutcome(finalAsset, attachment, updatedOb, completedEntry, provider, null, false)
         }
         releasePendingDocument(review)
-        learnLessonsAfterCommit(review, undoable.value.asset)
         return undoable.value.toOutcome(undoable.receipt)
     }
 
@@ -324,27 +379,27 @@ class CaptureFiler(
             PendingOutcome(freshAsset, attachment, null, entry, provider, null, false)
         }
         releasePendingDocument(review)
-        learnLessonsAfterCommit(review, undoable.value.asset)
         return undoable.value.toOutcome(undoable.receipt)
     }
 
-    /** Detached issuer-label learning (`CaptureLessonLearner`). */
-    fun learnLessons(source: CaptureReadingSource, review: CaptureReview, savedAsset: Asset?) {
-        if (!review.kind.profile.learnsIssuerLabels) return
-        val categoryKey = savedAsset?.templateKey
-        val view = unit.view()
-        val issuerLessons = IssuerLessons(unit, now)
-        val book = issuerLessons.book(view)
-        val household = HouseholdValues.words(view)
-        val outcome = CaptureLessonLearner.lessons(
+    /**
+     * What filing [review] teaches the phone's own reader, as iOS `CaptureFiler.lessons(taughtBy:household:)`:
+     * its saved values, every one the person saw, compared with what the phone read of the same page with
+     * the lessons it had, with the words of what the binder keeps that names the household
+     * ([HouseholdValues]). Worked out before the filing's unit opens; none without the page read.
+     */
+    fun lessons(review: CaptureReview, view: BinderView = unit.view()): CaptureLessonLearner.Outcome? {
+        if (!review.kind.profile.learnsIssuerLabels) return null
+        val source = review.result.source ?: return null
+        val book = IssuerLessons(unit, now).book(view)
+        return CaptureLessonLearner.lessons(
             source = source.copy(lessons = book),
             saved = CaptureLessonLearner.Saved(
                 kind = review.kind,
                 values = review.fieldValues,
-                household = household,
+                household = HouseholdValues.words(view),
             ),
-        ) ?: return
-        issuerLessons.record(outcome, learnedInCategoryKey = categoryKey)
+        )
     }
 
     private fun routeDestination(step: Step, review: CaptureReview): Asset? =
@@ -505,12 +560,20 @@ class CaptureFiler(
             )
             return existingBills.firstOrNull()
         }
-        val deadlinePlan = plan.deadline ?: return null
-        val saved = CaptureFilerHelpers.applyDeadlinePlan(
-            step, obligations, review, deadlinePlan, subscription, renewExisting = true,
+        val deadlinePlan = plan.deadline ?: return existingBills.firstOrNull {
+            ObligationStatus.stored(it.statusRaw) == ObligationStatus.ACTIVE
+        }
+        val (saved, _) = CaptureFilerHelpers.applyDeadlinePlan(
+            step, obligations, assets, review, deadlinePlan, subscription,
             provider = null, paperMoment = paperMoment(review), now = now(), zone = zone(), catalog = catalog,
         )
-        if (saved != null) {
+        val day = when (deadlinePlan) {
+            is CaptureFilingPlan.Deadline.Create -> deadlinePlan.due
+            is CaptureFilingPlan.Deadline.Renew -> deadlinePlan.newDue
+            is CaptureFilingPlan.Deadline.ReplaceDocument -> deadlinePlan.newDue
+        }
+        // This bill's amount and number on its reminder, once the reminder is this bill's.
+        if (saved != null && saved.dueDay == day) {
             obligations.setDetails(saved, review.total, review.fieldValue(CaptureFieldKeys.INVOICE_NUMBER)?.text)
         }
         return saved?.let { step.row(Tables.obligations, it.pk) ?: it }
@@ -536,7 +599,8 @@ class CaptureFiler(
                 kind = kind,
                 title = review.title,
                 occurredAt = paperMoment(review),
-                metricReading = fieldOdometer(review),
+                // The counter is the section's, recorded once with its values (`writeValues`), never
+                // a second time as the record's.
                 totalCost = review.total,
                 reference = reference,
                 items = buildLineItems(review, current, step),
@@ -597,11 +661,6 @@ class CaptureFiler(
     private fun releasePendingDocument(review: CaptureReview) {
         val ref = review.result.document?.let(StoreDocumentRef::fromCore) ?: return
         documents.release(ref)
-    }
-
-    private fun learnLessonsAfterCommit(review: CaptureReview, savedAsset: Asset?) {
-        val source = review.result.source ?: return
-        runCatching { learnLessons(source, review, savedAsset) }
     }
 
     private fun prepareMeterReading(
