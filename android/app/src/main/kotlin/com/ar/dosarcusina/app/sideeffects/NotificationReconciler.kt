@@ -122,8 +122,10 @@ class NotificationReconciler(
             return ReconcileSummary(0, 0, pendingIds.size, allShown.size)
         }
 
+        // Only what iOS's `NotificationReconciler.isOutdated` withdraws: a closed cycle's, or one that
+        // names a deadline whose category is locked now. A generic one (the app lock's included) stays.
         val outdatedShown = active.filter { shown ->
-            appLockOn || ShownReminders.isOutdated(shown, openCycles, lockedIds)
+            ShownReminders.isOutdated(shown, openCycles, lockedIds)
         }.map { it.identifier }.toSet()
         if (outdatedShown.isNotEmpty()) {
             client.cancelActive(outdatedShown)

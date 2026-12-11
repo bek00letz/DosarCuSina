@@ -15,7 +15,9 @@ import com.ar.dosarcusina.core.values.ObligationKind
 import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.templates.byKey
+import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -112,6 +114,29 @@ class ReminderAlarmsTest {
             val summary = graph.sideEffects.reconcileNow(binder)
             assertEquals(planned, client.scheduled.keys)
             assertEquals(planned.size, summary.scheduledCount)
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
+    fun `with the app lock on, a shown reminder in generic words stays`() = runBlocking {
+        val (graph, binder) = openGraph()
+        val client = graph.notificationClient as InMemoryNotificationClient
+        try {
+            val vehicle = binder.snapshot.value.all(Tables.templates).byKey().getValue(BuiltInTemplates.Key.VEHICLE)
+            val car = binder.assets.create("VW Golf 2018", vehicle, FieldValues())
+            binder.obligations.create("RCA", ObligationKind.LEGAL, today.addingDays(20), car)
+            binder.refreshSnapshot()
+            graph.preferences[PREF_APP_LOCK] = JsonPrimitive(true)
+            graph.sideEffects.reconcileNow(binder)
+            val fired = client.scheduled.values.first()
+            assertTrue(fired.planned.isProtected)
+
+            // The alarm fires, the reminder shows, and the receiver runs a pass right after.
+            client.showReminder(fired.planned, fired.message)
+            graph.sideEffects.reconcileNow(binder)
+            assertEquals(setOf(fired.planned.identifier), client.shown.keys)
         } finally {
             binder.store.close()
         }
