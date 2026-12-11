@@ -196,7 +196,7 @@ private class SettingsHubStatus(
         }
         SettingsPage.BACKUP -> SettingsStatus.backup()
         SettingsPage.AI -> readyAIProvider?.displayName ?: SettingsStatus.ai()
-        SettingsPage.LEARNED -> SettingsStatus.learned(IssuerLessonsHelper.issuers(snapshot, binderLocks).size)
+        SettingsPage.LEARNED -> SettingsStatus.learned(IssuerLessonsHelper.issuerCount(snapshot))
         SettingsPage.REPAIRS -> SettingsStatus.repairs(repairsCount)
         SettingsPage.EXAMPLES -> SettingsStatus.examples()
         SettingsPage.ABOUT -> SettingsStatus.about(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)

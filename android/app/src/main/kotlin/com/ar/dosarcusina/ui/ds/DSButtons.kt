@@ -107,11 +107,17 @@ fun DSLinkButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     role: DSButtonRole = DSButtonRole.NORMAL,
+    enabled: Boolean = true,
 ) {
     val colors = DS.colors
-    val ink = if (role == DSButtonRole.DESTRUCTIVE) colors.statusText.overdue else colors.accent
+    val ink = when {
+        !enabled -> colors.tertiaryLabel
+        role == DSButtonRole.DESTRUCTIVE -> colors.statusText.overdue
+        else -> colors.accent
+    }
     TextButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.heightIn(min = DSControl.minimumHitTarget),
         contentPadding = PaddingValues(vertical = DSSpace.xxs),
     ) {

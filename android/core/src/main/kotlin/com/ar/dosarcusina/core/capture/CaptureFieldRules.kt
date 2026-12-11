@@ -54,7 +54,7 @@ object CaptureFieldRules {
 
     fun lacksExpectedFields(kind: CaptureDocumentKind, fields: List<CaptureField>): Boolean {
         if (!kind.isIdentityDocument) return false
-        val expected = kind.profile.expectedKeys.toSet() +
+        val expected = kind.profile.essentialKeys.toSet() +
             setOf(CaptureFieldKeys.PERSONAL_NUMBER, CaptureFieldKeys.BIRTH_DATE, CaptureFieldKeys.GIVEN_NAMES)
         return fields.none { it.key in expected }
     }

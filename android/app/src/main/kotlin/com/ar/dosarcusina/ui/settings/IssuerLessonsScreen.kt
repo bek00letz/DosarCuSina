@@ -22,6 +22,7 @@ import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.UndoReceipt
 import com.ar.dosarcusina.store.learning.LessonLocks
 import com.ar.dosarcusina.store.locks.BinderLocks
+import com.ar.dosarcusina.store.locks.CategoryLocks
 import com.ar.dosarcusina.store.schema.IssuerLesson
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSButtonRole
@@ -55,11 +56,16 @@ data class LearnedIssuer(
 object IssuerLessonsHelper {
     private const val TAX_PREFIX = "cui:"
 
-    fun issuers(snapshot: BinderSnapshot, binderLocks: BinderLocks): List<LearnedIssuer> {
+    /** How many issuers were learned of: one per issuer, whatever locks say. */
+    fun issuerCount(snapshot: BinderSnapshot): Int = snapshot.all(Tables.lessons).distinctBy { it.issuerKey }.size
+
+    /**
+     * The issuers learned of, each protected unless every category its lessons name is open, asked
+     * of every category a lesson names, a missing one included (iOS `IssuerLessons.isProtected`).
+     */
+    fun issuers(snapshot: BinderSnapshot, locks: CategoryLocks): List<LearnedIssuer> {
         val lessons = snapshot.all(Tables.lessons)
-        val lessonLocks = LessonLocks.of(snapshot) { templates, naming ->
-            BinderLocks.of(templates, naming, binderLocksFor = binderLocks)
-        }
+        val lessonLocks = LessonLocks.of(snapshot) { templates, naming -> BinderLocks.of(templates, naming, locks) }
         return lessons.groupBy { it.issuerKey }.map { (key, entries) ->
             val newest = entries.maxByOrNull { it.updatedAt }
             val name = newest?.issuerName?.takeIf { it.isNotBlank() } ?: unnamed(key)
@@ -72,12 +78,6 @@ object IssuerLessonsHelper {
             )
         }.sortedBy { it.name.lowercase() }
     }
-
-    private fun BinderLocks.Companion.of(
-        templates: List<com.ar.dosarcusina.store.schema.CategoryTemplate>,
-        naming: Iterable<String>,
-        binderLocksFor: BinderLocks,
-    ): BinderLocks = binderLocksFor.also { _ -> templates.size + naming.count() }
 
     fun unnamed(issuerKey: String): String {
         val taxId = issuerKey.takeIf { it.startsWith(TAX_PREFIX) }?.removePrefix(TAX_PREFIX)?.trim()
@@ -170,7 +170,7 @@ fun IssuerLessonsSection() {
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val issuers = remember(snapshot, binderLocks) {
-        IssuerLessonsHelper.issuers(snapshot, binderLocks)
+        IssuerLessonsHelper.issuers(snapshot, binder.locks)
     }
 
     fun forget(issuer: LearnedIssuer) {

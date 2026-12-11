@@ -89,7 +89,7 @@ private fun LoadedUpcomingRoot(
     val failedEntries = rememberFailedEntries(state, today)
     val scope = rememberCoroutineScope()
     var expandedGroupKeys by remember { mutableStateOf(emptySet<String>()) }
-    var completeTarget by remember { mutableStateOf<UUID?>(null) }
+    var completeTarget by remember { mutableStateOf<CompletionRequest?>(null) }
     var snoozeTarget by remember { mutableStateOf<UpcomingRowMeta?>(null) }
     var showingNewDeadline by remember { mutableStateOf(false) }
     var fullListKind by remember { mutableStateOf<UpcomingListKind?>(null) }
@@ -120,7 +120,10 @@ private fun LoadedUpcomingRoot(
             onToggleGroup = { k ->
                 expandedGroupKeys = if (k in expandedGroupKeys) expandedGroupKeys - k else expandedGroupKeys + k
             },
-            onUnlock = unlockAll, onAddDeadline = { showingNewDeadline = true },
+            onUnlock = unlockAll,
+            onAddDeadline = {
+                if (UPCOMING_OFFERS_NEW_DEADLINE) showingNewDeadline = true else router.open(AppRoute.Intake)
+            },
             onOpenObligation = { router.push(AppRoute.Obligation(it)) },
             onCompleteRow = { meta ->
                 graph.outsideFailures.clear(meta.obligation.id)
@@ -160,13 +163,26 @@ private fun UpcomingRootBody(
     onOpenTrip: () -> Unit,
 ) {
     if (state.totalNotArchived == 0 && state.calmNotes.isEmpty() && failedEntries.isEmpty()) {
-        DSEmptyState(
-            title = Word.app("Totul e în regulă").written(),
-            message = Word.app("Niciun termen. Adaugă unul și îți amintesc la timp.").written(),
-            symbol = DSSymbol.DONE,
-            actionTitle = Word.app("Adaugă un termen").written(),
-            onAction = onAddDeadline,
-        )
+        if (UPCOMING_OFFERS_NEW_DEADLINE) {
+            DSEmptyState(
+                title = Word.app("Totul e în regulă").written(),
+                message = Word.app("Niciun termen. Adaugă unul și îți amintesc la timp.").written(),
+                symbol = DSSymbol.DONE,
+                actionTitle = Word.app("Adaugă un termen").written(),
+                onAction = onAddDeadline,
+            )
+        } else {
+            // As the iOS app's Urmează: anything added (a document, a car, a bill) brings its deadlines.
+            DSEmptyState(
+                title = Word.app("Totul e în regulă").written(),
+                message = Word.app(
+                    "Adaugă un document, o mașină sau o factură și îți spun din timp ce urmează.",
+                ).written(),
+                symbol = DSSymbol.DONE,
+                actionTitle = Word.app("Adaugă ceva").written(),
+                onAction = onAddDeadline,
+            )
+        }
         return
     }
     DSCenteredScroll {
@@ -416,7 +432,7 @@ private fun UpcomingRootModals(
     state: UpcomingState,
     isUnlocked: Boolean,
     today: CalendarDay,
-    completeTarget: UUID?,
+    completeTarget: CompletionRequest?,
     snoozeTarget: UpcomingRowMeta?,
     showingNewDeadline: Boolean,
     fullListKind: UpcomingListKind?,
@@ -430,8 +446,8 @@ private fun UpcomingRootModals(
     onOpenObligation: (UUID) -> Unit,
 ) {
     DSSheet(visible = completeTarget != null, onDismissRequest = onDismissComplete) {
-        completeTarget?.let { id ->
-            ObligationCompleteSheet(obligationId = id, onDismiss = onDismissComplete)
+        completeTarget?.let { request ->
+            ObligationCompleteSheet(request = request, onDismiss = onDismissComplete)
         }
     }
     DSSheet(visible = snoozeTarget != null, onDismissRequest = onDismissSnooze) {
@@ -443,8 +459,10 @@ private fun UpcomingRootModals(
             )
         }
     }
-    DSSheet(visible = showingNewDeadline, onDismissRequest = onDismissNewDeadline) {
-        NewDeadlineSheet(onDismiss = onDismissNewDeadline)
+    if (UPCOMING_OFFERS_NEW_DEADLINE) {
+        DSSheet(visible = showingNewDeadline, onDismissRequest = onDismissNewDeadline) {
+            NewDeadlineSheet(onDismiss = onDismissNewDeadline)
+        }
     }
     DSSheet(visible = fullListKind != null, onDismissRequest = onDismissFullList) {
         fullListKind?.let { kind ->
@@ -469,9 +487,10 @@ private fun upcomingToolbarActions(
     onUnlock: () -> Unit,
     onShowHidden: () -> Unit,
 ): List<DSMoreAction> {
-    val actions = mutableListOf(
-        DSMoreAction("add", Word.app("Adaugă un termen").written(), DSSymbol.ADD, onClick = onAdd),
-    )
+    val actions = mutableListOf<DSMoreAction>()
+    if (UPCOMING_OFFERS_NEW_DEADLINE) {
+        actions += DSMoreAction("add", Word.app("Adaugă un termen").written(), DSSymbol.ADD, onClick = onAdd)
+    }
     if (showUnlock) {
         actions += DSMoreAction("unlock", Word.app("Deblochează").written(), DSSymbol.LOCK, onClick = onUnlock)
     }
