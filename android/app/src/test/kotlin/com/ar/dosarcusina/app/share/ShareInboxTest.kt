@@ -82,15 +82,17 @@ class ShareInboxTest {
 
     @Test
     fun `staging no share owns any more goes, a share under way keeps its own`() {
+        // Both made now, as the file system dates them (a creation date can't be set everywhere: Linux keeps
+        // its own); the clock then moves past the longest share, and only the running share touches its own.
+        val madeAt = Instant.now()
         val abandoned = inbox.makeStagingFolder()
         File(abandoned, "received-1.pdf").writeText("%PDF")
-        val old = FileTime.from(now.minus(ShareInbox.LONGEST_SHARE).minus(Duration.ofMinutes(1)))
-        Files.setLastModifiedTime(abandoned.toPath(), old)
-        Files.setAttribute(abandoned.toPath(), "basic:creationTime", old)
+        Files.setLastModifiedTime(abandoned.toPath(), FileTime.from(madeAt))
         val running = inbox.makeStagingFolder()
-        Files.setLastModifiedTime(running.toPath(), FileTime.from(now))
+        val later = madeAt.plus(ShareInbox.LONGEST_SHARE).plus(Duration.ofMinutes(2))
+        Files.setLastModifiedTime(running.toPath(), FileTime.from(later))
 
-        inbox.removeAbandonedStaging(now)
+        inbox.removeAbandonedStaging(later)
 
         assertFalse(abandoned.exists())
         assertTrue(running.exists())
