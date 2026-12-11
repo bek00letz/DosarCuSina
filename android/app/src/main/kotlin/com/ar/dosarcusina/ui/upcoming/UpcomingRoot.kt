@@ -94,9 +94,8 @@ private fun LoadedUpcomingRoot(
     var showingNewDeadline by remember { mutableStateOf(false) }
     var fullListKind by remember { mutableStateOf<UpcomingListKind?>(null) }
     var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
-    val unlockAll = {
+    val unlockAll: () -> Unit = {
         scope.launch { unlockSession.unlock(Word.app("Deschide Dosar cu Șină ca să vezi termenele.").written()) }
-        Unit
     }
     UpcomingRootModals(
         state, isUnlocked, today, completeTarget, snoozeTarget, showingNewDeadline, fullListKind, exampleQuestion,
@@ -117,13 +116,9 @@ private fun LoadedUpcomingRoot(
         UpcomingRootBody(
             state = state, failedEntries = failedEntries, isUnlocked = isUnlocked, today = today,
             expandedGroupKeys = expandedGroupKeys,
-            onToggleGroup = { k ->
-                expandedGroupKeys = if (k in expandedGroupKeys) expandedGroupKeys - k else expandedGroupKeys + k
-            },
+            onToggleGroup = { k -> expandedGroupKeys = expandedGroupKeys.toggling(k) },
             onUnlock = unlockAll,
-            onAddDeadline = {
-                if (UPCOMING_OFFERS_NEW_DEADLINE) showingNewDeadline = true else router.open(AppRoute.Intake)
-            },
+            onAddDeadline = { if (UPCOMING_OFFERS_NEW_DEADLINE) showingNewDeadline = true else router.open(AppRoute.Intake) },
             onOpenObligation = { router.push(AppRoute.Obligation(it)) },
             onCompleteRow = { meta ->
                 graph.outsideFailures.clear(meta.obligation.id)
@@ -136,10 +131,43 @@ private fun LoadedUpcomingRoot(
                 graph.outsideFailures.clear(meta.obligation.id)
                 scope.launch { if (confirmProtectedAction(unlockSession, meta, isUnlocked)) snoozeTarget = meta }
             },
-            onOpenLater = { fullListKind = UpcomingListKind.LATER },
-            onOpenHidden = { fullListKind = UpcomingListKind.HIDDEN },
-            onOpenCalmNote = { openCalmNoteRoute(router, it) },
+            onOpenLater = { fullListKind = UpcomingListKind.LATER }, onOpenHidden = { fullListKind = UpcomingListKind.HIDDEN },
+            onOpenCalmNote = { note -> router.push(calmNoteRoute(note)) },
             onOpenTrip = { router.push(AppRoute.Readiness(ReadinessRoute.Trip(null))) },
+        )
+    }
+}
+
+/** Where a calm note in Din timp opens. */
+private fun calmNoteRoute(note: CalmNote): AppRoute = when (note) {
+    is CalmNote.MissingBill -> AppRoute.Asset(note.sectionId)
+    is CalmNote.Suggestions -> AppRoute.Settings(SettingsSection.REPAIRS)
+}
+
+/** [key] opened if it was closed, closed if it was open. */
+private fun Set<String>.toggling(key: String): Set<String> = if (key in this) this - key else this + key
+
+/** Urmează with nothing in it: what to add for it to fill. */
+@Composable
+private fun UpcomingEmptyState(onAddDeadline: () -> Unit) {
+    if (UPCOMING_OFFERS_NEW_DEADLINE) {
+        DSEmptyState(
+            title = Word.app("Totul e în regulă").written(),
+            message = Word.app("Niciun termen. Adaugă unul și îți amintesc la timp.").written(),
+            symbol = DSSymbol.DONE,
+            actionTitle = Word.app("Adaugă un termen").written(),
+            onAction = onAddDeadline,
+        )
+    } else {
+        // As the iOS app's Urmează: anything added (a document, a car, a bill) brings its deadlines.
+        DSEmptyState(
+            title = Word.app("Totul e în regulă").written(),
+            message = Word.app(
+                "Adaugă un document, o mașină sau o factură și îți spun din timp ce urmează.",
+            ).written(),
+            symbol = DSSymbol.DONE,
+            actionTitle = Word.app("Adaugă ceva").written(),
+            onAction = onAddDeadline,
         )
     }
 }
@@ -163,26 +191,7 @@ private fun UpcomingRootBody(
     onOpenTrip: () -> Unit,
 ) {
     if (state.totalNotArchived == 0 && state.calmNotes.isEmpty() && failedEntries.isEmpty()) {
-        if (UPCOMING_OFFERS_NEW_DEADLINE) {
-            DSEmptyState(
-                title = Word.app("Totul e în regulă").written(),
-                message = Word.app("Niciun termen. Adaugă unul și îți amintesc la timp.").written(),
-                symbol = DSSymbol.DONE,
-                actionTitle = Word.app("Adaugă un termen").written(),
-                onAction = onAddDeadline,
-            )
-        } else {
-            // As the iOS app's Urmează: anything added (a document, a car, a bill) brings its deadlines.
-            DSEmptyState(
-                title = Word.app("Totul e în regulă").written(),
-                message = Word.app(
-                    "Adaugă un document, o mașină sau o factură și îți spun din timp ce urmează.",
-                ).written(),
-                symbol = DSSymbol.DONE,
-                actionTitle = Word.app("Adaugă ceva").written(),
-                onAction = onAddDeadline,
-            )
-        }
+        UpcomingEmptyState(onAddDeadline)
         return
     }
     DSCenteredScroll {
@@ -231,13 +240,6 @@ private fun UpcomingRootBody(
             CalmNotesSection(state = state, isUnlocked = isUnlocked, onOpenNote = onOpenCalmNote)
             ReadinessCardSection(onOpenTrip = onOpenTrip)
         }
-    }
-}
-
-private fun openCalmNoteRoute(router: com.ar.dosarcusina.ui.shell.ShellRouter, note: CalmNote) {
-    when (note) {
-        is CalmNote.MissingBill -> router.push(AppRoute.Asset(note.sectionId))
-        is CalmNote.Suggestions -> router.push(AppRoute.Settings(SettingsSection.REPAIRS))
     }
 }
 

@@ -204,13 +204,7 @@ internal fun NewDeadlineSheet(onDismiss: () -> Unit) {
                 )
                 isSaving = false
                 res.onSuccess {
-                    val summary = ReminderWording.sentence(
-                        DeadlineChoice.reminders(importance), reminderMinuteOfDay, usualMinute,
-                    )
-                    val msg = Word.app(
-                        "Am adăugat termenul „%@”. %@", Word.text(title.trim()), Word.text(summary),
-                    ).written()
-                    toastCenter?.show(DSToast(msg, tone = DSToastTone.DONE))
+                    toastCenter?.show(newDeadlineToast(title, importance, reminderMinuteOfDay, usualMinute))
                     onDismiss()
                 }.onFailure { err ->
                     if (err is ExampleSectionQuestion) exampleQuestion = err
@@ -230,6 +224,18 @@ internal fun NewDeadlineSheet(onDismiss: () -> Unit) {
         reminderMinuteOfDay = reminderMinuteOfDay, onMinuteChange = { reminderMinuteOfDay = it },
         usualMinute = usualMinute, reveal = reveal, isSaving = isSaving, failure = failure, onSave = save,
     )
+}
+
+/** The toast after a new deadline: its name and how it will remind. */
+private fun newDeadlineToast(
+    title: String,
+    importance: DeadlineChoice.Importance,
+    reminderMinuteOfDay: Int?,
+    usualMinute: Int,
+): DSToast {
+    val summary = ReminderWording.sentence(DeadlineChoice.reminders(importance), reminderMinuteOfDay, usualMinute)
+    val msg = Word.app("Am adăugat termenul „%@”. %@", Word.text(title.trim()), Word.text(summary)).written()
+    return DSToast(msg, tone = DSToastTone.DONE)
 }
 
 @Composable

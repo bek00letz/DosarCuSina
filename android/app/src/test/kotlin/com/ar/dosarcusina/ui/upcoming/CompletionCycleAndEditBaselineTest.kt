@@ -33,9 +33,9 @@ class CompletionCycleAndEditBaselineTest {
     private val today = CalendarDay(2026, 6, 1)
 
     private class Binder(val store: BinderStore, val actions: ObligationActions) {
-        fun snap(): BinderSnapshot = runBlocking { BinderSnapshot.read(store.database) }
-        fun deadline() = snap().all(Tables.obligations).single()
-        fun records() = snap().all(Tables.history).size
+        fun read(): BinderSnapshot = runBlocking { BinderSnapshot.read(store.database) }
+        fun deadline() = read().all(Tables.obligations).single()
+        fun records() = read().all(Tables.history).size
     }
 
     private fun binder(tempDir: Path): Binder {
@@ -83,7 +83,7 @@ class CompletionCycleAndEditBaselineTest {
         )
         // What the sheet opened with, kept while it is up.
         val opened = binder.deadline()
-        val start = DeadlineEdit.of(binder.snap(), opened, bucharest)
+        val start = DeadlineEdit.of(binder.read(), opened, bucharest)
         // Meanwhile, another device moves the date.
         val elsewhere = today.addingDays(20)
         binder.actions.reschedule(opened, elsewhere)
