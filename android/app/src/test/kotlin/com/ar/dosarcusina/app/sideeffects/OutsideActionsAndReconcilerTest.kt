@@ -220,6 +220,76 @@ class OutsideActionsAndReconcilerTest {
     }
 
     @Test
+    fun `a failed tap stays through a retry that saves, until its cycle closes`() = runBlocking {
+        val (graph, binder) = openGraph("failure-retry")
+        try {
+            val vehicle = binder.snapshot.value.all(Tables.templates).byKey().getValue(BuiltInTemplates.Key.VEHICLE)
+            val car = binder.assets.create("VW Golf 2018", vehicle, FieldValues())
+            val due = today.addingDays(2)
+            val created = binder.obligations.create("ITP", ObligationKind.LEGAL, due, car)
+            binder.refreshSnapshot()
+            val snooze = OutsideAction.Snooze(created.id, due, days = 3)
+            graph.outsideFailures.record(snooze, OutsideSurface.NOTIFICATION, fixedInstant)
+
+            // As on the iPhone, saving it again doesn't take the note away: only its cycle closing does.
+            val retried = graph.outsideEngine.perform(
+                binder,
+                OutsideAction.Snooze(created.id, due, days = 3),
+                OutsideSurface.NOTIFICATION,
+                fixedInstant,
+            )
+            assertEquals(OutsideOutcome.Applied, retried)
+            graph.sideEffects.reconcileNow(binder)
+            assertEquals(listOf(created.id), graph.outsideFailures.failures.value.map { it.obligationId })
+
+            val closed = graph.outsideEngine.perform(
+                binder,
+                OutsideAction.Complete(created.id, due),
+                OutsideSurface.NOTIFICATION,
+                fixedInstant,
+            )
+            assertEquals(OutsideOutcome.Applied, closed)
+            graph.sideEffects.reconcileNow(binder)
+            assertTrue(graph.outsideFailures.failures.value.isEmpty())
+
+            // „Ascunde” takes one away by itself.
+            graph.outsideFailures.record(OutsideAction.Complete(created.id, due), OutsideSurface.WIDGET, fixedInstant)
+            graph.outsideFailures.dismiss(created.id)
+            assertTrue(graph.outsideFailures.failures.value.isEmpty())
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
+    fun `a widget's Gata for a deadline locked since waits in Urmeaza`() = runBlocking {
+        val (graph, binder) = openGraph("widget-locked")
+        try {
+            val idTemplate = binder.snapshot.value.all(Tables.templates).byKey()
+                .getValue(BuiltInTemplates.Key.DOCUMENTS)
+            val doc = binder.assets.create("Ion Popescu", idTemplate, FieldValues())
+            val due = today.addingDays(1)
+            val obligation = binder.obligations.create("Reînnoire buletin", ObligationKind.LEGAL, due, doc)
+            binder.unit.perform(now = fixedInstant) { step ->
+                step.update(binder.locks.setLock(idTemplate, locked = true, lowering = null, now = fixedInstant))
+            }
+            binder.refreshSnapshot()
+            val outcome = graph.outsideEngine.perform(
+                binder,
+                OutsideAction.Complete(obligation.id, due),
+                OutsideSurface.WIDGET,
+                fixedInstant,
+            )
+            assertInstanceOf(OutsideOutcome.OpenApp::class.java, outcome)
+            val failure = graph.outsideFailures.failures.value.single()
+            assertEquals(obligation.id, failure.obligationId)
+            assertEquals(OutsideSurface.WIDGET, failure.surface)
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
     fun `coordinator schedules reminders, writes widget feed, drains queue, and masks when locked`() = runBlocking {
         val (graph, binder) = openGraph("coordinator")
         val client = graph.notificationClient as InMemoryNotificationClient

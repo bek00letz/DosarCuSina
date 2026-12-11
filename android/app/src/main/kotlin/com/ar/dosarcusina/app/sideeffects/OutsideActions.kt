@@ -81,8 +81,8 @@ sealed interface OutsideOutcome {
 
 /**
  * Reminder buttons and widget taps that couldn't be saved, kept on this phone until the cycle they were
- * for closes, anywhere (its own page, another device, an import), or the person retries or dismisses
- * them, as the iPhone app's `OutsideActionFailures` (ios/DosarCuSina/Intents/IntentEngine.swift). Urmează
+ * for closes, anywhere (its own page, Urmează, another device, an import), or the person dismisses them,
+ * as the iPhone app's `OutsideActionFailures` (ios/DosarCuSina/Intents/IntentEngine.swift). Urmează
  * shows them under „Nu s-a salvat”. One per deadline, the latest.
  */
 class OutsideActionFailures(
@@ -119,8 +119,8 @@ class OutsideActionFailures(
         update { items -> listOf(failure) + items.filterNot { it.obligationId == action.obligationId } }
     }
 
-    /** The person retried it and it saved, or dismissed it. */
-    fun clear(obligationId: UUID) {
+    /** The person dismissed it („Ascunde”). A retry that saves doesn't: its cycle closing does ([settle]). */
+    fun dismiss(obligationId: UUID) {
         update { items -> items.filterNot { it.obligationId == obligationId } }
     }
 
@@ -272,10 +272,7 @@ class OutsideActionEngine(
     ): OutsideOutcome {
         val snap = binder.snapshot.value
         val obligation = snap.all(Tables.obligations).firstOrNull { it.id == action.obligationId }
-        if (obligation == null || obligation.status == ObligationStatus.ARCHIVED) {
-            failures.clear(action.obligationId)
-            return OutsideOutcome.AlreadyClosed
-        }
+        if (obligation == null || obligation.status == ObligationStatus.ARCHIVED) return OutsideOutcome.AlreadyClosed
         val appLockOn = (preferences[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
         val locks = binder.binderLocks(snap)
         val asset = obligation.asset?.let { pk -> snap.all(Tables.assets).firstOrNull { it.pk == pk } }
@@ -287,12 +284,20 @@ class OutsideActionEngine(
                 is OutsideAction.Complete -> AppRoute.Completion(action.obligationId, action.cycle)
                 is OutsideAction.Snooze -> AppRoute.Obligation(action.obligationId)
             }
+            // A widget can't unlock: the deadline waits in Urmează, as on the iPhone.
+            if (surface == OutsideSurface.WIDGET) failures.record(action, surface, now)
             return OutsideOutcome.OpenApp(route)
         }
-        return when (action) {
+        val outcome = when (action) {
             is OutsideAction.Complete -> performComplete(binder, snap, asset, obligation, action, now, zone, surface)
             is OutsideAction.Snooze -> performSnooze(binder, obligation, action, now, zone, surface)
         }
+        // What only the app can ask (a new day, a document) and a widget can't open the app for: it waits
+        // in Urmează, as on the iPhone.
+        if (outcome is OutsideOutcome.OpenApp && surface == OutsideSurface.WIDGET && !obligation.isExample) {
+            failures.record(action, surface, now)
+        }
+        return outcome
     }
 
     private fun performComplete(
@@ -316,13 +321,10 @@ class OutsideActionEngine(
                 now = { now },
                 zone = { zone },
             ).complete(obligation = obligation, cycle = action.cycle)
-            failures.clear(action.obligationId)
             OutsideOutcome.Applied
         } catch (_: ObligationActionError.CycleClosed) {
-            failures.clear(action.obligationId)
             OutsideOutcome.AlreadyClosed
         } catch (_: ObligationActionError.NotActive) {
-            failures.clear(action.obligationId)
             OutsideOutcome.AlreadyClosed
         } catch (
             // Any unexpected storage error marks the row for retry inside Urmează.
@@ -350,15 +352,12 @@ class OutsideActionEngine(
         )
         // Only for the cycle the reminder was about: an old reminder never snoozes the next one.
         if (action.cycle?.let { actions.isOpen(obligation, it) } == false) {
-            failures.clear(action.obligationId)
             return OutsideOutcome.AlreadyClosed
         }
         return try {
             actions.snooze(obligation = obligation, days = action.days)
-            failures.clear(action.obligationId)
             OutsideOutcome.Applied
         } catch (_: ObligationActionError.NotActive) {
-            failures.clear(action.obligationId)
             OutsideOutcome.AlreadyClosed
         } catch (
             @Suppress("TooGenericExceptionCaught") error: Exception,

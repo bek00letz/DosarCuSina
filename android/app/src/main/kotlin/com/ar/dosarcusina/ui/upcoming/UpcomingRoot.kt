@@ -49,7 +49,6 @@ import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSSheet
-import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.SettingsSection
@@ -85,7 +84,6 @@ private fun LoadedUpcomingRoot(
     today: CalendarDay,
 ) {
     val binder = LocalOpenBinder.current
-    val graph = LocalAppGraph.current
     val router = LocalShellRouter.current
     val unlockSession = LocalUnlockSession.current
     val toastCenter = com.ar.dosarcusina.ui.ds.LocalToastCenter.current
@@ -105,13 +103,10 @@ private fun LoadedUpcomingRoot(
         { completeTarget = null }, { snoozeTarget = null },
         { target, days ->
             snoozeTarget = null
-            snoozeUpcomingRow(scope, binder.obligations, toastCenter, target, isUnlocked, today, days) {
-                graph.outsideFailures.clear(target.obligation.id)
-            }
+            snoozeUpcomingRow(scope, binder.obligations, toastCenter, target, isUnlocked, today, days)
         },
         { showingNewDeadline = false }, { fullListKind = null }, { exampleQuestion = null },
         { router.push(AppRoute.Obligation(it)) },
-        onSheetCompleted = { graph.outsideFailures.clear(it) },
     )
     val toolbar = upcomingToolbarActions(
         !isUnlocked && state.lockedCategoriesCount > 0, state.hiddenEntries.isNotEmpty(),
@@ -130,12 +125,12 @@ private fun LoadedUpcomingRoot(
                 if (UPCOMING_OFFERS_NEW_DEADLINE) showingNewDeadline = true else router.open(AppRoute.Intake)
             },
             onOpenObligation = { router.push(AppRoute.Obligation(it)) },
-            // A failed reminder or widget tap stays under „Nu s-a salvat” until the retry has saved.
+            // A failed reminder or widget tap leaves „Nu s-a salvat” only once its cycle closes, or with a
+            // swipe, as on the iPhone (OutsideActionFailures.settle): never by itself on a retry.
             onCompleteRow = { meta ->
                 completeUpcomingRow(
                     scope, binder.obligations, unlockSession, toastCenter, meta, isUnlocked,
                     { completeTarget = it }, { exampleQuestion = it },
-                    onSaved = { graph.outsideFailures.clear(meta.obligation.id) },
                 )
             },
             // „Amână” never asks to unlock, a locked category's deadline included (DeadlineChange, the rule
@@ -460,19 +455,10 @@ private fun UpcomingRootModals(
     onDismissFullList: () -> Unit,
     onDismissExample: () -> Unit,
     onOpenObligation: (UUID) -> Unit,
-    /** „Am rezolvat”'s sheet saved for this deadline. */
-    onSheetCompleted: (UUID) -> Unit,
 ) {
     DSSheet(visible = completeTarget != null, onDismissRequest = onDismissComplete) {
         completeTarget?.let { request ->
-            ObligationCompleteSheet(
-                request = request,
-                onDismiss = onDismissComplete,
-                onCompleted = {
-                    onSheetCompleted(request.obligationId)
-                    onDismissComplete()
-                },
-            )
+            ObligationCompleteSheet(request = request, onDismiss = onDismissComplete)
         }
     }
     DSSheet(visible = snoozeTarget != null, onDismissRequest = onDismissSnooze) {
