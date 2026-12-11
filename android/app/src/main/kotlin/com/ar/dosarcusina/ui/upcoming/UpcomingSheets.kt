@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.attention.AttentionEntry
+import com.ar.dosarcusina.core.deadlines.DeadlineChange
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.core.wording.DosarFormat
@@ -119,11 +120,16 @@ private fun FullListRow(
     )
 }
 
+/**
+ * Asks to unlock before [change] is made to [meta]'s deadline, when the lock's one rule says so
+ * ([DeadlineChange]): closing a locked category's deadline while it is locked; never snoozing.
+ */
 internal suspend fun confirmProtectedAction(
     unlockSession: com.ar.dosarcusina.ui.locks.UnlockSession,
     meta: UpcomingRowMeta,
     isUnlocked: Boolean,
-): Boolean = !meta.isMasked(isUnlocked) ||
+    change: DeadlineChange,
+): Boolean = !change.asksToUnlock(inLockedCategory = meta.isMasked(isUnlocked)) ||
     unlockSession.confirmAction(
         Word.app("Confirmă că ești tu ca să bifezi termenul protejat.").written(),
     ) == com.ar.dosarcusina.ui.locks.UnlockResult.SUCCESS
@@ -144,7 +150,7 @@ internal fun completeUpcomingRow(
     // Face ID is asked files nothing against the next one.
     val request = CompletionRequest.of(meta)
     scope.launch {
-        if (!confirmProtectedAction(unlockSession, meta, isUnlocked)) return@launch
+        if (!confirmProtectedAction(unlockSession, meta, isUnlocked, DeadlineChange.CLOSE)) return@launch
         if (!meta.isOneTap) {
             onOpenSheet(request)
             return@launch

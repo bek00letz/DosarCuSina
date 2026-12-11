@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.core.attention.AttentionEntry
 import com.ar.dosarcusina.core.attention.AttentionSectionGroup
 import com.ar.dosarcusina.core.attention.CalmNote
+import com.ar.dosarcusina.core.deadlines.DeadlineChange
 import com.ar.dosarcusina.core.readiness.ReadinessRoute
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
@@ -137,8 +138,13 @@ private fun LoadedUpcomingRoot(
                     onSaved = { graph.outsideFailures.clear(meta.obligation.id) },
                 )
             },
+            // „Amână” never asks to unlock, a locked category's deadline included (DeadlineChange, the rule
+            // closing reads too): its sheet and toast name it only as „Termen protejat”.
             onSnoozeRow = { meta ->
-                scope.launch { if (confirmProtectedAction(unlockSession, meta, isUnlocked)) snoozeTarget = meta }
+                scope.launch {
+                    val confirmed = confirmProtectedAction(unlockSession, meta, isUnlocked, DeadlineChange.SNOOZE)
+                    if (confirmed) snoozeTarget = meta
+                }
             },
             onOpenLater = { fullListKind = UpcomingListKind.LATER },
             onOpenHidden = { fullListKind = UpcomingListKind.HIDDEN },

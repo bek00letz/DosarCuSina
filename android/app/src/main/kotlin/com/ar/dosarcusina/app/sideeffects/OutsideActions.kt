@@ -5,6 +5,7 @@ package com.ar.dosarcusina.app.sideeffects
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.phone.JsonFileStore
 import com.ar.dosarcusina.app.phone.PhonePreferences
+import com.ar.dosarcusina.core.deadlines.DeadlineChange
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.ObligationStatus
@@ -43,16 +44,31 @@ enum class OutsideSurface {
 sealed interface OutsideAction {
     val obligationId: UUID
 
+    /** The cycle the person saw: the action applies only while the deadline is still on it. */
+    val cycle: CalendarDay?
+
+    /** What it does to the deadline, for the lock's one rule ([DeadlineChange]). */
+    val change: DeadlineChange
+
     data class Complete(
         override val obligationId: UUID,
-        val cycle: CalendarDay,
-    ) : OutsideAction
+        override val cycle: CalendarDay,
+    ) : OutsideAction {
+        override val change: DeadlineChange get() = DeadlineChange.CLOSE
+    }
 
-    /** „Amână”: the deadline comes back [days] days later; a reminder's button gives `ReminderActions.SNOOZE_DAYS`. */
+    /**
+     * „Amână”: the deadline comes back [days] days later; a reminder's button gives
+     * `ReminderActions.SNOOZE_DAYS`. Only while [cycle] is still open; a reminder posted before it
+     * carried its cycle (null) snoozes the open one, as it did then.
+     */
     data class Snooze(
         override val obligationId: UUID,
+        override val cycle: CalendarDay?,
         val days: Int,
-    ) : OutsideAction
+    ) : OutsideAction {
+        override val change: DeadlineChange get() = DeadlineChange.SNOOZE
+    }
 }
 
 sealed interface OutsideOutcome {
@@ -197,7 +213,9 @@ class OutsideActionEngine(
         val locks = binder.binderLocks(snap)
         val asset = obligation.asset?.let { pk -> snap.all(Tables.assets).firstOrNull { it.pk == pk } }
         val isSensitive = asset?.let { locks.isLocked(it.templateKey) } ?: false
-        if (appLockOn || isSensitive) {
+        // The lock's one rule: closing a locked one opens the app to unlock first; „Amână” goes through
+        // where it is, even from the lock screen.
+        if (action.change.asksToUnlock(inLockedCategory = appLockOn || isSensitive)) {
             val route = when (action) {
                 is OutsideAction.Complete -> AppRoute.Completion(action.obligationId, action.cycle)
                 is OutsideAction.Snooze -> AppRoute.Obligation(action.obligationId)
@@ -258,12 +276,18 @@ class OutsideActionEngine(
         surface: OutsideSurface,
     ): OutsideOutcome {
         if (obligation.isExample) return OutsideOutcome.OpenApp(AppRoute.Obligation(action.obligationId))
+        val actions = com.ar.dosarcusina.store.obligations.ObligationActions(
+            unit = binder.unit,
+            now = { now },
+            zone = { zone },
+        )
+        // Only for the cycle the reminder was about: an old reminder never snoozes the next one.
+        if (action.cycle?.let { actions.isOpen(obligation, it) } == false) {
+            failures.clear(action.obligationId)
+            return OutsideOutcome.AlreadyClosed
+        }
         return try {
-            com.ar.dosarcusina.store.obligations.ObligationActions(
-                unit = binder.unit,
-                now = { now },
-                zone = { zone },
-            ).snooze(obligation = obligation, days = action.days)
+            actions.snooze(obligation = obligation, days = action.days)
             failures.clear(action.obligationId)
             OutsideOutcome.Applied
         } catch (_: ObligationActionError.NotActive) {

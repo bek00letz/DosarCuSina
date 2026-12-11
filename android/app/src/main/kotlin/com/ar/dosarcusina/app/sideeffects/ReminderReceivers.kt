@@ -178,7 +178,11 @@ class ReminderActionReceiver : BroadcastReceiver() {
                 val cycle = StoredDay.day(intent.getStringExtra(EXTRA_CYCLE_ISO)) ?: return null
                 OutsideAction.Complete(obligationId, cycle)
             }
-            ACTION_SNOOZE -> OutsideAction.Snooze(obligationId, days = ReminderActions.SNOOZE_DAYS)
+            ACTION_SNOOZE -> OutsideAction.Snooze(
+                obligationId,
+                cycle = StoredDay.day(intent.getStringExtra(EXTRA_CYCLE_ISO)),
+                days = ReminderActions.SNOOZE_DAYS,
+            )
             else -> null
         }
     }
@@ -206,10 +210,12 @@ class ReminderActionReceiver : BroadcastReceiver() {
             context: Context,
             identifier: String,
             obligationId: UUID,
+            cycle: CalendarDay,
         ): Intent = Intent(context, ReminderActionReceiver::class.java).apply {
             action = ACTION_SNOOZE
             putExtra(EXTRA_IDENTIFIER, identifier)
             putExtra(EXTRA_OBLIGATION_ID, obligationId.toString().lowercase())
+            putExtra(EXTRA_CYCLE_ISO, cycle.isoString)
         }
     }
 }

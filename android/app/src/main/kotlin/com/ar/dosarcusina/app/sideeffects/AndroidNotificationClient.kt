@@ -180,11 +180,13 @@ class AndroidNotificationClient(
                 Word.app("Am rezolvat").written(),
                 completeActionIntent(reminder.identifier, obligationId, cycle, reminder),
             )
-            if (!reminder.isProtected) {
+            // „Amână” on a locked category's reminder too: it asks nothing and names nothing
+            // (DeadlineChange). Kept off before, behind REMINDERS_HIDE_SNOOZE_WHEN_PROTECTED.
+            if (!(REMINDERS_HIDE_SNOOZE_WHEN_PROTECTED && reminder.isProtected)) {
                 builder.addAction(
                     0,
                     ReminderActions.snoozeTitle,
-                    snoozeActionIntent(reminder.identifier, obligationId),
+                    snoozeActionIntent(reminder.identifier, obligationId, cycle),
                 )
             }
         }
@@ -221,11 +223,11 @@ class AndroidNotificationClient(
         )
     }
 
-    private fun snoozeActionIntent(identifier: String, obligationId: UUID): PendingIntent =
+    private fun snoozeActionIntent(identifier: String, obligationId: UUID, cycle: CalendarDay): PendingIntent =
         PendingIntent.getBroadcast(
             context,
             requestCode(identifier, "snooze"),
-            ReminderActionReceiver.snoozeIntent(context, identifier, obligationId),
+            ReminderActionReceiver.snoozeIntent(context, identifier, obligationId, cycle),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -330,3 +332,9 @@ private class ScheduledReminderStore(
         )
     }
 }
+
+/**
+ * A locked category's reminder offered only „Am rezolvat”. Switched off: „Amână” never asks to unlock
+ * (DeadlineChange), so it is offered on every reminder about a deadline, as on the iPhone.
+ */
+private const val REMINDERS_HIDE_SNOOZE_WHEN_PROTECTED = false

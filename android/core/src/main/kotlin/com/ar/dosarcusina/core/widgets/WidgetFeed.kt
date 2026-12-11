@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.core.widgets
 
 import com.ar.dosarcusina.core.attention.AttentionModel
+import com.ar.dosarcusina.core.deadlines.DeadlineChange
 import com.ar.dosarcusina.core.urgency.AttentionUrgency
 import com.ar.dosarcusina.core.urgency.DeadlineSnapshot
 import com.ar.dosarcusina.core.urgency.UrgencyRule
@@ -242,7 +243,8 @@ object WidgetContent {
                 whenText = WhenWording.standalone(urgency, days, today),
                 dueDay = item.dueDate,
                 deepLink = item.deepLink,
-                canComplete = !item.isSensitive && item.closesInTheApp != true,
+                // A widget can't ask to unlock (DeadlineChange, the one rule), nor a new day or a document.
+                canComplete = !DeadlineChange.CLOSE.asksToUnlock(item.isSensitive) && item.closesInTheApp != true,
             )
         }.take(limit)
     }

@@ -8,17 +8,22 @@ import com.ar.dosarcusina.app.graph.PhoneLog
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.catalog.BuiltInTemplates
+import com.ar.dosarcusina.core.deadlines.DeadlineChange
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.ObligationKind
 import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.templates.byKey
+import com.ar.dosarcusina.ui.locks.LockPrompt
+import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.locks.UnlockSession
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -100,6 +105,33 @@ class UpcomingRetryTest {
                 completeUpcomingRow(this, binder.obligations, session, null, row, true, {}, {}) { retrySaved += 1 }
             }
             assertEquals(0, retrySaved)
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
+    fun `in Urmeaza snoozing a locked deadline never asks to unlock, closing it does`() = runBlocking {
+        val binder = openBinder()
+        try {
+            val row = itpRow(binder)
+            val locked = row.copy(snapshot = row.snapshot.copy(isSensitive = true))
+            var asked = 0
+            val refusing = UnlockSession(
+                LockPrompt {
+                    asked += 1
+                    UnlockResult.CANCELLED
+                },
+            )
+            assertTrue(confirmProtectedAction(refusing, locked, isUnlocked = false, DeadlineChange.SNOOZE))
+            assertEquals(0, asked)
+
+            assertFalse(confirmProtectedAction(refusing, locked, isUnlocked = false, DeadlineChange.CLOSE))
+            assertEquals(1, asked)
+            // An open category, or the session already open, asks nothing either way.
+            assertTrue(confirmProtectedAction(refusing, row, isUnlocked = false, DeadlineChange.CLOSE))
+            assertTrue(confirmProtectedAction(refusing, locked, isUnlocked = true, DeadlineChange.CLOSE))
+            assertEquals(1, asked)
         } finally {
             binder.store.close()
         }

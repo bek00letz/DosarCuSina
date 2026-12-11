@@ -17,6 +17,7 @@ import com.ar.dosarcusina.core.widgets.WidgetFeed
 import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.obligations.status
+import com.ar.dosarcusina.store.schema.snoozedUntil
 import com.ar.dosarcusina.store.templates.byKey
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -118,6 +120,77 @@ class OutsideActionsAndReconcilerTest {
             )
             val stillOpen = binder.snapshot.value.all(Tables.obligations).first { it.id == obligation.id }
             assertEquals(ObligationStatus.ACTIVE, stillOpen.status)
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
+    fun `snoozing a locked category's deadline from a reminder goes through where it is`() = runBlocking {
+        val (graph, binder) = openGraph("snooze-locked")
+        try {
+            val idTemplate = binder.snapshot.value.all(Tables.templates).byKey()
+                .getValue(BuiltInTemplates.Key.DOCUMENTS)
+            val doc = binder.assets.create("Ion Popescu", idTemplate, FieldValues())
+            binder.unit.perform(now = fixedInstant) { step ->
+                step.update(binder.locks.setLock(idTemplate, locked = true, lowering = null, now = fixedInstant))
+            }
+            val due = today.addingDays(1)
+            val obligation = binder.obligations.create("Reînnoire buletin", ObligationKind.LEGAL, due, doc)
+            binder.refreshSnapshot()
+
+            // „Amână” asks nothing (DeadlineChange): no app opened, the deadline snoozed in place.
+            val snoozed = graph.outsideEngine.perform(
+                binder,
+                OutsideAction.Snooze(obligation.id, due, days = 3),
+                OutsideSurface.NOTIFICATION,
+                fixedInstant,
+            )
+            assertEquals(OutsideOutcome.Applied, snoozed)
+            val row = binder.snapshot.value.all(Tables.obligations).first { it.id == obligation.id }
+            assertEquals(today.addingDays(3), row.snoozedUntil)
+            assertEquals(ObligationStatus.ACTIVE, row.status)
+
+            // With the whole app locked too.
+            graph.preferences[PREF_APP_LOCK] = JsonPrimitive(true)
+            val underAppLock = graph.outsideEngine.perform(
+                binder,
+                OutsideAction.Snooze(obligation.id, due, days = 3),
+                OutsideSurface.NOTIFICATION,
+                fixedInstant,
+            )
+            assertEquals(OutsideOutcome.Applied, underAppLock)
+
+            // Closing it still opens the app to unlock first.
+            val closing = graph.outsideEngine.perform(
+                binder,
+                OutsideAction.Complete(obligation.id, due),
+                OutsideSurface.NOTIFICATION,
+                fixedInstant,
+            )
+            assertEquals(OutsideOutcome.OpenApp(AppRoute.Completion(obligation.id, due)), closing)
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
+    fun `an old reminder's snooze changes nothing on the next cycle`() = runBlocking {
+        val (graph, binder) = openGraph("snooze-stale")
+        try {
+            val vehicle = binder.snapshot.value.all(Tables.templates).byKey().getValue(BuiltInTemplates.Key.VEHICLE)
+            val car = binder.assets.create("VW Golf 2018", vehicle, FieldValues())
+            val due = today.addingDays(2)
+            val created = binder.obligations.create("ITP", ObligationKind.LEGAL, due, car)
+            binder.refreshSnapshot()
+            val stale = graph.outsideEngine.perform(
+                binder,
+                OutsideAction.Snooze(created.id, due.addingDays(-365), days = 3),
+                OutsideSurface.NOTIFICATION,
+                fixedInstant,
+            )
+            assertEquals(OutsideOutcome.AlreadyClosed, stale)
+            assertNull(binder.snapshot.value.all(Tables.obligations).first { it.id == created.id }.snoozedUntil)
         } finally {
             binder.store.close()
         }
