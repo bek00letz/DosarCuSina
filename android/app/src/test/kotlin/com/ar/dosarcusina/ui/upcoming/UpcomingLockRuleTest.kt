@@ -29,7 +29,10 @@ import java.io.File
 import java.time.Instant
 import java.util.UUID
 
-/** Urmează reads the lock's one rule (DeadlineChange): snoozing never asks to unlock, closing a locked deadline does. */
+/**
+ * Urmează reads the lock's one rule (DeadlineChange): snoozing never asks to unlock, closing a locked
+ * deadline does.
+ */
 class UpcomingLockRuleTest {
     @TempDir
     lateinit var tempDir: File

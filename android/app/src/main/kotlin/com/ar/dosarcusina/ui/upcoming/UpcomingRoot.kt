@@ -88,6 +88,7 @@ private fun LoadedUpcomingRoot(
     val unlockSession = LocalUnlockSession.current
     val toastCenter = com.ar.dosarcusina.ui.ds.LocalToastCenter.current
     val failedEntries = rememberFailedEntries(state, today)
+    val unsavedTaps = rememberUnsavedTaps(state)
     val scope = rememberCoroutineScope()
     var expandedGroupKeys by remember { mutableStateOf(emptySet<String>()) }
     var completeTarget by remember { mutableStateOf<CompletionRequest?>(null) }
@@ -115,7 +116,8 @@ private fun LoadedUpcomingRoot(
     Column(modifier = Modifier.fillMaxSize()) {
         DSTopBar(title = Word.app("Urmează").written(), trailing = { DSMoreActionsToolbar(toolbar) })
         UpcomingRootBody(
-            state = state, failedEntries = failedEntries, isUnlocked = isUnlocked, today = today,
+            state = state, failedEntries = failedEntries, unsavedTaps = unsavedTaps, isUnlocked = isUnlocked,
+            today = today,
             expandedGroupKeys = expandedGroupKeys,
             onToggleGroup = { k ->
                 expandedGroupKeys = if (k in expandedGroupKeys) expandedGroupKeys - k else expandedGroupKeys + k
@@ -148,6 +150,12 @@ private fun LoadedUpcomingRoot(
         )
     }
 }
+
+/**
+ * „Nu s-a salvat” drew each deadline's own row with „Am rezolvat” and „Amână”. Switched off: it says
+ * which tap didn't save, where and when, and opens the deadline, as on the iPhone ([UnsavedTapsSection]).
+ */
+private const val UNSAVED_ROWS_OFFER_THEIR_ACTIONS = false
 
 /** Where a calm note in Din timp opens. */
 private val CalmNote.route: AppRoute
@@ -185,6 +193,7 @@ private fun UpcomingEmptyState(onAddDeadline: () -> Unit) {
 private fun UpcomingRootBody(
     state: UpcomingState,
     failedEntries: List<AttentionEntry>,
+    unsavedTaps: List<UnsavedTap>,
     isUnlocked: Boolean,
     today: CalendarDay,
     expandedGroupKeys: Set<String>,
@@ -199,7 +208,8 @@ private fun UpcomingRootBody(
     onOpenCalmNote: (CalmNote) -> Unit,
     onOpenTrip: () -> Unit,
 ) {
-    if (state.totalNotArchived == 0 && state.calmNotes.isEmpty() && failedEntries.isEmpty()) {
+    val hasUnsaved = if (UNSAVED_ROWS_OFFER_THEIR_ACTIONS) failedEntries.isNotEmpty() else unsavedTaps.isNotEmpty()
+    if (state.totalNotArchived == 0 && state.calmNotes.isEmpty() && !hasUnsaved) {
         UpcomingEmptyState(onAddDeadline)
         return
     }
@@ -216,7 +226,10 @@ private fun UpcomingRootBody(
                     onAction = onUnlock,
                 )
             }
-            if (failedEntries.isNotEmpty()) {
+            if (!UNSAVED_ROWS_OFFER_THEIR_ACTIONS && unsavedTaps.isNotEmpty()) {
+                UnsavedTapsSection(unsavedTaps, isUnlocked, today, onOpenObligation)
+            }
+            if (UNSAVED_ROWS_OFFER_THEIR_ACTIONS && failedEntries.isNotEmpty()) {
                 FailedOutsideSection(
                     entries = failedEntries,
                     rowsById = state.rowsById,
