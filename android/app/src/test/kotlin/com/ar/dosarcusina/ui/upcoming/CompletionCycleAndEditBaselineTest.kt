@@ -11,6 +11,7 @@ import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.UnitOfWork
 import com.ar.dosarcusina.store.locks.CategoryLocks
 import com.ar.dosarcusina.store.locks.SectionLocks
+import com.ar.dosarcusina.store.obligations.DeadlineEdit
 import com.ar.dosarcusina.store.obligations.ObligationActionError
 import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.obligations.dueDay
@@ -23,7 +24,10 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.time.ZoneId
 
-/** Completing starts from the cycle the person saw ([CompletionEntry], [CompletionRequest]). */
+/**
+ * Completing starts from the cycle the person saw ([CompletionEntry], [CompletionRequest]), and the
+ * deadline's „Editează” writes only what was changed from what it opened with.
+ */
 class CompletionCycleAndEditBaselineTest {
     private val bucharest: ZoneId = ZoneId.of("Europe/Bucharest")
     private val today = CalendarDay(2026, 6, 1)
@@ -66,5 +70,29 @@ class CompletionCycleAndEditBaselineTest {
         }
         assertEquals(moved, binder.deadline().dueDay(bucharest), "The next cycle stays as it was")
         assertEquals(1, binder.records(), "Nothing is filed against the next cycle")
+    }
+
+    @Test
+    fun anEditKeepsADateMovedElsewhereWhileTheSheetWasUp(@TempDir tempDir: Path) {
+        val binder = binder(tempDir)
+        binder.actions.create(
+            title = "Verificare anuală",
+            kind = ObligationKind.ROUTINE,
+            dueDay = today.addingDays(5),
+            asset = null,
+        )
+        // What the sheet opened with, kept while it is up.
+        val opened = binder.deadline()
+        val start = DeadlineEdit.of(binder.snap(), opened, bucharest)
+        // Meanwhile, another device moves the date.
+        val elsewhere = today.addingDays(20)
+        binder.actions.reschedule(opened, elsewhere)
+
+        // The person changes only the reminder time and saves.
+        binder.actions.edit(opened, start.copy(reminderMinuteOfDay = 8 * 60), start)
+
+        val saved = binder.deadline()
+        assertEquals(elsewhere, saved.dueDay(bucharest), "A date the person didn't change isn't written back")
+        assertEquals(8 * 60, saved.reminderMinuteOfDay)
     }
 }
