@@ -4,6 +4,7 @@ package com.ar.dosarcusina.ui.add
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -39,7 +40,11 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSTemplateTint
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.locks.SectionRowGate
 import com.ar.dosarcusina.ui.shell.AddSectionRequest
+import com.ar.dosarcusina.ui.shell.LocalLockGate
+import com.ar.dosarcusina.ui.shell.RouteLock
+import com.ar.dosarcusina.ui.shell.RouteLockGate
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 
 /** Steps inside [ManualAddFlow] when adding items manually without a scanned document. */
@@ -99,11 +104,14 @@ private fun ManualAddScaffold(
     onNavigate: (ManualAddMode, Asset?) -> Unit,
     onDone: () -> Unit,
 ) {
+    // A step's title names its section only while the section is open.
+    val gate = LocalLockGate.current
+    val shownAsset = selectedAsset?.takeUnless { gate.isClosed(RouteLock.Section(it.id)) }
     val title = when (mode) {
         ManualAddMode.PICK_SECTION_FOR_DEADLINE, ManualAddMode.PICK_SECTION_FOR_VISIT ->
             Word.app("Unde adaugi?").written()
-        ManualAddMode.DEADLINE_FORM -> selectedAsset?.name ?: Word.app("Termen").written()
-        ManualAddMode.VISIT_FORM -> selectedAsset?.name ?: Word.app("Vizită").written()
+        ManualAddMode.DEADLINE_FORM -> shownAsset?.name ?: Word.app("Termen").written()
+        ManualAddMode.VISIT_FORM -> shownAsset?.name ?: Word.app("Vizită").written()
         else -> Word.app("Scriu eu").written()
     }
     Scaffold(
@@ -187,12 +195,16 @@ private fun ManualAssetEntryBody(
     when (mode) {
         ManualAddMode.DEADLINE_FORM -> {
             val asset = selectedAsset ?: return
-            DeadlineFormContent(asset, templatesByKey[asset.templateKey], modifier, onSaved = onDone)
+            SectionStepGate(asset, modifier) { inner ->
+                DeadlineFormContent(asset, templatesByKey[asset.templateKey], inner, onSaved = onDone)
+            }
         }
         ManualAddMode.VISIT_FORM -> {
             val asset = selectedAsset ?: return
             val form = templatesByKey[asset.templateKey]?.let(VisitForm::of) ?: return
-            AddVisitContent(asset = asset, form = form, modifier = modifier, onSaved = onDone)
+            SectionStepGate(asset, modifier) { inner ->
+                AddVisitContent(asset = asset, form = form, modifier = inner, onSaved = onDone)
+            }
         }
         else -> {
             val docTpl = PersonalDocumentDraft.documentTemplate(snap) ?: return
@@ -204,6 +216,19 @@ private fun ManualAssetEntryBody(
                 onFiled = { onDone() },
             )
         }
+    }
+}
+
+/**
+ * A step that writes into [asset] (its deadline form, its visit form), drawn only while the section's
+ * category is open, behind the one route gate ([RouteLockGate] with [RouteLock.Section]), as the iOS
+ * app's `SectionIDLockGate` around each of „Scriu eu”'s steps. Locked, it shows the locked state with
+ * „Deblochează” and nothing of the form; its sheets live behind the same lock.
+ */
+@Composable
+private fun SectionStepGate(asset: Asset, modifier: Modifier, content: @Composable (Modifier) -> Unit) {
+    Box(modifier) {
+        RouteLockGate(lock = RouteLock.Section(asset.id)) { content(Modifier.fillMaxSize()) }
     }
 }
 
@@ -301,14 +326,17 @@ private fun SectionPickerList(
                 sections.forEachIndexed { index, asset ->
                     if (index > 0) DSRowSeparator()
                     val tpl = templatesByKey[asset.templateKey]
-                    DSListRow(
-                        title = asset.name,
-                        subtitle = tpl?.name,
-                        symbol = DSSymbol.of(asset.symbolOverride ?: tpl?.symbol),
-                        tint = DSTemplateTint.color(asset.tintOverrideRaw ?: tpl?.tintRaw, colors),
-                        showsChevron = true,
-                        modifier = Modifier.clickable { onSelect(asset) },
-                    )
+                    // A locked section is named only as locked; choosing it opens its step behind the lock.
+                    SectionRowGate(asset = asset, onClick = { onSelect(asset) }) {
+                        DSListRow(
+                            title = asset.name,
+                            subtitle = tpl?.name,
+                            symbol = DSSymbol.of(asset.symbolOverride ?: tpl?.symbol),
+                            tint = DSTemplateTint.color(asset.tintOverrideRaw ?: tpl?.tintRaw, colors),
+                            showsChevron = true,
+                            modifier = Modifier.clickable { onSelect(asset) },
+                        )
+                    }
                 }
             }
         }

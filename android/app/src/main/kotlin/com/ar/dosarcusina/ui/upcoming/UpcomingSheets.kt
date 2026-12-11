@@ -153,7 +153,16 @@ private fun FullListRow(
 }
 
 /**
+ * Whether Urmează offers „Adaugă un termen” ([NewDeadlineSheet]). Off: the iOS app's Urmează has no such
+ * entry, and a deadline is added from its section (the deadline form, `DeadlineForm`), the one path that
+ * stands behind the section's lock. This sheet listed every section by name, locked ones included, and
+ * wrote into them; it is kept switched off, as a way back, until the owner decides to remove it.
+ */
+internal const val UPCOMING_OFFERS_NEW_DEADLINE = false
+
+/**
  * Sheet creating a new personal or household deadline from Urmează via [ObligationActions.create].
+ * Switched off ([UPCOMING_OFFERS_NEW_DEADLINE]).
  */
 @Composable
 internal fun NewDeadlineSheet(onDismiss: () -> Unit) {
@@ -180,13 +189,15 @@ internal fun NewDeadlineSheet(onDismiss: () -> Unit) {
     val hasChanges = title.isNotBlank() || selectedAsset != null ||
         repeatChoice != RepeatChoice.NEVER || reminderMinuteOfDay != null || dueDay != today
 
-    val save: () -> Unit = {
+    val save: () -> Unit = save@{
+        // Set before the work starts, so a second tap while it runs adds nothing twice.
+        if (isSaving) return@save
         val chosenDay = dueDay
         if (title.isBlank() || chosenDay == null) {
             reveal = reveal.revealed()
         } else {
+            isSaving = true
             scope.launch {
-                isSaving = true
                 failure = null
                 val res = createNewDeadline(
                     binder.obligations, title, importance, chosenDay, selectedAsset, repeatChoice, reminderMinuteOfDay,
@@ -416,20 +427,25 @@ internal fun completeUpcomingRow(
     toastCenter: com.ar.dosarcusina.ui.ds.DSToastCenter?,
     meta: UpcomingRowMeta,
     isUnlocked: Boolean,
-    onOpenSheet: (UUID) -> Unit,
+    onOpenSheet: (CompletionRequest) -> Unit,
     onExampleQuestion: (ExampleSectionQuestion) -> Unit,
 ) {
+    // The cycle the row showed, read as it was tapped: a reminder or another device closing it while
+    // Face ID is asked files nothing against the next one.
+    val request = CompletionRequest.of(meta)
     scope.launch {
         if (!confirmProtectedAction(unlockSession, meta, isUnlocked)) return@launch
         if (!meta.isOneTap) {
-            onOpenSheet(meta.obligation.id)
+            onOpenSheet(request)
             return@launch
         }
-        val res = withContext(Dispatchers.IO) { runCatching { obligations.complete(meta.obligation) } }
-        res.onSuccess { undone ->
+        val res = withContext(Dispatchers.IO) {
+            runCatching { CompletionEntry.completeAtOnce(obligations, meta.obligation, request.cycle) }
+        }
+        res.onSuccess { receipt ->
             toastCenter?.showUndo(
                 CompletionWording.doneToast(meta.obligation.title, null),
-                undone.receipt,
+                receipt,
                 DSToastTone.DONE,
             )
         }.onFailure { err ->

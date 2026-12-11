@@ -28,6 +28,7 @@ import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSValidation
+import com.ar.dosarcusina.ui.locks.SectionRowGate
 
 @Composable
 internal fun DocumentTypeSection(
@@ -166,12 +167,18 @@ internal fun DocumentFieldsAndAttachmentSection(
     }
     if (replaceable != null) {
         DSCard {
-            DSCheckRow(
-                title = Word.app("Ai reînnoit actul").written(),
-                subtitle = replaceable.document.name,
-                isOn = draft.closeExistingRenewal,
-                onToggle = { onDraftChange(draft.copy(closeExistingRenewal = it)) },
-            )
+            // The document it replaces, by the one row rule: a locked one is named only as locked.
+            val renewalRow: @Composable (String) -> Unit = { subtitle ->
+                DSCheckRow(
+                    title = Word.app("Ai reînnoit actul").written(),
+                    subtitle = subtitle,
+                    isOn = draft.closeExistingRenewal,
+                    onToggle = { onDraftChange(draft.copy(closeExistingRenewal = it)) },
+                )
+            }
+            SectionRowGate(asset = replaceable.document, locked = renewalRow) {
+                renewalRow(replaceable.document.name)
+            }
         }
     }
     DocumentAttachmentCard(picked = draft.pickedDocument, onPickFile = onPickFile, onRemoveFile = onRemoveFile)

@@ -21,7 +21,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -212,13 +211,10 @@ private class BackupScreenState(
                 return@launch
             }
             work = BackupWorkKind.RESETTING
-            val safety = withContext(Dispatchers.IO) {
-                runCatching { KeptCopies.saveSafetyCopy(binder, graph.places.keptCopies) }
-            }
-            safety.onSuccess {
-                graph.resetBinder()
-                keptRefreshTick++
-            }.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+            // The old binder is set aside whole, its codes included (AppGraph.resetBinder): no copy
+            // of it is kept here, where it would read as one kept before „Înlocuiește tot”.
+            graph.resetBinder()
+            keptRefreshTick++
             work = null
         }
     }
@@ -449,9 +445,14 @@ private fun BackupPasswordSheet(
     onShare: (String?) -> Unit,
     onSaveToDevice: (String?) -> Unit,
 ) {
-    var password by rememberSaveable { mutableStateOf("") }
-    var repeated by rememberSaveable { mutableStateOf("") }
+    // Never saveable: a password must not be written into the screen's saved state.
+    var password by remember { mutableStateOf("") }
+    var repeated by remember { mutableStateOf("") }
     val rule = BackupPasswordRule(password, repeated)
+    // „Salvează” saves what the fields say: no password while both are empty, the password once it
+    // is ready, and nothing in between, so a password typed but not repeated never gives a copy
+    // without one.
+    val typedNothing = password.isEmpty() && repeated.isEmpty()
 
     Column(Modifier.fillMaxWidth()) {
         DSSheetTopBar(title = Word.app("Copie de siguranță").written())
@@ -473,6 +474,7 @@ private fun BackupPasswordSheet(
                     DSLinkButton(
                         title = Word.app("Salvează").written(),
                         onClick = { onSaveToDevice(if (rule.isReady) password else null) },
+                        enabled = typedNothing || rule.isReady,
                     )
                 }
             },
@@ -546,7 +548,7 @@ private fun BackupPasswordPrompt(
     onOpen: (String) -> Unit,
     onCancel: () -> Unit,
 ) {
-    var typed by rememberSaveable { mutableStateOf("") }
+    var typed by remember { mutableStateOf("") }
     val message = when (locked.asked) {
         BackupOperations.PasswordAsked.WRONG -> Word.app(
             "Parola nu deschide copia. Verifică literele mari și mici și încearcă din nou.",

@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.app.graph
 
+import com.ar.dosarcusina.store.BinderStore
 import com.ar.dosarcusina.store.ChangeOrigin
 import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.PersistenceLog
@@ -113,6 +114,30 @@ class AppGraphTest {
         assertEquals(1, lines.size)
         assertTrue(lines.single().startsWith("${PersistenceLog.Level.ERROR.name} Opening the binder: "))
         assertFalse(lines.single().contains(root.path), lines.single())
+    }
+
+    @Test
+    fun `starting with an empty binder sets the old one aside, whole, and keeps this phone's locks`() = runBlocking {
+        val graph = graph()
+        assertInstanceOf(BinderState.Ready::class.java, graph.retryOpening())
+        val document = File(places.binder, "files/page.heic").apply { parentFile.mkdirs(); writeText("page") }
+        val lockFile = File(places.binder, "locks.json").apply { writeText("{}") }
+
+        assertInstanceOf(BinderState.Ready::class.java, graph.resetBinder()).binder.store.close()
+
+        val aside = File(places.binder.parentFile, BinderAside.FOLDER).listFiles().orEmpty().single()
+        assertTrue(File(aside, BinderStore.DATABASE_NAME).isFile)
+        assertEquals("page", File(aside, "files/page.heic").readText())
+        assertFalse(document.exists())
+        assertTrue(lockFile.exists())
+        assertTrue(places.database.isFile)
+        // The binder set aside still opens as it was.
+        BinderStore.open(aside, databases).close()
+    }
+
+    @Test
+    fun `nothing to set aside is no error`() {
+        assertEquals(null, BinderAside.move(File(root, "empty").apply { mkdirs() }, NOW))
     }
 
     private fun templateIds(binder: OpenBinder): Set<String> =

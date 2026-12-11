@@ -33,8 +33,7 @@ fun OutsideCompletionSheet(obligationId: UUID, cycle: CalendarDay) {
     RouteLockGate(lock = screenLock, inSheet = true, onClose = dismiss) {
         ScreenLock(screenLock) {
             ObligationCompleteSheet(
-                obligationId = obligationId,
-                expectedCycle = cycle,
+                request = CompletionRequest(obligationId, cycle),
                 onDismiss = dismiss,
                 onCompleted = { dismiss() },
             )
