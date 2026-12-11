@@ -16,6 +16,7 @@ import com.ar.dosarcusina.app.MainActivity
 import com.ar.dosarcusina.app.R
 import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.phone.JsonFileStore
+import com.ar.dosarcusina.app.sideeffects.OutsideAppLock
 import com.ar.dosarcusina.app.sideeffects.WidgetCompletionQueue
 import com.ar.dosarcusina.app.sideeffects.WidgetStateMeta
 import com.ar.dosarcusina.core.values.DosarCalendar
@@ -29,7 +30,7 @@ import java.io.File
 
 /**
  * Home Screen „Urmează” widget matching iOS `UpcomingWidget`: small (1 row + „Gata” below) and
- * medium (2 rows + „Gata” beside each), respecting app lock, section locks, and `closesInTheApp`.
+ * medium (2 rows + „Gata” beside each), respecting section locks and `closesInTheApp`, as the iPhone's widget.
  */
 class UpcomingWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -96,7 +97,7 @@ class UpcomingWidgetProvider : AppWidgetProvider() {
             family: WidgetLayout.Family,
             shown: Int,
         ): RemoteViews {
-            if (meta.appLockOn) {
+            if (OutsideAppLock.protects(meta.appLockOn)) {
                 return buildEmptyViews(
                     context = context,
                     title = Word.app("Dosar cu Șină e blocat").written(),

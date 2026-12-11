@@ -88,7 +88,12 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         }
         if (ALARM_CARRIES_WORDS && binder == null) {
             val words = carriedWords(intent)
-            val planned = ReminderAtFireTime.planned(alarm, alarm.wasProtected || appLockOn, alarm.closesInTheApp, zone)
+            val planned = ReminderAtFireTime.planned(
+                alarm,
+                alarm.wasProtected || OutsideAppLock.protects(appLockOn),
+                alarm.closesInTheApp,
+                zone,
+            )
             graph.notificationClient.showReminder(planned, ReminderMessage(words.title, words.body, words.route))
             return
         }

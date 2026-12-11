@@ -28,7 +28,7 @@ internal data class ReminderAlarm(
 
 /**
  * What a reminder says as its alarm fires, from the deadline as the binder has it then: its title
- * now, generic while its category or the app is locked now, nothing once its cycle has closed or
+ * now, generic while its category is locked now, nothing once its cycle has closed or
  * moved. The iPhone app gets the same by planning every reminder's words on each pass
  * (`NotificationReconciler`); an alarm here can outlive a pass, so it reads them again itself.
  */
@@ -47,7 +47,8 @@ internal object ReminderAtFireTime {
         val obligationId = alarm.obligationId
         if (obligationId == null) {
             // „Open the app” and the like: about no deadline, so nothing of one to read.
-            val planned = planned(alarm, alarm.wasProtected || appLockOn, alarm.closesInTheApp, zone)
+            val isProtected = alarm.wasProtected || OutsideAppLock.protects(appLockOn)
+            val planned = planned(alarm, isProtected, alarm.closesInTheApp, zone)
             return planned to ReminderCopy.describe(planned, null, zone)
         }
         if (deadlines == null) {
@@ -59,7 +60,7 @@ internal object ReminderAtFireTime {
         if (deadline.status != ObligationStatus.ACTIVE || !onItsCycle) return null
         val planned = planned(
             alarm.copy(cycle = deadline.dueDay),
-            isProtected = deadline.isSensitive || appLockOn,
+            isProtected = deadline.isSensitive || OutsideAppLock.protects(appLockOn),
             closesInTheApp = deadline.closesInTheApp || deadline.isExample,
             zone = zone,
         )

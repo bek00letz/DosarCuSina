@@ -95,7 +95,7 @@ class OutsideActionsAndReconcilerTest {
     }
 
     @Test
-    fun `locked category or app lock refuses silent completion and requests open route`() = runBlocking {
+    fun `a locked category refuses silent completion and requests open route`() = runBlocking {
         val (graph, binder) = openGraph("locked")
         try {
             val idTemplate = binder.snapshot.value.all(Tables.templates).byKey()
@@ -392,7 +392,7 @@ class OutsideActionsAndReconcilerTest {
     }
 
     @Test
-    fun `coordinator schedules reminders, writes widget feed, drains queue, and masks when locked`() = runBlocking {
+    fun `coordinator schedules, writes the widget feed, drains the queue, names under the app lock`() = runBlocking {
         val (graph, binder) = openGraph("coordinator")
         val client = graph.notificationClient as InMemoryNotificationClient
         try {
@@ -411,10 +411,11 @@ class OutsideActionsAndReconcilerTest {
             assertEquals(listOf(obligation.id), feed!!.items.map { it.obligationId })
             assertEquals("RCA", feed.items.single().title)
 
+            // The app lock alone protects nothing outside the app, as on the iPhone.
             graph.preferences[PREF_APP_LOCK] = JsonPrimitive(true)
             graph.sideEffects.reconcileNow(binder)
-            assertTrue(client.scheduled.values.all { it.planned.isProtected })
-            assertTrue(client.scheduled.values.none { it.message.title.contains("RCA") })
+            assertTrue(client.scheduled.values.none { it.planned.isProtected })
+            assertTrue(client.scheduled.values.all { it.message.title.contains("RCA") })
 
             graph.preferences[PREF_APP_LOCK] = JsonPrimitive(false)
             graph.widgetQueue.enqueue(WidgetCompletion(obligation.id, due))
@@ -431,4 +432,56 @@ class OutsideActionsAndReconcilerTest {
             binder.store.close()
         }
     }
+
+    @Test
+    fun `under the app lock alone a reminder names its deadline and closes in place, a locked category doesn't`() =
+        runBlocking {
+            val (graph, binder) = openGraph("app-lock-outside")
+            val client = graph.notificationClient as InMemoryNotificationClient
+            try {
+                val vehicle = binder.snapshot.value.all(Tables.templates).byKey()
+                    .getValue(BuiltInTemplates.Key.VEHICLE)
+                val car = binder.assets.create("VW Golf 2018", vehicle, FieldValues())
+                val due = today.addingDays(5)
+                val rca = binder.obligations.create("RCA", ObligationKind.LEGAL, due, car)
+                val itp = binder.obligations.create("ITP", ObligationKind.LEGAL, due, car)
+                binder.refreshSnapshot()
+                graph.preferences[PREF_APP_LOCK] = JsonPrimitive(true)
+                graph.sideEffects.reconcileNow(binder)
+
+                val rcaReminders = client.scheduled.values.filter { it.planned.obligationId == rca.id }
+                assertTrue(rcaReminders.isNotEmpty())
+                assertTrue(rcaReminders.none { it.planned.isProtected })
+                assertTrue(rcaReminders.all { it.message.title.contains("RCA") })
+                val closed = graph.outsideEngine.perform(
+                    binder,
+                    OutsideAction.Complete(rca.id, due),
+                    OutsideSurface.NOTIFICATION,
+                    fixedInstant,
+                )
+                assertEquals(OutsideOutcome.Applied, closed)
+                val row = binder.snapshot.value.all(Tables.obligations).first { it.id == rca.id }
+                assertEquals(ObligationStatus.DONE, row.status)
+
+                // A locked category still reminds in generic words and opens the app to close.
+                binder.unit.perform(now = fixedInstant) { step ->
+                    step.update(binder.locks.setLock(vehicle, locked = true, lowering = null, now = fixedInstant))
+                }
+                binder.refreshSnapshot()
+                graph.sideEffects.reconcileNow(binder)
+                val itpReminders = client.scheduled.values.filter { it.planned.obligationId == itp.id }
+                assertTrue(itpReminders.isNotEmpty())
+                assertTrue(itpReminders.all { it.planned.isProtected })
+                assertTrue(itpReminders.none { it.message.title.contains("ITP") })
+                val opened = graph.outsideEngine.perform(
+                    binder,
+                    OutsideAction.Complete(itp.id, due),
+                    OutsideSurface.NOTIFICATION,
+                    fixedInstant,
+                )
+                assertEquals(OutsideOutcome.OpenApp(AppRoute.Completion(itp.id, due)), opened)
+            } finally {
+                binder.store.close()
+            }
+        }
 }

@@ -63,10 +63,10 @@ class ReminderAtFireTimeTest {
     }
 
     @Test
-    fun `the app locked since reminds without a name`() {
+    fun `the app lock alone keeps the reminder's name, as on the iPhone`() {
         val (planned, message) = ReminderAtFireTime.reminder(alarm, listOf(deadline), true, zone)!!
-        assertTrue(planned.isProtected)
-        assertFalse(message.title.contains("ITP"))
+        assertFalse(planned.isProtected)
+        assertTrue(message.title.contains("ITP"))
     }
 
     @Test

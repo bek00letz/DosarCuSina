@@ -351,7 +351,7 @@ class OutsideActionEngine(
         val isSensitive = asset?.let { locks.isLocked(it.templateKey) } ?: false
         // The lock's one rule: closing a locked one opens the app to unlock first; „Amână” goes through
         // where it is, even from the lock screen.
-        if (action.change.asksToUnlock(inLockedCategory = appLockOn || isSensitive)) {
+        if (action.change.asksToUnlock(inLockedCategory = OutsideAppLock.protects(appLockOn) || isSensitive)) {
             val route = when (action) {
                 is OutsideAction.Complete -> AppRoute.Completion(action.obligationId, action.cycle)
                 is OutsideAction.Snooze -> AppRoute.Obligation(action.obligationId)

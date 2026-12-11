@@ -19,6 +19,7 @@ import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -119,7 +120,7 @@ class ReminderAlarmsTest {
     }
 
     @Test
-    fun `with the app lock on, a shown reminder in generic words stays`() = runBlocking {
+    fun `with the app lock on, a shown reminder stays`() = runBlocking {
         val (graph, binder) = openGraph()
         val client = graph.notificationClient as InMemoryNotificationClient
         try {
@@ -130,7 +131,7 @@ class ReminderAlarmsTest {
             graph.preferences[PREF_APP_LOCK] = JsonPrimitive(true)
             graph.sideEffects.reconcileNow(binder)
             val fired = client.scheduled.values.first()
-            assertTrue(fired.planned.isProtected)
+            assertFalse(fired.planned.isProtected)
 
             // The alarm fires, the reminder shows, and the receiver runs a pass right after.
             client.showReminder(fired.planned, fired.message)

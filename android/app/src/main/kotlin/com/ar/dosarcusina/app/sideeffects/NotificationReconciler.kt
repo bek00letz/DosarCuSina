@@ -123,7 +123,7 @@ class NotificationReconciler(
         }
 
         // Only what iOS's `NotificationReconciler.isOutdated` withdraws: a closed cycle's, or one that
-        // names a deadline whose category is locked now. A generic one (the app lock's included) stays.
+        // names a deadline whose category is locked now. A generic one stays.
         val outdatedShown = active.filter { shown ->
             ShownReminders.isOutdated(shown, openCycles, lockedIds)
         }.map { it.identifier }.toSet()
@@ -148,7 +148,7 @@ class NotificationReconciler(
         val alertReminders = badged.filter { it.showsAlert }
         val desired = alertReminders.map { raw ->
             val deadline = raw.obligationId?.let(byId::get)
-            val protected = raw.isProtected || appLockOn
+            val protected = raw.isProtected || OutsideAppLock.protects(appLockOn)
             val effective = raw.copy(isProtected = protected)
             val msg = ReminderCopy.describe(effective, deadline, zone)
             val fp = fingerprint(effective, msg)
