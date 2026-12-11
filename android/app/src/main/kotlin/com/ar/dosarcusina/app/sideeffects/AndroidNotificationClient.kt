@@ -179,10 +179,17 @@ class AndroidNotificationClient(
         val obligationId = reminder.obligationId
         val cycle = reminder.cycle
         if (obligationId != null && cycle != null) {
+            // „Am rezolvat” only with the phone unlocked, as iOS's `.authenticationRequired` on every
+            // closing action (`ReminderActions.completeOptions`). Android 12 and later ask for it here;
+            // Android 11 has no such option for a notification's button, so there a reminder about an
+            // open category closes from the lock screen (a platform limit). „Amână” asks nothing, as on
+            // the iPhone.
             builder.addAction(
-                0,
-                Word.app("Am rezolvat").written(),
-                completeActionIntent(reminder.identifier, obligationId, cycle, reminder),
+                NotificationCompat.Action.Builder(
+                    0,
+                    Word.app("Am rezolvat").written(),
+                    completeActionIntent(reminder.identifier, obligationId, cycle, reminder),
+                ).setAuthenticationRequired(true).build(),
             )
             // „Amână” on a locked category's reminder too: it asks nothing and names nothing
             // (DeadlineChange). Kept off before, behind REMINDERS_HIDE_SNOOZE_WHEN_PROTECTED.
