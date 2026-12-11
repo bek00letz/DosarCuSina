@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.app
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import com.ar.dosarcusina.app.capture.AppCaptureIntegration
@@ -8,6 +9,7 @@ import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.PhoneDatabases
 import com.ar.dosarcusina.app.graph.PhoneLog
 import com.ar.dosarcusina.app.locale.AppLocale
+import com.ar.dosarcusina.app.security.AndroidLockPrompt
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.app.share.AndroidInboxNoticeCenter
 import com.ar.dosarcusina.app.share.CaptureInboxPreviewer
@@ -16,8 +18,10 @@ import com.ar.dosarcusina.app.sideeffects.AndroidNotificationClient
 import com.ar.dosarcusina.app.sideeffects.TimeChanges
 import com.ar.dosarcusina.app.sideeffects.WidgetUpdater
 import com.ar.dosarcusina.app.widgets.UpcomingWidgetProvider
+import com.ar.dosarcusina.ui.locks.UnlockSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import java.lang.ref.WeakReference
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -32,6 +36,29 @@ class DosarApplication : Application() {
 
     /** The app's own work, for as long as it runs. */
     private val scope = CoroutineScope(SupervisorJob())
+
+    /** The activity the phone's lock asks on: the one on screen, never kept alive by the app. */
+    @Volatile
+    private var promptActivity: WeakReference<Activity>? = null
+
+    /**
+     * The one unlock session for the app lock and the section locks, for as long as the app runs, as
+     * iOS's one `BiometricVaultManager`: an activity made again (the phone turned, dark mode, the text
+     * size) keeps it, and an open sheet with it. Its timing is its own ([UnlockSession.AWAY_GRACE_MILLIS]).
+     */
+    val unlockSession: UnlockSession by lazy {
+        UnlockSession(prompt = AndroidLockPrompt { promptActivity?.get() })
+    }
+
+    /** [activity] is the one on screen now: the lock asks on it. */
+    fun asksOn(activity: Activity) {
+        promptActivity = WeakReference(activity)
+    }
+
+    /** [activity] is gone: the lock no longer asks on it. */
+    fun stopsAskingOn(activity: Activity) {
+        if (promptActivity?.get() === activity) promptActivity = null
+    }
 
     override fun onCreate() {
         super.onCreate()

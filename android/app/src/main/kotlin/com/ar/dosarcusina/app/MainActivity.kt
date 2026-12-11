@@ -27,7 +27,14 @@ import java.util.UUID
 class MainActivity : ComponentActivity() {
     private var appLocked by mutableStateOf(false)
     private val navigator = AppNavigator { appLocked }
-    private val unlockSession = UnlockSession(prompt = AndroidLockPrompt { this })
+    /** The app's one session ([DosarApplication.unlockSession]): this activity made again keeps it. */
+    private val unlockSession: UnlockSession get() = (application as DosarApplication).unlockSession
+
+    /**
+     * Its own session, lost whenever the activity was made again (the phone turned, dark mode, the text
+     * size): every lock closed and an open sheet's words gone. Switched off; kept as the way back.
+     */
+    private val activitySession by lazy { UnlockSession(prompt = AndroidLockPrompt { this }) }
 
     // Romanian on every phone, before Android 13 too (AppLocale).
     override fun attachBaseContext(newBase: Context) {
@@ -38,13 +45,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         handleIntent(intent)
+        (application as DosarApplication).asksOn(this)
+        val session = if (SESSION_PER_ACTIVITY) activitySession else unlockSession
         setContent {
             DosarTheme {
                 AppRoot(
                     graph = appGraph,
                     navigator = navigator,
                     onLockChanged = { appLocked = it },
-                    unlockSession = unlockSession,
+                    unlockSession = session,
                 )
             }
         }
@@ -54,6 +63,11 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         val binder = (appGraph.binder.value as? BinderState.Ready)?.binder ?: return
         lifecycleScope.launch { appGraph.sideEffects.reconcileNow(binder) }
+    }
+
+    override fun onDestroy() {
+        (application as DosarApplication).stopsAskingOn(this)
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -78,6 +92,9 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Each activity had its own unlock session. Switched off: the app keeps one ([DosarApplication]). */
+        private const val SESSION_PER_ACTIVITY = false
+
         const val ACTION_COMPLETE_PROTECTED: String = "com.ar.dosarcusina.action.COMPLETE_PROTECTED"
         private const val EXTRA_OBLIGATION_ID = "dosar.complete.obligationId"
         private const val EXTRA_CYCLE_ISO = "dosar.complete.cycleIso"
