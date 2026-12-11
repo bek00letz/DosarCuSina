@@ -96,7 +96,10 @@ private fun LoadedDeadlineEditSheet(
     val zone = remember { DosarCalendar.zone() }
     val usualMinute = remember(graph) { UpcomingSnapshotBuilder.usualReminderMinute(graph.preferences) }
 
-    val start = remember(snap, obligation, zone) { DeadlineEdit.of(snap, obligation, zone) }
+    // What the sheet opened with, kept as long as it is up, like the draft: a save elsewhere meanwhile
+    // (another device, a reminder) never moves it, so only what the person changed here is written
+    // (`ObligationActions.edit` lays each changed part over what is stored then).
+    val start = remember(obligation.id) { DeadlineEdit.of(snap, obligation, zone) }
     val restorable = remember(snap, obligation) { DeadlineReminders.restorable(snap, obligation) }
     var draft by remember(obligation.id) { mutableStateOf(start) }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
@@ -105,12 +108,14 @@ private fun LoadedDeadlineEditSheet(
     var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
     val scope = rememberCoroutineScope()
 
-    val saveEdit: () -> Unit = {
+    val saveEdit: () -> Unit = saveEdit@{
+        // Set before the work starts, so a second tap while it runs saves nothing twice.
+        if (isSaving) return@saveEdit
         if (!draft.canSave) {
             reveal = reveal.revealed()
         } else {
+            isSaving = true
             scope.launch {
-                isSaving = true
                 failure = null
                 val result = saveDeadlineEdit(binder.obligations, obligation, draft, start)
                 isSaving = false
@@ -119,7 +124,7 @@ private fun LoadedDeadlineEditSheet(
                         val msg = if (draft.dueDay != start.dueDay) {
                             Word.app("Termenul e acum pe %@.", Word.text(DosarFormat.longDay(draft.dueDay))).written()
                         } else {
-                            Word.app("Salvează").written()
+                            Word.app("Am salvat „%@”.", Word.text(draft.title.trim())).written()
                         }
                         toastCenter?.showUndo(msg, receipt, DSToastTone.DONE)
                     }

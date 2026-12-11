@@ -48,8 +48,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Root screen of the Adaugă tab: lets the user attach photos/PDFs into [binder.store.files],
- * shows the calm Phase 5 AI notice, and offers direct manual paths.
+ * Whether Adaugă offers „Alege din poze” and „Din Fișiere”, and lists under „De verificat” the documents
+ * they kept. Off: those pickers kept a document belonging to no section (no parent), which De verificat
+ * then listed as a row that couldn't be opened, filed or deleted. The iOS app never keeps a document
+ * that isn't filed (capture reads it and its review files it, `CaptureFiler`), and its De verificat is
+ * only what other apps shared (`ShareInbox`). Kept switched off, as a way back, until capture (Phase 5)
+ * files what is picked.
+ */
+internal const val ADD_KEEPS_UNFILED_DOCUMENTS = false
+
+/**
+ * Root screen of the Adaugă tab: the direct manual paths („Scriu eu”); the document pickers wait for
+ * capture ([ADD_KEEPS_UNFILED_DOCUMENTS]).
  */
 @Composable
 fun AddRoot() {
@@ -59,13 +69,13 @@ fun AddRoot() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val (snap, _) = rememberBinderView()
-    val inbox = remember(snap) { inboxAttachments(snap) }
+    val inbox = remember(snap) { if (ADD_KEEPS_UNFILED_DOCUMENTS) inboxAttachments(snap) else emptyList() }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isStoring by remember { mutableStateOf(false) }
     var manualMode by remember { mutableStateOf<ManualAddMode?>(null) }
 
     fun importPickedUri(uri: Uri?) {
-        if (uri == null || isStoring) return
+        if (!ADD_KEEPS_UNFILED_DOCUMENTS || uri == null || isStoring) return
         isStoring = true
         errorMessage = null
         scope.launch {
@@ -125,15 +135,17 @@ private fun AddRootBody(
             .dsReadableWidth(),
         verticalArrangement = Arrangement.spacedBy(DSSpace.m),
     ) {
-        DSNotice(
-            kind = DSNoticeKind.INFO,
-            title = Word.app("Citire cu AI").written(),
-            message = Word.app("Pot citi poze, PDF-uri și text. Alege documentul ca poză sau PDF.").written(),
-        )
-        errorMessage?.let { DSNotice(kind = DSNoticeKind.ERROR, title = it) }
-        FileImportCard(isStoring = isStoring, onPickImage = onPickImage, onPickFile = onPickFile)
-        if (inbox.isNotEmpty()) {
-            InboxAttachmentsCard(inbox = inbox)
+        if (ADD_KEEPS_UNFILED_DOCUMENTS) {
+            DSNotice(
+                kind = DSNoticeKind.INFO,
+                title = Word.app("Citire cu AI").written(),
+                message = Word.app("Pot citi poze, PDF-uri și text. Alege documentul ca poză sau PDF.").written(),
+            )
+            errorMessage?.let { DSNotice(kind = DSNoticeKind.ERROR, title = it) }
+            FileImportCard(isStoring = isStoring, onPickImage = onPickImage, onPickFile = onPickFile)
+            if (inbox.isNotEmpty()) {
+                InboxAttachmentsCard(inbox = inbox)
+            }
         }
         ManualPathsCard(
             onOpenSection = onOpenSection,
@@ -247,6 +259,7 @@ private fun ManualPathsCard(
     }
 }
 
+/** Documents with no parent, which only the switched-off pickers kept ([ADD_KEEPS_UNFILED_DOCUMENTS]). */
 private fun inboxAttachments(snap: BinderSnapshot): List<Attachment> =
     snap.all(Tables.attachments)
         .filter {
