@@ -69,22 +69,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
-import java.util.UUID
 
 /**
  * Shaped completion form for one deadline (`Am rezolvat`), driven by its [CompletionKind] and
- * [CompletionShape].
+ * [CompletionShape], for the cycle the person saw ([CompletionRequest.cycle]): one closed meanwhile
+ * shows as closed and saves nothing.
  */
 @Composable
 fun ObligationCompleteSheet(
-    obligationId: UUID,
-    expectedCycle: CalendarDay? = null,
+    request: CompletionRequest,
     onDismiss: () -> Unit,
     onCompleted: (nextDue: CalendarDay?) -> Unit = { onDismiss() },
 ) {
     val (snap, _) = rememberBinderView()
-    val obligation = remember(snap, obligationId) {
-        snap.all(Tables.obligations).firstOrNull { it.id == obligationId }
+    val obligation = remember(snap, request.obligationId) {
+        snap.all(Tables.obligations).firstOrNull { it.id == request.obligationId }
     }
     if (obligation == null) {
         MissingCompletionTarget(onDismiss = onDismiss)
@@ -93,7 +92,7 @@ fun ObligationCompleteSheet(
     LoadedCompletionSheet(
         snap = snap,
         obligation = obligation,
-        expectedCycle = expectedCycle,
+        cycle = request.cycle,
         onDismiss = onDismiss,
         onCompleted = onCompleted,
     )
@@ -103,7 +102,7 @@ fun ObligationCompleteSheet(
 private fun LoadedCompletionSheet(
     snap: BinderSnapshot,
     obligation: Obligation,
-    expectedCycle: CalendarDay?,
+    cycle: CalendarDay,
     onDismiss: () -> Unit,
     onCompleted: (nextDue: CalendarDay?) -> Unit,
 ) {
@@ -116,26 +115,28 @@ private fun LoadedCompletionSheet(
     val counter = remember(snap, obligation, kind) { counterFor(snap, obligation, kind.shape.counter) }
     val lastCost = remember(snap, obligation) { lastRecordedCost(snap, obligation) }
     val dueDay = remember(obligation, zone) { obligation.dueDay(zone) }
-    val cycleClosed = expectedCycle != null &&
-        (obligation.status != ObligationStatus.ACTIVE || dueDay != expectedCycle)
-
     var draft by remember(obligation.id, dueDay) {
         mutableStateOf(CompletionDraft(kind.shape, dueDay, obligation.recurrence, today))
     }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
     var isSaving by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
+    // While a save runs (and after it closed the cycle, as the sheet goes) the moved due day is its own.
+    val cycleClosed = !isSaving && (obligation.status != ObligationStatus.ACTIVE || dueDay != cycle)
     var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
     var readingQuestion by remember { mutableStateOf<LowerReadingQuestion?>(null) }
     val scope = rememberCoroutineScope()
 
-    val submit: (LowerReadingAnswer?) -> Unit = { lowerAnswer ->
+    val submit: (LowerReadingAnswer?) -> Unit = submit@{ lowerAnswer ->
+        // Set before the work starts, so a second tap while it runs files nothing twice.
+        if (isSaving) return@submit
         if (!draft.canSave(today)) {
             reveal = reveal.revealed()
         } else {
+            isSaving = true
             launchCompletion(
                 scope = scope, obligations = binder.obligations, obligation = obligation,
-                draft = draft, expectedCycle = expectedCycle, lowerAnswer = lowerAnswer,
+                draft = draft, cycle = cycle, lowerAnswer = lowerAnswer,
                 zone = zone, toastCenter = toastCenter,
                 onSavingChange = { isSaving = it }, onFailure = { failure = it },
                 onExample = { exampleQuestion = it }, onLowerReading = { readingQuestion = it },
@@ -326,7 +327,7 @@ private fun launchCompletion(
     obligations: ObligationActions,
     obligation: Obligation,
     draft: CompletionDraft,
-    expectedCycle: CalendarDay?,
+    cycle: CalendarDay,
     lowerAnswer: LowerReadingAnswer?,
     zone: ZoneId,
     toastCenter: com.ar.dosarcusina.ui.ds.DSToastCenter?,
@@ -337,10 +338,10 @@ private fun launchCompletion(
     onCompleted: (CalendarDay?) -> Unit,
 ) {
     scope.launch {
-        onSavingChange(true)
         onFailure(null)
-        val res = runCompletionSave(obligations, obligation, draft, expectedCycle, lowerAnswer, zone)
-        onSavingChange(false)
+        val res = runCompletionSave(obligations, obligation, draft, cycle, lowerAnswer, zone)
+        // Saved, the sheet goes and stays saving until then; refused, it can be tried again.
+        if (res.isFailure) onSavingChange(false)
         res.onSuccess { undone ->
             val nextDue = draft.previewNextDue()
             toastCenter?.showUndo(
@@ -362,7 +363,7 @@ private suspend fun runCompletionSave(
     obligations: ObligationActions,
     obligation: Obligation,
     draft: CompletionDraft,
-    expectedCycle: CalendarDay?,
+    cycle: CalendarDay,
     lowerAnswer: LowerReadingAnswer?,
     zone: ZoneId,
 ) = withContext(Dispatchers.IO) {
@@ -375,7 +376,7 @@ private suspend fun runCompletionSave(
             metricReading = if (draft.shape.asksReading) draft.counterReading else null,
             note = draft.note.trim().ifEmpty { null },
             lowerReading = lowerAnswer,
-            cycle = expectedCycle,
+            cycle = cycle,
             continuingOn = if (draft.shape.asksNewExpiry) draft.newEndDay else null,
         )
     }

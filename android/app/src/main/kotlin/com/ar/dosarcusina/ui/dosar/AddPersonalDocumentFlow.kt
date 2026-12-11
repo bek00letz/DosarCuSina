@@ -24,9 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.wording.SaveFailureWording
+import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
+import com.ar.dosarcusina.store.obligations.dueDay
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.ui.add.DocumentFieldsAndAttachmentSection
@@ -285,7 +287,9 @@ private fun persistPersonalDocument(
         }
     }
     if (replaceable != null && draft.closeExistingRenewal) {
-        binder.obligations.complete(replaceable.renewalObligation)
+        // The renewal's cycle as the form showed it: one closed meanwhile is never closed again.
+        val shown = replaceable.renewalObligation
+        binder.obligations.complete(shown, cycle = shown.dueDay(DosarCalendar.zone()))
     }
     return created.id
 }

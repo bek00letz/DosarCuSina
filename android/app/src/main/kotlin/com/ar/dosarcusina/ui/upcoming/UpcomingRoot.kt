@@ -88,7 +88,7 @@ private fun LoadedUpcomingRoot(
     val toastCenter = com.ar.dosarcusina.ui.ds.LocalToastCenter.current
     val scope = rememberCoroutineScope()
     var expandedGroupKeys by remember { mutableStateOf(emptySet<String>()) }
-    var completeTarget by remember { mutableStateOf<UUID?>(null) }
+    var completeTarget by remember { mutableStateOf<CompletionRequest?>(null) }
     var snoozeTarget by remember { mutableStateOf<UpcomingRowMeta?>(null) }
     var showingNewDeadline by remember { mutableStateOf(false) }
     var fullListKind by remember { mutableStateOf<UpcomingListKind?>(null) }
@@ -449,7 +449,7 @@ private fun UpcomingRootModals(
     state: UpcomingState,
     isUnlocked: Boolean,
     today: CalendarDay,
-    completeTarget: UUID?,
+    completeTarget: CompletionRequest?,
     snoozeTarget: UpcomingRowMeta?,
     showingNewDeadline: Boolean,
     fullListKind: UpcomingListKind?,
@@ -463,8 +463,8 @@ private fun UpcomingRootModals(
     onOpenObligation: (UUID) -> Unit,
 ) {
     DSSheet(visible = completeTarget != null, onDismissRequest = onDismissComplete) {
-        completeTarget?.let { id ->
-            ObligationCompleteSheet(obligationId = id, onDismiss = onDismissComplete)
+        completeTarget?.let { request ->
+            ObligationCompleteSheet(request = request, onDismiss = onDismissComplete)
         }
     }
     DSSheet(visible = snoozeTarget != null, onDismissRequest = onDismissSnooze) {
