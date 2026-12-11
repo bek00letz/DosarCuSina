@@ -27,12 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ar.dosarcusina.app.graph.AppGraph
 import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.sideeffects.ReminderChannels
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSCenteredScroll
@@ -131,7 +131,7 @@ fun ProvideReminderPermission(graph: AppGraph, binder: OpenBinder, content: @Com
     val question = remember { SystemQuestion() }
     val made = remember(graph, context) {
         ReminderPermission(
-            notificationsEnabled = { NotificationManagerCompat.from(context).areNotificationsEnabled() },
+            notificationsEnabled = { ReminderChannels.remindersOn(context) },
             asked = { (graph.preferences[PREF_NOTIFICATIONS_ASKED] as? JsonPrimitive)?.booleanOrNull == true },
             systemAsks = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
             askTheSystem = {

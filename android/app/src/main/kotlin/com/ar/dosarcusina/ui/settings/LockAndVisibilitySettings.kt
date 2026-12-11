@@ -18,12 +18,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ar.dosarcusina.app.graph.AppGraph
 import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.sideeffects.ReminderChannels
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.catalog.Box
 import com.ar.dosarcusina.catalog.BoxGrouping
@@ -145,12 +145,12 @@ private fun rememberNotificationPermissionState(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     var systemAllowed by remember {
-        mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
+        mutableStateOf(ReminderChannels.remindersOn(context))
     }
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                systemAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+                systemAllowed = ReminderChannels.remindersOn(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -160,7 +160,7 @@ private fun rememberNotificationPermissionState(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         graph.preferences[PREF_NOTIFICATIONS_ASKED] = JsonPrimitive(true)
-        systemAllowed = granted || NotificationManagerCompat.from(context).areNotificationsEnabled()
+        systemAllowed = granted || ReminderChannels.remindersOn(context)
         scope.launch { graph.sideEffects.reconcileNow(binder) }
     }
     return NotificationPermissionState(

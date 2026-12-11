@@ -41,8 +41,7 @@ class AndroidNotificationClient(
     )
     private val stateLock = Any()
 
-    override fun areNotificationsEnabled(): Boolean =
-        NotificationManagerCompat.from(context).areNotificationsEnabled()
+    override fun areNotificationsEnabled(): Boolean = ReminderChannels.remindersOn(context)
 
     override fun pendingIdentifiers(): Set<String> = synchronized(stateLock) { ledger.pending().keys }
 
@@ -153,7 +152,7 @@ class AndroidNotificationClient(
             openAppIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val builder = NotificationCompat.Builder(context, REMINDERS_CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, ReminderChannels.forReminder(reminder.isTimeSensitive))
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(message.title)
             .setContentText(message.body)
@@ -170,10 +169,6 @@ class AndroidNotificationClient(
                     .setContentText(Word.app("Termen").written())
                     .setCategory(NotificationCompat.CATEGORY_REMINDER)
                     .build(),
-            )
-            .setPriority(
-                if (reminder.isTimeSensitive) NotificationCompat.PRIORITY_HIGH
-                else NotificationCompat.PRIORITY_DEFAULT,
             )
             .apply {
                 addExtras(
@@ -261,6 +256,14 @@ class AndroidNotificationClient(
         ).apply {
             description = Word.app("Termene, cu amintiri din timp.").written()
         }
+        // The last reminders of a deadline that matters, as the iPhone's time-sensitive ones.
+        val timeSensitive = NotificationChannel(
+            ReminderChannels.TIME_SENSITIVE,
+            Word.app("Termene").written(),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = Word.app("Spune ce termene au nevoie de atenție acum.").written()
+        }
         // The share's quiet notice („Am primit 2 acte”), apart so it never makes a sound: the share
         // posts it (app/share/AndroidInboxNoticeCenter.kt), the coordinator withdraws it.
         val inbox = NotificationChannel(
@@ -273,6 +276,7 @@ class AndroidNotificationClient(
             enableVibration(false)
         }
         manager.createNotificationChannel(reminders)
+        manager.createNotificationChannel(timeSensitive)
         manager.createNotificationChannel(inbox)
         // An earlier build made a channel for share problems that nothing ever posted to; those are
         // listed in Setări › Despre › „Probleme la primire”, never notified.
@@ -280,8 +284,8 @@ class AndroidNotificationClient(
     }
 
     companion object {
-        const val REMINDERS_CHANNEL_ID: String = "dosar.reminders"
-        const val INBOX_CHANNEL_ID: String = "dosar.inbox"
+        const val REMINDERS_CHANNEL_ID: String = ReminderChannels.REMINDERS
+        const val INBOX_CHANNEL_ID: String = ReminderChannels.INBOX
         private const val RETIRED_SHARE_PROBLEMS_CHANNEL_ID = "dosar.share.problems"
 
         private const val EXTRA_IDENTIFIER = "dosar.reminder.identifier"

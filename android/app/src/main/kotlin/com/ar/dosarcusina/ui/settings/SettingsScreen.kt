@@ -19,10 +19,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.app.NotificationManagerCompat
 import com.ar.dosarcusina.app.BuildConfig
 import com.ar.dosarcusina.app.ai.AIProvider
 import com.ar.dosarcusina.app.ai.AISettingsStore
+import com.ar.dosarcusina.app.sideeffects.ReminderChannels
 import com.ar.dosarcusina.catalog.Box as CatalogBox
 import com.ar.dosarcusina.core.reminders.ReminderClock
 import com.ar.dosarcusina.core.wording.Word
@@ -106,7 +106,7 @@ private fun SettingsHub(onOpenPage: (SettingsPage) -> Unit) {
     ) {
         SettingsHubStatus(
             systemAllowed = permissionStatus?.let { it == ReminderAuthorization.AUTHORIZED }
-                ?: NotificationManagerCompat.from(context).areNotificationsEnabled(),
+                ?: ReminderChannels.remindersOn(context),
             notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true,
             minuteOfDay = (prefs[PREF_REMINDER_MINUTE] as? JsonPrimitive)?.intOrNull
                 ?: ReminderClock.DEFAULT_MINUTE_OF_DAY,
