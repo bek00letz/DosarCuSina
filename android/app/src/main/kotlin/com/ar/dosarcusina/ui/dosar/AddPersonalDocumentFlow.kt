@@ -125,7 +125,7 @@ private suspend fun mayCloseReplacedRenewal(
 ): Boolean {
     val closesLocked = replaceable != null && draft.closeExistingRenewal &&
         lockGate.isClosed(RouteLock.Section(replaceable.document.id))
-    return !closesLocked || unlockSession.confirmAction(
+    return !closesLocked || unlockSession.confirmClosing(
         Word.app("Confirmă că ești tu ca să bifezi termenul protejat.").written(),
     ) == UnlockResult.SUCCESS
 }

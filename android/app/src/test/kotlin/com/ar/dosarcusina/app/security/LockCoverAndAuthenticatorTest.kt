@@ -81,6 +81,57 @@ class LockCoverAndAuthenticatorTest {
     }
 
     @Test
+    fun `the whole binder asks every time while any lock is on and leaves the session as it is`() = runBlocking {
+        var calls = 0
+        var answer = UnlockResult.SUCCESS
+        val session = UnlockSession(
+            prompt = LockPrompt {
+                calls += 1
+                answer
+            },
+            monotonicClock = { 0L },
+        )
+        // No lock on: nothing is asked.
+        assertEquals(UnlockResult.SUCCESS, session.confirmWholeBinder(false, false, "Copie"))
+        assertEquals(0, calls)
+
+        // A section locked, session closed: asked, and the session stays closed.
+        assertEquals(UnlockResult.SUCCESS, session.confirmWholeBinder(false, true, "Copie"))
+        assertEquals(1, calls)
+        assertFalse(session.isUnlocked)
+
+        // The app lock alone counts, and with the session open it still asks every time.
+        session.unlock("Open")
+        calls = 0
+        assertEquals(UnlockResult.SUCCESS, session.confirmWholeBinder(true, false, "Copie"))
+        assertEquals(UnlockResult.SUCCESS, session.confirmWholeBinder(false, true, "Copie"))
+        assertEquals(2, calls)
+        assertTrue(session.isUnlocked)
+
+        // Refused: no backup, and the open session isn't closed by it.
+        answer = UnlockResult.CANCELLED
+        assertEquals(UnlockResult.CANCELLED, session.confirmWholeBinder(true, true, "Copie"))
+        assertTrue(session.isUnlocked)
+    }
+
+    @Test
+    fun `closing a locked deadline opens the session, and asks nothing once it is open`() = runBlocking {
+        var calls = 0
+        val session = UnlockSession(
+            prompt = LockPrompt {
+                calls += 1
+                UnlockResult.SUCCESS
+            },
+            monotonicClock = { 0L },
+        )
+        assertEquals(UnlockResult.SUCCESS, session.confirmClosing("Termen"))
+        assertEquals(1, calls)
+        assertTrue(session.isUnlocked)
+        assertEquals(UnlockResult.SUCCESS, session.confirmClosing("Termen"))
+        assertEquals(1, calls)
+    }
+
+    @Test
     fun `LockCover matches iOS rules for app lock, authenticating, and background`() {
         assertEquals(
             LockCover.LOCK,

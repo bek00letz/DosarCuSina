@@ -130,7 +130,7 @@ internal suspend fun confirmProtectedAction(
     isUnlocked: Boolean,
     change: DeadlineChange,
 ): Boolean = !change.asksToUnlock(inLockedCategory = meta.isMasked(isUnlocked)) ||
-    unlockSession.confirmAction(
+    unlockSession.confirmClosing(
         Word.app("Confirmă că ești tu ca să bifezi termenul protejat.").written(),
     ) == com.ar.dosarcusina.ui.locks.UnlockResult.SUCCESS
 
