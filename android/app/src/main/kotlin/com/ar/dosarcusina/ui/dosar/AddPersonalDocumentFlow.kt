@@ -56,6 +56,8 @@ import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
 import com.ar.dosarcusina.ui.shell.RouteLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.upcoming.ReminderPermissionExplanation
+import com.ar.dosarcusina.ui.upcoming.rememberReminderPermissionGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -152,11 +154,9 @@ internal fun AddPersonalDocumentContent(
 
     LaunchedEffect(draft) { onHasChanges(draft.hasUnsavedWork(holderId)) }
 
-    fun submit() {
-        if (!draft.canSave(template)) {
-            revealAttempt += 1
-            return
-        }
+    val permissionGate = rememberReminderPermissionGate()
+
+    fun file() {
         if (isSaving) return
         isSaving = true
         saveError = null
@@ -186,6 +186,18 @@ internal fun AddPersonalDocumentContent(
         }
     }
 
+    fun submit() {
+        if (!draft.canSave(template)) {
+            revealAttempt += 1
+            return
+        }
+        if (isSaving) return
+        // A document whose expiry reminds (its reminder line shows) explains the notification question first.
+        val reminds = PersonalDocumentDraft.expirySummary(draft.values, template, DosarCalendar.today()) != null
+        permissionGate.beforeSaving(reminds) { file() }
+    }
+
+    ReminderPermissionExplanation(permissionGate)
     DSExamplePrompt(question = exampleQuestion, onDismiss = { exampleQuestion = null }, onKeep = { submit() })
     PersonalDocumentScaffold(
         modifier = modifier,

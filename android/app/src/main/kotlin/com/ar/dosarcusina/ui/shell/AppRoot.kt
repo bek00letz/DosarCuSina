@@ -49,6 +49,7 @@ import com.ar.dosarcusina.ui.locks.PrivacyCoverOverlay
 import com.ar.dosarcusina.ui.locks.UnlockSession
 import com.ar.dosarcusina.ui.locks.WindowPrivacyPolicy
 import com.ar.dosarcusina.ui.onboarding.OnboardingFlow
+import com.ar.dosarcusina.ui.upcoming.ProvideReminderPermission
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -216,27 +217,30 @@ private fun ReadyRoot(
     LandOnInbox(graph, navigator, isBusy = { showOnboarding || router.sheets.isBusy })
 
     CompositionLocalProvider(LocalOpenBinder provides binder) {
-        Box(Modifier.fillMaxSize()) {
-            when {
-                cover == LockCover.LOCK -> LockedGateView(
-                    title = Word.app("Dosar cu Șină e blocat").written(),
-                    message = Word.app("Deschide cu %@.", Word.text(LockedWording.deviceUnlock)).written(),
-                    reason = Word.app("Deschide Dosar cu Șină.").written(),
-                    session = session,
-                )
-                showOnboarding -> OnboardingFlow(
-                    onFinish = {
-                        graph.preferences[PREF_ONBOARDING_DONE] = JsonPrimitive(true)
-                    },
-                )
-                else -> AppShell(
-                    router = router,
-                    navigator = navigator,
-                    lockGate = lockGate,
-                    inboxCount = intake.count,
-                )
+        // Notification permission, asked after its explanation by any screen that saves a reminder.
+        ProvideReminderPermission(graph, binder) {
+            Box(Modifier.fillMaxSize()) {
+                when {
+                    cover == LockCover.LOCK -> LockedGateView(
+                        title = Word.app("Dosar cu Șină e blocat").written(),
+                        message = Word.app("Deschide cu %@.", Word.text(LockedWording.deviceUnlock)).written(),
+                        reason = Word.app("Deschide Dosar cu Șină.").written(),
+                        session = session,
+                    )
+                    showOnboarding -> OnboardingFlow(
+                        onFinish = {
+                            graph.preferences[PREF_ONBOARDING_DONE] = JsonPrimitive(true)
+                        },
+                    )
+                    else -> AppShell(
+                        router = router,
+                        navigator = navigator,
+                        lockGate = lockGate,
+                        inboxCount = intake.count,
+                    )
+                }
+                PrivacyCoverOverlay(visible = cover == LockCover.PRIVACY)
             }
-            PrivacyCoverOverlay(visible = cover == LockCover.PRIVACY)
         }
     }
 }

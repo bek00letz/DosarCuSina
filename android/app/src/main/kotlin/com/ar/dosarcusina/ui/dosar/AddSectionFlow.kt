@@ -40,6 +40,8 @@ import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.upcoming.ReminderPermissionExplanation
+import com.ar.dosarcusina.ui.upcoming.rememberReminderPermissionGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -103,15 +105,9 @@ private fun AddSectionFlowBody(
     var readingQuestion by remember { mutableStateOf<LowerReadingQuestion?>(null) }
     val selectedTemplate = draft.templateKey?.let(templatesByKey::get)
 
-    fun submitCreate() {
-        val tpl = selectedTemplate ?: return
-        val computedName = binder.assets.documentName(draft.values)
-        val resolvedPlanned = draft.resolvedObligations(binder.assets.plannedObligations(tpl, draft.values))
-        val needsHolder = fixedParent == null && draft.creatingNewHolder && tpl.behavior.mayBelongTo == Role.HOLDER
-        if (!draft.canSave(tpl, resolvedPlanned, computedName, needsHolder)) {
-            revealAttempt += 1
-            return
-        }
+    val permissionGate = rememberReminderPermissionGate()
+
+    fun create(tpl: CategoryTemplate, resolvedPlanned: List<PlannedObligation>, computedName: String?) {
         if (isSaving) return
         isSaving = true
         saveError = null
@@ -135,6 +131,23 @@ private fun AddSectionFlowBody(
         }
     }
 
+    fun submitCreate() {
+        val tpl = selectedTemplate ?: return
+        val computedName = binder.assets.documentName(draft.values)
+        val resolvedPlanned = draft.resolvedObligations(binder.assets.plannedObligations(tpl, draft.values))
+        val needsHolder = fixedParent == null && draft.creatingNewHolder && tpl.behavior.mayBelongTo == Role.HOLDER
+        if (!draft.canSave(tpl, resolvedPlanned, computedName, needsHolder)) {
+            revealAttempt += 1
+            return
+        }
+        if (isSaving) return
+        // A section with deadlines reminds: the first one explains the notification question first.
+        permissionGate.beforeSaving(reminds = resolvedPlanned.isNotEmpty()) {
+            create(tpl, resolvedPlanned, computedName)
+        }
+    }
+
+    ReminderPermissionExplanation(permissionGate)
     DSDiscardGuard(hasChanges = selectedTemplate != null && draft.hasUnsavedWork() && !isSaving)
     DSSheet(visible = creatingCustom, onDismissRequest = { creatingCustom = false }) {
         CustomCategoryForm(

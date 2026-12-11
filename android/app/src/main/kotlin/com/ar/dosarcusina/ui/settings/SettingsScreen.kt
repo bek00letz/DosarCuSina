@@ -43,6 +43,8 @@ import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import com.ar.dosarcusina.ui.shell.SettingsSection
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.upcoming.LocalReminderPermission
+import com.ar.dosarcusina.ui.upcoming.ReminderAuthorization
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
@@ -96,10 +98,15 @@ private fun SettingsHub(onOpenPage: (SettingsPage) -> Unit) {
         AISettingsStore.forGraph(context, graph.preferences)
     }
     val aiRevision by aiSettings.revision.collectAsState()
+    // Read again whenever the app comes back to the front (ReminderPermission).
+    val permissionStatus = LocalReminderPermission.current?.status
 
-    val statusContext = remember(snapshot, binderLocks, prefs, repairState, lockGeneration, aiRevision) {
+    val statusContext = remember(
+        snapshot, binderLocks, prefs, repairState, lockGeneration, aiRevision, permissionStatus,
+    ) {
         SettingsHubStatus(
-            systemAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled(),
+            systemAllowed = permissionStatus?.let { it == ReminderAuthorization.AUTHORIZED }
+                ?: NotificationManagerCompat.from(context).areNotificationsEnabled(),
             notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true,
             minuteOfDay = (prefs[PREF_REMINDER_MINUTE] as? JsonPrimitive)?.intOrNull
                 ?: ReminderClock.DEFAULT_MINUTE_OF_DAY,

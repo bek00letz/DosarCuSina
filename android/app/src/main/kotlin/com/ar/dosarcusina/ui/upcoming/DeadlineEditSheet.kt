@@ -108,35 +108,43 @@ private fun LoadedDeadlineEditSheet(
     var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
     val scope = rememberCoroutineScope()
 
-    val saveEdit: () -> Unit = saveEdit@{
+    val permissionGate = rememberReminderPermissionGate()
+    val commit: () -> Unit = commit@{
         // Set before the work starts, so a second tap while it runs saves nothing twice.
+        if (isSaving) return@commit
+        isSaving = true
+        scope.launch {
+            failure = null
+            val result = saveDeadlineEdit(binder.obligations, obligation, draft, start)
+            isSaving = false
+            result.onSuccess { receipt ->
+                if (receipt != null) {
+                    val msg = if (draft.dueDay != start.dueDay) {
+                        Word.app("Termenul e acum pe %@.", Word.text(DosarFormat.longDay(draft.dueDay))).written()
+                    } else {
+                        Word.app("Am salvat „%@”.", Word.text(draft.title.trim())).written()
+                    }
+                    toastCenter?.showUndo(msg, receipt, DSToastTone.DONE)
+                }
+                onDismiss()
+            }.onFailure { err ->
+                if (err is ExampleSectionQuestion) exampleQuestion = err
+                else failure = SaveFailureWording.message(err, formKept = true)
+            }
+        }
+    }
+    val saveEdit: () -> Unit = saveEdit@{
         if (isSaving) return@saveEdit
         if (!draft.canSave) {
             reveal = reveal.revealed()
         } else {
-            isSaving = true
-            scope.launch {
-                failure = null
-                val result = saveDeadlineEdit(binder.obligations, obligation, draft, start)
-                isSaving = false
-                result.onSuccess { receipt ->
-                    if (receipt != null) {
-                        val msg = if (draft.dueDay != start.dueDay) {
-                            Word.app("Termenul e acum pe %@.", Word.text(DosarFormat.longDay(draft.dueDay))).written()
-                        } else {
-                            Word.app("Am salvat „%@”.", Word.text(draft.title.trim())).written()
-                        }
-                        toastCenter?.showUndo(msg, receipt, DSToastTone.DONE)
-                    }
-                    onDismiss()
-                }.onFailure { err ->
-                    if (err is ExampleSectionQuestion) exampleQuestion = err
-                    else failure = SaveFailureWording.message(err, formKept = true)
-                }
-            }
+            // The first save that adds or changes reminders explains the notification question first;
+            // an edit that leaves them as they were saves at once.
+            permissionGate.beforeSaving(reminds = draft.changesReminders(start), save = commit)
         }
     }
 
+    ReminderPermissionExplanation(permissionGate)
     DSDiscardGuard(hasChanges = draft != start && !isSaving)
     DSExamplePrompt(question = exampleQuestion, onDismiss = { exampleQuestion = null }, onKeep = saveEdit)
 

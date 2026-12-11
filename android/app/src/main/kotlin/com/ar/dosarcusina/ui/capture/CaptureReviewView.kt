@@ -117,6 +117,8 @@ import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.upcoming.ReminderPermissionExplanation
+import com.ar.dosarcusina.ui.upcoming.rememberReminderPermissionGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -247,6 +249,9 @@ fun CaptureReviewView(
         }
     }
 
+    // A paper that makes or moves a deadline reminds: the first one explains the notification question first.
+    val permissionGate = rememberReminderPermissionGate()
+    ReminderPermissionExplanation(permissionGate)
     DSDiscardGuard(
         hasChanges = review.hasPersonsChanges && !isSaving,
         message = if (onRemoveFromInbox != null) CaptureReviewWording.discardFromInbox else null,
@@ -277,7 +282,7 @@ fun CaptureReviewView(
                     title = CaptureReviewWording.save,
                     symbol = DSSymbol.DONE,
                     enabled = !isSaving,
-                    onClick = { performSave() },
+                    onClick = { permissionGate.beforeSaving(reminds = plan.schedulesReminder) { performSave() } },
                 )
             },
             note = saveError?.let { msg ->

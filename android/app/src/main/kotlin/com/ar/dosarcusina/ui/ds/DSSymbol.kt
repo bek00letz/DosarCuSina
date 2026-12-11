@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PedalBike
@@ -86,6 +87,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 enum class DSSymbol(val systemName: String, val vector: ImageVector) {
     OVERDUE("exclamationmark.circle.fill", Icons.Rounded.Error),
     SOON("clock.fill", Icons.Rounded.Schedule),
+    REMINDERS("bell.badge.fill", Icons.Rounded.NotificationsActive),
     CALENDAR("calendar", Icons.Rounded.CalendarToday),
     CALENDAR_ADD("calendar.badge.plus", Icons.Rounded.EventAvailable),
     DONE("checkmark.circle.fill", Icons.Rounded.CheckCircle),

@@ -63,6 +63,8 @@ import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ASKED
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.upcoming.LocalReminderPermission
+import com.ar.dosarcusina.ui.upcoming.ReminderAuthorization
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -79,10 +81,22 @@ fun NotificationsSettingsSection() {
     val graph = LocalAppGraph.current
     val binder = LocalOpenBinder.current
     val prefs by graph.preferences.values.collectAsState()
-    val permission = rememberNotificationPermissionState(context, graph, binder)
+    val shared = LocalReminderPermission.current
     val notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true
-    val notificationsAsked = (prefs[PREF_NOTIFICATIONS_ASKED] as? JsonPrimitive)?.booleanOrNull == true
-    val canRequest = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationsAsked
+    val permission: NotificationPermissionState
+    val canRequest: Boolean
+    if (SETTINGS_ASKS_BY_ITSELF || shared == null) {
+        permission = rememberNotificationPermissionState(context, graph, binder)
+        val notificationsAsked = (prefs[PREF_NOTIFICATIONS_ASKED] as? JsonPrimitive)?.booleanOrNull == true
+        canRequest = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationsAsked
+    } else {
+        // „Pornește notificările” is the person's own request, as the explanation's „Continuă” is.
+        permission = NotificationPermissionState(
+            systemAllowed = shared.status == ReminderAuthorization.AUTHORIZED,
+            request = shared::ask,
+        )
+        canRequest = shared.status == ReminderAuthorization.NOT_DETERMINED
+    }
     val minuteOfDay = (prefs[PREF_REMINDER_MINUTE] as? JsonPrimitive)?.intOrNull ?: ReminderClock.DEFAULT_MINUTE_OF_DAY
     val footer = listOfNotNull(
         Word.app("Amintirile vin la ora asta, dacă un termen nu are ora lui.").written(),
@@ -111,6 +125,12 @@ fun NotificationsSettingsSection() {
         }
     }
 }
+
+/**
+ * Settings asked for notifications with a question of its own. Switched off: it asks through the
+ * app's one [com.ar.dosarcusina.ui.upcoming.ReminderPermission], as the explanation before a save does.
+ */
+private const val SETTINGS_ASKS_BY_ITSELF = false
 
 private class NotificationPermissionState(
     val systemAllowed: Boolean,

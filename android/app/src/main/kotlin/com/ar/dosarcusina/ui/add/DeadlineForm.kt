@@ -54,6 +54,8 @@ import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.upcoming.ReminderPermissionExplanation
+import com.ar.dosarcusina.ui.upcoming.rememberReminderPermissionGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -126,11 +128,9 @@ internal fun DeadlineFormContent(
     LaunchedEffect(draft) { onHasChanges(draft.hasChanges()) }
     val selectedBlueprint = available.firstOrNull { it.key == draft.blueprintKey }
 
-    fun submitSave() {
-        if (!draft.canSave(selectedBlueprint, values, today)) {
-            revealAttempt += 1
-            return
-        }
+    val permissionGate = rememberReminderPermissionGate()
+
+    fun performSave() {
         if (isSaving) return
         isSaving = true
         saveError = null
@@ -147,6 +147,17 @@ internal fun DeadlineFormContent(
         }
     }
 
+    // A deadline reminds: the first one saved explains the notification question first.
+    fun submitSave() {
+        if (!draft.canSave(selectedBlueprint, values, today)) {
+            revealAttempt += 1
+            return
+        }
+        if (isSaving) return
+        permissionGate.beforeSaving { performSave() }
+    }
+
+    ReminderPermissionExplanation(permissionGate)
     DSExamplePrompt(question = exampleQuestion, onDismiss = { exampleQuestion = null }, onKeep = { submitSave() })
     DeadlineScaffold(
         modifier = modifier,
