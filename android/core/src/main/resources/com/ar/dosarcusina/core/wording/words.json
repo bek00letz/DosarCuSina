@@ -478,7 +478,7 @@
    "Ca %lld poze": {"name": "app_ca_n_poze_623310", "args": ["count"], "plural": {"arg": 1, "one": "Ca poză", "few": "Ca poze", "other": "Ca poze"}},
    "Ca la mașini: fiecare are cutia ei.": {"name": "app_ca_la_masini_fiecare_are_cutia_8979b3", "args": [], "text": "Ca la mașini: fiecare are cutia ei."},
    "Ca la plante: toate stau la un loc.": {"name": "app_ca_la_plante_toate_stau_la_un_82c6cd", "args": [], "text": "Ca la plante: toate stau la un loc."},
-   "Ca să te anunț, pornește-le din Setări › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează.": {"name": "app_ca_sa_te_anunt_porneste_le_din_fba83c", "args": [], "text": "Ca să te anunț, pornește-le din Setări › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează."},
+   "Ca să te anunț, pornește-le din Setări › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează.": {"name": "app_ca_sa_te_anunt_porneste_le_din_fba83c", "args": [], "text": "Ca să te anunț, pornește-le din Setări › Aplicații › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează."},
    "Ca să-ți amintesc în continuare de termene, deschide aplicația.": {"name": "app_ca_sa_ti_amintesc_in_continuare_b5b6d3", "args": [], "text": "Ca să-ți amintesc în continuare de termene, deschide aplicația."},
    "Ca să-ți amintesc la timp, iPhone-ul te întreabă acum o singură dată dacă am voie să-ți trimit notificări. Alege „Permite”.": {"name": "app_ca_sa_ti_amintesc_la_timp_iphone_79ce7d", "args": [], "text": "Ca să-ți amintesc la timp, telefonul te întreabă acum o singură dată dacă am voie să-ți trimit notificări. Alege „Permite”."},
    "Ca un singur PDF": {"name": "app_ca_un_singur_pdf_c91c38", "args": [], "text": "Ca un singur PDF"},

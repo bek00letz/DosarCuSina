@@ -96,6 +96,12 @@
         "other": "%lld de fișiere sunt încă în cloud."
       },
       "why": "Android files from cloud providers are not necessarily in iCloud."
+    },
+    {
+      "book": "app",
+      "key": "Ca să te anunț, pornește-le din Setări › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează.",
+      "android": "Ca să te anunț, pornește-le din Setări › Aplicații › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează.",
+      "why": "Android's settings keep an app's notifications under Aplicații; the iPhone lists the app at the top level of Settings."
     }
   ]
 }
