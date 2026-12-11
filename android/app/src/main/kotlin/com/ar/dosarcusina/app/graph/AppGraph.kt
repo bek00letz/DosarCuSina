@@ -9,6 +9,7 @@ import com.ar.dosarcusina.app.share.InboxNoticeCenter
 import com.ar.dosarcusina.app.share.ShareInbox
 import com.ar.dosarcusina.ui.capture.InboxPreviewing
 import com.ar.dosarcusina.ui.capture.IntakeInbox
+import com.ar.dosarcusina.ui.shell.InboxLanding
 import com.ar.dosarcusina.app.sideeffects.InMemoryNotificationClient
 import com.ar.dosarcusina.app.sideeffects.NotificationClient
 import com.ar.dosarcusina.app.sideeffects.OutsideActionEngine
@@ -134,6 +135,9 @@ class AppGraph(
 
     /** The last few searches, on this phone only. */
     val recentSearches = PhoneRecentSearches(preferences)
+
+    /** Opening the app with something new from another app lands on De verificat, once. */
+    val inboxLanding = InboxLanding(preferences)
 
     /** The words a record of history is titled with. */
     val wording: HistoryWording = AppHistoryWording

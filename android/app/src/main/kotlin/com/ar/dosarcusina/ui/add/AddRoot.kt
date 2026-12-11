@@ -32,6 +32,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ar.dosarcusina.app.share.InboxItem
 import com.ar.dosarcusina.app.share.UnreadableInboxItem
 import com.ar.dosarcusina.app.wording.SaveFailureWording
@@ -109,6 +111,13 @@ fun AddRoot() {
         keys.filter(locks::isLocked).toSet()
     }
     val isUnlocked = session.isUnlocked
+    // What De verificat shows while it is on screen counts as seen: opening the app lands here
+    // only for what arrived after (InboxLanding).
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val isOnScreen = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(shared.waiting, isOnScreen) {
+        if (isOnScreen) graph.inboxLanding.markSeen(shared.waiting)
+    }
     val legacyInbox = remember { LegacyAttachmentInbox() }
     val legacyLeaving by legacyInbox.leaving.collectAsState()
     val legacyWaiting = remember(snap, legacyLeaving) {

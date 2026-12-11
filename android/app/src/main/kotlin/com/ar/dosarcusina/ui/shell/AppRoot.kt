@@ -17,6 +17,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -211,6 +212,8 @@ private fun ReadyRoot(
     val onboardingDone = (preferences[PREF_ONBOARDING_DONE] as? JsonPrimitive)?.booleanOrNull == true
     val hasAssets = snap.all(Tables.assets).isNotEmpty()
     val showOnboarding = !onboardingDone && !hasAssets
+    // Opening the app with something new from another app lands on De verificat, once.
+    LandOnInbox(graph, navigator, isBusy = { showOnboarding || router.sheets.isBusy })
 
     CompositionLocalProvider(LocalOpenBinder provides binder) {
         Box(Modifier.fillMaxSize()) {
@@ -256,6 +259,36 @@ private fun FollowIntakeInbox(graph: AppGraph) {
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START) scope.launch(Dispatchers.IO) { graph.intake.refresh() }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+}
+
+/**
+ * Lands on De verificat when the app comes back from the background with something new waiting
+ * ([InboxLanding]): through the [navigator], so a locked app hands it out only once unlocked, and only
+ * when nothing is open over the tabs ([isBusy]).
+ */
+@Composable
+private fun LandOnInbox(graph: AppGraph, navigator: AppNavigator, isBusy: () -> Boolean) {
+    val owner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    val busy by rememberUpdatedState(isBusy)
+    DisposableEffect(owner, navigator) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> graph.inboxLanding.didEnterBackground(navigator)
+                Lifecycle.Event.ON_RESUME -> scope.launch {
+                    withContext(Dispatchers.IO) { graph.intake.refresh() }
+                    graph.inboxLanding.didBecomeActive(
+                        waiting = { graph.intake.state.value.waiting },
+                        navigator = navigator,
+                        isBusy = busy,
+                    )
+                }
+                else -> Unit
+            }
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
