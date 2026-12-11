@@ -252,6 +252,16 @@ class IntakeInbox(
             InboxItem.Payload.TEXT -> CapturePayload.Text(files.joinToString("\n") { it.readText() }, item.originalName)
         }
 
+        /**
+         * What De verificat reads to tell an item apart, as iOS's `InboxPreviewer.firstPage`: its first
+         * photo alone (the others are never read), its PDF's first page, or its text.
+         */
+        fun firstPage(item: InboxItem, files: List<File>): CapturePayload = when (item.payload) {
+            InboxItem.Payload.IMAGES -> payload(item, files.take(1))
+            InboxItem.Payload.PDF -> CapturePayload.Pdf(files.first().readBytes(), item.originalName, pageLimit = 1)
+            InboxItem.Payload.TEXT -> payload(item, files)
+        }
+
         private const val IMAGE_TYPE = "image/jpeg"
         private const val READING = "Reading De verificat"
         const val REMOVING = "Removing an item from De verificat"

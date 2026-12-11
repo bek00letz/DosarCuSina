@@ -183,7 +183,10 @@ class OnnxCaptureProcessingPort internal constructor(
 
     private fun toAppPayload(payload: UiCapturePayload): AppCapturePayload = when (payload) {
         is UiCapturePayload.Text -> AppCapturePayload.Text(payload.content)
-        is UiCapturePayload.Pdf -> AppCapturePayload.Pdf(payload.bytes)
+        is UiCapturePayload.Pdf -> AppCapturePayload.Pdf(
+            payload.bytes,
+            payload.pageLimit ?: CaptureInputProcessor.MAX_PDF_PAGES,
+        )
         is UiCapturePayload.Images -> {
             val inputs = payload.pages.mapNotNull { page ->
                 imageDecoder(page.bytes)?.let { buffer ->

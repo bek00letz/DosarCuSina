@@ -13,7 +13,6 @@ import com.ar.dosarcusina.core.capture.CaptureValue
 import com.ar.dosarcusina.core.capture.PhoneOnlyReading
 import com.ar.dosarcusina.core.capture.photoIsOnRequest
 import com.ar.dosarcusina.core.search.SearchPrivacy
-import com.ar.dosarcusina.ui.capture.CapturePayload
 import com.ar.dosarcusina.ui.capture.CapturePortsRegistry
 import com.ar.dosarcusina.ui.capture.InboxPreviewing
 import com.ar.dosarcusina.ui.capture.IntakeInbox
@@ -31,14 +30,13 @@ import java.io.File
  */
 class CaptureInboxPreviewer(private val context: Context) : InboxPreviewing {
     override suspend fun read(item: InboxItem, files: List<File>): Pair<InboxPreview, ByteArray?>? {
-        val all = IntakeInbox.payload(item, files)
-        val pageCount = when (all) {
-            is CapturePayload.Images -> all.pages.size
-            is CapturePayload.Pdf -> files.firstOrNull()?.let(::pdfPages) ?: 1
-            else -> 1
+        // The first page alone, the only one read: enough to say what it is.
+        val first = IntakeInbox.firstPage(item, files)
+        val pageCount = when (item.payload) {
+            InboxItem.Payload.IMAGES -> files.size
+            InboxItem.Payload.PDF -> files.firstOrNull()?.let(::pdfPages) ?: 1
+            InboxItem.Payload.TEXT -> 1
         }
-        // The first page alone: enough to say what it is.
-        val first = (all as? CapturePayload.Images)?.let { CapturePayload.Images(it.pages.take(1)) } ?: all
         val port = CapturePortsRegistry.processingPort
         val result = runCatching { port.process(context, first) }.getOrNull()
             ?: return InboxPreview(kind = null, title = null, categoryKey = null, pageCount = pageCount) to null
