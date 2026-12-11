@@ -6,6 +6,13 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ---
 
+## 2026-12-11
+
+### The Android app does what the iPhone app does, wherever Android can (owner)
+- **Decided (owner):** it's a port, so behaviour stays more or less identical. The iPhone app is the reference. Where the two differ, Android changes to match without asking. Only a real platform limit is a question for the owner, and it is written down where it applies (`docs/ANDROID_PLAN.md`). A file shared into the app waits in *De verificat*, as on the iPhone.
+- **Why:** two apps that do the same job differently confuse a household that uses both, and every difference is one more thing to keep in step.
+- **Alternative not taken:** deciding each difference one at a time.
+
 ## 2026-11-26
 
 ### Android's shared modules are checked against Android 11's API at build time (owner)
