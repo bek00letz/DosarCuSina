@@ -381,7 +381,8 @@ class OutsideActionsAndReconcilerTest {
         val (graph, binder) = openGraph("widget-old")
         try {
             val id = java.util.UUID.randomUUID()
-            graph.widgetQueue.enqueue(WidgetCompletion(id, today, requestedAt = fixedInstant.minusSeconds(31 * 86_400L)))
+            val monthAgo = fixedInstant.minusSeconds(31 * 86_400L)
+            graph.widgetQueue.enqueue(WidgetCompletion(id, today, requestedAt = monthAgo))
             graph.widgetQueue.enqueue(WidgetCompletion(id, today.addingDays(1), requestedAt = fixedInstant))
             graph.widgetQueue.remove(emptyList(), fixedInstant)
             assertEquals(listOf(today.addingDays(1)), graph.widgetQueue.all().map { it.dueDay })
