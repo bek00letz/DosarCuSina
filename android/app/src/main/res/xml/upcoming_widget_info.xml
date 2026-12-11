@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The target cells are Android 12's; Android 11 sizes the widget from minWidth and minHeight. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:description="@string/widgets_ce_ai_de_rezolvat_in_curand_din_b91ce1"
     android:initialLayout="@layout/widget_upcoming_small"
     android:minWidth="110dp"
@@ -8,4 +10,5 @@
     android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    tools:targetApi="31" />
