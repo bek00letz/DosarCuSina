@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.Executor
 import kotlin.coroutines.CoroutineContext
@@ -107,15 +108,18 @@ class AppGraph(
     }
 
     /**
-     * Closes and removes the binder database and stored files („Începe din nou”), keeping lock files
-     * and the repair ledger intact beside it, then opens a fresh binder.
+     * Closes the binder and sets it aside, untouched ([BinderAside]: never deleted), keeping the
+     * lock files and the repair ledger, then opens a new, empty binder („Pornește cu un dosar gol”).
+     * When the binder can't be set aside, nothing is lost: it opens again as it was.
      */
     suspend fun resetBinder(): BinderState = withContext(Dispatchers.IO) {
         (state.value as? BinderState.Ready)?.binder?.store?.close()
         state.value = BinderState.Opening
-        val db = places.database
-        listOf(db, File(db.path + "-wal"), File(db.path + "-shm")).forEach { it.delete() }
-        File(places.binder, BinderStore.FILES_FOLDER).deleteRecursively()
+        try {
+            BinderAside.move(places.binder, clock())
+        } catch (error: IOException) {
+            log.failed("binder.setAside", error)
+        }
         open().also { state.value = it }
     }
 
