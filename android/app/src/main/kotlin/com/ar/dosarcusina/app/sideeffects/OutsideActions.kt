@@ -32,6 +32,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
@@ -59,6 +60,8 @@ sealed interface OutsideAction {
     data class Complete(
         override val obligationId: UUID,
         override val cycle: CalendarDay,
+        /** When the person tapped it, for one applied later (a widget's queued „Gata”); null: now. */
+        val actedAt: Instant? = null,
     ) : OutsideAction {
         override val change: DeadlineChange get() = DeadlineChange.CLOSE
     }
@@ -212,17 +215,21 @@ class WidgetCompletionQueue private constructor(
 
     fun all(): List<WidgetCompletion> = synchronized(lock) { readAll() }
 
+    /** Adds a tap; the same cycle twice is kept once. */
     fun enqueue(completion: WidgetCompletion) {
         synchronized(lock) {
             val current = readAll()
-            if (completion !in current) writeAll(current + completion)
+            val known = current.any { it.obligationId == completion.obligationId && it.dueDay == completion.dueDay }
+            if (!known) writeAll(current + completion)
         }
     }
 
-    fun remove(completion: WidgetCompletion) {
+    /** Takes out the taps [handled], and any older than [MAX_AGE] at [now], as iOS's queue. */
+    fun remove(handled: Collection<WidgetCompletion>, now: Instant) {
         synchronized(lock) {
             val current = readAll()
-            val next = current.filterNot { it == completion }
+            val oldest = now.minus(MAX_AGE)
+            val next = current.filterNot { it in handled || it.requestedAt?.isBefore(oldest) == true }
             if (next.size != current.size) writeAll(next)
         }
     }
@@ -239,6 +246,9 @@ class WidgetCompletionQueue private constructor(
         /** The queue's file in the widgets folder. */
         const val FILE_NAME: String = "completion-queue.json"
 
+        /** A tap older than this is dropped unapplied, as iOS's `WidgetCompletionQueue.maxAge`: they moved on. */
+        val MAX_AGE: Duration = Duration.ofDays(30)
+
         private val instances = HashMap<String, WidgetCompletionQueue>()
 
         /** The one queue for [file] in this process. */
@@ -247,7 +257,8 @@ class WidgetCompletionQueue private constructor(
         }
 
         /** The one queue in [widgetsDir]. */
-        fun inFolder(widgetsDir: File, log: PersistenceLog): WidgetCompletionQueue = at(File(widgetsDir, FILE_NAME), log)
+        fun inFolder(widgetsDir: File, log: PersistenceLog): WidgetCompletionQueue =
+            at(File(widgetsDir, FILE_NAME), log)
     }
 
     private fun readAll(): List<WidgetCompletion> {
@@ -257,7 +268,9 @@ class WidgetCompletionQueue private constructor(
             val obj = entry as? JsonObject ?: return@mapNotNull null
             val id = obj["obligationId"]?.jsonPrimitive?.content?.let(::parseUuid) ?: return@mapNotNull null
             val day = StoredDay.day(obj["dueDay"]?.jsonPrimitive?.content) ?: return@mapNotNull null
-            WidgetCompletion(id, day)
+            val requestedAt = (obj["requestedAt"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                ?.let { runCatching { Instant.parse(it) }.getOrNull() }
+            WidgetCompletion(id, day, requestedAt)
         }
     }
 
@@ -268,6 +281,7 @@ class WidgetCompletionQueue private constructor(
                     buildJsonObject {
                         put("obligationId", JsonPrimitive(item.obligationId.toString().lowercase()))
                         put("dueDay", JsonPrimitive(StoredDay.text(item.dueDay)))
+                        item.requestedAt?.let { put("requestedAt", JsonPrimitive(it.toString())) }
                     },
                 )
             }
@@ -315,7 +329,9 @@ class OutsideActionEngine(
         // What only the app can do (unlock first, ask a new day or a document), from a surface that can't
         // open it: the deadline waits in Urmează, as on the iPhone (`.leftForTheApp`, `.needsTheApp`).
         // An example's never does: iOS skips examples before anything else.
-        if (outcome is OutsideOutcome.OpenApp && !obligation.isExample) failures.record(action, surface, now)
+        if (outcome is OutsideOutcome.OpenApp && !obligation.isExample) {
+            failures.record(action, surface, actedAt(action, now))
+        }
         return outcome
     }
 
@@ -368,7 +384,7 @@ class OutsideActionEngine(
                 unit = binder.unit,
                 now = { now },
                 zone = { zone },
-            ).complete(obligation = obligation, cycle = action.cycle)
+            ).complete(obligation = obligation, on = action.actedAt?.let { minOf(it, now) }, cycle = action.cycle)
             OutsideOutcome.Applied
         } catch (_: ObligationActionError.CycleClosed) {
             OutsideOutcome.AlreadyClosed
@@ -379,7 +395,7 @@ class OutsideActionEngine(
             @Suppress("TooGenericExceptionCaught") error: Exception,
         ) {
             log.failed("Outside complete (${surface.name})", error)
-            failures.record(action, surface, now)
+            failures.record(action, surface, actedAt(action, now))
             OutsideOutcome.Failed(action.obligationId)
         }
     }
@@ -416,6 +432,10 @@ class OutsideActionEngine(
         }
     }
 }
+
+/** When the person acted: a queued tap's own moment (never later than [now]: a clock set back can't date it ahead). */
+private fun actedAt(action: OutsideAction, now: Instant): Instant =
+    (action as? OutsideAction.Complete)?.actedAt?.let { minOf(it, now) } ?: now
 
 private fun parseUuid(raw: String): UUID? = try {
     UUID.fromString(raw)

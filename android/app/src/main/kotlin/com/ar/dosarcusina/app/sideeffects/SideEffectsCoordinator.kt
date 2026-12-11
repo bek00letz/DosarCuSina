@@ -185,15 +185,20 @@ class SideEffectsCoordinator(
     private fun notificationsOn(): Boolean =
         (preferences.values.value[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true
 
+    /**
+     * Applies the widget's queued taps, each dated when it was tapped, as iOS's
+     * `IntentEngine.applyQueuedWidgetCompletions`: one that couldn't be saved stays to be tried again
+     * (and waits in Urmează meanwhile); the rest, done or left for the app, leave the queue.
+     */
     private fun drainWidgetQueue(binder: OpenBinder) {
         val pending = completionQueue.all()
         if (pending.isEmpty()) return
         val now = clock()
         val zone = zoneProvider()
-        for (item in pending) {
-            val action = OutsideAction.Complete(item.obligationId, item.dueDay)
-            outsideEngine.perform(binder, action, OutsideSurface.WIDGET, now, zone)
-            completionQueue.remove(item)
+        val handled = pending.filter { item ->
+            val action = OutsideAction.Complete(item.obligationId, item.dueDay, actedAt = item.requestedAt)
+            outsideEngine.perform(binder, action, OutsideSurface.WIDGET, now, zone) !is OutsideOutcome.Failed
         }
+        completionQueue.remove(handled, now)
     }
 }

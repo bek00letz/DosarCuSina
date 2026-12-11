@@ -26,6 +26,11 @@ import java.util.UUID
 data class WidgetCompletion(
     val obligationId: UUID,
     val dueDay: CalendarDay,
+    /**
+     * When the person tapped it: the deadline is closed on that moment, however late the app applies
+     * it (iOS's `requestedAt`). Null for one queued before taps carried it.
+     */
+    val requestedAt: Instant? = null,
 )
 
 /** One rendered row on a Home Screen widget. */

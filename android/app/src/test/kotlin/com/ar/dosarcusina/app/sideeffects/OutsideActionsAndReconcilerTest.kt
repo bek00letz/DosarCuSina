@@ -338,6 +338,59 @@ class OutsideActionsAndReconcilerTest {
     }
 
     @Test
+    fun `a widget's Gata applied later is dated when it was tapped`() = runBlocking {
+        val (graph, binder) = openGraph("widget-late")
+        try {
+            val vehicle = binder.snapshot.value.all(Tables.templates).byKey().getValue(BuiltInTemplates.Key.VEHICLE)
+            val car = binder.assets.create("VW Golf 2018", vehicle, FieldValues())
+            val due = today.addingDays(2)
+            val obligation = binder.obligations.create("Rovinieta", ObligationKind.LEGAL, due, car)
+            binder.refreshSnapshot()
+            val tappedAt = fixedInstant.minusSeconds(2 * 86_400L)
+            graph.widgetQueue.enqueue(WidgetCompletion(obligation.id, due, requestedAt = tappedAt))
+            graph.sideEffects.reconcileNow(binder)
+
+            assertTrue(graph.widgetQueue.all().isEmpty())
+            val entry = binder.snapshot.value.all(Tables.history).single { it.cycleDueDayISO == due.isoString }
+            assertEquals(tappedAt, entry.occurredAt)
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
+    fun `a widget's Gata that couldn't be saved stays to be tried again`() = runBlocking {
+        val (graph, binder) = openGraph("widget-kept")
+        val vehicle = binder.snapshot.value.all(Tables.templates).byKey().getValue(BuiltInTemplates.Key.VEHICLE)
+        val car = binder.assets.create("VW Golf 2018", vehicle, FieldValues())
+        val due = today.addingDays(2)
+        val obligation = binder.obligations.create("Rovinieta", ObligationKind.LEGAL, due, car)
+        binder.refreshSnapshot()
+        val tap = WidgetCompletion(obligation.id, due, requestedAt = fixedInstant)
+        graph.widgetQueue.enqueue(tap)
+        // The store can't be written now: the tap fails.
+        binder.store.close()
+        runCatching { graph.sideEffects.reconcileNow(binder) }
+
+        assertEquals(listOf(tap), graph.widgetQueue.all())
+        assertEquals(obligation.id, graph.outsideFailures.failures.value.single().obligationId)
+    }
+
+    @Test
+    fun `a widget tap left a month unapplied is dropped`() {
+        val (graph, binder) = openGraph("widget-old")
+        try {
+            val id = java.util.UUID.randomUUID()
+            graph.widgetQueue.enqueue(WidgetCompletion(id, today, requestedAt = fixedInstant.minusSeconds(31 * 86_400L)))
+            graph.widgetQueue.enqueue(WidgetCompletion(id, today.addingDays(1), requestedAt = fixedInstant))
+            graph.widgetQueue.remove(emptyList(), fixedInstant)
+            assertEquals(listOf(today.addingDays(1)), graph.widgetQueue.all().map { it.dueDay })
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
     fun `coordinator schedules reminders, writes widget feed, drains queue, and masks when locked`() = runBlocking {
         val (graph, binder) = openGraph("coordinator")
         val client = graph.notificationClient as InMemoryNotificationClient
