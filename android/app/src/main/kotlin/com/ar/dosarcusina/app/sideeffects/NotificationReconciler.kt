@@ -24,6 +24,12 @@ interface NotificationClient {
     fun areNotificationsEnabled(): Boolean
     fun pendingIdentifiers(): Set<String>
     fun pendingFingerprints(): Map<String, String>
+
+    /**
+     * The phone forgot every alarm (it restarted, the app was updated): nothing counts as pending, so
+     * the next pass sets every reminder again.
+     */
+    fun alarmsWereForgotten()
     fun activeNotifications(): List<DeliveredReminder>
     fun schedule(reminders: List<ScheduledReminder>)
     fun cancelPending(identifiers: Set<String>)
@@ -47,6 +53,8 @@ class InMemoryNotificationClient(
     override fun pendingIdentifiers(): Set<String> = scheduled.keys.toSet()
 
     override fun pendingFingerprints(): Map<String, String> = scheduled.mapValues { it.value.fingerprint }
+
+    override fun alarmsWereForgotten() = scheduled.clear()
 
     override fun activeNotifications(): List<DeliveredReminder> = shown.values.toList()
 

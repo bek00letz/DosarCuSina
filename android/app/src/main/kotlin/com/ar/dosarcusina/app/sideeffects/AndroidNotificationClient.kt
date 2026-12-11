@@ -12,7 +12,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import com.ar.dosarcusina.app.MainActivity
 import com.ar.dosarcusina.app.R
-import com.ar.dosarcusina.app.phone.JsonFileStore
 import com.ar.dosarcusina.core.reminders.DeliveredReminder
 import com.ar.dosarcusina.core.reminders.PlannedReminder
 import com.ar.dosarcusina.core.reminders.ReminderActions
@@ -22,37 +21,44 @@ import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.StoredDay
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.PersistenceLog
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import java.io.File
 import java.util.UUID
 
 /**
  * Android [NotificationClient] backed by `AlarmManager.setAndAllowWhileIdle` (no `SCHEDULE_EXACT_ALARM`)
- * and `NotificationManagerCompat`. Scheduled fingerprints and metadata are persisted in
- * `places.reminders/scheduled.json` so stale alarms are cancelled cleanly across process restarts.
+ * and `NotificationManagerCompat`. What each alarm said is kept in a [ScheduledReminderLedger], which
+ * counts an alarm as pending only while the phone still holds it.
  */
 class AndroidNotificationClient(
     private val context: Context,
     remindersDir: File,
-    private val log: PersistenceLog,
+    log: PersistenceLog,
 ) : NotificationClient {
-    private val store = ScheduledReminderStore(File(remindersDir, "scheduled.json"), log)
+    private val ledger = ScheduledReminderLedger(
+        File(remindersDir, ScheduledReminderLedger.FILE_NAME),
+        log,
+        alarmIsSet = ::alarmIsSet,
+    )
     private val stateLock = Any()
 
     override fun areNotificationsEnabled(): Boolean =
         NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    override fun pendingIdentifiers(): Set<String> = synchronized(stateLock) { store.read().keys }
+    override fun pendingIdentifiers(): Set<String> = synchronized(stateLock) { ledger.pending().keys }
 
     override fun pendingFingerprints(): Map<String, String> = synchronized(stateLock) {
-        store.read().mapValues { it.value.fingerprint }
+        ledger.pending().mapValues { it.value.fingerprint }
     }
+
+    override fun alarmsWereForgotten() = synchronized(stateLock) { ledger.forgetAll() }
+
+    /** Whether the phone still holds a reminder's alarm: none after a restart or a stop from Settings. */
+    private fun alarmIsSet(identifier: String): Boolean = PendingIntent.getBroadcast(
+        context,
+        requestCode(identifier, "alarm"),
+        ReminderAlarmReceiver.baseAlarmIntent(context, identifier),
+        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+    ) != null
 
     override fun activeNotifications(): List<DeliveredReminder> {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return emptyList()
@@ -77,7 +83,7 @@ class AndroidNotificationClient(
         ensureChannels()
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
         synchronized(stateLock) {
-            val stored = store.read().toMutableMap()
+            val recorded = ArrayList<ScheduledReminderEntry>(reminders.size)
             for (item in reminders) {
                 val intent = ReminderAlarmReceiver.alarmIntent(context, item.planned, item.message)
                 val pending = PendingIntent.getBroadcast(
@@ -91,7 +97,7 @@ class AndroidNotificationClient(
                     item.planned.fireAt.toEpochMilli(),
                     pending,
                 )
-                stored[item.planned.identifier] = ScheduledReminderEntry(
+                recorded += ScheduledReminderEntry(
                     identifier = item.planned.identifier,
                     obligationId = item.planned.obligationId?.toString()?.lowercase(),
                     cycleIso = item.planned.cycle?.isoString,
@@ -99,7 +105,7 @@ class AndroidNotificationClient(
                     fingerprint = item.fingerprint,
                 )
             }
-            store.write(stored)
+            ledger.record(recorded)
         }
     }
 
@@ -107,7 +113,6 @@ class AndroidNotificationClient(
         if (identifiers.isEmpty()) return
         val alarmManager = context.getSystemService(AlarmManager::class.java)
         synchronized(stateLock) {
-            val stored = store.read().toMutableMap()
             for (id in identifiers) {
                 val pending = PendingIntent.getBroadcast(
                     context,
@@ -119,9 +124,8 @@ class AndroidNotificationClient(
                     alarmManager?.cancel(pending)
                     pending.cancel()
                 }
-                stored.remove(id)
             }
-            store.write(stored)
+            ledger.remove(identifiers)
         }
     }
 
@@ -281,55 +285,6 @@ class AndroidNotificationClient(
         } catch (_: IllegalArgumentException) {
             null
         }
-    }
-}
-
-private data class ScheduledReminderEntry(
-    val identifier: String,
-    val obligationId: String?,
-    val cycleIso: String?,
-    val fireAtMillis: Long,
-    val fingerprint: String,
-)
-
-private class ScheduledReminderStore(
-    private val file: File,
-    private val log: PersistenceLog,
-) {
-    fun read(): Map<String, ScheduledReminderEntry> {
-        val array = JsonFileStore.readJson(file, log, "Reading scheduled reminders") as? JsonArray
-            ?: return emptyMap()
-        return array.mapNotNull(::decode).associateBy { it.identifier }
-    }
-
-    fun write(entries: Map<String, ScheduledReminderEntry>) {
-        val array = buildJsonArray {
-            for (entry in entries.values) {
-                add(
-                    buildJsonObject {
-                        put("identifier", JsonPrimitive(entry.identifier))
-                        entry.obligationId?.let { put("obligationId", JsonPrimitive(it)) }
-                        entry.cycleIso?.let { put("cycleIso", JsonPrimitive(it)) }
-                        put("fireAtMillis", JsonPrimitive(entry.fireAtMillis))
-                        put("fingerprint", JsonPrimitive(entry.fingerprint))
-                    },
-                )
-            }
-        }
-        JsonFileStore.writeJson(file, array, log, "Writing scheduled reminders")
-    }
-
-    private fun decode(element: kotlinx.serialization.json.JsonElement): ScheduledReminderEntry? {
-        val obj = element as? JsonObject ?: return null
-        val id = obj["identifier"]?.jsonPrimitive?.content ?: return null
-        val fp = obj["fingerprint"]?.jsonPrimitive?.content ?: return null
-        return ScheduledReminderEntry(
-            identifier = id,
-            obligationId = (obj["obligationId"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
-            cycleIso = (obj["cycleIso"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
-            fireAtMillis = obj["fireAtMillis"]?.jsonPrimitive?.longOrNull ?: 0L,
-            fingerprint = fp,
-        )
     }
 }
 

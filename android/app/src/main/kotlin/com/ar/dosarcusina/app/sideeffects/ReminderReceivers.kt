@@ -233,6 +233,8 @@ class SystemRescheduleReceiver : BroadcastReceiver() {
         }
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
+                // The phone keeps no alarm across a restart, nor always across an update: set them all again.
+                if (intent.action in ALARMS_FORGOTTEN) app.graph.notificationClient.alarmsWereForgotten()
                 app.graph.ready()?.let { app.graph.sideEffects.reconcileNow(it) }
             } finally {
                 pendingResult.finish()
@@ -249,6 +251,9 @@ private val SYSTEM_CHANGES = setOf(
     Intent.ACTION_TIMEZONE_CHANGED,
     Intent.ACTION_DATE_CHANGED,
 )
+
+/** What leaves the phone without the app's alarms. */
+private val ALARMS_FORGOTTEN = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)
 
 private fun parseUuid(raw: String): UUID? = try {
     UUID.fromString(raw)
