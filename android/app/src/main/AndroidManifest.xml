@@ -9,6 +9,12 @@
         android:name="android.hardware.camera"
         android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Reminders: asked only after the in-app explanation or from Settings (Android 13 and later). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Reminders come back after the phone restarts; inexact alarms need no other permission. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Locks: the fingerprint or face, else the phone's own screen lock. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <!-- Backups: never Android's automatic cloud backup (25 MB per app would bring a
          binder back without its documents); phone-to-phone transfer brings it all.
@@ -43,6 +49,44 @@
                 <data android:scheme="dosarcusina" />
             </intent-filter>
         </activity>
+
+        <!-- A reminder's moment, its "Gata" and "Amână", and the widget's "Gata": the app's own
+             broadcasts only, never another app's. -->
+        <receiver
+            android:name=".sideeffects.ReminderAlarmReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".sideeffects.ReminderActionReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".widgets.WidgetActionReceiver"
+            android:exported="false" />
+
+        <!-- Alarms are forgotten when the phone restarts or the app updates, and a reminder's day
+             moves with the clock and the time zone: each plans them again. -->
+        <receiver
+            android:name=".sideeffects.SystemRescheduleReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".widgets.UpcomingWidgetProvider"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/upcoming_widget_info" />
+        </receiver>
 
         <provider
             android:name=".phone.ShareFileProvider"
