@@ -13,6 +13,11 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 - **Why:** two apps that do the same job differently confuse a household that uses both, and every difference is one more thing to keep in step.
 - **Alternative not taken:** deciding each difference one at a time.
 
+### On Android, the whole-app lock protects reminders only as the iPhone's does (owner)
+- **Decided (owner):** a reminder names its deadline, and its „Am rezolvat” closes it from the reminder, unless the deadline's category is locked. The whole-app lock alone changes neither, and the widget lists its rows, as on the iPhone. A locked category's reminders stay generic and open the app to close.
+- **Why:** the decision above. Android had made the app lock protect reminders too.
+- **Alternative not taken:** keeping Android's stricter rule, so the two apps would differ.
+
 ## 2026-11-26
 
 ### Android's shared modules are checked against Android 11's API at build time (owner)

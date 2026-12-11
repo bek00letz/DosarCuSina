@@ -80,7 +80,7 @@ Recurrence, reminder profiles and urgency, the attention list behind Urmează, b
   - On Android 11 a notification's button can't require the phone to be unlocked.
   - Android has no time-sensitive level, so a channel stands in for it.
   - Android 13+ may show its permission question twice; one ask counts as decided.
-- **Owner's call, open:** under the whole-app lock, Android reminders hide the deadline's name and open the app for „Am rezolvat”; the iPhone protects reminders only for locked categories.
+- **The whole-app lock** protects reminders and the widget only as the iPhone's does: a reminder names its deadline and closes in place unless its category is locked (decision 2026-12-11; the earlier behaviour kept off behind `OutsideAppLock.PROTECTS_OUTSIDE`).
 
 ### Phase 7: finish and release
 An accessibility and "every size" pass, the break-it and framework reviews that iOS had, the Play listing in Romanian, the Data safety answers, the public pages in `site/` updated for Android in both languages, then Play's testing tracks before release.
