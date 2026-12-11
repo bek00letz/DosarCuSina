@@ -122,7 +122,7 @@ class OnnxPaddleRecognizerTest {
     private fun page(name: String, lines: List<String>, width: Int, height: Int): CapturePixelBuffer {
         val file = File(pagesDir, "$name.png")
         if (System.getProperty("dosar.writeOcrPages") == "1") {
-            file.parentFile.mkdirs()
+            file.parentFile?.mkdirs()
             ImageIO.write(renderDocument(lines, width, height), "png", file)
         }
         assertTrue(
