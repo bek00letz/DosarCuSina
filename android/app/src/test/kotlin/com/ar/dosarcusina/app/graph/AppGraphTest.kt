@@ -120,7 +120,7 @@ class AppGraphTest {
     fun `starting with an empty binder sets the old one aside, whole, and keeps this phone's locks`() = runBlocking {
         val graph = graph()
         assertInstanceOf(BinderState.Ready::class.java, graph.retryOpening())
-        val document = File(places.binder, "files/page.heic").apply { parentFile.mkdirs(); writeText("page") }
+        val document = File(places.binder, "files/page.heic").apply { parentFile?.mkdirs(); writeText("page") }
         val lockFile = File(places.binder, "locks.json").apply { writeText("{}") }
 
         assertInstanceOf(BinderState.Ready::class.java, graph.resetBinder()).binder.store.close()
