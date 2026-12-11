@@ -118,7 +118,9 @@ private fun LoadedUpcomingRoot(
         UpcomingRootBody(
             state = state, failedEntries = failedEntries, isUnlocked = isUnlocked, today = today,
             expandedGroupKeys = expandedGroupKeys,
-            onToggleGroup = { k -> expandedGroupKeys = expandedGroupKeys.toggling(k) },
+            onToggleGroup = { k ->
+                expandedGroupKeys = if (k in expandedGroupKeys) expandedGroupKeys - k else expandedGroupKeys + k
+            },
             onUnlock = unlockAll,
             onAddDeadline = {
                 if (UPCOMING_OFFERS_NEW_DEADLINE) showingNewDeadline = true else router.open(AppRoute.Intake)
@@ -149,9 +151,6 @@ private val CalmNote.route: AppRoute
         is CalmNote.MissingBill -> AppRoute.Asset(sectionId)
         is CalmNote.Suggestions -> AppRoute.Settings(SettingsSection.REPAIRS)
     }
-
-/** [key] opened if it was closed, closed if it was open. */
-private fun Set<String>.toggling(key: String): Set<String> = if (key in this) this - key else this + key
 
 /** Urmează with nothing in it: what to add for it to fill. */
 @Composable
