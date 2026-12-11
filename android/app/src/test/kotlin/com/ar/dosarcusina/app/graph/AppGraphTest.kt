@@ -9,6 +9,7 @@ import com.ar.dosarcusina.store.UndoFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -58,8 +59,10 @@ class AppGraphTest {
         val graph = graph()
         assertSame(BinderState.Opening, graph.binder.value)
         val background = Executors.newSingleThreadExecutor { Thread(it, "p4wiring-background") }
+        // The app's scope: what follows the open binder (reminders, the widget) runs in it until the test ends.
+        val appScope = CoroutineScope(SupervisorJob())
         try {
-            graph.start(CoroutineScope(SupervisorJob()), background.asCoroutineDispatcher()).join()
+            graph.start(appScope, background.asCoroutineDispatcher()).join()
         } finally {
             background.shutdown()
         }
@@ -71,6 +74,8 @@ class AppGraphTest {
         assertSame(binder, graph.ready())
         assertTrue(lines.isEmpty(), "Nothing failed: $lines")
         assertTrue(places.database.isFile)
+        appScope.cancel()
+        binder.store.close()
     }
 
     @Test
@@ -81,6 +86,8 @@ class AppGraphTest {
         assertSame(first, graph.start(scope))
         first.join()
         assertEquals(1, openedOn.size)
+        scope.cancel()
+        graph.ready()?.store?.close()
     }
 
     @Test

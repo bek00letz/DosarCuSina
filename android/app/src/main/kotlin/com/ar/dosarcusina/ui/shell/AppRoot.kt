@@ -1,7 +1,7 @@
 package com.ar.dosarcusina.ui.shell
 
-import android.app.Activity
 import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +21,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -178,7 +177,7 @@ private fun ReadyRoot(
     phase: LockCover.Phase,
     preferences: kotlinx.serialization.json.JsonObject,
 ) {
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
     val router = remember(binder) { ShellRouter() }
     val lockGate = remember(binder, session) { AppLockGate(binder, session) }
     val snap by binder.snapshot.collectAsState()

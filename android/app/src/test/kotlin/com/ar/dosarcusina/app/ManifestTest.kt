@@ -31,7 +31,16 @@ class ManifestTest {
         val permissions = document.getElementsByTagName("uses-permission")
         val asked = (0 until permissions.length).map { permissions.item(it) as Element }
         assertEquals(
-            listOf("android.permission.INTERNET", "android.permission.CAMERA"),
+            listOf(
+                "android.permission.INTERNET",
+                "android.permission.CAMERA",
+                // Reminders: asked for after Setări's explanation, on Android 13 and later.
+                "android.permission.POST_NOTIFICATIONS",
+                // Reminders planned again after the phone restarts.
+                "android.permission.RECEIVE_BOOT_COMPLETED",
+                // Face or fingerprint for the app's and the sections' locks.
+                "android.permission.USE_BIOMETRIC",
+            ),
             asked.map { it.getAttribute("android:name") },
         )
         assertTrue(asked.all { it.getAttribute("tools:node").isEmpty() })
