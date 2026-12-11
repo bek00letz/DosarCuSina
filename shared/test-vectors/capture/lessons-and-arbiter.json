@@ -1,0 +1,70 @@
+{
+  "cases" : [
+    {
+      "admitsLearnedOverOwnLabel" : false,
+      "issuer" : "cui:12345674",
+      "learned" : [
+        {
+          "field" : "dueDate",
+          "id" : "d0fdcdef-490b-535d-8141-8ff41969a7d1",
+          "issuer" : "cui:12345674",
+          "kind" : "utilityInvoice",
+          "label" : "Ultima zi de plată"
+        }
+      ],
+      "lessonId" : "d0fdcdef-490b-535d-8141-8ff41969a7d1",
+      "secondOpinionAlternatives" : [
+        {
+          "key" : "dueDate",
+          "value" : {
+            "type" : "day",
+            "value" : "2026-12-20"
+          }
+        },
+        {
+          "key" : "providerTaxID",
+          "value" : {
+            "type" : "text",
+            "value" : "99999999"
+          }
+        }
+      ],
+      "secondOpinionFields" : [
+        {
+          "confidence" : 0.5,
+          "key" : "dueDate",
+          "needsCheck" : true,
+          "tier" : "cloudModel",
+          "value" : {
+            "type" : "day",
+            "value" : "2026-12-15"
+          }
+        },
+        {
+          "confidence" : 0.95,
+          "key" : "provider",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "ENGIE Romania"
+          }
+        },
+        {
+          "confidence" : 0.97,
+          "key" : "providerTaxID",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "RO12345674"
+          }
+        }
+      ]
+    }
+  ],
+  "rule" : "CaptureLesson deterministic UUID, IssuerKey, CaptureLessonLearner and ReadingArbiter",
+  "shape" : "{ lessonId, learned, issuer, secondOpinionFields, secondOpinionAlternatives, admitsLearnedOverOwnLabel }",
+  "source" : "CaptureLessons.swift, CaptureLessonLearner.swift, ReadingArbiter.swift",
+  "writtenBy" : "ios/DosarCuSinaTests/CaptureVectorsTests.swift"
+}

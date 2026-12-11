@@ -1,0 +1,272 @@
+package com.ar.dosarcusina.store.repairs
+
+import com.ar.dosarcusina.catalog.Role
+import com.ar.dosarcusina.catalog.SubscriptionFields
+import com.ar.dosarcusina.core.capture.CaptureAnalyzer
+import com.ar.dosarcusina.core.capture.CaptureDocumentKind
+import com.ar.dosarcusina.core.capture.CaptureFieldKeys
+import com.ar.dosarcusina.core.deadlines.HistoryKind
+import com.ar.dosarcusina.core.readings.Reading
+import com.ar.dosarcusina.core.values.CalendarDay
+import com.ar.dosarcusina.core.values.ObligationStatus
+import com.ar.dosarcusina.store.BinderView
+import com.ar.dosarcusina.store.Step
+import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.history.HistoryRecords
+import com.ar.dosarcusina.store.history.PaperIdentity
+import com.ar.dosarcusina.store.history.isCompletion
+import com.ar.dosarcusina.store.obligations.status
+import com.ar.dosarcusina.store.readings.HeroMetric
+import com.ar.dosarcusina.store.readings.HouseholdReadings
+import com.ar.dosarcusina.store.readings.measurementUnit
+import com.ar.dosarcusina.store.schema.Asset
+import com.ar.dosarcusina.store.schema.Attachment
+import com.ar.dosarcusina.store.schema.HistoryEntry
+import com.ar.dosarcusina.store.schema.MeasurementLog
+import com.ar.dosarcusina.store.schema.Obligation
+import com.ar.dosarcusina.store.templates.behavior
+import com.ar.dosarcusina.store.templates.byKey
+import java.time.Instant
+import java.time.ZoneId
+import java.util.UUID
+
+/**
+ * Backfills missing invoice numbers (`HistoryEntry.reference`) on bill history entries whose
+ * attached bill carries recognized text (`BillReader` / `CaptureAnalyzer`). Runs automatically.
+ */
+object BillNumbersStep : DataRepairStep {
+    override val id = DataRepairStepId.BILL_NUMBERS
+    override val group = DataRepairGroup.BILL_NUMBERS
+    override val runsByItself = true
+
+    override fun runByItself(step: Step, context: DataRepairContext): Int {
+        val bills = step.all(Tables.history).filter {
+            !it.isExample && it.kindRaw == HistoryKind.PAYMENT.raw && !it.isCompletion && it.reference.isNullOrBlank()
+        }
+        if (bills.isEmpty()) return 0
+        val analyzer = CaptureAnalyzer.standard()
+        var updated = 0
+        for (bill in bills) {
+            val papers = HistoryRecords.papers(step, bill)
+            val number = papers.firstNotNullOfOrNull { paper ->
+                val text = paper.extractedText?.takeIf { it.isNotBlank() } ?: return@firstNotNullOfOrNull null
+                analyzer.analyze(text, emptyList(), paper.createdAt, asKind = CaptureDocumentKind.UTILITY_INVOICE)
+                    .fields
+                    .firstOrNull { it.key == CaptureFieldKeys.INVOICE_NUMBER }
+                    ?.value?.text?.trim()?.takeIf { it.isNotEmpty() }
+            }
+            if (number != null) {
+                step.update(bill.copy(reference = number))
+                updated += 1
+            }
+        }
+        return updated
+    }
+}
+
+/**
+ * The same utility bill logged more than once on a subscription, or whose papers made more than one
+ * index or reminder, as the iOS app's `SameBillTwiceStep`: the entry whose paper came last stays, the
+ * others join it (their papers too, the older ones archived beside the newest), the papers share one
+ * index and one „Factura de plătit”, and only the extra reminders the papers themselves are filed with
+ * go: never a paid one, never one another bill's papers are filed with.
+ */
+object SameBillTwiceStep : DataRepairStep {
+    override val id = DataRepairStepId.SAME_BILL_TWICE
+    override val group = DataRepairGroup.BILLS_LOGGED_TWICE
+
+    private data class Group(val keep: UUID, val merge: List<UUID>)
+
+    /** What one bill's papers made, and what of it stays once they are joined (iOS `Join`). */
+    private class Join(view: BinderView, papers: List<Attachment>, subscription: Asset) {
+        /** The meter readings the papers recorded on the subscription, the first filed first. */
+        val readings: List<MeasurementLog>
+
+        /**
+         * The reading that stays: the first filed that counts in the subscription's series (the person's
+         * answer to a lower index decided which one counts), else the first filed.
+         */
+        val reading: MeasurementLog?
+
+        /** The bill's „Factura de plătit” deadlines the papers are filed with. */
+        val deadlines: List<Obligation>
+
+        /**
+         * The one that stays: a paid one (paid stays paid), else one another bill's papers are filed with
+         * too, else the first made.
+         */
+        val deadline: Obligation?
+
+        /** The ones that go: the others still running that no other bill's papers are filed with. */
+        val extraDeadlines: List<Obligation>
+
+        /** Whether the papers made more than filing the bill once would. */
+        val hasLeftovers: Boolean get() = readings.size > 1 || extraDeadlines.isNotEmpty()
+
+        init {
+            val byFiling = papers.sortedWith(compareBy<Attachment> { it.createdAt }.thenBy { it.id.toString() })
+            val readings = ArrayList<MeasurementLog>()
+            val deadlines = ArrayList<Obligation>()
+            for (paper in byFiling) {
+                paper.measurement?.let { view.row(Tables.readings, it) }
+                    ?.takeIf { log -> log.asset == subscription.pk && readings.none { it.id == log.id } }
+                    ?.let(readings::add)
+                paper.obligation?.let { view.row(Tables.obligations, it) }
+                    ?.takeIf { bill ->
+                        bill.asset == subscription.pk && bill.blueprintKey == SubscriptionFields.BILL_BLUEPRINT &&
+                            deadlines.none { it.id == bill.id }
+                    }
+                    ?.let(deadlines::add)
+            }
+            this.readings = readings
+            reading = readings.firstOrNull { log ->
+                HouseholdReadings.readingSeries(view, subscription.pk, log.measurementUnit).readings
+                    .any { it.isSameReading(Reading(log.recordedAt, log.value)) }
+            } ?: readings.firstOrNull()
+            this.deadlines = deadlines
+            val mine = papers.map { it.pk }.toSet()
+            fun isShared(bill: Obligation): Boolean =
+                view.pointingAt(Tables.attachments, "obligation", bill.pk).any { it !in mine }
+            val byMaking = deadlines.sortedWith(compareBy<Obligation> { it.createdAt }.thenBy { it.id.toString() })
+            val kept = byMaking.firstOrNull { it.status == ObligationStatus.DONE }
+                ?: byMaking.firstOrNull(::isShared)
+                ?: byMaking.firstOrNull()
+            deadline = kept
+            extraDeadlines = byMaking.filter { it.id != kept?.id }
+                .filter { it.status != ObligationStatus.DONE && !isShared(it) }
+        }
+    }
+
+    override fun findings(scan: DataRepairScan): List<DataRepairFinding> {
+        val entries = scan.view.all(Tables.history).reversed().associateBy { it.id }
+        return groups(scan.view, scan.context.zone).mapNotNull { group ->
+            val kept = entries[group.keep] ?: return@mapNotNull null
+            val section = kept.asset?.let { scan.view.row(Tables.assets, it) }?.name.orEmpty()
+            val day = CalendarDay.of(kept.occurredAt, scan.context.zone)
+            val merged = group.merge.joinToString(",", transform = RepairReading::key)
+            DataRepairFinding(
+                DataRepairFinding.id(id, RepairReading.key(group.keep), merged),
+                id,
+                DataRepairSubject.SameBill(group.keep, group.merge, section, day),
+            )
+        }
+    }
+
+    override fun apply(findings: List<DataRepairFinding>, step: Step, context: DataRepairContext) {
+        val approved = findings.mapNotNull { finding ->
+            (finding.subject as? DataRepairSubject.SameBill)?.let { Group(it.keep, it.merge) }
+        }
+        if (approved.isEmpty()) return
+        // Only what still holds: the same groups found again now.
+        val current = groups(step, context.zone).toSet()
+        val entries = step.all(Tables.history).reversed().associateBy { it.id }
+        for (group in approved.filter { it in current }) {
+            applyGroup(step, group, entries)
+        }
+    }
+
+    private fun applyGroup(step: Step, group: Group, entries: Map<UUID, HistoryEntry>) {
+        val kept = entries[group.keep] ?: return
+        val subscription = kept.asset?.let { step.row(Tables.assets, it) } ?: return
+        val extra = group.merge.mapNotNull { entries[it] }
+        val papers = (listOf(kept) + extra).flatMap { HistoryRecords.papers(step, it) }
+        // What the papers made, read before anything moves.
+        val join = Join(step, papers, subscription)
+        joinEntries(step, extra, kept)
+        keepPapers(step, papers, kept)
+        joinReadings(step, join, papers, subscription)
+        joinDeadlines(step, join, papers)
+        for (entry in extra) step.row(Tables.history, entry.pk)?.let(step::delete)
+    }
+
+    /** One index: the papers share the one that stays, and the others go. */
+    private fun joinReadings(step: Step, join: Join, papers: List<Attachment>, subscription: Asset) {
+        val reading = join.reading ?: return
+        val recorded = join.readings.map { it.pk }.toSet()
+        papers.mapNotNull { step.row(Tables.attachments, it.pk) }
+            .filter { it.measurement in recorded }
+            .forEach { step.update(it.copy(measurement = reading.pk)) }
+        join.readings.filter { it.pk != reading.pk }
+            .forEach { HouseholdReadings.removeReading(step, it, subscription.pk) }
+        HeroMetric.sync(step, subscription.pk)
+    }
+
+    /**
+     * One „Factura de plătit”: the papers are filed with the one that stays, and the extra ones still
+     * running go, with what they hold ([Step.delete]).
+     */
+    private fun joinDeadlines(step: Step, join: Join, papers: List<Attachment>) {
+        val deadline = join.deadline ?: return
+        val joined = join.deadlines.map { it.pk }.toSet()
+        papers.mapNotNull { step.row(Tables.attachments, it.pk) }
+            .filter { it.obligation in joined }
+            .forEach { step.update(it.copy(obligation = deadline.pk)) }
+        join.extraDeadlines.mapNotNull { step.row(Tables.obligations, it.pk) }.forEach(step::delete)
+    }
+
+    /** The bills logged more than once, or whose papers made more than one index or reminder, per subscription. */
+    private fun groups(view: BinderView, zone: ZoneId): List<Group> {
+        val templates = view.all(Tables.templates).byKey()
+        return view.all(Tables.assets)
+            .filter { templates[it.templateKey]?.behavior?.role == Role.SUBSCRIPTION }
+            .flatMap { groups(view, it, zone) }
+    }
+
+    private fun groups(view: BinderView, subscription: Asset, zone: ZoneId): List<Group> {
+        val bills = PaperIdentity.bills(view, subscription)
+            .sortedWith(compareBy<HistoryEntry> { it.occurredAt }.thenBy { RepairReading.key(it.id) })
+        val placed = HashSet<UUID>()
+        val groups = ArrayList<Group>()
+        for ((index, bill) in bills.withIndex()) {
+            if (bill.id in placed) continue
+            val identity = PaperIdentity.of(view, bill, zone)
+            val same = listOf(bill) + bills.drop(index + 1).filter { other ->
+                other.id !in placed && identity.match(PaperIdentity.of(view, other, zone)) != null
+            }
+            placed += same.map { it.id }
+            val papers = same.flatMap { HistoryRecords.papers(view, it) }
+            if (same.size >= 2 || Join(view, papers, subscription).hasLeftovers) {
+                val keep = same.maxBy { lastPaper(view, it) }
+                groups += Group(keep.id, same.map { it.id }.filter { it != keep.id }.sortedBy(RepairReading::key))
+            }
+        }
+        return groups
+    }
+
+    /** When the entry's newest paper was filed; an entry without one counts as oldest. */
+    private fun lastPaper(view: BinderView, entry: HistoryEntry): Instant =
+        HistoryRecords.papers(view, entry).maxOfOrNull { it.createdAt } ?: Instant.MIN
+
+    private fun keepPapers(step: Step, papers: List<Attachment>, kept: HistoryEntry) {
+        for (paper in papers) {
+            step.row(Tables.attachments, paper.pk)?.let { step.update(it.copy(historyEntry = kept.pk)) }
+        }
+        val current = papers.mapNotNull { step.row(Tables.attachments, it.pk) }.filter { !it.isArchived }
+        val newest = current.maxByOrNull { it.createdAt } ?: return
+        for (older in current) {
+            if (older.pk != newest.pk) step.update(older.copy(supersededBy = newest.pk, isArchived = true))
+        }
+    }
+
+    private fun joinEntries(step: Step, extra: List<HistoryEntry>, kept: HistoryEntry) {
+        for (entry in extra) {
+            val row = requireNotNull(step.row(Tables.history, kept.pk))
+            val cost = if (row.totalCostAmount == null) entry else row
+            step.update(
+                row.copy(
+                    reference = filled(row.reference) ?: filled(entry.reference) ?: row.reference,
+                    totalCostAmount = cost.totalCostAmount,
+                    totalCostCurrency = cost.totalCostCurrency,
+                    note = filled(row.note) ?: filled(entry.note) ?: row.note,
+                    obligation = row.obligation ?: entry.obligation,
+                ),
+            )
+            val firms = step.linked(Tables.entryProviders, entry.pk)
+            if (step.linked(Tables.entryProviders, kept.pk).isEmpty() && firms.isNotEmpty()) {
+                step.setLinked(Tables.entryProviders, kept.pk, firms)
+            }
+        }
+    }
+}
+
+private fun filled(text: String?): String? = text?.takeIf { it.isNotEmpty() }

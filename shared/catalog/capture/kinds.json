@@ -1,0 +1,3515 @@
+{
+  "billLabels" : [
+    {
+      "key" : "issueDate",
+      "labels" : [
+        "data emiterii",
+        "data emitere",
+        "data facturii",
+        "data factura",
+        "data facturarii",
+        "data facturare",
+        "emisa la",
+        "emisa pe",
+        "emisa in data de",
+        "data:"
+      ]
+    },
+    {
+      "key" : "dueDate",
+      "labels" : [
+        "data scadentei",
+        "data scadenta",
+        "scadenta",
+        "scadentei",
+        "scadent la",
+        "scadent pe",
+        "scadent",
+        "data limita de plata",
+        "data limita plata",
+        "termen limita de plata",
+        "termen limita plata",
+        "termen de plata",
+        "termen plata",
+        "de platit pana la",
+        "de achitat pana la",
+        "plateste pana la",
+        "platiti pana la",
+        "achitati pana la"
+      ]
+    },
+    {
+      "key" : "meterIndex",
+      "labels" : [
+        "index nou autocitit",
+        "index autocitit nou",
+        "index nou citit",
+        "index nou estimat",
+        "index estimat nou",
+        "index nou",
+        "index curent",
+        "index actual",
+        "index citit",
+        "index autocitit",
+        "index estimat",
+        "index citit de distribuitor",
+        "1.8.0"
+      ]
+    },
+    {
+      "key" : "previousMeterIndex",
+      "labels" : [
+        "index vechi",
+        "index anterior",
+        "index precedent"
+      ]
+    },
+    {
+      "key" : "meterReading",
+      "labels" : [
+        "tip citire",
+        "tip index",
+        "mod citire",
+        "mod de citire",
+        "modalitate citire",
+        "modalitate de citire",
+        "sursa index",
+        "sursa citirii",
+        "tip factura"
+      ]
+    },
+    {
+      "key" : "paymentCode",
+      "labels" : [
+        "cod de plata",
+        "codul de plata",
+        "cod plata",
+        "cod pentru plata",
+        "cod bare client",
+        "cod de bare",
+        "cod bare",
+        "cod de inregistrare",
+        "cod inregistrare",
+        "cod de incasare",
+        "cod incasare"
+      ]
+    }
+  ],
+  "billMarkers" : [
+    "total de plata",
+    "sold de plata",
+    "suma de plata",
+    "total factura",
+    "factura fiscala",
+    "valoare de plata"
+  ],
+  "classifierSignals" : [
+    {
+      "kind" : "passport",
+      "signals" : [
+        {
+          "weight" : 3,
+          "word" : "pasaport"
+        },
+        {
+          "weight" : 2,
+          "word" : "passeport"
+        },
+        {
+          "weight" : 3,
+          "word" : "passport"
+        }
+      ]
+    },
+    {
+      "kind" : "identityCard",
+      "signals" : [
+        {
+          "weight" : 2,
+          "word" : "buletin"
+        },
+        {
+          "weight" : 4,
+          "word" : "carte de identitate"
+        },
+        {
+          "weight" : 4,
+          "word" : "carte electronica de identitate"
+        },
+        {
+          "weight" : 1,
+          "word" : "cnp"
+        },
+        {
+          "weight" : 3,
+          "word" : "identity card"
+        }
+      ]
+    },
+    {
+      "kind" : "residencePermit",
+      "signals" : [
+        {
+          "weight" : 4,
+          "word" : "article 18(1) withdrawal agreement"
+        },
+        {
+          "weight" : 4,
+          "word" : "article 50 teu"
+        },
+        {
+          "weight" : 4,
+          "word" : "articolul 50 tue"
+        },
+        {
+          "weight" : 6,
+          "word" : "carte de rezidenta"
+        },
+        {
+          "weight" : 4,
+          "word" : "inspectoratul general pentru imigrari"
+        },
+        {
+          "weight" : 6,
+          "word" : "permis de sedere"
+        },
+        {
+          "weight" : 6,
+          "word" : "permis de sedere pe termen lung"
+        },
+        {
+          "weight" : 6,
+          "word" : "permis de sedere temporara"
+        },
+        {
+          "weight" : 5,
+          "word" : "residence card"
+        },
+        {
+          "weight" : 5,
+          "word" : "residence permit"
+        },
+        {
+          "weight" : 3,
+          "word" : "tipul permisului"
+        },
+        {
+          "weight" : 3,
+          "word" : "type of permit"
+        }
+      ]
+    },
+    {
+      "kind" : "drivingLicence",
+      "signals" : [
+        {
+          "weight" : 1,
+          "word" : "4a."
+        },
+        {
+          "weight" : 1,
+          "word" : "4b."
+        },
+        {
+          "weight" : 3,
+          "word" : "driving licence"
+        },
+        {
+          "weight" : 1,
+          "word" : "permis"
+        },
+        {
+          "weight" : 4,
+          "word" : "permis de conducere"
+        }
+      ]
+    },
+    {
+      "kind" : "criminalRecord",
+      "signals" : [
+        {
+          "weight" : 5,
+          "word" : "cazier auto"
+        },
+        {
+          "weight" : 5,
+          "word" : "cazier fiscal"
+        },
+        {
+          "weight" : 5,
+          "word" : "cazier judiciar"
+        },
+        {
+          "weight" : 4,
+          "word" : "cazier rutier"
+        },
+        {
+          "weight" : 4,
+          "word" : "cazierul fiscal"
+        },
+        {
+          "weight" : 4,
+          "word" : "cazierul judiciar"
+        },
+        {
+          "weight" : 4,
+          "word" : "certificat de cazier"
+        },
+        {
+          "weight" : 2,
+          "word" : "nu figureaza"
+        }
+      ]
+    },
+    {
+      "kind" : "healthInsuranceCard",
+      "signals" : [
+        {
+          "weight" : 6,
+          "word" : "card european de asigurari de sanatate"
+        },
+        {
+          "weight" : 6,
+          "word" : "card european de asigurari sociale de sanatate"
+        },
+        {
+          "weight" : 6,
+          "word" : "cardul european de asigurari sociale de sanatate"
+        },
+        {
+          "weight" : 3,
+          "word" : "ceass"
+        },
+        {
+          "weight" : 5,
+          "word" : "european health insurance card"
+        }
+      ]
+    },
+    {
+      "kind" : "bankCard",
+      "signals" : [
+        {
+          "weight" : 1,
+          "word" : "contactless"
+        },
+        {
+          "weight" : 1,
+          "word" : "credit"
+        },
+        {
+          "weight" : 1,
+          "word" : "debit"
+        },
+        {
+          "weight" : 3,
+          "word" : "expires end"
+        },
+        {
+          "weight" : 4,
+          "word" : "good thru"
+        },
+        {
+          "weight" : 3,
+          "word" : "maestro"
+        },
+        {
+          "weight" : 3,
+          "word" : "mastercard"
+        },
+        {
+          "weight" : 4,
+          "word" : "valid through"
+        },
+        {
+          "weight" : 4,
+          "word" : "valid thru"
+        },
+        {
+          "weight" : 2,
+          "word" : "visa"
+        }
+      ]
+    },
+    {
+      "kind" : "greenCard",
+      "signals" : [
+        {
+          "weight" : 5,
+          "word" : "carte internationala de asigurare"
+        },
+        {
+          "weight" : 5,
+          "word" : "carte internationale d'assurance automobile"
+        },
+        {
+          "weight" : 5,
+          "word" : "carte verde"
+        },
+        {
+          "weight" : 4,
+          "word" : "cartea verde"
+        },
+        {
+          "weight" : 4,
+          "word" : "green card"
+        },
+        {
+          "weight" : 6,
+          "word" : "international motor insurance card"
+        },
+        {
+          "weight" : 2,
+          "word" : "territorial validity"
+        }
+      ]
+    },
+    {
+      "kind" : "electronicSignature",
+      "signals" : [
+        {
+          "weight" : 5,
+          "word" : "certificat calificat"
+        },
+        {
+          "weight" : 2,
+          "word" : "certificat digital"
+        },
+        {
+          "weight" : 6,
+          "word" : "certificat digital calificat"
+        },
+        {
+          "weight" : 3,
+          "word" : "furnizor de servicii de incredere"
+        },
+        {
+          "weight" : 5,
+          "word" : "qualified certificate"
+        },
+        {
+          "weight" : 5,
+          "word" : "qualified electronic signature"
+        },
+        {
+          "weight" : 3,
+          "word" : "semnatura electronica"
+        },
+        {
+          "weight" : 6,
+          "word" : "semnatura electronica calificata"
+        }
+      ]
+    },
+    {
+      "kind" : "vehicleRegistration",
+      "signals" : [
+        {
+          "weight" : 4,
+          "word" : "certificat de inmatriculare"
+        },
+        {
+          "weight" : 2,
+          "word" : "talon"
+        },
+        {
+          "weight" : 1,
+          "word" : "d.1"
+        },
+        {
+          "weight" : 1,
+          "word" : "d.3"
+        },
+        {
+          "weight" : 1,
+          "word" : "civ"
+        },
+        {
+          "weight" : 4,
+          "word" : "cartea de identitate a vehiculului"
+        }
+      ]
+    },
+    {
+      "kind" : "rcaPolicy",
+      "signals" : [
+        {
+          "weight" : 3,
+          "word" : "rca"
+        },
+        {
+          "weight" : 4,
+          "word" : "raspundere civila auto"
+        },
+        {
+          "weight" : 2,
+          "word" : "asigurare obligatorie"
+        },
+        {
+          "weight" : 2,
+          "word" : "bonus-malus"
+        },
+        {
+          "weight" : 2,
+          "word" : "bonus malus"
+        },
+        {
+          "weight" : 1,
+          "word" : "carte verde"
+        }
+      ]
+    },
+    {
+      "kind" : "insurancePolicy",
+      "signals" : [
+        {
+          "weight" : 2,
+          "word" : "polita"
+        },
+        {
+          "weight" : 1,
+          "word" : "asigurare"
+        },
+        {
+          "weight" : 3,
+          "word" : "casco"
+        },
+        {
+          "weight" : 1,
+          "word" : "pad"
+        },
+        {
+          "weight" : 1,
+          "word" : "paid"
+        },
+        {
+          "weight" : 1,
+          "word" : "asigurator"
+        },
+        {
+          "weight" : 2,
+          "word" : "prima de asigurare"
+        },
+        {
+          "weight" : 2,
+          "word" : "suma asigurata"
+        },
+        {
+          "weight" : 2,
+          "word" : "franciza"
+        }
+      ]
+    },
+    {
+      "kind" : "utilityInvoice",
+      "signals" : [
+        {
+          "weight" : 3,
+          "word" : "energie electrica"
+        },
+        {
+          "weight" : 3,
+          "word" : "gaze naturale"
+        },
+        {
+          "weight" : 2,
+          "word" : "cod client"
+        },
+        {
+          "weight" : 3,
+          "word" : "cod loc de consum"
+        },
+        {
+          "weight" : 1,
+          "word" : "pod"
+        },
+        {
+          "weight" : 1,
+          "word" : "index"
+        },
+        {
+          "weight" : 2,
+          "word" : "kwh"
+        },
+        {
+          "weight" : 1,
+          "word" : "consum"
+        },
+        {
+          "weight" : 1,
+          "word" : "abonament"
+        },
+        {
+          "weight" : 2,
+          "word" : "apa rece"
+        },
+        {
+          "weight" : 2,
+          "word" : "canalizare"
+        }
+      ]
+    },
+    {
+      "kind" : "contract",
+      "signals" : [
+        {
+          "weight" : 5,
+          "word" : "contract de furnizare"
+        },
+        {
+          "weight" : 5,
+          "word" : "contract de abonament"
+        },
+        {
+          "weight" : 4,
+          "word" : "contract de prestari servicii"
+        },
+        {
+          "weight" : 5,
+          "word" : "fisa de sinteza"
+        },
+        {
+          "weight" : 2,
+          "word" : "incetarea contractului"
+        },
+        {
+          "weight" : 5,
+          "word" : "act aditional"
+        },
+        {
+          "weight" : 4,
+          "word" : "perioada minima"
+        },
+        {
+          "weight" : 3,
+          "word" : "perioada contractuala"
+        },
+        {
+          "weight" : 3,
+          "word" : "durata contractului"
+        },
+        {
+          "weight" : 3,
+          "word" : "durata minima"
+        },
+        {
+          "weight" : 2,
+          "word" : "perioada initiala"
+        },
+        {
+          "weight" : 2,
+          "word" : "perioada determinata"
+        },
+        {
+          "weight" : 1,
+          "word" : "conditii generale"
+        },
+        {
+          "weight" : 1,
+          "word" : "abonament lunar"
+        },
+        {
+          "weight" : 1,
+          "word" : "se incheie"
+        },
+        {
+          "weight" : 1,
+          "word" : "partile"
+        }
+      ]
+    },
+    {
+      "kind" : "serviceInvoice",
+      "signals" : [
+        {
+          "weight" : 3,
+          "word" : "manopera"
+        },
+        {
+          "weight" : 3,
+          "word" : "deviz"
+        },
+        {
+          "weight" : 3,
+          "word" : "service auto"
+        },
+        {
+          "weight" : 2,
+          "word" : "km bord"
+        },
+        {
+          "weight" : 2,
+          "word" : "kilometraj"
+        },
+        {
+          "weight" : 1,
+          "word" : "piese"
+        },
+        {
+          "weight" : 1,
+          "word" : "placute"
+        },
+        {
+          "weight" : 1,
+          "word" : "filtru"
+        },
+        {
+          "weight" : 2,
+          "word" : "schimb ulei"
+        },
+        {
+          "weight" : 1,
+          "word" : "nr. inmatriculare"
+        },
+        {
+          "weight" : 1,
+          "word" : "factura"
+        }
+      ]
+    },
+    {
+      "kind" : "fiscalReceipt",
+      "signals" : [
+        {
+          "weight" : 6,
+          "word" : "bon fiscal"
+        },
+        {
+          "weight" : 1,
+          "word" : "numerar"
+        },
+        {
+          "weight" : 1,
+          "word" : "rest"
+        },
+        {
+          "weight" : 1,
+          "word" : "tva a"
+        },
+        {
+          "weight" : 1,
+          "word" : "card"
+        },
+        {
+          "weight" : 1,
+          "word" : "total"
+        }
+      ]
+    },
+    {
+      "kind" : "warrantyCertificate",
+      "signals" : [
+        {
+          "weight" : 4,
+          "word" : "certificat de garantie"
+        },
+        {
+          "weight" : 3,
+          "word" : "termen de garantie"
+        },
+        {
+          "weight" : 1,
+          "word" : "garantie"
+        },
+        {
+          "weight" : 1,
+          "word" : "s/n"
+        },
+        {
+          "weight" : 2,
+          "word" : "serie produs"
+        }
+      ]
+    },
+    {
+      "kind" : "itpReport",
+      "signals" : [
+        {
+          "weight" : 4,
+          "word" : "inspectie tehnica periodica"
+        },
+        {
+          "weight" : 4,
+          "word" : "inspectia tehnica periodica"
+        },
+        {
+          "weight" : 3,
+          "word" : "itp"
+        },
+        {
+          "weight" : 1,
+          "word" : "rar"
+        },
+        {
+          "weight" : 2,
+          "word" : "statie itp"
+        },
+        {
+          "weight" : 1,
+          "word" : "valabila pana la"
+        }
+      ]
+    },
+    {
+      "kind" : "veterinaryRecord",
+      "signals" : [
+        {
+          "weight" : 2,
+          "word" : "vaccin"
+        },
+        {
+          "weight" : 3,
+          "word" : "antirabic"
+        },
+        {
+          "weight" : 3,
+          "word" : "microcip"
+        },
+        {
+          "weight" : 3,
+          "word" : "deparazitare"
+        },
+        {
+          "weight" : 3,
+          "word" : "medic veterinar"
+        },
+        {
+          "weight" : 3,
+          "word" : "cabinet veterinar"
+        },
+        {
+          "weight" : 4,
+          "word" : "pasaport pentru animale"
+        },
+        {
+          "weight" : 2,
+          "word" : "carnet de sanatate"
+        }
+      ]
+    },
+    {
+      "kind" : "medicalResult",
+      "signals" : [
+        {
+          "weight" : 4,
+          "word" : "buletin de analize"
+        },
+        {
+          "weight" : 1,
+          "word" : "rezultat"
+        },
+        {
+          "weight" : 3,
+          "word" : "valori de referinta"
+        },
+        {
+          "weight" : 3,
+          "word" : "interval biologic"
+        },
+        {
+          "weight" : 2,
+          "word" : "hemoglobina"
+        },
+        {
+          "weight" : 2,
+          "word" : "glicemie"
+        },
+        {
+          "weight" : 2,
+          "word" : "colesterol"
+        },
+        {
+          "weight" : 1,
+          "word" : "medic"
+        },
+        {
+          "weight" : 1,
+          "word" : "clinica"
+        }
+      ]
+    }
+  ],
+  "commonLabels" : [
+    {
+      "key" : "issueDate",
+      "labels" : [
+        "data emiterii",
+        "data facturii",
+        "data eliberarii",
+        "emisa la",
+        "data:"
+      ]
+    },
+    {
+      "key" : "total",
+      "labels" : [
+        "total de plata",
+        "total plata",
+        "suma de plata",
+        "rest de plata",
+        "total general",
+        "total factura",
+        "valoare totala",
+        "prima de asigurare",
+        "prima totala",
+        "total cu tva",
+        "de plata"
+      ]
+    },
+    {
+      "key" : "vin",
+      "labels" : [
+        "vin",
+        "serie sasiu",
+        "seria sasiu",
+        "nr. identificare",
+        "numar de identificare"
+      ]
+    },
+    {
+      "key" : "odometer",
+      "labels" : [
+        "kilometraj",
+        "km bord",
+        "km la bord",
+        "odometru",
+        "rulaj",
+        "km parcursi"
+      ]
+    },
+    {
+      "key" : "invoiceNumber",
+      "labels" : [
+        "nr. factura",
+        "nr factura",
+        "numar factura",
+        "numarul facturii",
+        "factura nr",
+        "factura fiscala nr",
+        "factura seria",
+        "seria si numarul facturii",
+        "serie si numar factura",
+        "seria si numarul",
+        "invoice no",
+        "invoice number",
+        "seria",
+        "serie"
+      ]
+    },
+    {
+      "key" : "providerTaxID",
+      "labels" : [
+        "c.u.i.",
+        "c.i.f.",
+        "cod fiscal",
+        "cod unic de inregistrare",
+        "cod de identificare fiscala"
+      ]
+    }
+  ],
+  "contractLabels" : [
+    {
+      "key" : "contractNumber",
+      "labels" : [
+        "numar contract",
+        "nr. contract",
+        "nr contract",
+        "contract nr",
+        "contractul nr",
+        "numarul contractului",
+        "contract de furnizare nr",
+        "contract de abonament nr",
+        "contract de prestari servicii nr",
+        "act aditional nr",
+        "nr. contractului",
+        "contract numarul"
+      ]
+    },
+    {
+      "key" : "startDate",
+      "labels" : [
+        "data intrarii in vigoare",
+        "intra in vigoare la",
+        "intra in vigoare",
+        "data inceperii",
+        "data incheierii",
+        "incheiat la data de",
+        "incheiat astazi",
+        "data semnarii",
+        "data activarii",
+        "incepand cu data de",
+        "data de inceput",
+        "data instalarii",
+        "data activarii serviciului",
+        "din data de",
+        "din data"
+      ]
+    },
+    {
+      "key" : "minimumMonths",
+      "labels" : [
+        "perioada minima",
+        "perioada contractuala",
+        "durata minima",
+        "durata contractului",
+        "perioada initiala",
+        "perioada determinata",
+        "durata minima a contractului",
+        "perioada minima contractuala",
+        "durata, reinnoirea si incetarea contractului"
+      ]
+    },
+    {
+      "key" : "minimumPeriodEnd",
+      "labels" : [
+        "perioada minima se incheie",
+        "sfarsitul perioadei minime",
+        "data de sfarsit a perioadei minime",
+        "perioada minima expira",
+        "finalul perioadei minime"
+      ]
+    },
+    {
+      "key" : "monthlyPrice",
+      "labels" : [
+        "abonament lunar",
+        "abonamentul lunar",
+        "pret lunar",
+        "pretul lunar",
+        "tarif lunar",
+        "cost lunar",
+        "valoare lunara",
+        "pretul abonamentului",
+        "tarif abonament",
+        "pret abonament",
+        "taxa de abonament",
+        "taxa lunara de abonament",
+        "taxa abonament",
+        "abonament/luna"
+      ]
+    },
+    {
+      "key" : "clientCode",
+      "labels" : [
+        "cod client",
+        "cod abonat",
+        "numar client",
+        "nr. client",
+        "client nr",
+        "client id",
+        "cod incasare",
+        "cod de incasare",
+        "cod partener",
+        "numar partener",
+        "cod client apa",
+        "cod apa",
+        "apa canal cod client",
+        "apa canal cod",
+        "apa nova cod client",
+        "apa nova cod"
+      ]
+    },
+    {
+      "key" : "account",
+      "labels" : [
+        "cont client",
+        "cont facturare",
+        "cont de facturare",
+        "numar cont client",
+        "cont de client",
+        "billing account"
+      ]
+    },
+    {
+      "key" : "podCode",
+      "labels" : [
+        "pod",
+        "cod pod",
+        "codul pod",
+        "punct de delimitare",
+        "punct de delimitare pod",
+        "cod punct de delimitare",
+        "punctul de delimitare",
+        "loc consum"
+      ]
+    },
+    {
+      "key" : "clcCode",
+      "labels" : [
+        "clc",
+        "cod clc",
+        "cod loc consum (clc)",
+        "cod loc de consum (clc)",
+        "loc consum gaze",
+        "pod gaz",
+        "cod pod gaz",
+        "pod gaze",
+        "cod pod gaze"
+      ]
+    },
+    {
+      "key" : "placeCode",
+      "labels" : [
+        "cod loc de consum",
+        "cod loc consum",
+        "cod punct de consum",
+        "cod punct consum",
+        "cod locul de consum",
+        "id loc consum",
+        "nr. loc consum",
+        "numar loc consum",
+        "numar loc de consum"
+      ]
+    },
+    {
+      "key" : "phoneNumber",
+      "labels" : [
+        "numar de telefon",
+        "nr. de telefon",
+        "numar telefon",
+        "nr. telefon",
+        "nr telefon",
+        "msisdn",
+        "numarul de telefon"
+      ]
+    }
+  ],
+  "coverDeadlines" : {
+    "coverage.casco" : {
+      "blueprintKey" : "vehicle.casco",
+      "templateKey" : "vehicle"
+    },
+    "coverage.home" : {
+      "blueprintKey" : "home.insurance",
+      "templateKey" : "home"
+    },
+    "coverage.pad" : {
+      "blueprintKey" : "home.pad",
+      "templateKey" : "home"
+    },
+    "coverage.rca" : {
+      "blueprintKey" : "vehicle.rca",
+      "templateKey" : "vehicle"
+    }
+  },
+  "inspectionLabels" : [
+    {
+      "key" : "expiryDate",
+      "labels" : [
+        "valabila pana la",
+        "valabil pana la",
+        "urmatoarea inspectie",
+        "data urmatoarei inspectii",
+        "valabilitate"
+      ]
+    }
+  ],
+  "kinds" : [
+    {
+      "blueprintKey" : "document.renew",
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : "expires",
+      "deadlineField" : "expiryDate",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "identity",
+      "documentType" : "documentType.passport",
+      "essentialKeys" : [
+        "surname",
+        "documentNumber",
+        "expiryDate"
+      ],
+      "expectedKeys" : [
+        "documentNumber",
+        "surname",
+        "givenNames",
+        "nationality",
+        "birthDate",
+        "personalNumber",
+        "sex",
+        "issueDate",
+        "expiryDate",
+        "issuer"
+      ],
+      "filing" : "newSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "documentNumber"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : true,
+      "kind" : "passport",
+      "labels" : [
+
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "passport data page",
+      "name" : "Pașaport",
+      "noun" : {
+        "afterPreposition" : "pașaport",
+        "definite" : "pașaportul",
+        "gender" : "masculine",
+        "surface" : "inside"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "holder"
+      },
+      "templateKey" : "documents",
+      "titleRule" : {
+        "type" : "name"
+      },
+      "trade" : null
+    },
+    {
+      "blueprintKey" : "document.renew",
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : "expires",
+      "deadlineField" : "expiryDate",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "identity",
+      "documentType" : "documentType.idCard",
+      "essentialKeys" : [
+        "surname",
+        "documentNumber",
+        "expiryDate"
+      ],
+      "expectedKeys" : [
+        "surname",
+        "givenNames",
+        "sex",
+        "nationality",
+        "birthDate",
+        "personalNumber",
+        "documentNumber",
+        "expiryDate",
+        "issueDate",
+        "issuer"
+      ],
+      "filing" : "newSection",
+      "hasMachineReadableBack" : true,
+      "identifierKeys" : [
+        "documentNumber"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : true,
+      "kind" : "identityCard",
+      "labels" : [
+
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "identity card",
+      "name" : "Carte de identitate",
+      "noun" : {
+        "afterPreposition" : "cartea de identitate",
+        "definite" : "cartea de identitate",
+        "gender" : "feminine",
+        "surface" : "on"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "holder"
+      },
+      "templateKey" : "documents",
+      "titleRule" : {
+        "type" : "name"
+      },
+      "trade" : null
+    },
+    {
+      "blueprintKey" : "document.renew",
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : "expires",
+      "deadlineField" : "expiryDate",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "identity",
+      "documentType" : "documentType.residencePermit",
+      "essentialKeys" : [
+        "surname",
+        "documentNumber",
+        "expiryDate"
+      ],
+      "expectedKeys" : [
+        "surname",
+        "givenNames",
+        "nationality",
+        "sex",
+        "birthDate",
+        "personalNumber",
+        "documentNumber",
+        "expiryDate",
+        "issueDate",
+        "issuer"
+      ],
+      "filing" : "newSection",
+      "hasMachineReadableBack" : true,
+      "identifierKeys" : [
+        "documentNumber"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : true,
+      "kind" : "residencePermit",
+      "labels" : [
+
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "residence permit (permis de ședere) of a non-EU citizen; its nationality is the holder's citizenship",
+      "name" : "Permis de ședere",
+      "noun" : {
+        "afterPreposition" : "permisul de ședere",
+        "definite" : "permisul de ședere",
+        "gender" : "masculine",
+        "surface" : "on"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "holder"
+      },
+      "templateKey" : "documents",
+      "titleRule" : {
+        "type" : "name"
+      },
+      "trade" : null
+    },
+    {
+      "blueprintKey" : "document.renew",
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : "expires",
+      "deadlineField" : "expiryDate",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "identity",
+      "documentType" : "documentType.drivingLicence",
+      "essentialKeys" : [
+        "surname",
+        "documentNumber",
+        "expiryDate"
+      ],
+      "expectedKeys" : [
+        "surname",
+        "givenNames",
+        "birthDate",
+        "issueDate",
+        "expiryDate",
+        "issuer",
+        "personalNumber",
+        "documentNumber",
+        "licenceCategories"
+      ],
+      "filing" : "newSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "documentNumber"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : true,
+      "kind" : "drivingLicence",
+      "labels" : [
+
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "EU driving licence",
+      "name" : "Permis de conducere",
+      "noun" : {
+        "afterPreposition" : "permisul de conducere",
+        "definite" : "permisul de conducere",
+        "gender" : "masculine",
+        "surface" : "on"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "holder"
+      },
+      "templateKey" : "documents",
+      "titleRule" : {
+        "type" : "name"
+      },
+      "trade" : null
+    },
+    {
+      "blueprintKey" : "document.renew",
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : "expires",
+      "deadlineField" : "expiryDate",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "identity",
+      "documentType" : "documentType.criminalRecord",
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "holderName",
+        "surname",
+        "givenNames",
+        "birthDate",
+        "personalNumber",
+        "documentNumber",
+        "issueDate",
+        "issuer",
+        "recordResult",
+        "expiryDate"
+      ],
+      "filing" : "newSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "documentNumber"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "criminalRecord",
+      "labels" : [
+
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "Romanian criminal record certificate (certificat de cazier judiciar, fiscal or auto)",
+      "name" : "Cazier",
+      "noun" : {
+        "afterPreposition" : "cazier",
+        "definite" : "cazierul",
+        "gender" : "masculine",
+        "surface" : "inside"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "holder"
+      },
+      "templateKey" : "documents",
+      "titleRule" : {
+        "type" : "name"
+      },
+      "trade" : null
+    },
+    {
+      "blueprintKey" : "document.renew",
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : "expires",
+      "deadlineField" : "expiryDate",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "identity",
+      "documentType" : "documentType.euHealthCard",
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "surname",
+        "givenNames",
+        "birthDate",
+        "personalNumber",
+        "issuer",
+        "documentNumber",
+        "expiryDate"
+      ],
+      "filing" : "newSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "documentNumber"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "healthInsuranceCard",
+      "labels" : [
+
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "European health insurance card",
+      "name" : "Card european de sănătate",
+      "noun" : {
+        "afterPreposition" : "cardul de sănătate",
+        "definite" : "cardul de sănătate",
+        "gender" : "masculine",
+        "surface" : "on"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "holder"
+      },
+      "templateKey" : "documents",
+      "titleRule" : {
+        "type" : "name"
+      },
+      "trade" : null
+    },
+    {
+      "blueprintKey" : "document.renew",
+      "cardNumberCues" : {
+        "bareWeight" : 2,
+        "expiryPattern" : "(?<![\\d/.])(?:0[1-9]|1[0-2]) ?/ ?\\d{2}(?![\\d/.])",
+        "groupingIsACue" : true,
+        "nearLines" : 2,
+        "nearbyWords" : [
+          "valid thru",
+          "valid through",
+          "valid until",
+          "good thru",
+          "expires end",
+          "exp. date"
+        ],
+        "pageWords" : [
+          "maestro",
+          "mastercard",
+          "master card",
+          "american express",
+          "amex",
+          "visa",
+          "cardholder",
+          "card holder",
+          "contactless",
+          "member since",
+          "client din"
+        ],
+        "weight" : 5
+      },
+      "carriesLineItems" : false,
+      "dayMeaning" : "expires",
+      "deadlineField" : "expiryDate",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "identity",
+      "documentType" : "documentType.bankCard",
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "cardLastFour",
+        "expiryDate",
+        "cardNetwork",
+        "issuer"
+      ],
+      "filing" : "newSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "documentNumber"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "bankCard",
+      "labels" : [
+
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "bank card (debit or credit); never copy its full number, only its last four digits",
+      "name" : "Card bancar",
+      "noun" : {
+        "afterPreposition" : "cardul bancar",
+        "definite" : "cardul bancar",
+        "gender" : "masculine",
+        "surface" : "on"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : true,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "holder"
+      },
+      "templateKey" : "documents",
+      "titleRule" : {
+        "type" : "name"
+      },
+      "trade" : null
+    },
+    {
+      "blueprintKey" : "document.renew",
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : "expires",
+      "deadlineField" : "expiryDate",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "identity",
+      "documentType" : "documentType.greenCard",
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "holderName",
+        "documentNumber",
+        "licensePlate",
+        "startDate",
+        "expiryDate",
+        "issuer"
+      ],
+      "filing" : "newSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "documentNumber"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "greenCard",
+      "labels" : [
+
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "green card (international motor insurance card, carte verde), not the RCA policy itself",
+      "name" : "Carte verde",
+      "noun" : {
+        "afterPreposition" : "cartea verde",
+        "definite" : "cartea verde",
+        "gender" : "feminine",
+        "surface" : "on"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "holder"
+      },
+      "templateKey" : "documents",
+      "titleRule" : {
+        "type" : "name"
+      },
+      "trade" : null
+    },
+    {
+      "blueprintKey" : "document.renew",
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : "expires",
+      "deadlineField" : "expiryDate",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "identity",
+      "documentType" : "documentType.eSignature",
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "holderName",
+        "personalNumber",
+        "documentNumber",
+        "issueDate",
+        "expiryDate",
+        "issuer"
+      ],
+      "filing" : "newSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "documentNumber"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "electronicSignature",
+      "labels" : [
+
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "qualified electronic signature certificate (certificat calificat de semnătură electronică)",
+      "name" : "Semnătură electronică",
+      "noun" : {
+        "afterPreposition" : "certificat",
+        "definite" : "semnătura electronică",
+        "gender" : "feminine",
+        "surface" : "inside"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "holder"
+      },
+      "templateKey" : "documents",
+      "titleRule" : {
+        "type" : "name"
+      },
+      "trade" : null
+    },
+    {
+      "blueprintKey" : null,
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : null,
+      "deadlineField" : null,
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "identity",
+      "documentType" : null,
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "licensePlate",
+        "vin",
+        "civNumber",
+        "make",
+        "model",
+        "firstRegistrationDate"
+      ],
+      "filing" : "newSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "licensePlate",
+        "vin"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "vehicleRegistration",
+      "labels" : [
+        {
+          "key" : "civNumber",
+          "labels" : [
+            "serie civ",
+            "seria civ",
+            "nr. civ",
+            "numar civ",
+            "c.i.v.",
+            "cartea de identitate a vehiculului"
+          ]
+        },
+        {
+          "key" : "make",
+          "labels" : [
+            "d.1"
+          ]
+        },
+        {
+          "key" : "model",
+          "labels" : [
+            "d.3"
+          ]
+        },
+        {
+          "key" : "firstRegistrationDate",
+          "labels" : [
+            "b."
+          ]
+        }
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "vehicle registration certificate",
+      "name" : "Talon (certificat de înmatriculare)",
+      "noun" : {
+        "afterPreposition" : "talon",
+        "definite" : "talonul",
+        "gender" : "masculine",
+        "surface" : "inside"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "vehicle"
+      },
+      "templateKey" : "vehicle",
+      "titleRule" : {
+        "type" : "fixed",
+        "word" : "Certificat de înmatriculare"
+      },
+      "trade" : null
+    },
+    {
+      "blueprintKey" : null,
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : "expires",
+      "deadlineField" : "expiryDate",
+      "defaultCover" : "coverage.rca",
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "policy",
+      "documentType" : null,
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "provider",
+        "providerTaxID",
+        "policyNumber",
+        "coverageType",
+        "startDate",
+        "expiryDate",
+        "total",
+        "claimsPhone",
+        "licensePlate",
+        "vin",
+        "bonusMalusClass",
+        "policyholder"
+      ],
+      "filing" : "intoSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "licensePlate",
+        "vin"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "rcaPolicy",
+      "labels" : [
+        {
+          "key" : "validityPeriod",
+          "labels" : [
+            "valabil",
+            "perioada",
+            "valabilitate",
+            "validity",
+            "de la",
+            "asigurare"
+          ]
+        },
+        {
+          "key" : "expiryDate",
+          "labels" : [
+            "pana la",
+            "expira",
+            "data expirarii",
+            "valabila pana"
+          ]
+        },
+        {
+          "key" : "claimsPhone",
+          "labels" : [
+            "daune",
+            "dauna",
+            "avizare",
+            "asistenta",
+            "call center",
+            "callcenter",
+            "nonstop",
+            "24/7",
+            "suport clienti"
+          ]
+        },
+        {
+          "key" : "bonusMalusClass",
+          "labels" : [
+            "bonus",
+            "malus",
+            "clasa"
+          ]
+        },
+        {
+          "key" : "policyNumber",
+          "labels" : [
+            "seria si numarul politei",
+            "seria si numarul",
+            "seria si nr",
+            "serie si numar",
+            "seria/numarul",
+            "serie/numar",
+            "seria / numarul",
+            "serie / numar",
+            "nr. polita",
+            "nr polita",
+            "numar polita",
+            "numarul politei",
+            "polita nr",
+            "polita seria",
+            "polita rca seria",
+            "serie polita",
+            "seria",
+            "serie"
+          ]
+        },
+        {
+          "key" : "renewedPolicy",
+          "labels" : [
+            "reinnoieste pad seria",
+            "reinnoieste polita seria",
+            "reinnoieste polita nr",
+            "reinnoieste polita",
+            "reinnoieste pad",
+            "polita anterioara seria",
+            "polita anterioara",
+            "polita reinnoita",
+            "in continuarea politei"
+          ]
+        },
+        {
+          "key" : "policyholder",
+          "labels" : [
+            "nume/denumire proprietar",
+            "nume / denumire proprietar",
+            "denumire proprietar",
+            "nume proprietar",
+            "proprietar/utilizator",
+            "proprietar / utilizator",
+            "proprietarul vehiculului",
+            "proprietar",
+            "nume asigurat",
+            "asiguratul",
+            "asigurat",
+            "contractant"
+          ]
+        },
+        {
+          "key" : "policyholderPersonalNumber",
+          "labels" : [
+            "c.u.i. / c.n.p. proprietar",
+            "c.u.i./c.n.p. proprietar",
+            "cui / cnp proprietar",
+            "cui/cnp proprietar",
+            "c.n.p. proprietar",
+            "cnp proprietar",
+            "c.n.p./c.u.i.",
+            "cnp/cui",
+            "cui/cnp",
+            "cnp asigurat",
+            "c.n.p. asigurat"
+          ]
+        },
+        {
+          "key" : "insuredSum",
+          "labels" : [
+            "suma asigurata",
+            "sume asigurate",
+            "valoarea asigurata",
+            "valoare asigurata",
+            "suma asigurarii"
+          ]
+        },
+        {
+          "key" : "insuredAddress",
+          "labels" : [
+            "adresa locuintei asigurate",
+            "adresa locuinta asigurata",
+            "adresa bunului asigurat",
+            "adresa bunurilor asigurate",
+            "adresa imobilului asigurat",
+            "adresa riscului",
+            "locul asigurarii",
+            "locuinta asigurata"
+          ]
+        }
+      ],
+      "logsHistory" : true,
+      "meterReadingCues" : null,
+      "modelDescription" : "compulsory motor insurance (RCA) policy",
+      "name" : "Poliță RCA",
+      "noun" : {
+        "afterPreposition" : "poliță",
+        "definite" : "polița",
+        "gender" : "feminine",
+        "surface" : "inside"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : true,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "vehicle"
+      },
+      "templateKey" : "vehicle",
+      "titleRule" : {
+        "type" : "nameAndYear"
+      },
+      "trade" : "insurer"
+    },
+    {
+      "blueprintKey" : null,
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : "expires",
+      "deadlineField" : "expiryDate",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "policy",
+      "documentType" : null,
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "provider",
+        "providerTaxID",
+        "policyNumber",
+        "coverageType",
+        "startDate",
+        "expiryDate",
+        "total",
+        "insuredSum",
+        "claimsPhone",
+        "licensePlate",
+        "insuredAddress",
+        "policyholder"
+      ],
+      "filing" : "intoSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "licensePlate",
+        "vin"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "insurancePolicy",
+      "labels" : [
+        {
+          "key" : "validityPeriod",
+          "labels" : [
+            "valabil",
+            "perioada",
+            "valabilitate",
+            "validity",
+            "de la",
+            "asigurare"
+          ]
+        },
+        {
+          "key" : "expiryDate",
+          "labels" : [
+            "pana la",
+            "expira",
+            "data expirarii",
+            "valabila pana"
+          ]
+        },
+        {
+          "key" : "claimsPhone",
+          "labels" : [
+            "daune",
+            "dauna",
+            "avizare",
+            "asistenta",
+            "call center",
+            "callcenter",
+            "nonstop",
+            "24/7",
+            "suport clienti"
+          ]
+        },
+        {
+          "key" : "bonusMalusClass",
+          "labels" : [
+            "bonus",
+            "malus",
+            "clasa"
+          ]
+        },
+        {
+          "key" : "policyNumber",
+          "labels" : [
+            "seria si numarul politei",
+            "seria si numarul",
+            "seria si nr",
+            "serie si numar",
+            "seria/numarul",
+            "serie/numar",
+            "seria / numarul",
+            "serie / numar",
+            "nr. polita",
+            "nr polita",
+            "numar polita",
+            "numarul politei",
+            "polita nr",
+            "polita seria",
+            "polita rca seria",
+            "serie polita",
+            "seria",
+            "serie"
+          ]
+        },
+        {
+          "key" : "renewedPolicy",
+          "labels" : [
+            "reinnoieste pad seria",
+            "reinnoieste polita seria",
+            "reinnoieste polita nr",
+            "reinnoieste polita",
+            "reinnoieste pad",
+            "polita anterioara seria",
+            "polita anterioara",
+            "polita reinnoita",
+            "in continuarea politei"
+          ]
+        },
+        {
+          "key" : "policyholder",
+          "labels" : [
+            "nume/denumire proprietar",
+            "nume / denumire proprietar",
+            "denumire proprietar",
+            "nume proprietar",
+            "proprietar/utilizator",
+            "proprietar / utilizator",
+            "proprietarul vehiculului",
+            "proprietar",
+            "nume asigurat",
+            "asiguratul",
+            "asigurat",
+            "contractant"
+          ]
+        },
+        {
+          "key" : "policyholderPersonalNumber",
+          "labels" : [
+            "c.u.i. / c.n.p. proprietar",
+            "c.u.i./c.n.p. proprietar",
+            "cui / cnp proprietar",
+            "cui/cnp proprietar",
+            "c.n.p. proprietar",
+            "cnp proprietar",
+            "c.n.p./c.u.i.",
+            "cnp/cui",
+            "cui/cnp",
+            "cnp asigurat",
+            "c.n.p. asigurat"
+          ]
+        },
+        {
+          "key" : "insuredSum",
+          "labels" : [
+            "suma asigurata",
+            "sume asigurate",
+            "valoarea asigurata",
+            "valoare asigurata",
+            "suma asigurarii"
+          ]
+        },
+        {
+          "key" : "insuredAddress",
+          "labels" : [
+            "adresa locuintei asigurate",
+            "adresa locuinta asigurata",
+            "adresa bunului asigurat",
+            "adresa bunurilor asigurate",
+            "adresa imobilului asigurat",
+            "adresa riscului",
+            "locul asigurarii",
+            "locuinta asigurata"
+          ]
+        }
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "insurance policy (CASCO, home or other)",
+      "name" : "Poliță de asigurare",
+      "noun" : {
+        "afterPreposition" : "poliță",
+        "definite" : "polița",
+        "gender" : "feminine",
+        "surface" : "inside"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : true,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "title"
+      },
+      "templateKey" : null,
+      "titleRule" : {
+        "type" : "name"
+      },
+      "trade" : "insurer"
+    },
+    {
+      "blueprintKey" : "subscription.bill",
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : "payBy",
+      "deadlineField" : "dueDate",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "invoice",
+      "documentType" : null,
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "provider",
+        "serviceKind",
+        "invoiceNumber",
+        "issueDate",
+        "dueDate",
+        "total",
+        "clientCode",
+        "contractNumber",
+        "account",
+        "podCode",
+        "clcCode",
+        "placeCode",
+        "phoneNumber",
+        "meterIndex",
+        "meterReading",
+        "supplyAddress",
+        "directDebit"
+      ],
+      "filing" : "subscription",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "podCode",
+        "clcCode",
+        "placeCode",
+        "phoneNumber",
+        "contractNumber",
+        "account",
+        "clientCode"
+      ],
+      "isBill" : true,
+      "isIdentityDocument" : false,
+      "kind" : "utilityInvoice",
+      "labels" : [
+        {
+          "key" : "issueDate",
+          "labels" : [
+            "data emiterii",
+            "data emitere",
+            "data facturii",
+            "data factura",
+            "data facturarii",
+            "data facturare",
+            "emisa la",
+            "emisa pe",
+            "emisa in data de",
+            "data:"
+          ]
+        },
+        {
+          "key" : "dueDate",
+          "labels" : [
+            "data scadentei",
+            "data scadenta",
+            "scadenta",
+            "scadentei",
+            "scadent la",
+            "scadent pe",
+            "scadent",
+            "data limita de plata",
+            "data limita plata",
+            "termen limita de plata",
+            "termen limita plata",
+            "termen de plata",
+            "termen plata",
+            "de platit pana la",
+            "de achitat pana la",
+            "plateste pana la",
+            "platiti pana la",
+            "achitati pana la"
+          ]
+        },
+        {
+          "key" : "meterIndex",
+          "labels" : [
+            "index nou autocitit",
+            "index autocitit nou",
+            "index nou citit",
+            "index nou estimat",
+            "index estimat nou",
+            "index nou",
+            "index curent",
+            "index actual",
+            "index citit",
+            "index autocitit",
+            "index estimat",
+            "index citit de distribuitor",
+            "1.8.0"
+          ]
+        },
+        {
+          "key" : "previousMeterIndex",
+          "labels" : [
+            "index vechi",
+            "index anterior",
+            "index precedent"
+          ]
+        },
+        {
+          "key" : "meterReading",
+          "labels" : [
+            "tip citire",
+            "tip index",
+            "mod citire",
+            "mod de citire",
+            "modalitate citire",
+            "modalitate de citire",
+            "sursa index",
+            "sursa citirii",
+            "tip factura"
+          ]
+        },
+        {
+          "key" : "paymentCode",
+          "labels" : [
+            "cod de plata",
+            "codul de plata",
+            "cod plata",
+            "cod pentru plata",
+            "cod bare client",
+            "cod de bare",
+            "cod bare",
+            "cod de inregistrare",
+            "cod inregistrare",
+            "cod de incasare",
+            "cod incasare"
+          ]
+        }
+      ],
+      "logsHistory" : true,
+      "meterReadingCues" : {
+        "estimatedMarks" : [
+          "e"
+        ],
+        "estimatedWords" : [
+          "estimat",
+          "estimata",
+          "estimate",
+          "estimare",
+          "estimativ",
+          "citire estimata",
+          "index estimat"
+        ],
+        "readMarks" : [
+          "r",
+          "c",
+          "a",
+          "citit",
+          "citita"
+        ],
+        "readWords" : [
+          "citire reala",
+          "index real",
+          "real",
+          "reala",
+          "citit de distribuitor",
+          "citita de distribuitor",
+          "citire distribuitor",
+          "citire de catre distribuitor",
+          "autocitit",
+          "autocitita",
+          "autocitire",
+          "regularizare"
+        ],
+        "regularisationHeadings" : [
+          "regularizare"
+        ],
+        "regularisationWords" : [
+          "factura de regularizare",
+          "factura fiscala de regularizare",
+          "factura regularizare",
+          "regularizare consum"
+        ]
+      },
+      "modelDescription" : "utility, internet, TV or phone bill",
+      "name" : "Factură de utilități",
+      "noun" : {
+        "afterPreposition" : "factură",
+        "definite" : "factura",
+        "gender" : "feminine",
+        "surface" : "on"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : true,
+      "sectionName" : {
+        "type" : "subscription"
+      },
+      "templateKey" : "subscription",
+      "titleRule" : {
+        "type" : "wordAndProvider",
+        "word" : "Factură"
+      },
+      "trade" : null
+    },
+    {
+      "blueprintKey" : "subscription.minimumEnds",
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : "minimumPeriodEnds",
+      "deadlineField" : "minimumPeriodEnd",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "contract",
+      "documentType" : null,
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "provider",
+        "serviceKind",
+        "contractNumber",
+        "clientCode",
+        "account",
+        "startDate",
+        "minimumMonths",
+        "minimumPeriodEnd",
+        "monthlyPrice",
+        "phoneNumber",
+        "podCode",
+        "clcCode",
+        "placeCode",
+        "supplyAddress"
+      ],
+      "filing" : "subscription",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "podCode",
+        "clcCode",
+        "placeCode",
+        "phoneNumber",
+        "contractNumber",
+        "account",
+        "clientCode"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "contract",
+      "labels" : [
+        {
+          "key" : "contractNumber",
+          "labels" : [
+            "numar contract",
+            "nr. contract",
+            "nr contract",
+            "contract nr",
+            "contractul nr",
+            "numarul contractului",
+            "contract de furnizare nr",
+            "contract de abonament nr",
+            "contract de prestari servicii nr",
+            "act aditional nr",
+            "nr. contractului",
+            "contract numarul"
+          ]
+        },
+        {
+          "key" : "startDate",
+          "labels" : [
+            "data intrarii in vigoare",
+            "intra in vigoare la",
+            "intra in vigoare",
+            "data inceperii",
+            "data incheierii",
+            "incheiat la data de",
+            "incheiat astazi",
+            "data semnarii",
+            "data activarii",
+            "incepand cu data de",
+            "data de inceput",
+            "data instalarii",
+            "data activarii serviciului",
+            "din data de",
+            "din data"
+          ]
+        },
+        {
+          "key" : "minimumMonths",
+          "labels" : [
+            "perioada minima",
+            "perioada contractuala",
+            "durata minima",
+            "durata contractului",
+            "perioada initiala",
+            "perioada determinata",
+            "durata minima a contractului",
+            "perioada minima contractuala",
+            "durata, reinnoirea si incetarea contractului"
+          ]
+        },
+        {
+          "key" : "minimumPeriodEnd",
+          "labels" : [
+            "perioada minima se incheie",
+            "sfarsitul perioadei minime",
+            "data de sfarsit a perioadei minime",
+            "perioada minima expira",
+            "finalul perioadei minime"
+          ]
+        },
+        {
+          "key" : "monthlyPrice",
+          "labels" : [
+            "abonament lunar",
+            "abonamentul lunar",
+            "pret lunar",
+            "pretul lunar",
+            "tarif lunar",
+            "cost lunar",
+            "valoare lunara",
+            "pretul abonamentului",
+            "tarif abonament",
+            "pret abonament",
+            "taxa de abonament",
+            "taxa lunara de abonament",
+            "taxa abonament",
+            "abonament/luna"
+          ]
+        },
+        {
+          "key" : "clientCode",
+          "labels" : [
+            "cod client",
+            "cod abonat",
+            "numar client",
+            "nr. client",
+            "client nr",
+            "client id",
+            "cod incasare",
+            "cod de incasare",
+            "cod partener",
+            "numar partener",
+            "cod client apa",
+            "cod apa",
+            "apa canal cod client",
+            "apa canal cod",
+            "apa nova cod client",
+            "apa nova cod"
+          ]
+        },
+        {
+          "key" : "account",
+          "labels" : [
+            "cont client",
+            "cont facturare",
+            "cont de facturare",
+            "numar cont client",
+            "cont de client",
+            "billing account"
+          ]
+        },
+        {
+          "key" : "podCode",
+          "labels" : [
+            "pod",
+            "cod pod",
+            "codul pod",
+            "punct de delimitare",
+            "punct de delimitare pod",
+            "cod punct de delimitare",
+            "punctul de delimitare",
+            "loc consum"
+          ]
+        },
+        {
+          "key" : "clcCode",
+          "labels" : [
+            "clc",
+            "cod clc",
+            "cod loc consum (clc)",
+            "cod loc de consum (clc)",
+            "loc consum gaze",
+            "pod gaz",
+            "cod pod gaz",
+            "pod gaze",
+            "cod pod gaze"
+          ]
+        },
+        {
+          "key" : "placeCode",
+          "labels" : [
+            "cod loc de consum",
+            "cod loc consum",
+            "cod punct de consum",
+            "cod punct consum",
+            "cod locul de consum",
+            "id loc consum",
+            "nr. loc consum",
+            "numar loc consum",
+            "numar loc de consum"
+          ]
+        },
+        {
+          "key" : "phoneNumber",
+          "labels" : [
+            "numar de telefon",
+            "nr. de telefon",
+            "numar telefon",
+            "nr. telefon",
+            "nr telefon",
+            "msisdn",
+            "numarul de telefon"
+          ]
+        }
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "contract, addendum or contract summary (fișă de sinteză) for a utility, internet, TV, a phone plan or another subscription",
+      "name" : "Contract sau act adițional",
+      "noun" : {
+        "afterPreposition" : "contract",
+        "definite" : "contractul",
+        "gender" : "masculine",
+        "surface" : "inside"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "subscription"
+      },
+      "templateKey" : "subscription",
+      "titleRule" : {
+        "type" : "wordAndProvider",
+        "word" : "Contract"
+      },
+      "trade" : null
+    },
+    {
+      "blueprintKey" : null,
+      "cardNumberCues" : null,
+      "carriesLineItems" : true,
+      "dayMeaning" : null,
+      "deadlineField" : null,
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "invoice",
+      "documentType" : null,
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "provider",
+        "providerTaxID",
+        "invoiceNumber",
+        "issueDate",
+        "total",
+        "licensePlate",
+        "vin",
+        "odometer",
+        "lineItems"
+      ],
+      "filing" : "intoSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "licensePlate",
+        "vin"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "serviceInvoice",
+      "labels" : [
+
+      ],
+      "logsHistory" : true,
+      "meterReadingCues" : null,
+      "modelDescription" : "car service invoice",
+      "name" : "Factură de service",
+      "noun" : {
+        "afterPreposition" : "factură",
+        "definite" : "factura",
+        "gender" : "feminine",
+        "surface" : "on"
+      },
+      "opensVisitFlow" : true,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : true,
+      "sectionName" : {
+        "type" : "vehicle"
+      },
+      "templateKey" : "vehicle",
+      "titleRule" : {
+        "type" : "wordAndProvider",
+        "word" : "Factură"
+      },
+      "trade" : "mechanic"
+    },
+    {
+      "blueprintKey" : "purchase.warrantyEnds",
+      "cardNumberCues" : null,
+      "carriesLineItems" : true,
+      "dayMeaning" : "warrantyEnds",
+      "deadlineField" : "warrantyUntil",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "receipt",
+      "documentType" : null,
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "retailer",
+        "purchaseDate",
+        "purchasePrice",
+        "productName",
+        "serialNumber",
+        "warrantyMonths",
+        "warrantyUntil",
+        "lineItems"
+      ],
+      "filing" : "newSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "serialNumber"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "fiscalReceipt",
+      "labels" : [
+        {
+          "key" : "purchaseDate",
+          "labels" : [
+            "data vanzarii",
+            "data cumpararii",
+            "data achizitiei",
+            "data livrarii",
+            "data:"
+          ]
+        },
+        {
+          "key" : "warrantyMonths",
+          "labels" : [
+            "garanti"
+          ]
+        },
+        {
+          "key" : "serialNumber",
+          "labels" : [
+            "s/n",
+            "sn",
+            "serial",
+            "seria produs",
+            "serie produs",
+            "imei"
+          ]
+        }
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "fiscal receipt",
+      "name" : "Bon fiscal",
+      "noun" : {
+        "afterPreposition" : "bon",
+        "definite" : "bonul",
+        "gender" : "masculine",
+        "surface" : "on"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "title"
+      },
+      "templateKey" : "purchase",
+      "titleRule" : {
+        "type" : "product"
+      },
+      "trade" : null
+    },
+    {
+      "blueprintKey" : "purchase.warrantyEnds",
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : "warrantyEnds",
+      "deadlineField" : "warrantyUntil",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "warranty",
+      "documentType" : null,
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "retailer",
+        "productName",
+        "serialNumber",
+        "purchaseDate",
+        "warrantyMonths",
+        "warrantyUntil"
+      ],
+      "filing" : "newSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "serialNumber"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "warrantyCertificate",
+      "labels" : [
+        {
+          "key" : "purchaseDate",
+          "labels" : [
+            "data vanzarii",
+            "data cumpararii",
+            "data achizitiei",
+            "data livrarii",
+            "data:"
+          ]
+        },
+        {
+          "key" : "warrantyMonths",
+          "labels" : [
+            "garanti"
+          ]
+        },
+        {
+          "key" : "serialNumber",
+          "labels" : [
+            "s/n",
+            "sn",
+            "serial",
+            "seria produs",
+            "serie produs",
+            "imei"
+          ]
+        }
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "warranty certificate",
+      "name" : "Certificat de garanție",
+      "noun" : {
+        "afterPreposition" : "certificat",
+        "definite" : "certificatul de garanție",
+        "gender" : "masculine",
+        "surface" : "inside"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "title"
+      },
+      "templateKey" : "purchase",
+      "titleRule" : {
+        "type" : "product"
+      },
+      "trade" : null
+    },
+    {
+      "blueprintKey" : "vehicle.itp",
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : "inspectionValidUntil",
+      "deadlineField" : "expiryDate",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "report",
+      "documentType" : null,
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "provider",
+        "licensePlate",
+        "vin",
+        "issueDate",
+        "expiryDate",
+        "odometer"
+      ],
+      "filing" : "intoSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "licensePlate",
+        "vin"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "itpReport",
+      "labels" : [
+        {
+          "key" : "expiryDate",
+          "labels" : [
+            "valabila pana la",
+            "valabil pana la",
+            "urmatoarea inspectie",
+            "data urmatoarei inspectii",
+            "valabilitate"
+          ]
+        }
+      ],
+      "logsHistory" : true,
+      "meterReadingCues" : null,
+      "modelDescription" : "periodic technical inspection (ITP) report",
+      "name" : "Raport ITP",
+      "noun" : {
+        "afterPreposition" : "raport",
+        "definite" : "raportul ITP",
+        "gender" : "masculine",
+        "surface" : "inside"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "vehicle"
+      },
+      "templateKey" : "vehicle",
+      "titleRule" : {
+        "type" : "name"
+      },
+      "trade" : "inspectionStation"
+    },
+    {
+      "blueprintKey" : "pet.vaccine",
+      "cardNumberCues" : null,
+      "carriesLineItems" : true,
+      "dayMeaning" : "nextDose",
+      "deadlineField" : "nextDoseDate",
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "report",
+      "documentType" : null,
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "provider",
+        "petName",
+        "microchip",
+        "vaccineName",
+        "issueDate",
+        "nextDoseDate"
+      ],
+      "filing" : "intoSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+        "microchip",
+        "petName"
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "veterinaryRecord",
+      "labels" : [
+        {
+          "key" : "microchip",
+          "labels" : [
+            "microcip",
+            "cip",
+            "transponder"
+          ]
+        },
+        {
+          "key" : "vaccineName",
+          "labels" : [
+            "vaccin",
+            "antirabic"
+          ]
+        },
+        {
+          "key" : "nextDoseDate",
+          "labels" : [
+            "rapel",
+            "revaccinare",
+            "urmatorul vaccin",
+            "urmatoarea vaccinare",
+            "valabil pana la"
+          ]
+        }
+      ],
+      "logsHistory" : true,
+      "meterReadingCues" : null,
+      "modelDescription" : "veterinary record",
+      "name" : "Fișă de la veterinar",
+      "noun" : {
+        "afterPreposition" : "fișă",
+        "definite" : "fișa",
+        "gender" : "feminine",
+        "surface" : "inside"
+      },
+      "opensVisitFlow" : true,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "pet"
+      },
+      "templateKey" : "pet",
+      "titleRule" : {
+        "type" : "fixed",
+        "word" : "Fișă veterinar"
+      },
+      "trade" : "vet"
+    },
+    {
+      "blueprintKey" : null,
+      "cardNumberCues" : null,
+      "carriesLineItems" : false,
+      "dayMeaning" : null,
+      "deadlineField" : null,
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "report",
+      "documentType" : null,
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "provider",
+        "issueDate"
+      ],
+      "filing" : "intoSection",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "medicalResult",
+      "labels" : [
+
+      ],
+      "logsHistory" : true,
+      "meterReadingCues" : null,
+      "modelDescription" : "medical test result",
+      "name" : "Buletin de analize",
+      "noun" : {
+        "afterPreposition" : "buletinul de analize",
+        "definite" : "buletinul de analize",
+        "gender" : "masculine",
+        "surface" : "on"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : false,
+      "sectionName" : {
+        "type" : "fixed",
+        "value" : "Sănătate"
+      },
+      "templateKey" : "health",
+      "titleRule" : {
+        "type" : "fixed",
+        "word" : "Buletin de analize"
+      },
+      "trade" : "doctor"
+    },
+    {
+      "blueprintKey" : null,
+      "cardNumberCues" : null,
+      "carriesLineItems" : true,
+      "dayMeaning" : null,
+      "deadlineField" : null,
+      "defaultCover" : null,
+      "documentDateFields" : [
+        "issueDate",
+        "startDate",
+        "purchaseDate"
+      ],
+      "documentKind" : "other",
+      "documentType" : null,
+      "essentialKeys" : [
+
+      ],
+      "expectedKeys" : [
+        "provider",
+        "documentNumber",
+        "invoiceNumber",
+        "issueDate",
+        "dueDate",
+        "expiryDate",
+        "total"
+      ],
+      "filing" : "keepOnly",
+      "hasMachineReadableBack" : false,
+      "identifierKeys" : [
+
+      ],
+      "isBill" : false,
+      "isIdentityDocument" : false,
+      "kind" : "other",
+      "labels" : [
+
+      ],
+      "logsHistory" : false,
+      "meterReadingCues" : null,
+      "modelDescription" : "household document",
+      "name" : "Alt document",
+      "noun" : {
+        "afterPreposition" : "document",
+        "definite" : "documentul",
+        "gender" : "masculine",
+        "surface" : "on"
+      },
+      "opensVisitFlow" : false,
+      "photoIsOptIn" : false,
+      "readsCover" : false,
+      "readsPaymentCode" : true,
+      "sectionName" : {
+        "type" : "title"
+      },
+      "templateKey" : null,
+      "titleRule" : {
+        "type" : "fixed",
+        "word" : "Document"
+      },
+      "trade" : null
+    }
+  ],
+  "modelQuestions" : {
+    "currencies" : [
+      "RON",
+      "EUR",
+      "USD"
+    ],
+    "fieldDescriptions" : {
+      "account" : "The billing account the provider bills under (cont de facturare), when it is printed apart from the client code.",
+      "birthDate" : "The holder's date of birth. As YYYY-MM-DD.",
+      "bonusMalusClass" : "The policyholder's bonus-malus class, as printed: B0 to B8 or M1 to M8.",
+      "cardLastFour" : "Only the last four digits of the card number. Never the whole number, never the security code.",
+      "cardNetwork" : "The card network printed on the card: cardNetwork.visa, cardNetwork.mastercard, cardNetwork.maestro, cardNetwork.amex or cardNetwork.other.",
+      "civNumber" : "The series and number of the vehicle's identity card (CIV). The series and the number together as one value, e.g. J123456.",
+      "claimsPhone" : "The phone number for claims or assistance.",
+      "clcCode" : "The gas consumption point's code: the CLC, or the gas POD.",
+      "clientCode" : "The client code.",
+      "contractNumber" : "The contract's number (or the addendum's), as printed.",
+      "coverageType" : "What the policy covers: coverage.rca (compulsory motor insurance), coverage.casco (motor damage), coverage.pad (compulsory home insurance) or coverage.home (optional home insurance).",
+      "directDebit" : "Only if the bill states that it is paid by direct debit (the bank pays it automatically), that statement copied as printed. Null when it isn't, and for an offer or invitation to set up direct debit.",
+      "documentNumber" : "The document's own series and number (an identity card's \"SERIA XT NR 123456\" is XT123456). Null on an insurance policy, an invoice or a contract: their numbers are policyNumber, invoiceNumber and contractNumber.",
+      "dueDate" : "The payment due date. As YYYY-MM-DD.",
+      "expiryDate" : "The last day of validity. As YYYY-MM-DD.",
+      "firstRegistrationDate" : "The date of first registration. As YYYY-MM-DD.",
+      "givenNames" : "The holder's given names.",
+      "holderName" : "The holder's full name, as printed.",
+      "insuredAddress" : "The address of the home the policy insures (locuința asigurată, adresa bunului asigurat), as printed. Never the policyholder's or the insurer's own address.",
+      "insuredSum" : "The sum the policy insures for (suma asigurată), never the premium the policy costs. Amount with a dot for decimals; currency as RON, EUR or USD.",
+      "invoiceNumber" : "The invoice's series and number. The series and the number together as one value, e.g. EXM 0012345.",
+      "issueDate" : "The date of issue. As YYYY-MM-DD.",
+      "issuer" : "The issuing authority.",
+      "licenceCategories" : "The driving licence categories. Separated by commas, e.g. A, B, C.",
+      "licensePlate" : "The Romanian registration plate, e.g. B 123 ABC.",
+      "lineItems" : "Each part, service or labour line with its amount.",
+      "make" : "The vehicle make.",
+      "meterIndex" : "The meter's new index (the current reading, not the previous one), exactly as printed, with its decimals, e.g. \"12.345,678\".",
+      "meterReading" : "How the meter's new index was taken: \"estimated\" when the bill says it was estimated (index estimat, citire estimată, an E beside it), \"read\" when it says it was read (citire reală, citit de distribuitor, autocitire, an R beside it) or the bill is a regularisation (factură de regularizare). Null when it doesn't say.",
+      "microchip" : "The 15-digit microchip number.",
+      "minimumMonths" : "The minimum contract period in months (perioada minimă), e.g. 24.",
+      "minimumPeriodEnd" : "The last day of the minimum contract period. As YYYY-MM-DD.",
+      "model" : "The vehicle model.",
+      "monthlyPrice" : "The monthly price of the subscription or plan. Amount with a dot for decimals; currency as RON, EUR or USD.",
+      "nationality" : "The nationality, as a three-letter code when printed so.",
+      "nextDoseDate" : "The date of the next vaccine or booster. As YYYY-MM-DD.",
+      "odometer" : "The odometer reading in kilometres.",
+      "personalNumber" : "The holder's personal numeric code (CNP), 13 digits. Digits only.",
+      "petName" : "The animal's name.",
+      "phoneNumber" : "The customer's own mobile phone number the plan is for (not the provider's support line).",
+      "placeCode" : "The water or heating consumption point's code (cod loc de consum), when it is neither a POD nor a CLC.",
+      "podCode" : "The electricity consumption point's POD code, starting with RO.",
+      "policyNumber" : "The insurance policy's own series and number (\"Seria … nr. …\", \"Seria și numărul\", or under \"Codul țării / Codul asigurătorului / Numărul\"), never a registration, contract or identification number. The series and the number together as one value, e.g. RO/00/X00/XX 123456789.",
+      "policyholder" : "The person or company the policy insures (the owner, \"Proprietar\" or \"Asigurat\"), as printed.",
+      "productName" : "The product bought.",
+      "provider" : "The company, clinic or authority that issued the document, as printed (not the customer).",
+      "providerTaxID" : "The issuer's tax ID (CUI or CIF), digits only, without RO.",
+      "purchaseDate" : "The date of purchase. As YYYY-MM-DD.",
+      "purchasePrice" : "The price paid. Amount with a dot for decimals; currency as RON, EUR or USD.",
+      "recordResult" : "What the certificate says about the holder's record, copied as printed (for example that they don't appear in it).",
+      "retailer" : "The shop that sold the product, as printed.",
+      "serialNumber" : "The product's serial number or IMEI.",
+      "serviceKind" : "What the service is: service.gas (natural gas), service.electricity (electricity), service.water (water and sewerage), service.heating (district heating and hot water), service.sanitation (waste collection), service.internetTV (fixed internet, TV or landline), service.mobile (mobile phone plan), service.transport (public transport pass or parking), service.streaming (app, streaming or online storage), service.other (something else).",
+      "sex" : "The holder's sex. M or F.",
+      "startDate" : "The first day of validity, coverage or of the contract. As YYYY-MM-DD.",
+      "supplyAddress" : "The address where the gas, electricity, water, internet or TV is supplied (adresa locului de consum, adresa de instalare), as printed. Never the customer's billing or correspondence address.",
+      "surname" : "The holder's surname.",
+      "total" : "The total amount to pay or paid. Amount with a dot for decimals; currency as RON, EUR or USD.",
+      "vaccineName" : "The vaccine given.",
+      "vin" : "The 17-character vehicle identification number.",
+      "warrantyMonths" : "The warranty length in months.",
+      "warrantyUntil" : "The last day of the warranty. As YYYY-MM-DD."
+    },
+    "fieldFormats" : {
+      "account" : "text",
+      "birthDate" : "date",
+      "bonusMalusClass" : "text",
+      "cardLastFour" : "cardLastFour",
+      "cardNetwork" : "cardNetwork",
+      "civNumber" : "text",
+      "claimsPhone" : "phone",
+      "clcCode" : "text",
+      "clientCode" : "text",
+      "contractNumber" : "text",
+      "coverageType" : "coverage",
+      "directDebit" : "text",
+      "documentNumber" : "documentNumber",
+      "dueDate" : "date",
+      "expiryDate" : "date",
+      "firstRegistrationDate" : "date",
+      "givenNames" : "name",
+      "holderName" : "name",
+      "insuredAddress" : "text",
+      "insuredSum" : "money",
+      "invoiceNumber" : "text",
+      "issueDate" : "date",
+      "issuer" : "text",
+      "licenceCategories" : "categories",
+      "licensePlate" : "plate",
+      "lineItems" : "lineItems",
+      "make" : "text",
+      "meterIndex" : "meterIndex",
+      "meterReading" : "meterReading",
+      "microchip" : "text",
+      "minimumMonths" : "integer",
+      "minimumPeriodEnd" : "date",
+      "model" : "text",
+      "monthlyPrice" : "money",
+      "nationality" : "country",
+      "nextDoseDate" : "date",
+      "odometer" : "integer",
+      "personalNumber" : "personalNumber",
+      "petName" : "text",
+      "phoneNumber" : "phone",
+      "placeCode" : "text",
+      "podCode" : "text",
+      "policyNumber" : "text",
+      "policyholder" : "text",
+      "productName" : "text",
+      "provider" : "text",
+      "providerTaxID" : "text",
+      "purchaseDate" : "date",
+      "purchasePrice" : "money",
+      "recordResult" : "text",
+      "retailer" : "text",
+      "serialNumber" : "text",
+      "serviceKind" : "serviceKind",
+      "sex" : "sex",
+      "startDate" : "date",
+      "supplyAddress" : "text",
+      "surname" : "name",
+      "total" : "money",
+      "vaccineName" : "text",
+      "vin" : "vin",
+      "warrantyMonths" : "integer",
+      "warrantyUntil" : "date"
+    },
+    "kindDescription" : "What the document is: passport (passport data page), identityCard (identity card), residencePermit (residence permit (permis de ședere) of a non-EU citizen; its nationality is the holder's citizenship), drivingLicence (EU driving licence), criminalRecord (Romanian criminal record certificate (certificat de cazier judiciar, fiscal or auto)), healthInsuranceCard (European health insurance card), bankCard (bank card (debit or credit); never copy its full number, only its last four digits), greenCard (green card (international motor insurance card, carte verde), not the RCA policy itself), electronicSignature (qualified electronic signature certificate (certificat calificat de semnătură electronică)), vehicleRegistration (vehicle registration certificate), rcaPolicy (compulsory motor insurance (RCA) policy), insurancePolicy (insurance policy (CASCO, home or other)), utilityInvoice (utility, internet, TV or phone bill), contract (contract, addendum or contract summary (fișă de sinteză) for a utility, internet, TV, a phone plan or another subscription), serviceInvoice (car service invoice), fiscalReceipt (fiscal receipt), warrantyCertificate (warranty certificate), itpReport (periodic technical inspection (ITP) report), veterinaryRecord (veterinary record), medicalResult (medical test result), other (household document).",
+    "kindName" : "documentKind",
+    "zoneDescription" : "Each line of the machine-readable zone at the bottom, exactly as printed, every < included. Empty when there is none.",
+    "zoneName" : "machineReadableZone"
+  },
+  "policyLabels" : [
+    {
+      "key" : "validityPeriod",
+      "labels" : [
+        "valabil",
+        "perioada",
+        "valabilitate",
+        "validity",
+        "de la",
+        "asigurare"
+      ]
+    },
+    {
+      "key" : "expiryDate",
+      "labels" : [
+        "pana la",
+        "expira",
+        "data expirarii",
+        "valabila pana"
+      ]
+    },
+    {
+      "key" : "claimsPhone",
+      "labels" : [
+        "daune",
+        "dauna",
+        "avizare",
+        "asistenta",
+        "call center",
+        "callcenter",
+        "nonstop",
+        "24/7",
+        "suport clienti"
+      ]
+    },
+    {
+      "key" : "bonusMalusClass",
+      "labels" : [
+        "bonus",
+        "malus",
+        "clasa"
+      ]
+    },
+    {
+      "key" : "policyNumber",
+      "labels" : [
+        "seria si numarul politei",
+        "seria si numarul",
+        "seria si nr",
+        "serie si numar",
+        "seria/numarul",
+        "serie/numar",
+        "seria / numarul",
+        "serie / numar",
+        "nr. polita",
+        "nr polita",
+        "numar polita",
+        "numarul politei",
+        "polita nr",
+        "polita seria",
+        "polita rca seria",
+        "serie polita",
+        "seria",
+        "serie"
+      ]
+    },
+    {
+      "key" : "renewedPolicy",
+      "labels" : [
+        "reinnoieste pad seria",
+        "reinnoieste polita seria",
+        "reinnoieste polita nr",
+        "reinnoieste polita",
+        "reinnoieste pad",
+        "polita anterioara seria",
+        "polita anterioara",
+        "polita reinnoita",
+        "in continuarea politei"
+      ]
+    },
+    {
+      "key" : "policyholder",
+      "labels" : [
+        "nume/denumire proprietar",
+        "nume / denumire proprietar",
+        "denumire proprietar",
+        "nume proprietar",
+        "proprietar/utilizator",
+        "proprietar / utilizator",
+        "proprietarul vehiculului",
+        "proprietar",
+        "nume asigurat",
+        "asiguratul",
+        "asigurat",
+        "contractant"
+      ]
+    },
+    {
+      "key" : "policyholderPersonalNumber",
+      "labels" : [
+        "c.u.i. / c.n.p. proprietar",
+        "c.u.i./c.n.p. proprietar",
+        "cui / cnp proprietar",
+        "cui/cnp proprietar",
+        "c.n.p. proprietar",
+        "cnp proprietar",
+        "c.n.p./c.u.i.",
+        "cnp/cui",
+        "cui/cnp",
+        "cnp asigurat",
+        "c.n.p. asigurat"
+      ]
+    },
+    {
+      "key" : "insuredSum",
+      "labels" : [
+        "suma asigurata",
+        "sume asigurate",
+        "valoarea asigurata",
+        "valoare asigurata",
+        "suma asigurarii"
+      ]
+    },
+    {
+      "key" : "insuredAddress",
+      "labels" : [
+        "adresa locuintei asigurate",
+        "adresa locuinta asigurata",
+        "adresa bunului asigurat",
+        "adresa bunurilor asigurate",
+        "adresa imobilului asigurat",
+        "adresa riscului",
+        "locul asigurarii",
+        "locuinta asigurata"
+      ]
+    }
+  ],
+  "policyWithItsGreenCard" : 7,
+  "purchaseLabels" : [
+    {
+      "key" : "purchaseDate",
+      "labels" : [
+        "data vanzarii",
+        "data cumpararii",
+        "data achizitiei",
+        "data livrarii",
+        "data:"
+      ]
+    },
+    {
+      "key" : "warrantyMonths",
+      "labels" : [
+        "garanti"
+      ]
+    },
+    {
+      "key" : "serialNumber",
+      "labels" : [
+        "s/n",
+        "sn",
+        "serial",
+        "seria produs",
+        "serie produs",
+        "imei"
+      ]
+    }
+  ],
+  "registrationLabels" : [
+    {
+      "key" : "civNumber",
+      "labels" : [
+        "serie civ",
+        "seria civ",
+        "nr. civ",
+        "numar civ",
+        "c.i.v.",
+        "cartea de identitate a vehiculului"
+      ]
+    },
+    {
+      "key" : "make",
+      "labels" : [
+        "d.1"
+      ]
+    },
+    {
+      "key" : "model",
+      "labels" : [
+        "d.3"
+      ]
+    },
+    {
+      "key" : "firstRegistrationDate",
+      "labels" : [
+        "b."
+      ]
+    }
+  ],
+  "subscriptionCodes" : [
+    "podCode",
+    "clcCode",
+    "placeCode",
+    "phoneNumber",
+    "contractNumber",
+    "account",
+    "clientCode"
+  ],
+  "veterinaryLabels" : [
+    {
+      "key" : "microchip",
+      "labels" : [
+        "microcip",
+        "cip",
+        "transponder"
+      ]
+    },
+    {
+      "key" : "vaccineName",
+      "labels" : [
+        "vaccin",
+        "antirabic"
+      ]
+    },
+    {
+      "key" : "nextDoseDate",
+      "labels" : [
+        "rapel",
+        "revaccinare",
+        "urmatorul vaccin",
+        "urmatoarea vaccinare",
+        "valabil pana la"
+      ]
+    }
+  ],
+  "writtenBy" : "ios/DosarCuSinaTests/CaptureLexiconExportTests.swift"
+}

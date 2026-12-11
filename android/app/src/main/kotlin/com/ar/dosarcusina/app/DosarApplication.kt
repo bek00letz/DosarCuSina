@@ -2,6 +2,7 @@ package com.ar.dosarcusina.app
 
 import android.app.Application
 import android.content.Context
+import com.ar.dosarcusina.app.capture.AppCaptureIntegration
 import com.ar.dosarcusina.app.graph.AppGraph
 import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.PhoneDatabases
@@ -28,6 +29,7 @@ class DosarApplication : Application() {
         super.onCreate()
         Locale.setDefault(AppLocale.locale)
         AppLocale.tellTheSystem(this)
+        AppCaptureIntegration.install()
         graph = AppGraph(
             places = AppPlaces.under(files = filesDir, cache = cacheDir),
             databases = PhoneDatabases(this),

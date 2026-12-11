@@ -3,6 +3,7 @@ package com.ar.dosarcusina.app.graph
 import com.ar.dosarcusina.app.wording.AppSearchWording
 import com.ar.dosarcusina.archive.DossierArchiveService
 import com.ar.dosarcusina.catalog.Catalog
+import com.ar.dosarcusina.catalog.CatalogComponentResolver
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.BinderStore
@@ -11,9 +12,12 @@ import com.ar.dosarcusina.store.PersistenceLog
 import com.ar.dosarcusina.store.RoomArchiveTarget
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.UnitOfWork
+import com.ar.dosarcusina.store.capture.CaptureDocumentStore
+import com.ar.dosarcusina.store.capture.CaptureFiler
 import com.ar.dosarcusina.store.examples.ExampleDataService
 import com.ar.dosarcusina.store.history.HistoryActions
 import com.ar.dosarcusina.store.history.HistoryWording
+import com.ar.dosarcusina.store.learning.IssuerLessons
 import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.locks.CategoryLocks
 import com.ar.dosarcusina.store.obligations.ObligationActions
@@ -57,6 +61,15 @@ class OpenBinder(
     val assets = AssetActions(unit)
     val history = HistoryActions(unit, wording)
     val providers = ProviderActions(unit)
+    val issuerLessons = IssuerLessons(unit, now = clock)
+    val captureDocuments = CaptureDocumentStore(clock = clock)
+    val captureFiler = CaptureFiler(
+        unit = unit,
+        documents = captureDocuments,
+        historyWording = wording,
+        now = clock,
+        componentResolver = CatalogComponentResolver(),
+    )
 
     /** Where a backup is brought in, with the repair list it looks at again. */
     val archive = RoomArchiveTarget(unit, repairs)

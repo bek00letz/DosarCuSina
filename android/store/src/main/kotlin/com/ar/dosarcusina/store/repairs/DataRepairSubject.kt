@@ -200,6 +200,63 @@ sealed interface DataRepairSubject {
      */
     data class LabourPart(val itemId: UUID, val place: String, val line: String, val day: CalendarDay?) :
         DataRepairSubject
+
+    /** A CASCO policy saved into a vehicle's RCA fields. */
+    data class CascoInRca(val assetId: UUID, val policyNumber: String, val section: String) : DataRepairSubject
+
+    /** A home insurance policy paper sitting in a home without a matching deadline. */
+    data class HomePolicyDeadline(
+        val assetId: UUID,
+        val attachmentId: UUID,
+        val blueprintKey: String,
+        val day: CalendarDay,
+        val paper: String,
+        val section: String,
+        val blueprintTitle: String,
+    ) : DataRepairSubject
+
+    /** A home policy (PAD vs facultative) written in the other policy set's fields. */
+    data class HomePolicySet(
+        val assetId: UUID,
+        val policyNumber: String,
+        val section: String,
+        val cover: HomePolicySetsStep.Cover,
+    ) : DataRepairSubject
+
+    /** A policy number split across fields or kept partially when the paper has its complete series+number. */
+    data class PolicyNumberParts(
+        val assetId: UUID,
+        val field: String,
+        val to: String?,
+        val section: String,
+        val blueprintTitle: String,
+        val kept: String,
+    ) : DataRepairSubject
+
+    /** The same utility bill logged more than once in a subscription's history. */
+    data class SameBill(val keep: UUID, val merge: List<UUID>, val section: String, val day: CalendarDay) :
+        DataRepairSubject
+
+    /** A meter reading from an estimated bill that wasn't marked as estimated yet. */
+    data class ReadingEstimate(
+        val logId: UUID,
+        val value: Double,
+        val unit: MeasurementUnit?,
+        val section: String,
+        val day: CalendarDay,
+    ) : DataRepairSubject
+
+    /** A subscription code stored in the wrong code field for its service/format. */
+    data class SubscriptionCodeMove(
+        val assetId: UUID,
+        val from: String,
+        val to: String,
+        val subscription: String,
+        val value: String,
+    ) : DataRepairSubject
+
+    /** Citizenships read from a person's identity documents that aren't stored on the person yet. */
+    data class Citizenships(val personId: UUID, val add: List<String>, val person: String) : DataRepairSubject
 }
 
 /** A record by its kind and its key (`Table.keyOf`: its id, a category's key), as the iOS app's `RecordRef`. */

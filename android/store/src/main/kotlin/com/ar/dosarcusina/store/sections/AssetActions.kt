@@ -38,6 +38,8 @@ import com.ar.dosarcusina.store.Undoable
 import com.ar.dosarcusina.store.UnitOfWork
 import com.ar.dosarcusina.store.view
 import com.ar.dosarcusina.store.examples.ExampleOwnership
+import com.ar.dosarcusina.store.documents.AddedPages
+import com.ar.dosarcusina.store.documents.AttachmentActions
 import com.ar.dosarcusina.store.obligations.DeadlineMutations
 import com.ar.dosarcusina.store.obligations.DeadlineReminders
 import com.ar.dosarcusina.store.obligations.ObligationActions
@@ -45,6 +47,7 @@ import com.ar.dosarcusina.store.readings.HeroMetric
 import com.ar.dosarcusina.store.readings.HouseholdReadings
 import com.ar.dosarcusina.store.readings.PlannedSectionReading
 import com.ar.dosarcusina.store.schema.Asset
+import com.ar.dosarcusina.store.schema.Attachment
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.schema.MeasurementLog
 import com.ar.dosarcusina.store.schema.StoredMoment
@@ -128,6 +131,10 @@ data class DocumentEdit(
     val name: String,
     val values: FieldValues,
     val notes: String?,
+    /** Pages added to the document's picture (such as the back of an identity card). */
+    val addedPages: AddedPages? = null,
+    /** Updated recognized text read after adding pages. */
+    val readText: String? = null,
     /** What the form started from; only what changed from it is written. None: the document as stored now. */
     val startedFrom: SectionEditStart? = null,
 )
@@ -262,22 +269,35 @@ class AssetActions(
 
     /**
      * Saves a personal document's edit in one undoable step, through [update] (sealing, deadlines,
-     * reminders). A name that is still the type's own follows a corrected type
-     * ([DocumentNaming.retyped]); a name the person changed in the same
-     * edit is theirs. Its back and reading it again are capture's (Phase 5).
+     * reminders), together with any back-side pages ([DocumentEdit.addedPages]) and re-read text
+     * ([DocumentEdit.readText]) on [picture]. A name that is still the type's own follows a corrected
+     * type ([DocumentNaming.retyped]); a name the person changed in the same edit is theirs.
      */
-    fun editDocument(document: Asset, edit: DocumentEdit): Undoable<EditOutcome> = unit.performUndoable(now()) { _ ->
-        val stored = current(snapshot(), document)
-        val start = edit.startedFrom ?: SectionEditStart.of(stored)
-        var name = edit.name
-        if (name == start.name) {
-            val oldName = documentName(start.values)
-            val newName = documentName(edit.values)
-            if (newName != null) {
-                DocumentNaming.retyped(start.name, oldName, newName)?.let { name = it }
-            }
+    fun editDocument(document: Asset, edit: DocumentEdit, picture: Attachment? = null): Undoable<EditOutcome> {
+        val view = snapshot()
+        val stored = current(view, document)
+        if (edit.addedPages != null) {
+            val typeKey = (edit.values[documentTypes.typeField] as? FieldValue.Text)?.value
+            if (!documentTypes.keepsBackSide(typeKey)) throw AddedPages.Refusal.NoBackSide()
+            ExampleOwnership.requireReal(view, stored, catalog)
         }
-        update(stored, name, edit.values, edit.notes, start)
+        return unit.performUndoable(now()) { _ ->
+            val start = edit.startedFrom ?: SectionEditStart.of(stored)
+            var name = edit.name
+            if (name == start.name) {
+                val oldName = documentName(start.values)
+                val newName = documentName(edit.values)
+                if (newName != null) {
+                    DocumentNaming.retyped(start.name, oldName, newName)?.let { name = it }
+                }
+            }
+            if (picture != null) {
+                val attachmentActions = AttachmentActions(unit, now)
+                edit.addedPages?.let { attachmentActions.addPages(it, picture) }
+                edit.readText?.let { attachmentActions.setReadText(it, picture) }
+            }
+            update(stored, name, edit.values, edit.notes, start)
+        }
     }
 
     /**

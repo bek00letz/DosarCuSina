@@ -1,0 +1,68 @@
+{
+  "cases" : [
+    {
+      "confidence" : 0.98,
+      "id" : "passport-mrz",
+      "kind" : "passport",
+      "text" : "PAȘAPORT\nP<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\nL898902C36UTO7408122F3104150ZE184226B<<<<<16"
+    },
+    {
+      "confidence" : 0.9375,
+      "id" : "cei-front",
+      "kind" : "identityCard",
+      "text" : "ROMANIA\nCARTE DE IDENTITATE IDENTITY CARD\nNume / Surname\nEXEMPLU\nCNP 1800101990006"
+    },
+    {
+      "confidence" : 0.9166666666666666,
+      "id" : "rca-with-green-card",
+      "kind" : "rcaPolicy",
+      "text" : "POLIȚĂ DE ASIGURARE OBLIGATORIE DE RĂSPUNDERE CIVILĂ AUTO RCA\nCartea Verde este inclusă"
+    },
+    {
+      "confidence" : 0.9666666666666667,
+      "id" : "green-card-alone",
+      "kind" : "greenCard",
+      "text" : "CARTE VERDE / GREEN CARD\nINTERNATIONAL MOTOR INSURANCE CARD"
+    },
+    {
+      "confidence" : 0.888888888888889,
+      "id" : "gas-contract-not-bill",
+      "kind" : "contract",
+      "text" : "ENGIE Romania S.A.\nCONTRACT DE FURNIZARE A GAZELOR NATURALE\nCod loc de consum (CLC): DEG0000000000001\nPerioada minimă: 24 de luni"
+    },
+    {
+      "confidence" : 0.9285714285714285,
+      "id" : "gas-bill-quoting-contract",
+      "kind" : "utilityInvoice",
+      "text" : "ENGIE Romania S.A.\nFACTURĂ GAZE NATURALE\nContract nr. EX-2026-000123\nCod loc de consum (CLC): DEG0000000000001\nTotal de plată: 245,30 lei"
+    },
+    {
+      "confidence" : 1,
+      "id" : "fiscal-receipt",
+      "kind" : "fiscalReceipt",
+      "text" : "EXEMPLU ELECTRO SRL\nBON FISCAL\nTOTAL 899,99 LEI"
+    },
+    {
+      "confidence" : 1,
+      "id" : "itp",
+      "kind" : "itpReport",
+      "text" : "INSPECȚIA TEHNICĂ PERIODICĂ (ITP)\nStație ITP Exemplu\nValabilă până la: 12.05.2028"
+    },
+    {
+      "confidence" : 1,
+      "id" : "vet",
+      "kind" : "veterinaryRecord",
+      "text" : "CABINET VETERINAR EXEMPLU\nMicrocip: 642090000000001\nVaccin antirabic"
+    },
+    {
+      "confidence" : 0.3,
+      "id" : "unknown",
+      "kind" : "other",
+      "text" : "Ciorna fara cuvinte cheie\nDoar text simplu"
+    }
+  ],
+  "rule" : "DocumentClassifier keyword and MRZ scoring",
+  "shape" : "{ id, text, kind, confidence }",
+  "source" : "DocumentClassifier.swift",
+  "writtenBy" : "ios/DosarCuSinaTests/CaptureVectorsTests.swift"
+}

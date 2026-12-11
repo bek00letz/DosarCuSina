@@ -86,7 +86,7 @@ internal object CardNumberRuns {
          * Printed the way cards print their number: in one piece, in groups of four (19 digits end
          * with three), or in American Express's and Diners Club's 4-6-5 and 4-6-4.
          */
-        private val printedLikeACard: Boolean
+        internal val printedLikeACard: Boolean
             get() {
                 val last = groupSizes.lastOrNull() ?: return false
                 if (groupSizes.size == 1 || groupSizes == AMEX || groupSizes == DINERS) return true

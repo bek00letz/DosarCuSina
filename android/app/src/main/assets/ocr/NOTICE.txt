@@ -1,0 +1,18 @@
+PaddleOCR PP-OCRv5 ONNX Models
+=============================
+This directory bundles Apache-2.0 licensed on-device OCR models from PaddleOCR:
+
+1. ppocrv5_mobile_det.onnx (4,826,518 bytes)
+   - Source: https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx
+   - Upstream: https://github.com/PaddlePaddle/PaddleOCR
+   - License: Apache License 2.0
+
+2. latin_ppocrv5_mobile_rec.onnx (8,042,023 bytes)
+   - Source: https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx
+   - Upstream: https://github.com/PaddlePaddle/PaddleOCR
+   - License: Apache License 2.0
+
+3. latin_ppocrv5_dict.txt (2,616 bytes)
+   - Character dictionary extracted from PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx/inference.yml
+   - Includes full Romanian diacritics (ă, â, î, ș, ț, Ă, Â, Î, Ș, Ț) and Latin scripts
+   - License: Apache License 2.0

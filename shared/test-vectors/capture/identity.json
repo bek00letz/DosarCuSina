@@ -1,0 +1,508 @@
+{
+  "cases" : [
+    {
+      "fields" : [
+        {
+          "confidence" : 0.97,
+          "key" : "birthDate",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "day",
+            "value" : "1980-01-01"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "documentNumber",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "XY123456"
+          }
+        },
+        {
+          "confidence" : 0.9,
+          "key" : "documentVariant",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "documentVariant.idCard.electronic"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "expiryDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2032-03-15"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "givenNames",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "ION-ANDREI"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "holderName",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "ION-ANDREI EXEMPLU"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "issueDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2022-03-15"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "nationality",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "ROU"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "personalNumber",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "1800101990006"
+          }
+        },
+        {
+          "confidence" : 0.97,
+          "key" : "sex",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "M"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "surname",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "EXEMPLU"
+          }
+        }
+      ],
+      "id" : "cei",
+      "isPhoneOnly" : false,
+      "kind" : "identityCard",
+      "text" : "ROMANIA\nCARTE DE IDENTITATE IDENTITY CARD\nNume / Surname\nEXEMPLU\nPrenume / Given names\nION-ANDREI\nSex / Sex\nM\nCetățenie / Nationality\nROMÂNĂ / ROU\nData nașterii / Date of birth\n01.01.1980\nCNP / PIN 1800101990006\nNr. document / Document no.\nXY123456\nData emiterii / Date of issue\n15.03.2022\nData expirării / Date of expiry\n15.03.2032"
+    },
+    {
+      "fields" : [
+        {
+          "confidence" : 0.97,
+          "key" : "birthDate",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "day",
+            "value" : "1985-12-31"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "documentNumber",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "XT123456"
+          }
+        },
+        {
+          "confidence" : 0.9,
+          "key" : "documentVariant",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "documentVariant.idCard.withoutChip"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "expiryDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2028-12-31"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "givenNames",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "MARIA"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "holderName",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "MARIA EXEMPLU"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "issueDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2018-03-12"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "issuer",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "SPCLEP Exemplu"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "personalNumber",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "2851231990018"
+          }
+        },
+        {
+          "confidence" : 0.97,
+          "key" : "sex",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "F"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "surname",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "EXEMPLU"
+          }
+        }
+      ],
+      "id" : "older-ci",
+      "isPhoneOnly" : false,
+      "kind" : "identityCard",
+      "text" : "ROMANIA ROUMANIE ROMANIA\nCARTE DE IDENTITATE\nSERIA XT NR 123456\nCNP 2851231990018\nNume/Nom/Last name\nEXEMPLU\nPrenume/Prenom/First name\nMARIA\nEmisa de/Delivree par/Issued by\nSPCLEP Exemplu\nValabilitate/Validite/Validity\n12.03.18-31.12.2028"
+    },
+    {
+      "fields" : [
+        {
+          "confidence" : 0.97,
+          "key" : "birthDate",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "day",
+            "value" : "1980-01-01"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "documentNumber",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "P123456RO"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "expiryDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2030-05-10"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "givenNames",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "ION"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "holderName",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "ION EXEMPLU"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "issueDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2020-05-10"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "issuer",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "SRPCIV EXEMPLU"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "licenceCategories",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "B, BE, AM"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "personalNumber",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "1800101990006"
+          }
+        },
+        {
+          "confidence" : 0.97,
+          "key" : "sex",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "M"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "surname",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "EXEMPLU"
+          }
+        }
+      ],
+      "id" : "driving-licence",
+      "isPhoneOnly" : false,
+      "kind" : "drivingLicence",
+      "text" : "PERMIS DE CONDUCERE ROMÂNIA\n1. EXEMPLU\n2. ION\n3. 01.01.1980\n4a. 10.05.2020 4c. SRPCIV EXEMPLU\n4b. 10.05.2030\n4d. 1800101990006\n5. P123456RO\n9. B BE AM"
+    },
+    {
+      "fields" : [
+        {
+          "confidence" : 0.7,
+          "key" : "cardLastFour",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "1111"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "cardNetwork",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "cardNetwork.visa"
+          }
+        },
+        {
+          "confidence" : 0.9,
+          "key" : "documentVariant",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "documentVariant.bankCard.debit"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "expiryDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2028-08-31"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "issuer",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "Banca Transilvania"
+          }
+        }
+      ],
+      "id" : "bank-card",
+      "isPhoneOnly" : true,
+      "kind" : "bankCard",
+      "text" : "Banca Transilvania\nVISA DEBIT\n4111 1111 1111 1111\nVALID THRU 08/28\nEXEMPLU ION"
+    },
+    {
+      "fields" : [
+        {
+          "confidence" : 0.97,
+          "key" : "birthDate",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "day",
+            "value" : "1985-06-15"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "documentNumber",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "4E 2A 00 00 00 12 34 56"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "expiryDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2029-01-31"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "holderName",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "EXEMPLU MARIA"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "issueDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2026-02-01"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "issuer",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "EXEMPLU TRUST SRL"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "personalNumber",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "2850615990011"
+          }
+        },
+        {
+          "confidence" : 0.97,
+          "key" : "sex",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "F"
+          }
+        }
+      ],
+      "id" : "e-signature",
+      "isPhoneOnly" : false,
+      "kind" : "electronicSignature",
+      "text" : "CERTIFICAT CALIFICAT PENTRU SEMNĂTURĂ ELECTRONICĂ CALIFICATĂ\nFurnizor de servicii de încredere calificat: EXEMPLU TRUST SRL\nTitular: EXEMPLU MARIA\nCNP: 2850615990011\nNumăr serial: 4E 2A 00 00 00 12 34 56\nValabil de la 01.02.2026 până la 31.01.2029"
+    }
+  ],
+  "rule" : "IdentityDocumentReader, CaptureConsistency and PhoneOnlyReading",
+  "shape" : "{ id, text, kind, isPhoneOnly, fields }",
+  "source" : "IdentityCardExtractor.swift, PhoneOnlyReading.swift, CaptureConsistency.swift",
+  "writtenBy" : "ios/DosarCuSinaTests/CaptureVectorsTests.swift"
+}

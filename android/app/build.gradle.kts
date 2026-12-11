@@ -58,6 +58,11 @@ android {
             // The tests read the iOS app's answers and the app's own resources from the repository.
             it.systemProperty("dosar.shared", rootDir.resolve("../shared").canonicalPath)
             it.systemProperty("dosar.appMain", file("src/main").canonicalPath)
+            it.systemProperty("dosar.appTest", file("src/test").canonicalPath)
+            // `-PwriteOcrPages` draws the reading tests' pages afresh into src/test/resources/ocr-pages.
+            if (providers.gradleProperty("writeOcrPages").isPresent) {
+                it.systemProperty("dosar.writeOcrPages", "1")
+            }
             it.inputs.dir(rootDir.resolve("../shared/test-vectors/history"))
                 .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("historyVectors")
         }
@@ -99,8 +104,19 @@ dependencies {
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
 
+    implementation(libs.onnxruntime.android)
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.androidx.exifinterface)
+    implementation(libs.pdfbox.android) {
+        exclude(group = "org.bouncycastle", module = "bcpkix-jdk15to18")
+    }
+
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.onnxruntime.jvm)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 

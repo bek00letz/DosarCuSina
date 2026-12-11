@@ -1,0 +1,461 @@
+{
+  "cases" : [
+    {
+      "fields" : [
+        {
+          "confidence" : 0.75,
+          "key" : "clcCode",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "DEG0000000000001"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "clientCode",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "1000000000"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "directDebit",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "Factura se achită prin debit direct."
+          }
+        },
+        {
+          "confidence" : 0.75,
+          "key" : "dueDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2026-12-15"
+          }
+        },
+        {
+          "confidence" : 0.78,
+          "key" : "invoiceNumber",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "EXM 0000001"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "issueDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2026-11-01"
+          }
+        },
+        {
+          "confidence" : 0.75,
+          "key" : "meterIndex",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "number",
+            "value" : "12345.678"
+          }
+        },
+        {
+          "confidence" : 0.75,
+          "key" : "meterReading",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "estimated"
+          }
+        },
+        {
+          "confidence" : 0.95,
+          "key" : "provider",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "ENGIE Romania"
+          }
+        },
+        {
+          "confidence" : 0.97,
+          "key" : "providerTaxID",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "RO12345674"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "serviceKind",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "service.gas"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "supplyAddress",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "Str. Exemplului nr. 1, Sector 3, București"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "total",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "amount" : "123.45",
+            "currency" : "RON",
+            "type" : "money"
+          }
+        }
+      ],
+      "id" : "engie-estimated-bill",
+      "kind" : "utilityInvoice",
+      "text" : "ENGIE Romania S.A.\nCUI: RO12345674\nFACTURĂ GAZE NATURALE\nSeria EXM nr. 0000001\nData emiterii: 01.11.2026\nData scadenței: 15.12.2026\nCod client: 1000000000\nCod loc de consum (CLC): DEG0000000000001\nAdresa locului de consum: Str. Exemplului nr. 1, Sector 3, București\nIndex nou estimat: 12.345,678\nIndex vechi: 12.200\nFactura se achită prin debit direct.\nTotal de plată: 123,45 lei"
+    },
+    {
+      "fields" : [
+        {
+          "confidence" : 0.7,
+          "key" : "clientCode",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "849201"
+          }
+        },
+        {
+          "confidence" : 0.75,
+          "key" : "dueDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2026-10-30"
+          }
+        },
+        {
+          "confidence" : 0.78,
+          "key" : "invoiceNumber",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "HID 84920192"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "issueDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2026-10-15"
+          }
+        },
+        {
+          "confidence" : 0.75,
+          "key" : "meterIndex",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "number",
+            "value" : "12480"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "meterReading",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "read"
+          }
+        },
+        {
+          "confidence" : 0.75,
+          "key" : "podCode",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "RO10294819283746"
+          }
+        },
+        {
+          "confidence" : 0.95,
+          "key" : "provider",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "Hidroelectrica"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "serviceKind",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "service.electricity"
+          }
+        },
+        {
+          "confidence" : 0.6,
+          "key" : "total",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "amount" : "215.8",
+            "currency" : "RON",
+            "type" : "money"
+          }
+        }
+      ],
+      "id" : "hidroelectrica-bill",
+      "kind" : "utilityInvoice",
+      "text" : "S.P.E.E.H. HIDROELECTRICA S.A.\nFACTURĂ FISCALĂ\nFactura seria HID nr. 84920192\nData emiterii: 15.10.2026\nData scadenta: 30.10.2026\nCod client: 849201\n1.8.0: 12480\nTip citire: citire reală\nRO10294819283746\nTotal de achitat: 215,80 LEI"
+    },
+    {
+      "fields" : [
+        {
+          "confidence" : 0.75,
+          "key" : "clcCode",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "DEG0000000000001"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "clientCode",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "1000000000"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "contractNumber",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "EX-2026-000123"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "minimumMonths",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "number",
+            "value" : "24"
+          }
+        },
+        {
+          "confidence" : 0.65,
+          "key" : "monthlyPrice",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "amount" : "12.5",
+            "currency" : "RON",
+            "type" : "money"
+          }
+        },
+        {
+          "confidence" : 0.85,
+          "key" : "provider",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "ENGIE Romania"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "serviceKind",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "service.gas"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "startDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2026-03-15"
+          }
+        }
+      ],
+      "id" : "gas-contract",
+      "kind" : "contract",
+      "text" : "ENGIE Romania S.A.\nCONTRACT DE FURNIZARE A GAZELOR NATURALE\nContract nr. EX-2026-000123\nCod client: 1000000000\nCod loc de consum (CLC): DEG0000000000001\nÎncheiat la data de 15.03.2026\nPerioada minimă: 24 de luni\nPreț lunar abonament: 12,50 lei\nCondiții generale de furnizare"
+    },
+    {
+      "fields" : [
+        {
+          "confidence" : 0.7,
+          "key" : "coverageType",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "coverage.pad"
+          }
+        },
+        {
+          "confidence" : 0.8,
+          "key" : "expiryDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2027-11-30"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "insuredAddress",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "Str. Exemplu nr. 1, ap. 2, Exemplu"
+          }
+        },
+        {
+          "confidence" : 0.5,
+          "key" : "insuredSum",
+          "needsCheck" : true,
+          "tier" : "heuristic",
+          "value" : {
+            "amount" : "50000",
+            "currency" : "RON",
+            "type" : "money"
+          }
+        },
+        {
+          "confidence" : 0.78,
+          "key" : "policyNumber",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "RA-000 0000000012"
+          }
+        },
+        {
+          "confidence" : 0.7,
+          "key" : "policyholder",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "Exemplu Ion"
+          }
+        },
+        {
+          "confidence" : 0.97,
+          "key" : "policyholderPersonalNumber",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "1800101990006"
+          }
+        },
+        {
+          "confidence" : 0.9,
+          "key" : "provider",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "text",
+            "value" : "PAID România (PAD Locuințe)"
+          }
+        },
+        {
+          "confidence" : 0.97,
+          "key" : "providerTaxID",
+          "needsCheck" : false,
+          "tier" : "deterministic",
+          "value" : {
+            "type" : "text",
+            "value" : "11111110"
+          }
+        },
+        {
+          "confidence" : 0.75,
+          "key" : "startDate",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "type" : "day",
+            "value" : "2026-12-01"
+          }
+        },
+        {
+          "confidence" : 0.75,
+          "key" : "total",
+          "needsCheck" : false,
+          "tier" : "heuristic",
+          "value" : {
+            "amount" : "100",
+            "currency" : "RON",
+            "type" : "money"
+          }
+        }
+      ],
+      "id" : "pad-policy",
+      "kind" : "insurancePolicy",
+      "text" : "ASIGURAREA OBLIGATORIE A LOCUINȚEI - POLIȚĂ PAD\nprin: VÂNZĂTOR EXEMPLU ASIGURĂRI S.A., CUI 11111110\nSeria: RA-000 Nr: 0000000012 reînnoiește PAD Seria: RA-000 Nr: 0000000013\nASIGURAT: EXEMPLU ION\nCNP/CUI: 1800101990006\nPERIOADĂ DE VALABILITATE: De la: 01.12.2026 Până la: 30.11.2027\nSUMĂ ASIGURATĂ: 50.000 LEI\nPRIMA DE ASIGURARE: 100 LEI\nAdresa locuinței asigurate: Str. Exemplu nr. 1, ap. 2, Exemplu"
+    }
+  ],
+  "rule" : "BillReader, ContractReader, PolicyholderReader, InsuranceCover and UtilityInvoiceParser",
+  "shape" : "{ id, kind, fields }",
+  "source" : "BillReader.swift, ContractReader.swift, PolicyholderReader.swift",
+  "writtenBy" : "ios/DosarCuSinaTests/CaptureVectorsTests.swift"
+}

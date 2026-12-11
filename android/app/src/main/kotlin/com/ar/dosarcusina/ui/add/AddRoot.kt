@@ -1,8 +1,5 @@
 package com.ar.dosarcusina.ui.add
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,9 +19,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
-import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.schema.Attachment
+import com.ar.dosarcusina.ui.capture.CaptureFlowInput
+import com.ar.dosarcusina.ui.capture.CaptureFlowResult
+import com.ar.dosarcusina.ui.capture.CaptureFlowSheet
+import com.ar.dosarcusina.ui.capture.CapturePayload
+import com.ar.dosarcusina.ui.capture.CapturePortsRegistry
+import com.ar.dosarcusina.ui.capture.IntakeInbox
+import com.ar.dosarcusina.ui.capture.PhotoFirstCaptureHost
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSListRow
@@ -42,24 +46,14 @@ import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellSheets
 import com.ar.dosarcusina.ui.shell.ShellSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import com.ar.dosarcusina.ui.shell.showUndo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 
 /**
- * Whether Adaugă offers „Alege din poze” and „Din Fișiere”, and lists under „De verificat” the documents
- * they kept. Off: those pickers kept a document belonging to no section (no parent), which De verificat
- * then listed as a row that couldn't be opened, filed or deleted. The iOS app never keeps a document
- * that isn't filed (capture reads it and its review files it, `CaptureFiler`), and its De verificat is
- * only what other apps shared (`ShareInbox`). Kept switched off, as a way back, until capture (Phase 5)
- * files what is picked.
- */
-internal const val ADD_KEEPS_UNFILED_DOCUMENTS = false
-
-/**
- * Root screen of the Adaugă tab: the direct manual paths („Scriu eu”); the document pickers wait for
- * capture ([ADD_KEEPS_UNFILED_DOCUMENTS]).
+ * Root screen of the Adaugă tab: lets the user attach photos/PDFs into [binder.store.files],
+ * shows the calm Phase 5 AI notice, and offers direct manual paths.
  */
 @Composable
 fun AddRoot() {
@@ -69,30 +63,80 @@ fun AddRoot() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val (snap, _) = rememberBinderView()
-    val inbox = remember(snap) { if (ADD_KEEPS_UNFILED_DOCUMENTS) inboxAttachments(snap) else emptyList() }
+    val intakeInbox = remember { IntakeInbox() }
+    val leaving by intakeInbox.leaving.collectAsState()
+    val inbox = remember(snap, leaving) { intakeInbox.waiting(snap) }
+    val hasCamera = remember(context) { CapturePortsRegistry.isCameraAvailable(context) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var isStoring by remember { mutableStateOf(false) }
+    var isOpeningInbox by remember { mutableStateOf(false) }
+    var inboxCaptureInput by remember { mutableStateOf<CaptureFlowInput?>(null) }
     var manualMode by remember { mutableStateOf<ManualAddMode?>(null) }
+    val unreadableFileMessage = Word.app(
+        "Fișierul nu se poate deschide. Poate s-a trimis doar pe jumătate; trimite-l din nou.",
+    ).written()
 
-    fun importPickedUri(uri: Uri?) {
-        if (!ADD_KEEPS_UNFILED_DOCUMENTS || uri == null || isStoring) return
-        isStoring = true
+    fun removeFromInbox(attachment: Attachment) {
+        val toast = intakeInbox.dismissalToast(attachment) { doomed ->
+            scope.launch(Dispatchers.IO) {
+                runCatching {
+                    binder.unit.perform(now = Instant.now()) { step ->
+                        step.row(Tables.attachments, doomed.pk)?.let { step.delete(it) }
+                    }
+                }
+            }
+        }
+        toasts?.show(toast)
+    }
+
+    fun openInboxAttachment(attachment: Attachment) {
+        if (isOpeningInbox) return
+        val digest = attachment.fileData
+        if (digest == null) {
+            errorMessage = unreadableFileMessage
+            return
+        }
+        isOpeningInbox = true
         errorMessage = null
         scope.launch {
-            val result = runCatching {
-                withContext(Dispatchers.IO) { PickedFileStorage.storeStandalone(context, binder, uri) }
+            val loaded = runCatching {
+                withContext(Dispatchers.IO) {
+                    val bytes = binder.store.files.file(digest).open().use { it.readBytes() }
+                    val isPdf = attachment.contentType.contains("pdf", ignoreCase = true) ||
+                        attachment.fileName.endsWith(".pdf", ignoreCase = true)
+                    if (isPdf) {
+                        CapturePayload.Pdf(bytes = bytes, displayName = attachment.fileName)
+                    } else {
+                        CapturePayload.Images(
+                            listOf(
+                                CapturePayload.Images.Page(
+                                    bytes = bytes,
+                                    displayName = attachment.fileName,
+                                ),
+                            ),
+                        )
+                    }
+                }
             }
-            isStoring = false
-            result.onSuccess { undoable ->
-                toasts?.showUndo(title = Word.app("Documentul e salvat.").written(), receipt = undoable.receipt)
+            isOpeningInbox = false
+            loaded.onSuccess { payload ->
+                inboxCaptureInput = CaptureFlowInput(
+                    payload = payload,
+                    inboxItemTitle = IntakeInbox.rowTitle(attachment),
+                    onRemoveFromInbox = {
+                        removeFromInbox(attachment)
+                        CaptureFlowResult.Dismissed
+                    },
+                )
             }.onFailure { err ->
                 errorMessage = SaveFailureWording.message(err, formKept = true)
             }
         }
     }
 
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent(), ::importPickedUri)
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), ::importPickedUri)
+    CaptureFlowSheet(
+        input = inboxCaptureInput,
+        onDismiss = { inboxCaptureInput = null },
+    )
 
     DSSheet(visible = manualMode != null, onDismissRequest = { manualMode = null }) {
         manualMode?.let { mode ->
@@ -100,18 +144,25 @@ fun AddRoot() {
         }
     }
 
-    Scaffold(topBar = { DSTopBar(title = Word.app("Adaugă").written()) }) { padding ->
-        AddRootBody(
-            inbox = inbox,
-            errorMessage = errorMessage,
-            isStoring = isStoring,
-            modifier = Modifier.fillMaxSize().padding(padding),
-            onPickImage = { imagePicker.launch(PickedFileStorage.IMAGE_MIME_TYPE) },
-            onPickFile = { filePicker.launch(PickedFileStorage.DOCUMENT_MIME_TYPES) },
-            onOpenSection = { sheets?.present(ShellSheet.AddSection(AddSectionRequest())) },
-            onOpenDocument = { sheets?.present(ShellSheet.AddPersonalDocument(holderId = null)) },
-            onOpenManual = { manualMode = it },
-        )
+    PhotoFirstCaptureHost(
+        onError = { errorMessage = it },
+    ) { _, startCamera, startPhotos, startFiles ->
+        Scaffold(topBar = { DSTopBar(title = Word.app("Adaugă").written()) }) { padding ->
+            AddRootBody(
+                inbox = inbox,
+                errorMessage = errorMessage,
+                isBusy = isOpeningInbox,
+                hasCamera = hasCamera,
+                modifier = Modifier.fillMaxSize().padding(padding),
+                onTakePhoto = startCamera,
+                onPickImage = startPhotos,
+                onPickFile = startFiles,
+                onOpenInboxItem = ::openInboxAttachment,
+                onOpenSection = { sheets?.present(ShellSheet.AddSection(AddSectionRequest())) },
+                onOpenDocument = { sheets?.present(ShellSheet.AddPersonalDocument(holderId = null)) },
+                onOpenManual = { manualMode = it },
+            )
+        }
     }
 }
 
@@ -120,10 +171,13 @@ fun AddRoot() {
 private fun AddRootBody(
     inbox: List<Attachment>,
     errorMessage: String?,
-    isStoring: Boolean,
+    isBusy: Boolean,
+    hasCamera: Boolean,
     modifier: Modifier,
+    onTakePhoto: () -> Unit,
     onPickImage: () -> Unit,
     onPickFile: () -> Unit,
+    onOpenInboxItem: (Attachment) -> Unit,
     onOpenSection: () -> Unit,
     onOpenDocument: () -> Unit,
     onOpenManual: (ManualAddMode) -> Unit,
@@ -135,17 +189,21 @@ private fun AddRootBody(
             .dsReadableWidth(),
         verticalArrangement = Arrangement.spacedBy(DSSpace.m),
     ) {
-        if (ADD_KEEPS_UNFILED_DOCUMENTS) {
-            DSNotice(
-                kind = DSNoticeKind.INFO,
-                title = Word.app("Citire cu AI").written(),
-                message = Word.app("Pot citi poze, PDF-uri și text. Alege documentul ca poză sau PDF.").written(),
-            )
-            errorMessage?.let { DSNotice(kind = DSNoticeKind.ERROR, title = it) }
-            FileImportCard(isStoring = isStoring, onPickImage = onPickImage, onPickFile = onPickFile)
-            if (inbox.isNotEmpty()) {
-                InboxAttachmentsCard(inbox = inbox)
-            }
+        DSNotice(
+            kind = DSNoticeKind.INFO,
+            title = Word.app("Citire cu AI").written(),
+            message = Word.app("Pot citi poze, PDF-uri și text. Alege documentul ca poză sau PDF.").written(),
+        )
+        errorMessage?.let { DSNotice(kind = DSNoticeKind.ERROR, title = it) }
+        FileImportCard(
+            isBusy = isBusy,
+            hasCamera = hasCamera,
+            onTakePhoto = onTakePhoto,
+            onPickImage = onPickImage,
+            onPickFile = onPickFile,
+        )
+        if (inbox.isNotEmpty()) {
+            InboxAttachmentsCard(inbox = inbox, onOpenItem = onOpenInboxItem)
         }
         ManualPathsCard(
             onOpenSection = onOpenSection,
@@ -157,7 +215,9 @@ private fun AddRootBody(
 
 @Composable
 private fun FileImportCard(
-    isStoring: Boolean,
+    isBusy: Boolean,
+    hasCamera: Boolean,
+    onTakePhoto: () -> Unit,
     onPickImage: () -> Unit,
     onPickFile: () -> Unit,
 ) {
@@ -165,40 +225,57 @@ private fun FileImportCard(
     DSSectionHeader(title = Word.app("Document").written())
     DSCard {
         Column {
+            if (hasCamera) {
+                DSListRow(
+                    title = Word.app("Fotografiază un document").written(),
+                    subtitle = Word.app("Poză, PDF sau scanare. Îl citesc și ți-l arăt.").written(),
+                    symbol = DSSymbol.CAMERA,
+                    tint = accent,
+                    showsChevron = !isBusy,
+                    modifier = Modifier.clickable(enabled = !isBusy, onClick = onTakePhoto),
+                )
+                DSRowSeparator()
+            }
             DSListRow(
                 title = Word.app("Alege din poze").written(),
                 subtitle = Word.app("O poză cu documentul, făcută mai demult.").written(),
-                symbol = DSSymbol.CAMERA,
+                symbol = DSSymbol.DOCUMENT,
                 tint = accent,
-                showsChevron = !isStoring,
-                modifier = Modifier.clickable(enabled = !isStoring, onClick = onPickImage),
+                showsChevron = !isBusy,
+                modifier = Modifier.clickable(enabled = !isBusy, onClick = onPickImage),
             )
             DSRowSeparator()
             DSListRow(
                 title = Word.app("Din Fișiere").written(),
                 subtitle = Word.app("Un PDF sau o poză păstrată în Fișiere.").written(),
-                symbol = DSSymbol.DOCUMENT,
+                symbol = DSSymbol.FOLDER,
                 tint = accent,
-                showsChevron = !isStoring,
-                modifier = Modifier.clickable(enabled = !isStoring, onClick = onPickFile),
+                showsChevron = !isBusy,
+                modifier = Modifier.clickable(enabled = !isBusy, onClick = onPickFile),
             )
         }
     }
 }
 
 @Composable
-private fun InboxAttachmentsCard(inbox: List<Attachment>) {
+private fun InboxAttachmentsCard(
+    inbox: List<Attachment>,
+    onOpenItem: (Attachment) -> Unit,
+) {
     DSSectionHeader(title = Word.app("De verificat").written(), count = inbox.size)
     DSCard {
         Column {
             inbox.forEachIndexed { index, attachment ->
                 if (index > 0) DSRowSeparator()
-                val rowTitle = attachment.title.orEmpty().ifBlank { attachment.fileName }
+                val rowTitle = IntakeInbox.rowTitle(attachment)
+                val subtitle = IntakeInbox.receivedLabel(attachment.createdAt)
                 DSListRow(
                     title = rowTitle,
-                    subtitle = attachment.fileName.takeIf { it.isNotBlank() && it != rowTitle },
+                    subtitle = subtitle,
                     symbol = DSSymbol.DOCUMENT,
                     tint = DS.colors.secondaryLabel,
+                    showsChevron = true,
+                    modifier = Modifier.clickable { onOpenItem(attachment) },
                 )
             }
         }
@@ -259,15 +336,4 @@ private fun ManualPathsCard(
     }
 }
 
-/** Documents with no parent, which only the switched-off pickers kept ([ADD_KEEPS_UNFILED_DOCUMENTS]). */
-private fun inboxAttachments(snap: BinderSnapshot): List<Attachment> =
-    snap.all(Tables.attachments)
-        .filter {
-            it.asset == null &&
-                it.historyEntry == null &&
-                it.obligation == null &&
-                it.serviceItem == null &&
-                it.measurement == null &&
-                it.provider == null
-        }
-        .sortedByDescending { it.createdAt }
+

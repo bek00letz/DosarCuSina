@@ -94,19 +94,10 @@ object ChoiceKeys {
 }
 
 /**
- * A firm's tax ID (CUI) as stored, as the iOS app's `ProviderTaxID`: 2 to 10 digits without `RO` or leading zeros, or
- * none.
+ * A firm's tax ID (CUI) as stored, delegating to [com.ar.dosarcusina.core.values.ProviderTaxID].
  */
 object ProviderTaxID {
-    private val DIGIT_COUNT = 2..10
-
-    fun normalized(text: String?): String? {
-        var rest = text?.trim()?.uppercase() ?: return null
-        if (rest.startsWith("RO")) rest = rest.drop(2)
-        val digits = rest.filter { !it.isWhitespace() && it != '.' && it != '-' }
-        if (digits.length !in DIGIT_COUNT || !digits.all { it in '0'..'9' }) return null
-        return digits.trimStart('0').ifEmpty { null }
-    }
+    fun normalized(text: String?): String? = com.ar.dosarcusina.core.values.ProviderTaxID.normalized(text)
 }
 
 /**

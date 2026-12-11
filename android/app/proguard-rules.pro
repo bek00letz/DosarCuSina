@@ -8,3 +8,16 @@
 # The catalogs, the words and the travel rules are read from the modules' resources by their full
 # path (/com/ar/dosarcusina/...), which shrinking leaves as they are; nothing here depends on a class
 # keeping its name or package.
+
+# pdfbox-android references optional JPEG2000 (JP2Decoder) and excluded BouncyCastle CMS/cert
+# public-key encryption classes that Dosar does not bundle or call during text/geometry inspection.
+-dontwarn com.gemalto.jp2.JP2Decoder
+-dontwarn org.bouncycastle.cert.X509CertificateHolder
+-dontwarn org.bouncycastle.cms.CMSEnvelopedData
+-dontwarn org.bouncycastle.cms.CMSException
+-dontwarn org.bouncycastle.cms.KeyTransRecipientId
+-dontwarn org.bouncycastle.cms.Recipient
+-dontwarn org.bouncycastle.cms.RecipientId
+-dontwarn org.bouncycastle.cms.RecipientInformation
+-dontwarn org.bouncycastle.cms.RecipientInformationStore
+-dontwarn org.bouncycastle.cms.jcajce.JceKeyTransEnvelopedRecipient

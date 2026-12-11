@@ -20,6 +20,7 @@ import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.UndoReceipt
+import com.ar.dosarcusina.ui.capture.AISettingsContent
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSNotice
 import com.ar.dosarcusina.ui.ds.DSNoticeKind
@@ -42,30 +43,10 @@ import kotlinx.coroutines.withContext
 private const val PRIVACY_POLICY_URL = "https://bek00letz.github.io/DosarCuSina/confidentialitate/"
 private const val HELP_URL = "https://bek00letz.github.io/DosarCuSina/ajutor/"
 
-/** Calm Phase 5 AI status section (`Setări › Citire cu AI`), plus navigation to learned issuers. */
-@Suppress("MaxLineLength")
+/** Full BYOK AI settings section (`Setări › Citire cu AI`), plus navigation to learned issuers. */
 @Composable
 fun AiSettingsSection(onOpenLearned: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(DSSpace.l)) {
-        SettingsSectionBlock(
-            header = Word.app("Inteligență artificială (opțional)").written(),
-            footer = Word.app(
-                "Cu o cheie proprie, aplicația citește mai bine facturile și actele scanate. Fără ea, scanarea merge la fel, direct pe telefon.",
-            ).written(),
-        ) {
-            DSNotice(
-                DSNoticeKind.INFO,
-                Word.app("Oprită, citesc pe telefon").written(),
-                modifier = Modifier.padding(vertical = DSSpace.xs),
-            )
-            SettingsRowDivider()
-            SettingsNavigationRow(
-                title = Word.app("Ce am învățat").written(),
-                symbol = DSSymbol.GRADUATION,
-                onClick = onOpenLearned,
-            )
-        }
-    }
+    AISettingsContent(onOpenLearned = onOpenLearned)
 }
 
 /** Settings › Exemple: load or remove the example household via [ExampleDataService]. */
