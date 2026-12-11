@@ -101,4 +101,16 @@ class ReminderPermissionTest {
         gate.beforeSaving { saved += 1 }
         assertEquals(1, saved)
     }
+
+    @Test
+    fun `notifications off say so where reminders are set up, as on the iPhone`() {
+        val of = ReminderPermissionNoticeKind.Companion::of
+        assertEquals(ReminderPermissionNoticeKind.TURNED_OFF_IN_THE_APP, of(ReminderAuthorization.AUTHORIZED, false))
+        assertEquals(ReminderPermissionNoticeKind.REFUSED_ON_THE_PHONE, of(ReminderAuthorization.DENIED, true))
+        assertEquals(ReminderPermissionNoticeKind.REFUSED_ON_THE_PHONE, of(ReminderAuthorization.DENIED, false))
+        // Allowed and on: nothing. Undecided: the explanation asks at the first save instead.
+        assertNull(of(ReminderAuthorization.AUTHORIZED, true))
+        assertNull(of(ReminderAuthorization.NOT_DETERMINED, true))
+        assertNull(of(ReminderAuthorization.NOT_DETERMINED, false))
+    }
 }

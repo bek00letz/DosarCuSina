@@ -1,7 +1,10 @@
 package com.ar.dosarcusina.ui.upcoming
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +38,8 @@ import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSCenteredScroll
 import com.ar.dosarcusina.ui.ds.DSIcon
 import com.ar.dosarcusina.ui.ds.DSIconSize
+import com.ar.dosarcusina.ui.ds.DSNotice
+import com.ar.dosarcusina.ui.ds.DSNoticeKind
 import com.ar.dosarcusina.ui.ds.DSPinnedActionScaffold
 import com.ar.dosarcusina.ui.ds.DSPrimaryButton
 import com.ar.dosarcusina.ui.ds.DSSpace
@@ -41,7 +47,9 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.shell.DSSheet
+import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ASKED
+import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -240,4 +248,68 @@ fun ReminderPermissionExplanation(gate: ReminderPermissionGate) {
             }
         }
     }
+}
+
+/**
+ * Shown where reminders are set up while notifications are off, as the iPhone app's
+ * `ReminderPermissionNotice`: refused in the phone's settings (opened from here), or turned off with
+ * the app's own „Notificări”, which it turns back on right there. Nothing while undecided: the
+ * explanation before the first save asks then.
+ */
+@Suppress("MaxLineLength")
+@Composable
+fun ReminderPermissionNotice(modifier: Modifier = Modifier) {
+    val permission = LocalReminderPermission.current ?: return
+    val graph = LocalAppGraph.current
+    val context = LocalContext.current
+    val prefs by graph.preferences.values.collectAsState()
+    val notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true
+    when (ReminderPermissionNoticeKind.of(permission.status, notificationsOn)) {
+        ReminderPermissionNoticeKind.TURNED_OFF_IN_THE_APP -> DSNotice(
+            kind = DSNoticeKind.INFO,
+            title = Word.app("Notificările sunt oprite").written(),
+            modifier = modifier,
+            message = Word.app("Le-ai oprit din Setări, pe acest telefon. Termenele rămân oricum aici, în Urmează.")
+                .written(),
+            actionTitle = Word.app("Pornește-le").written(),
+            onAction = { graph.preferences[PREF_NOTIFICATIONS_ON] = JsonPrimitive(true) },
+        )
+        ReminderPermissionNoticeKind.REFUSED_ON_THE_PHONE -> DSNotice(
+            kind = DSNoticeKind.WARNING,
+            title = Word.app("Notificările sunt oprite").written(),
+            modifier = modifier,
+            message = Word.app(
+                "Ca să te anunț, pornește-le din Setări › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează.",
+            ).written(),
+            actionTitle = Word.app("Deschide Setările").written(),
+            onAction = { openNotificationSettings(context) },
+        )
+        null -> Unit
+    }
+}
+
+/** Which notice [ReminderPermissionNotice] shows, if any: the iPhone app's two cases, in its order. */
+enum class ReminderPermissionNoticeKind {
+    /** Allowed on the phone, turned off with the app's „Notificări”. */
+    TURNED_OFF_IN_THE_APP,
+
+    /** Refused on the phone. */
+    REFUSED_ON_THE_PHONE,
+    ;
+
+    companion object {
+        fun of(status: ReminderAuthorization, notificationsOn: Boolean): ReminderPermissionNoticeKind? = when {
+            status == ReminderAuthorization.AUTHORIZED && !notificationsOn -> TURNED_OFF_IN_THE_APP
+            status == ReminderAuthorization.DENIED -> REFUSED_ON_THE_PHONE
+            else -> null
+        }
+    }
+}
+
+/** The phone's notification settings for this app, where a refused permission is turned on again. */
+fun openNotificationSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    }
+    context.startActivity(intent)
 }

@@ -298,6 +298,8 @@ private fun ObligationScheduleCard(obligation: Obligation, usualMinute: Int) {
     val spring = obligation.reminderMinuteOfDay?.let { ReminderWording.springForward(it) }
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
         DSSectionHeader(title = Word.app("Cum se repetă și când te anunț").written())
+        // While it runs, as on the iPhone: notifications turned off say so here, with the way to turn them on.
+        if (obligation.status == ObligationStatus.ACTIVE) ReminderPermissionNotice()
         DSCard {
             Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
                 DSText(RepeatWording.sentence(obligation.recurrence), DSTextStyle.BODY)

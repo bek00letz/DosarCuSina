@@ -183,6 +183,7 @@ private fun DeadlineEditBody(
                 ) {
                     failure?.let { DSNotice(DSNoticeKind.ERROR, it) }
                     IdentityAndScheduleCard(draft = draft, onDraftChange = onDraftChange)
+                    ReminderPermissionNotice()
                     RemindersEditCard(draft, onDraftChange, restorable, usualMinute)
                     if (isSaving) DSDelayedProgress()
                 }
