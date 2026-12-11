@@ -110,11 +110,16 @@ import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.dsAnimateContentSize
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.locks.LocalUnlockSession
+import com.ar.dosarcusina.ui.locks.SectionRowGate
+import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 
 private val THUMB_WIDTH = 64.dp
@@ -179,6 +184,7 @@ fun CaptureReviewView(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val (snap, _) = rememberBinderView()
+    val session = LocalUnlockSession.current
     val templatesByKey = remember(snap) { snap.all(Tables.templates).byKey() }
     val assets = remember(snap) { snap.all(Tables.assets) }
     val today = remember { DosarCalendar.today() }
@@ -222,7 +228,11 @@ fun CaptureReviewView(
         isSaving = true
         scope.launch {
             runCatching {
-                filingPort.save(context, review, payload, lowerReading)
+                filingPort.save(context, review, payload, lowerReading) {
+                    session.isUnlocked || withContext(Dispatchers.Main) {
+                        session.unlock(CaptureReviewWording.openToSave)
+                    } == UnlockResult.SUCCESS
+                }
             }.onSuccess { outcome ->
                 isSaving = false
                 onClose(CaptureFlowResult.filing(outcome.assetName, outcome.assetId, outcome.receipt))
@@ -606,20 +616,35 @@ private fun ReviewDestinationPart(
             Modifier.semantics { heading() },
             color = DS.colors.secondaryLabel,
         )
-        DSListRow(
-            title = placeTitle,
-            subtitle = placeSubtitle.takeIf { it.isNotEmpty() },
-            symbol = symbol,
-            showsChevron = true,
-            modifier = Modifier.clickable(onClick = onPickDestination),
-            trailing = {
-                DSText(
-                    CaptureReviewWording.chooseAnother,
-                    DSTextStyle.SUBHEADLINE,
-                    color = DS.colors.accent,
-                )
-            },
-        )
+        val placeRow: @Composable (String, String?, DSSymbol) -> Unit = { title, subtitle, rowSymbol ->
+            DSListRow(
+                title = title,
+                subtitle = subtitle,
+                symbol = rowSymbol,
+                showsChevron = true,
+                modifier = Modifier.clickable(onClick = onPickDestination),
+                trailing = {
+                    DSText(
+                        CaptureReviewWording.chooseAnother,
+                        DSTextStyle.SUBHEADLINE,
+                        color = DS.colors.accent,
+                    )
+                },
+            )
+        }
+        val chosen = (review.destination as? CaptureDestination.ExistingAsset)
+            ?.let { dest -> assets.firstOrNull { it.id == dest.assetId } }
+        if (chosen != null) {
+            // A locked section is named only as locked, by the one rule for rows naming another section.
+            SectionRowGate(
+                asset = chosen,
+                locked = { lockedTitle -> placeRow(lockedTitle, null, DSSymbol.LOCK) },
+            ) {
+                placeRow(placeTitle, placeSubtitle.takeIf { it.isNotEmpty() }, symbol)
+            }
+        } else {
+            placeRow(placeTitle, placeSubtitle.takeIf { it.isNotEmpty() }, symbol)
+        }
         review.placeCheck?.let { check ->
             Row(
                 horizontalArrangement = Arrangement.spacedBy(DSSpace.xxs),
@@ -984,6 +1009,8 @@ private fun CaptureDestinationPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val nonExampleAssets = remember(assets) { assets.filter { !it.isExample } }
+    val session = LocalUnlockSession.current
+    val scope = rememberCoroutineScope()
     val holderTemplate = remember(templatesByKey) {
         templatesByKey.values.firstOrNull { it.behavior.role == Role.HOLDER }
     }
@@ -1026,13 +1053,36 @@ private fun CaptureDestinationPickerSheet(
                         nonExampleAssets.forEachIndexed { idx, asset ->
                             if (idx > 0) DSRowSeparator()
                             val tpl = templatesByKey[asset.templateKey]
-                            DestinationChoiceRow(
-                                title = asset.name,
-                                subtitle = tpl?.name,
-                                symbol = DSSymbol.of(asset.symbolOverride ?: tpl?.symbol),
-                                selected = destination == CaptureDestination.ExistingAsset(asset.id),
-                                onClick = { onChoose(CaptureDestination.ExistingAsset(asset.id)) },
-                            )
+                            val choice = CaptureDestination.ExistingAsset(asset.id)
+                            // A locked section shows only that it is locked; choosing it opens it first.
+                            SectionRowGate(
+                                asset = asset,
+                                locked = { lockedTitle ->
+                                    DestinationChoiceRow(
+                                        title = lockedTitle,
+                                        subtitle = null,
+                                        symbol = DSSymbol.LOCK,
+                                        selected = destination == choice,
+                                        onClick = {
+                                            scope.launch {
+                                                if (session.unlock(CaptureReviewWording.openLockedSection) ==
+                                                    UnlockResult.SUCCESS
+                                                ) {
+                                                    onChoose(choice)
+                                                }
+                                            }
+                                        },
+                                    )
+                                },
+                            ) {
+                                DestinationChoiceRow(
+                                    title = asset.name,
+                                    subtitle = tpl?.name,
+                                    symbol = DSSymbol.of(asset.symbolOverride ?: tpl?.symbol),
+                                    selected = destination == choice,
+                                    onClick = { onChoose(choice) },
+                                )
+                            }
                         }
                     }
                 }

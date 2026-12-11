@@ -54,6 +54,8 @@ class CaptureReview private constructor(
     var placeCheck: SubscriptionMatcher.HouseCheck? = null,
     var directDebitPausedProvider: String? = null,
     var hasPersonsChanges: Boolean = false,
+    /** The person said this bill is another one than the bill it was matched with (`FiledPaper`'s „E altă factură”). */
+    var isAnotherBill: Boolean = false,
 ) {
     sealed interface Destination {
         data class Section(val asset: Asset) : Destination

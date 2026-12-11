@@ -192,23 +192,56 @@ class RemainingRepairStepsTest {
     }
 
     @Test
-    fun `sameBillTwice merges duplicate bills and deduplicates readings and deadlines`() {
+    fun `sameBillTwice joins one bill's papers and lets only their own extra reminder go`() {
         val binder = TestBinderStore()
-        val sub = setupDuplicateBills(binder)
+        val fixture = setupDuplicateBills(binder)
+        val sub = fixture.sub
 
         applyTwice(binder, DataRepairStepId.SAME_BILL_TWICE) {
             val snap = binder.snapshot()
             assertEquals(1, snap.pointingAt(Tables.history, "asset", sub.pk).size)
-            assertEquals(1, snap.pointingAt(Tables.readings, "asset", sub.pk).size)
-            assertEquals(1, snap.pointingAt(Tables.obligations, "asset", sub.pk).size)
+            val readings = snap.pointingAt(Tables.readings, "asset", sub.pk)
+            assertEquals(1, readings.size)
+            // Only the papers' own extra reminder goes: the first made stays, another bill's stays too.
+            val bills = snap.pointingAt(Tables.obligations, "asset", sub.pk)
+            assertEquals(setOf(fixture.firstDeadline.pk, fixture.otherBillsDeadline.pk), bills.toSet())
             val papers = snap.pointingAt(Tables.attachments, "asset", sub.pk)
                 .mapNotNull { snap.row(Tables.attachments, it) }
             assertEquals(2, papers.size)
             assertEquals(1, papers.count { !it.isArchived })
+            assertTrue(papers.all { it.obligation == fixture.firstDeadline.pk })
+            assertTrue(papers.all { it.measurement == readings.single() })
         }
     }
 
-    private fun setupDuplicateBills(binder: TestBinderStore): com.ar.dosarcusina.store.schema.Asset {
+    @Test
+    fun `sameBillTwice keeps a paid reminder`() {
+        val binder = TestBinderStore()
+        val fixture = setupDuplicateBills(binder)
+        ObligationActions(binder.unit).complete(binder.stored(fixture.secondDeadline))
+
+        applyTwice(binder, DataRepairStepId.SAME_BILL_TWICE) {
+            val snap = binder.snapshot()
+            val bills = snap.pointingAt(Tables.obligations, "asset", fixture.sub.pk)
+            // The paid one stays, the running extra one goes.
+            assertTrue(fixture.secondDeadline.pk in bills)
+            assertTrue(fixture.firstDeadline.pk !in bills)
+            assertTrue(fixture.otherBillsDeadline.pk in bills)
+        }
+    }
+
+    private class DuplicateBills(
+        val sub: com.ar.dosarcusina.store.schema.Asset,
+        val firstDeadline: com.ar.dosarcusina.store.schema.Obligation,
+        val secondDeadline: com.ar.dosarcusina.store.schema.Obligation,
+        val otherBillsDeadline: com.ar.dosarcusina.store.schema.Obligation,
+    )
+
+    /**
+     * One bill logged twice: each entry with its own paper, and each paper with the reading and the
+     * „Factura de plătit” it made; beside them another bill's reminder on the same day.
+     */
+    private fun setupDuplicateBills(binder: TestBinderStore): DuplicateBills {
         binder.launch.installBuiltIns(binder.now)
         val templates = binder.snapshot().all(Tables.templates).byKey()
         val subTemplate = templates.getValue(BuiltInTemplates.Key.SUBSCRIPTION)
@@ -217,8 +250,13 @@ class RemainingRepairStepsTest {
             template = subTemplate,
             values = FieldValues(),
         )
+        val billBp = com.ar.dosarcusina.catalog.Catalog.builtIn.definition(BuiltInTemplates.Key.SUBSCRIPTION)!!
+            .blueprints.first { it.key == SubscriptionFields.BILL_BLUEPRINT }
+        val due = CalendarDay.valid(2026, 12, 1)!!
         val amount = Money.of("220.00", "RON")!!
-        val bills = listOf(1, 2).map { idx ->
+        val deadlines = listOf(1, 2).map { idx ->
+            binder.now = noon("2026-11-0$idx")
+            val deadline = ObligationActions(binder.unit).create(billBp, sub, firstDue = due)
             val entry = binder.unit.perform { step ->
                 step.insert(
                     HistoryEntry(
@@ -232,20 +270,7 @@ class RemainingRepairStepsTest {
                     ),
                 )
             }
-            AttachmentActions(binder.unit).file(
-                DocumentDraft(
-                    title = "F$idx",
-                    fileName = "f$idx.jpg",
-                    kind = DocumentKind.INVOICE,
-                    pages = listOf(byteArrayOf(idx.toByte())),
-                ),
-                asset = sub,
-                historyEntry = entry,
-            )
-        }
-        check(bills.size == 2)
-        binder.unit.perform { step ->
-            repeat(2) {
+            val reading = binder.unit.perform { step ->
                 step.insert(
                     MeasurementLog(
                         kindRaw = MeasurementKind.GAS.raw,
@@ -256,12 +281,24 @@ class RemainingRepairStepsTest {
                     ),
                 )
             }
+            AttachmentActions(binder.unit).file(
+                DocumentDraft(
+                    title = "F$idx",
+                    fileName = "f$idx.jpg",
+                    kind = DocumentKind.INVOICE,
+                    pages = listOf(byteArrayOf(idx.toByte())),
+                ),
+                asset = sub,
+                obligation = deadline,
+                historyEntry = entry,
+                measurement = reading,
+            )
+            deadline
         }
-        val billBp = com.ar.dosarcusina.catalog.Catalog.builtIn.definition(BuiltInTemplates.Key.SUBSCRIPTION)!!
-            .blueprints.first { it.key == SubscriptionFields.BILL_BLUEPRINT }
-        val due = CalendarDay.valid(2026, 12, 1)!!
-        repeat(2) { ObligationActions(binder.unit).create(billBp, sub, firstDue = due) }
-        return sub
+        binder.now = noon("2026-11-03")
+        val other = ObligationActions(binder.unit).create(billBp, sub, firstDue = due)
+        binder.now = noon("2026-11-26")
+        return DuplicateBills(sub, deadlines[0], deadlines[1], other)
     }
 
     @Test
