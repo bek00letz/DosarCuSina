@@ -201,6 +201,7 @@ fun rememberReminderPermissionGate(): ReminderPermissionGate {
  * way on is „Continuă” (on the iPhone it can't be swiped away): closing it any other way continues
  * too. It must be answered before a route lands.
  */
+@Suppress("MaxLineLength")
 @Composable
 fun ReminderPermissionExplanation(gate: ReminderPermissionGate) {
     DSSheet(visible = gate.waiting != null, onDismissRequest = gate::proceed, keepsRoutesWaiting = true) {

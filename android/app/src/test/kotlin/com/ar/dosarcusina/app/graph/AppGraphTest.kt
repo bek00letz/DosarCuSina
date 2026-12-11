@@ -45,7 +45,8 @@ class AppGraphTest {
         DatabaseBuilders.JVM.builder(path, factory)
     }
 
-    private fun graph(): AppGraph = AppGraph(places, databases, PhoneLog(lines::add), direct, KeystoreSecretSealer.ephemeral(), clock = { NOW })
+    private fun graph(): AppGraph =
+        AppGraph(places, databases, PhoneLog(lines::add), direct, KeystoreSecretSealer.ephemeral(), clock = { NOW })
 
     @Test
     fun `making the graph reads and writes nothing`() {

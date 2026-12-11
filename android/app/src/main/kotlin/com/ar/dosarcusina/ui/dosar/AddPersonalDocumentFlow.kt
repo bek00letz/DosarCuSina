@@ -51,9 +51,11 @@ import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.UnlockResult
+import com.ar.dosarcusina.ui.locks.UnlockSession
 import com.ar.dosarcusina.ui.shell.LocalLockGate
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
+import com.ar.dosarcusina.ui.shell.LockGate
 import com.ar.dosarcusina.ui.shell.RouteLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.upcoming.ReminderPermissionExplanation
@@ -111,6 +113,23 @@ fun AddPersonalDocumentFlow(
     }
 }
 
+/**
+ * Closing the replaced document's renewal closes a deadline of its section: a locked one asks first,
+ * as closing any locked category's deadline does. False when the person didn't confirm.
+ */
+private suspend fun mayCloseReplacedRenewal(
+    replaceable: ReplaceableDocument?,
+    draft: PersonalDocumentDraft,
+    lockGate: LockGate,
+    unlockSession: UnlockSession,
+): Boolean {
+    val closesLocked = replaceable != null && draft.closeExistingRenewal &&
+        lockGate.isClosed(RouteLock.Section(replaceable.document.id))
+    return !closesLocked || unlockSession.confirmAction(
+        Word.app("Confirmă că ești tu ca să bifezi termenul protejat.").written(),
+    ) == UnlockResult.SUCCESS
+}
+
 /** Reusable body shared with [com.ar.dosarcusina.ui.add.ManualAddFlow]. */
 @Composable
 internal fun AddPersonalDocumentContent(
@@ -161,14 +180,7 @@ internal fun AddPersonalDocumentContent(
         isSaving = true
         saveError = null
         scope.launch {
-            // Closing the replaced document's renewal closes a deadline of its section: a locked one asks
-            // first, as closing any locked category's deadline does.
-            val closesLocked = replaceable != null && draft.closeExistingRenewal &&
-                lockGate.isClosed(RouteLock.Section(replaceable.document.id))
-            if (closesLocked && unlockSession.confirmAction(
-                    Word.app("Confirmă că ești tu ca să bifezi termenul protejat.").written(),
-                ) != UnlockResult.SUCCESS
-            ) {
+            if (!mayCloseReplacedRenewal(replaceable, draft, lockGate, unlockSession)) {
                 isSaving = false
                 return@launch
             }
@@ -191,7 +203,6 @@ internal fun AddPersonalDocumentContent(
             revealAttempt += 1
             return
         }
-        if (isSaving) return
         // A document whose expiry reminds (its reminder line shows) explains the notification question first.
         val reminds = PersonalDocumentDraft.expirySummary(draft.values, template, DosarCalendar.today()) != null
         permissionGate.beforeSaving(reminds) { file() }

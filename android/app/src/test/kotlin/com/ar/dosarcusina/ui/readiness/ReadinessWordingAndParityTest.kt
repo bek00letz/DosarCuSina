@@ -131,7 +131,8 @@ class ReadinessWordingAndParityTest {
     @Test
     fun `situations card offers matching situations per category and binder mapper converts room data`() {
         val places = AppPlaces.under(File(tempDir, "files"), File(tempDir, "cache"))
-        val graph = AppGraph(places, DatabaseBuilders.JVM, PhoneLog {}, { it.run() }, KeystoreSecretSealer.ephemeral()) {
+        val sealer = KeystoreSecretSealer.ephemeral()
+        val graph = AppGraph(places, DatabaseBuilders.JVM, PhoneLog {}, { it.run() }, sealer) {
             Instant.parse("2026-06-15T09:00:00Z")
         }
         val state = graph.open()

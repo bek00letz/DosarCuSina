@@ -62,7 +62,8 @@ class Phase5CaptureIntegrationTest {
     private fun openBinder(): OpenBinder {
         val root = File(tempDir, "binder")
         val places = AppPlaces.under(File(root, "files"), File(root, "cache"))
-        val graph = AppGraph(places, DatabaseBuilders.JVM, PhoneLog {}, { it.run() }, KeystoreSecretSealer.ephemeral()) { fixedInstant }
+        val sealer = KeystoreSecretSealer.ephemeral()
+        val graph = AppGraph(places, DatabaseBuilders.JVM, PhoneLog {}, { it.run() }, sealer) { fixedInstant }
         val state = graph.open()
         assertInstanceOf(BinderState.Ready::class.java, state)
         return (state as BinderState.Ready).binder

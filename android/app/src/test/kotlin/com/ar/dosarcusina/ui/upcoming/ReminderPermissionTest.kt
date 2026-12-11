@@ -27,12 +27,13 @@ class ReminderPermissionTest {
 
     @Test
     fun `the phone's answer in the app's terms`() {
-        assertEquals(ReminderAuthorization.AUTHORIZED, ReminderAuthorization.of(true, systemAsks = true, asked = true))
-        assertEquals(ReminderAuthorization.AUTHORIZED, ReminderAuthorization.of(true, systemAsks = false, asked = false))
-        assertEquals(ReminderAuthorization.NOT_DETERMINED, ReminderAuthorization.of(false, systemAsks = true, asked = false))
-        assertEquals(ReminderAuthorization.DENIED, ReminderAuthorization.of(false, systemAsks = true, asked = true))
+        val of = ReminderAuthorization.Companion::of
+        assertEquals(ReminderAuthorization.AUTHORIZED, of(true, true, true))
+        assertEquals(ReminderAuthorization.AUTHORIZED, of(true, false, false))
+        assertEquals(ReminderAuthorization.NOT_DETERMINED, of(false, true, false))
+        assertEquals(ReminderAuthorization.DENIED, of(false, true, true))
         // Before Android 13 the system never asks: notifications turned off are the phone's settings'.
-        assertEquals(ReminderAuthorization.DENIED, ReminderAuthorization.of(false, systemAsks = false, asked = false))
+        assertEquals(ReminderAuthorization.DENIED, of(false, false, false))
     }
 
     @Test
