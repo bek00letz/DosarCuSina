@@ -2,11 +2,11 @@ package com.ar.dosarcusina.app.sideeffects
 
 import android.annotation.SuppressLint
 import android.app.AlarmManager
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
@@ -37,7 +37,15 @@ class AndroidNotificationClient(
     private val ledger = ScheduledReminderLedger(
         File(remindersDir, ScheduledReminderLedger.FILE_NAME),
         log,
-        alarmIsSet = ::alarmIsSet,
+        // The phone still holds a reminder's alarm: none after a restart or a stop from Settings.
+        alarmIsSet = { identifier ->
+            PendingIntent.getBroadcast(
+                context,
+                requestCode(identifier, "alarm"),
+                ReminderAlarmReceiver.baseAlarmIntent(context, identifier),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            ) != null
+        },
     )
     private val stateLock = Any()
 
@@ -50,14 +58,6 @@ class AndroidNotificationClient(
     }
 
     override fun alarmsWereForgotten() = synchronized(stateLock) { ledger.forgetAll() }
-
-    /** Whether the phone still holds a reminder's alarm: none after a restart or a stop from Settings. */
-    private fun alarmIsSet(identifier: String): Boolean = PendingIntent.getBroadcast(
-        context,
-        requestCode(identifier, "alarm"),
-        ReminderAlarmReceiver.baseAlarmIntent(context, identifier),
-        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
-    ) != null
 
     override fun activeNotifications(): List<DeliveredReminder> {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return emptyList()
@@ -79,7 +79,7 @@ class AndroidNotificationClient(
 
     override fun schedule(reminders: List<ScheduledReminder>) {
         if (reminders.isEmpty()) return
-        ensureChannels()
+        ReminderChannels.ensure(context)
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
         synchronized(stateLock) {
             val recorded = ArrayList<ScheduledReminderEntry>(reminders.size)
@@ -140,7 +140,7 @@ class AndroidNotificationClient(
     @SuppressLint("MissingPermission")
     override fun showReminder(reminder: PlannedReminder, message: ReminderMessage) {
         if (!areNotificationsEnabled()) return
-        ensureChannels()
+        ReminderChannels.ensure(context)
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
             data = message.routePath.toUri()
@@ -160,26 +160,9 @@ class AndroidNotificationClient(
             .setContentIntent(contentPending)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            // On the lock screen, what the phone's own setting allows: with previews hidden, only the
-            // app's name and „Termen”, the iPhone's `hiddenPreviewsBodyPlaceholder`.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(
-                NotificationCompat.Builder(context, REMINDERS_CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_launcher_monochrome)
-                    .setContentText(Word.app("Termen").written())
-                    .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                    .build(),
-            )
-            .apply {
-                addExtras(
-                    android.os.Bundle().apply {
-                        putString(EXTRA_IDENTIFIER, reminder.identifier)
-                        reminder.obligationId?.let { putString(EXTRA_OBLIGATION_ID, it.toString().lowercase()) }
-                        reminder.cycle?.let { putString(EXTRA_CYCLE_ISO, it.isoString) }
-                        putBoolean(EXTRA_PROTECTED, reminder.isProtected)
-                    },
-                )
-            }
+            .setPublicVersion(lockScreenVersion(context))
+            .addExtras(extras(reminder))
 
         val obligationId = reminder.obligationId
         val cycle = reminder.cycle
@@ -247,51 +230,14 @@ class AndroidNotificationClient(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    fun ensureChannels() {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        val reminders = NotificationChannel(
-            REMINDERS_CHANNEL_ID,
-            Word.app("Notificări").written(),
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply {
-            description = Word.app("Termene, cu amintiri din timp.").written()
-        }
-        // The last reminders of a deadline that matters, as the iPhone's time-sensitive ones.
-        val timeSensitive = NotificationChannel(
-            ReminderChannels.TIME_SENSITIVE,
-            Word.app("Termene").written(),
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = Word.app("Spune ce termene au nevoie de atenție acum.").written()
-        }
-        // The share's quiet notice („Am primit 2 acte”), apart so it never makes a sound: the share
-        // posts it (app/share/AndroidInboxNoticeCenter.kt), the coordinator withdraws it.
-        val inbox = NotificationChannel(
-            INBOX_CHANNEL_ID,
-            Word.app("De verificat").written(),
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply {
-            description = Word.app("Ce ai trimis din alte aplicații.").written()
-            setSound(null, null)
-            enableVibration(false)
-        }
-        manager.createNotificationChannel(reminders)
-        manager.createNotificationChannel(timeSensitive)
-        manager.createNotificationChannel(inbox)
-        // An earlier build made a channel for share problems that nothing ever posted to; those are
-        // listed in Setări › Despre › „Probleme la primire”, never notified.
-        manager.deleteNotificationChannel(RETIRED_SHARE_PROBLEMS_CHANNEL_ID)
-    }
-
     companion object {
         const val REMINDERS_CHANNEL_ID: String = ReminderChannels.REMINDERS
         const val INBOX_CHANNEL_ID: String = ReminderChannels.INBOX
-        private const val RETIRED_SHARE_PROBLEMS_CHANNEL_ID = "dosar.share.problems"
 
-        private const val EXTRA_IDENTIFIER = "dosar.reminder.identifier"
-        private const val EXTRA_OBLIGATION_ID = "dosar.reminder.obligationId"
-        private const val EXTRA_CYCLE_ISO = "dosar.reminder.cycleIso"
-        private const val EXTRA_PROTECTED = "dosar.reminder.protected"
+        internal const val EXTRA_IDENTIFIER = "dosar.reminder.identifier"
+        internal const val EXTRA_OBLIGATION_ID = "dosar.reminder.obligationId"
+        internal const val EXTRA_CYCLE_ISO = "dosar.reminder.cycleIso"
+        internal const val EXTRA_PROTECTED = "dosar.reminder.protected"
 
         fun notificationId(identifier: String): Int {
             val raw = identifier.hashCode() and Int.MAX_VALUE
@@ -307,6 +253,24 @@ class AndroidNotificationClient(
             null
         }
     }
+}
+
+/**
+ * What a reminder shows on the lock screen when the phone's own setting hides what notifications say:
+ * the app's name and „Termen”, the iPhone's `hiddenPreviewsBodyPlaceholder`.
+ */
+private fun lockScreenVersion(context: Context) = NotificationCompat.Builder(context, ReminderChannels.REMINDERS)
+    .setSmallIcon(R.drawable.ic_launcher_monochrome)
+    .setContentText(Word.app("Termen").written())
+    .setCategory(NotificationCompat.CATEGORY_REMINDER)
+    .build()
+
+/** What a shown reminder carries, read back by [AndroidNotificationClient.activeNotifications]. */
+private fun extras(reminder: PlannedReminder) = Bundle().apply {
+    putString(AndroidNotificationClient.EXTRA_IDENTIFIER, reminder.identifier)
+    reminder.obligationId?.let { putString(AndroidNotificationClient.EXTRA_OBLIGATION_ID, it.toString().lowercase()) }
+    reminder.cycle?.let { putString(AndroidNotificationClient.EXTRA_CYCLE_ISO, it.isoString) }
+    putBoolean(AndroidNotificationClient.EXTRA_PROTECTED, reminder.isProtected)
 }
 
 /**

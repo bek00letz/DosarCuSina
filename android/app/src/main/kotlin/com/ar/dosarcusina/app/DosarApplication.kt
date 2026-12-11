@@ -15,6 +15,7 @@ import com.ar.dosarcusina.app.share.AndroidInboxNoticeCenter
 import com.ar.dosarcusina.app.share.CaptureInboxPreviewer
 import com.ar.dosarcusina.app.sideeffects.AndroidMidnightAlarm
 import com.ar.dosarcusina.app.sideeffects.AndroidNotificationClient
+import com.ar.dosarcusina.app.sideeffects.ReminderChannels
 import com.ar.dosarcusina.app.sideeffects.TimeChanges
 import com.ar.dosarcusina.app.sideeffects.WidgetUpdater
 import com.ar.dosarcusina.app.widgets.UpcomingWidgetProvider
@@ -67,9 +68,8 @@ class DosarApplication : Application() {
         AppCaptureIntegration.install()
         val places = AppPlaces.under(files = filesDir, cache = cacheDir)
         val log = PhoneLog()
-        val notificationClient = AndroidNotificationClient(this, places.reminders, log).apply {
-            ensureChannels()
-        }
+        ReminderChannels.ensure(this)
+        val notificationClient = AndroidNotificationClient(this, places.reminders, log)
         graph = AppGraph(
             places = places,
             databases = PhoneDatabases(this),
