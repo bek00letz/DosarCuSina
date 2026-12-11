@@ -137,6 +137,8 @@ internal fun completeUpcomingRow(
     isUnlocked: Boolean,
     onOpenSheet: (CompletionRequest) -> Unit,
     onExampleQuestion: (ExampleSectionQuestion) -> Unit,
+    /** Runs once the one-tap completion has saved; the sheet's own save tells its caller. */
+    onSaved: () -> Unit = {},
 ) {
     // The cycle the row showed, read as it was tapped: a reminder or another device closing it while
     // Face ID is asked files nothing against the next one.
@@ -151,6 +153,7 @@ internal fun completeUpcomingRow(
             runCatching { CompletionEntry.completeAtOnce(obligations, meta.obligation, request.cycle) }
         }
         res.onSuccess { receipt ->
+            onSaved()
             toastCenter?.showUndo(
                 CompletionWording.doneToast(meta.obligation.title, null),
                 receipt,
@@ -171,10 +174,13 @@ internal fun snoozeUpcomingRow(
     isUnlocked: Boolean,
     today: CalendarDay,
     days: Int,
+    /** Runs once the snooze has saved. */
+    onSaved: () -> Unit = {},
 ) {
     scope.launch {
         val res = withContext(Dispatchers.IO) { runCatching { obligations.snooze(target.obligation, days) } }
         res.onSuccess { receipt ->
+            onSaved()
             val until = DosarFormat.longDay(today.addingDays(days))
             val msg = Word.app(
                 "Am amânat %@. Îți amintesc %@.",

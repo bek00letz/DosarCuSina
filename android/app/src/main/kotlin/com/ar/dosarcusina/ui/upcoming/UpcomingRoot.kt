@@ -104,10 +104,13 @@ private fun LoadedUpcomingRoot(
         { completeTarget = null }, { snoozeTarget = null },
         { target, days ->
             snoozeTarget = null
-            snoozeUpcomingRow(scope, binder.obligations, toastCenter, target, isUnlocked, today, days)
+            snoozeUpcomingRow(scope, binder.obligations, toastCenter, target, isUnlocked, today, days) {
+                graph.outsideFailures.clear(target.obligation.id)
+            }
         },
         { showingNewDeadline = false }, { fullListKind = null }, { exampleQuestion = null },
         { router.push(AppRoute.Obligation(it)) },
+        onSheetCompleted = { graph.outsideFailures.clear(it) },
     )
     val toolbar = upcomingToolbarActions(
         !isUnlocked && state.lockedCategoriesCount > 0, state.hiddenEntries.isNotEmpty(),
@@ -126,15 +129,15 @@ private fun LoadedUpcomingRoot(
                 if (UPCOMING_OFFERS_NEW_DEADLINE) showingNewDeadline = true else router.open(AppRoute.Intake)
             },
             onOpenObligation = { router.push(AppRoute.Obligation(it)) },
+            // A failed reminder or widget tap stays under „Nu s-a salvat” until the retry has saved.
             onCompleteRow = { meta ->
-                graph.outsideFailures.clear(meta.obligation.id)
                 completeUpcomingRow(
                     scope, binder.obligations, unlockSession, toastCenter, meta, isUnlocked,
                     { completeTarget = it }, { exampleQuestion = it },
+                    onSaved = { graph.outsideFailures.clear(meta.obligation.id) },
                 )
             },
             onSnoozeRow = { meta ->
-                graph.outsideFailures.clear(meta.obligation.id)
                 scope.launch { if (confirmProtectedAction(unlockSession, meta, isUnlocked)) snoozeTarget = meta }
             },
             onOpenLater = { fullListKind = UpcomingListKind.LATER },
@@ -451,10 +454,19 @@ private fun UpcomingRootModals(
     onDismissFullList: () -> Unit,
     onDismissExample: () -> Unit,
     onOpenObligation: (UUID) -> Unit,
+    /** „Am rezolvat”'s sheet saved for this deadline. */
+    onSheetCompleted: (UUID) -> Unit,
 ) {
     DSSheet(visible = completeTarget != null, onDismissRequest = onDismissComplete) {
         completeTarget?.let { request ->
-            ObligationCompleteSheet(request = request, onDismiss = onDismissComplete)
+            ObligationCompleteSheet(
+                request = request,
+                onDismiss = onDismissComplete,
+                onCompleted = {
+                    onSheetCompleted(request.obligationId)
+                    onDismissComplete()
+                },
+            )
         }
     }
     DSSheet(visible = snoozeTarget != null, onDismissRequest = onDismissSnooze) {
