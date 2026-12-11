@@ -4,7 +4,6 @@ import com.ar.dosarcusina.app.phone.PhoneBoxOrder
 import com.ar.dosarcusina.app.phone.PhonePreferences
 import com.ar.dosarcusina.app.phone.PhoneRecentSearches
 import com.ar.dosarcusina.app.phone.PhoneTrips
-import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.app.share.InboxNoticeCenter
 import com.ar.dosarcusina.app.share.ShareInbox
 import com.ar.dosarcusina.ui.capture.InboxPreviewing
@@ -81,8 +80,12 @@ class AppGraph(
     val log: PersistenceLog,
     /** Where this phone's preferences are written, one at a time. */
     preferencesWriter: Executor,
-    /** Seals and opens device-bound PINs and secret codes. */
-    private val sealer: SecretSealer = KeystoreSecretSealer.ephemeral(),
+    /**
+     * Seals and opens device-bound PINs and secret codes: the phone's keystore in [DosarApplication]
+     * (`KeystoreSecretSealer.android()`). No default, so nothing can make the app with a sealer that
+     * forgets its key when the process ends; tests pass `KeystoreSecretSealer.ephemeral()` themselves.
+     */
+    private val sealer: SecretSealer,
     /** Platform notification & alarm surface, replaced by Android's client in [DosarApplication]. */
     val notificationClient: NotificationClient = InMemoryNotificationClient(),
     /** Platform widget invalidator, replaced by `UpcomingWidgetProvider.updateAll` in [DosarApplication]. */

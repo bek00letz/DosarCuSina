@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.app.graph
 
+import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.store.BinderStore
 import com.ar.dosarcusina.store.ChangeOrigin
 import com.ar.dosarcusina.store.DatabaseBuilders
@@ -44,7 +45,7 @@ class AppGraphTest {
         DatabaseBuilders.JVM.builder(path, factory)
     }
 
-    private fun graph(): AppGraph = AppGraph(places, databases, PhoneLog(lines::add), direct, clock = { NOW })
+    private fun graph(): AppGraph = AppGraph(places, databases, PhoneLog(lines::add), direct, KeystoreSecretSealer.ephemeral(), clock = { NOW })
 
     @Test
     fun `making the graph reads and writes nothing`() {

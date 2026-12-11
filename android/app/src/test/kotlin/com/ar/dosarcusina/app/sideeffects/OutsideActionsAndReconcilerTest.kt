@@ -5,6 +5,7 @@ import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.BinderState
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.graph.PhoneLog
+import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.catalog.BuiltInTemplates
 import com.ar.dosarcusina.core.values.CalendarDay
@@ -49,6 +50,7 @@ class OutsideActionsAndReconcilerTest {
             databases = DatabaseBuilders.JVM,
             log = PhoneLog {},
             preferencesWriter = { it.run() },
+            sealer = KeystoreSecretSealer.ephemeral(),
             notificationClient = client,
             widgetUpdater = WidgetUpdater { widgetRefreshes += 1 },
         ) { fixedInstant }

@@ -5,6 +5,7 @@ import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.BinderState
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.graph.PhoneLog
+import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.archive.ArchiveEncryption
 import com.ar.dosarcusina.archive.ArchiveImportMode
 import com.ar.dosarcusina.store.BinderSnapshot
@@ -43,6 +44,7 @@ class SettingsAndBackupTest {
             databases = DatabaseBuilders.JVM,
             log = PhoneLog {},
             preferencesWriter = Executor { it.run() },
+            sealer = KeystoreSecretSealer.ephemeral(),
             clock = { Instant.parse("2026-06-15T09:00:00Z") },
         )
         val state = graph.open()

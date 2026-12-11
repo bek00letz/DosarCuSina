@@ -4,6 +4,7 @@ import com.ar.dosarcusina.app.graph.AppGraph
 import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.BinderState
 import com.ar.dosarcusina.app.graph.PhoneLog
+import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.catalog.BuiltInTemplates
@@ -130,7 +131,7 @@ class ReadinessWordingAndParityTest {
     @Test
     fun `situations card offers matching situations per category and binder mapper converts room data`() {
         val places = AppPlaces.under(File(tempDir, "files"), File(tempDir, "cache"))
-        val graph = AppGraph(places, DatabaseBuilders.JVM, PhoneLog {}, { it.run() }) {
+        val graph = AppGraph(places, DatabaseBuilders.JVM, PhoneLog {}, { it.run() }, KeystoreSecretSealer.ephemeral()) {
             Instant.parse("2026-06-15T09:00:00Z")
         }
         val state = graph.open()

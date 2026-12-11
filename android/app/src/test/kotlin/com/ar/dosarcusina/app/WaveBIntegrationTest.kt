@@ -5,6 +5,7 @@ import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.BinderState
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.graph.PhoneLog
+import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.archive.ArchiveImportMode
 import com.ar.dosarcusina.core.readiness.ReadinessScenario
 import com.ar.dosarcusina.core.values.CalendarDay
@@ -44,7 +45,7 @@ class WaveBIntegrationTest {
     private fun openBinder(name: String): Pair<AppPlaces, OpenBinder> {
         val root = File(tempDir, name)
         val places = AppPlaces.under(File(root, "files"), File(root, "cache"))
-        val graph = AppGraph(places, DatabaseBuilders.JVM, PhoneLog {}, { it.run() }) { fixedInstant }
+        val graph = AppGraph(places, DatabaseBuilders.JVM, PhoneLog {}, { it.run() }, KeystoreSecretSealer.ephemeral()) { fixedInstant }
         val state = graph.open()
         assertInstanceOf(BinderState.Ready::class.java, state)
         return places to (state as BinderState.Ready).binder
