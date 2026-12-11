@@ -2,6 +2,7 @@ package com.ar.dosarcusina.app.wording
 
 import com.ar.dosarcusina.archive.ArchiveError
 import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.store.capture.CaptureFilingError
 import com.ar.dosarcusina.store.obligations.ObligationActionError
 import com.ar.dosarcusina.store.sections.AssetActionError
 import com.ar.dosarcusina.store.security.SecretFieldError
@@ -31,6 +32,8 @@ object SaveFailureWording {
         is AssetActionError -> assetMessage(error)
         is SecretFieldError -> secretMessage(error)
         is ArchiveError -> archiveMessage(error)
+        is CaptureFilingError.Locked ->
+            Word.app("Secțiunea e protejată. Deschide-o cu Face ID sau cu codul, apoi salvează.").written()
         else -> null
     }
 

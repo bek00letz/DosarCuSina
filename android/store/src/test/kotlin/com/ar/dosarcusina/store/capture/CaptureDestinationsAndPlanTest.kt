@@ -28,6 +28,7 @@ import com.ar.dosarcusina.store.sections.AssetActions
 import com.ar.dosarcusina.store.templates.byKey
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
@@ -82,9 +83,87 @@ class CaptureDestinationsAndPlanTest {
         assertTrue(planWithoutReminder.quiet.any { it is CaptureFilingPlan.Quiet.DuplicateBill })
         assertEquals(1250.5, planWithoutReminder.meter?.reading?.value)
 
+        // Another photo of a bill already logged never asks to be paid a second time.
         review.rememberBillDeadline = true
         val planWithReminder = CaptureFilingPlan.make(review, binder.snapshot(), Catalog.builtIn, zone = bucharest)
-        assertTrue(planWithReminder.deadline is CaptureFilingPlan.Deadline.Create)
+        assertNull(planWithReminder.deadline)
+        assertTrue(planWithReminder.quiet.any { it is CaptureFilingPlan.Quiet.BillFiledBefore })
+    }
+
+    @Test
+    fun `a bill whose due day has passed makes no reminder`() {
+        val binder = TestBinderStore()
+        binder.launch.installBuiltIns(binder.now)
+        val (gasSub, result) = setupBill(binder)
+        val review = CaptureReview.build(result, binder.snapshot()).apply { rememberBillDeadline = true }
+        assertEquals(gasSub.id, (review.destination as CaptureReview.Destination.Section).asset.id)
+
+        val before = CaptureFilingPlan.make(
+            review, binder.snapshot(), Catalog.builtIn, zone = bucharest, today = CalendarDay.valid(2026, 12, 1)!!,
+        )
+        assertTrue(before.deadline is CaptureFilingPlan.Deadline.Create)
+
+        val after = CaptureFilingPlan.make(
+            review, binder.snapshot(), Catalog.builtIn, zone = bucharest, today = CalendarDay.valid(2026, 12, 20)!!,
+        )
+        assertNull(after.deadline)
+        assertTrue(after.quiet.any { it is CaptureFilingPlan.Quiet.DayPassed })
+    }
+
+    @Test
+    fun `a bill takes up the reminder paused while the bank paid`() {
+        val binder = TestBinderStore()
+        binder.launch.installBuiltIns(binder.now)
+        val (gasSub, result) = setupBill(binder)
+        val obligations = ObligationActions(binder.unit)
+        val billBlueprint = Catalog.builtIn.definition(BuiltInTemplates.Key.SUBSCRIPTION)!!.blueprints
+            .first { it.key == SubscriptionFields.BILL_BLUEPRINT }
+        val paused = obligations.create(billBlueprint, gasSub, firstDue = CalendarDay.valid(2026, 11, 10)!!)
+        obligations.pause(paused)
+
+        val review = CaptureReview.build(result, binder.snapshot()).apply { rememberBillDeadline = true }
+        val plan = CaptureFilingPlan.make(
+            review, binder.snapshot(), Catalog.builtIn, zone = bucharest, today = CalendarDay.valid(2026, 12, 1)!!,
+        )
+        val renew = plan.deadline as CaptureFilingPlan.Deadline.Renew
+        assertEquals(paused.id, renew.obligation.id)
+        assertEquals(CalendarDay.valid(2026, 12, 10)!!, renew.newDue)
+    }
+
+    private fun setupBill(binder: TestBinderStore): Pair<Asset, com.ar.dosarcusina.core.capture.CaptureResult> {
+        val assets = AssetActions(binder.unit)
+        val templates = binder.snapshot().all(Tables.templates).byKey()
+        val home = assets.create(
+            name = "Acasă",
+            template = templates.getValue(BuiltInTemplates.Key.HOME),
+            values = FieldValues(mapOf(HomeFields.ADDRESS to FieldValue.Text("Str. Exemplu 1"))),
+        )
+        val gasSub = assets.create(
+            name = "ENGIE Romania S.A. — Gaze",
+            template = templates.getValue(BuiltInTemplates.Key.SUBSCRIPTION),
+            values = FieldValues(
+                mapOf(
+                    SubscriptionFields.PROVIDER to FieldValue.Text("ENGIE Romania S.A."),
+                    SubscriptionFields.SERVICE to FieldValue.Text("service.gas"),
+                    SubscriptionFields.CLC to FieldValue.Text("CLC998877"),
+                ),
+            ),
+            parent = home,
+        )
+        val result = testCaptureResult(
+            kind = CaptureDocumentKind.UTILITY_INVOICE,
+            fields = listOf(
+                captureField(CaptureFieldKeys.PROVIDER, CaptureValue.Text("ENGIE Romania S.A.")),
+                captureField(CaptureFieldKeys.SERVICE_KIND, CaptureValue.Text("service.gas")),
+                captureField(CaptureFieldKeys.CLC_CODE, CaptureValue.Text("CLC998877")),
+                captureField(CaptureFieldKeys.INVOICE_NUMBER, CaptureValue.Text("ENG-002")),
+                captureField(CaptureFieldKeys.ISSUE_DATE, CaptureValue.Day(CalendarDay.valid(2026, 11, 15)!!)),
+                captureField(CaptureFieldKeys.DUE_DATE, CaptureValue.Day(CalendarDay.valid(2026, 12, 10)!!)),
+                captureField(CaptureFieldKeys.TOTAL, CaptureValue.MoneyValue(Money.of("245.50", "RON")!!)),
+            ),
+            recognizedText = "ENGIE Romania S.A. Factura ENG-002",
+        )
+        return gasSub to result
     }
 
     private fun setupDuplicateBillCase(
@@ -174,11 +253,33 @@ class CaptureDestinationsAndPlanTest {
             recognizedText = "RCA B-123-ABC",
         )
         val review = CaptureReview.build(result, binder.snapshot())
-        val plan = CaptureFilingPlan.make(review, binder.snapshot(), Catalog.builtIn, zone = bucharest)
+        val today = CalendarDay.valid(2026, 11, 26)!!
+        val plan = CaptureFilingPlan.make(review, binder.snapshot(), Catalog.builtIn, zone = bucharest, today = today)
 
-        assertTrue(plan.deadline is CaptureFilingPlan.Deadline.AskContinuation)
+        val renew = plan.deadline as CaptureFilingPlan.Deadline.Renew
+        assertEquals(CalendarDay.valid(2026, 12, 1)!!, renew.currentDue)
+        assertEquals(newExpiry, renew.newDue)
         assertEquals(holder.id, plan.bonusMalus?.person?.id)
         assertEquals("bonusMalus.b5", plan.bonusMalus?.toKey)
+
+        // An older policy never moves the deadline back.
+        val older = CaptureReview.build(
+            result.copy(
+                fields = result.fields.map {
+                    if (it.key == CaptureFieldKeys.EXPIRY_DATE) {
+                        captureField(CaptureFieldKeys.EXPIRY_DATE, CaptureValue.Day(CalendarDay.valid(2025, 12, 1)!!))
+                    } else {
+                        it
+                    }
+                },
+            ),
+            binder.snapshot(),
+        )
+        val olderPlan = CaptureFilingPlan.make(
+            older, binder.snapshot(), Catalog.builtIn, zone = bucharest, today = today,
+        )
+        assertNull(olderPlan.deadline)
+        assertTrue(olderPlan.quiet.contains(CaptureFilingPlan.Quiet.AlreadyLater(CalendarDay.valid(2026, 12, 1)!!)))
     }
 }
 

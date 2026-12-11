@@ -58,7 +58,8 @@ class IssuerLessons(
 
     /**
      * Records the lessons learned from one capture filing (new labels added, contradicted ones
-     * forgotten), skipping if the paper belongs to a locked category.
+     * forgotten), skipping if the paper belongs to a locked category. In a unit of its own; a filing
+     * keeps them in its own unit with [record] on its step.
      */
     fun record(
         outcome: CaptureLessonLearner.Outcome,
@@ -67,22 +68,33 @@ class IssuerLessons(
     ) {
         if (outcome.learned.isEmpty() && outcome.forgotten.isEmpty()) return
         val activeLocks = locks ?: LessonLocks.of(unit.view(), unit.locks::binder)
+        unit.perform(now = now()) { step -> record(step, outcome, learnedInCategoryKey, activeLocks) }
+    }
+
+    /**
+     * Records [outcome] in [step], the filing's own (iOS `IssuerLessons.record` inside the filing's
+     * unit): the paper and its lessons are kept together, and "Anulează" takes both back.
+     */
+    fun record(
+        step: Step,
+        outcome: CaptureLessonLearner.Outcome,
+        learnedInCategoryKey: String?,
+        locks: BinderLocks,
+    ) {
+        if (outcome.learned.isEmpty() && outcome.forgotten.isEmpty()) return
         val blocked = if (learnedInCategoryKey != null) {
-            learnedInCategoryKey in activeLocks.lockedKeys
+            learnedInCategoryKey in locks.lockedKeys
         } else {
-            activeLocks.anySectionLocked
+            locks.anySectionLocked
         }
         if (blocked) return
+        val forgottenIds = outcome.forgotten.map { it.id }.toSet()
+        step.all(Tables.lessons).filter { it.id in forgottenIds }.forEach(step::delete)
 
-        unit.perform(now = now()) { step ->
-            val forgottenIds = outcome.forgotten.map { it.id }.toSet()
-            step.all(Tables.lessons).filter { it.id in forgottenIds }.forEach(step::delete)
-
-            val currentById = step.all(Tables.lessons).associateBy { it.id }
-            val stamp = now()
-            for (lesson in outcome.learned) {
-                upsertLesson(step, lesson, currentById[lesson.id], outcome.issuerName, learnedInCategoryKey, stamp)
-            }
+        val currentById = step.all(Tables.lessons).associateBy { it.id }
+        val stamp = now()
+        for (lesson in outcome.learned) {
+            upsertLesson(step, lesson, currentById[lesson.id], outcome.issuerName, learnedInCategoryKey, stamp)
         }
     }
 

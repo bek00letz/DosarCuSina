@@ -4,6 +4,7 @@ import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.catalog.BuiltInBlueprints
 import com.ar.dosarcusina.catalog.BuiltInTemplates
+import com.ar.dosarcusina.catalog.Catalog
 import com.ar.dosarcusina.catalog.HomeFields
 import com.ar.dosarcusina.catalog.MemberFields
 import com.ar.dosarcusina.catalog.PurchaseFieldKeys
@@ -26,6 +27,7 @@ import com.ar.dosarcusina.store.bucharest
 import com.ar.dosarcusina.store.history.HistoryRecords
 import com.ar.dosarcusina.store.learning.IssuerLessons
 import com.ar.dosarcusina.store.noon
+import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.obligations.status
 import com.ar.dosarcusina.store.readings.kind
 import com.ar.dosarcusina.store.readings.measurementUnit
@@ -334,9 +336,15 @@ class CaptureFilerTest {
         val billReview = CaptureReview.build(learnedResult, binder.snapshot()).apply {
             setField(CaptureFieldKeys.CLC_CODE, CaptureValue.Text("CLC555666"))
         }
-        filer.file(CaptureFiler.Intent.FileReview(billReview))
+        val billOut = filer.file(CaptureFiler.Intent.FileReview(billReview))
 
         val lessons = IssuerLessons(binder.unit)
+        if (lessons.book().lessons.isNotEmpty()) {
+            // Kept in the filing's own step: "Anulează" takes the lessons back with the paper.
+            billOut.receipt.undo()
+            assertTrue(lessons.book().lessons.isEmpty())
+            filer.file(CaptureFiler.Intent.FileReview(CaptureReview.build(learnedResult, binder.snapshot())))
+        }
         val savedLessons = lessons.book().lessons
         val summaries = lessons.issuers()
         if (savedLessons.isNotEmpty()) {
@@ -346,5 +354,113 @@ class CaptureFilerTest {
         } else {
             assertEquals(0, summaries.size)
         }
+    }
+
+    @Test
+    fun `a newer policy closes the deadline's cycle into Istoric and goes on from its new end`() {
+        val binder = TestBinderStore()
+        binder.launch.installBuiltIns(binder.now)
+        val (filer, _) = newFiler(binder)
+        val templates = binder.snapshot().all(Tables.templates).byKey()
+        val car = AssetActions(binder.unit).create(
+            name = "VW Golf 2018",
+            template = templates.getValue(BuiltInTemplates.Key.VEHICLE),
+            values = FieldValues(mapOf(VehicleFields.PLATE to FieldValue.Text("B-123-ABC"))),
+        )
+        val rcaBlueprint = Catalog.builtIn.definition(BuiltInTemplates.Key.VEHICLE)!!.blueprints
+            .first { it.key == BuiltInBlueprints.VEHICLE_RCA }
+        val rca = ObligationActions(binder.unit).create(rcaBlueprint, car, firstDue = CalendarDay.valid(2026, 12, 1)!!)
+
+        val newEnd = CalendarDay.valid(2027, 12, 1)!!
+        val result = testCaptureResult(
+            kind = CaptureDocumentKind.RCA_POLICY,
+            fields = listOf(
+                captureField(CaptureFieldKeys.LICENSE_PLATE, CaptureValue.Text("B-123-ABC")),
+                captureField(CaptureFieldKeys.POLICY_NUMBER, CaptureValue.Text("RO/01/A12/998877")),
+                captureField(CaptureFieldKeys.EXPIRY_DATE, CaptureValue.Day(newEnd)),
+            ),
+            recognizedText = "RCA B-123-ABC",
+        )
+        val out = filer.file(CaptureFiler.Intent.FileReview(CaptureReview.build(result, binder.snapshot())))
+
+        val stored = binder.stored(rca)
+        assertEquals(newEnd, stored.dueDay)
+        val completions = HistoryRecords.of(binder.snapshot(), car).filter { it.obligation == rca.pk }
+        assertEquals(1, completions.size, "The cycle the policy closed reaches Istoric")
+        assertEquals(completions.single().pk, out.historyEntry?.pk)
+
+        out.receipt.undo()
+        assertEquals(CalendarDay.valid(2026, 12, 1)!!, binder.stored(rca).dueDay)
+        assertTrue(HistoryRecords.of(binder.snapshot(), car).isEmpty())
+    }
+
+    @Test
+    fun `a service invoice records the car's counter once`() {
+        val binder = TestBinderStore()
+        binder.launch.installBuiltIns(binder.now)
+        val (filer, _) = newFiler(binder)
+        val templates = binder.snapshot().all(Tables.templates).byKey()
+        val car = AssetActions(binder.unit).create(
+            name = "VW Golf 2018",
+            template = templates.getValue(BuiltInTemplates.Key.VEHICLE),
+            values = FieldValues(mapOf(VehicleFields.PLATE to FieldValue.Text("B-123-ABC"))),
+        )
+        val result = testCaptureResult(
+            kind = CaptureDocumentKind.SERVICE_INVOICE,
+            fields = listOf(
+                captureField(CaptureFieldKeys.LICENSE_PLATE, CaptureValue.Text("B-123-ABC")),
+                captureField(CaptureFieldKeys.PROVIDER, CaptureValue.Text("Service Exemplu S.R.L.")),
+                captureField(CaptureFieldKeys.INVOICE_NUMBER, CaptureValue.Text("SRV-202")),
+                captureField(CaptureFieldKeys.ISSUE_DATE, CaptureValue.Day(CalendarDay.valid(2026, 11, 25)!!)),
+                captureField(
+                    CaptureFieldKeys.ODOMETER,
+                    CaptureValue.Metric(BigDecimal("98000"), MeasurementUnit.KILOMETRES),
+                ),
+                captureField(CaptureFieldKeys.TOTAL, CaptureValue.MoneyValue(Money.of("400.00", "RON")!!)),
+            ),
+            recognizedText = "Service Exemplu S.R.L. B-123-ABC",
+        )
+        val review = CaptureReview.build(result, binder.snapshot(), car)
+        filer.file(CaptureFiler.Intent.FileReview(review))
+
+        val readings = binder.snapshot().all(Tables.readings).filter { it.asset == car.pk }
+        assertEquals(1, readings.size, "One reading for one paper")
+        assertEquals(98000.0, readings.single().value)
+    }
+
+    @Test
+    fun `filing into a locked section asks to open it first, a new section doesn't`() {
+        val binder = TestBinderStore()
+        binder.launch.installBuiltIns(binder.now)
+        val (filer, _) = newFiler(binder)
+        val templates = binder.snapshot().all(Tables.templates).byKey()
+        val result = testCaptureResult(
+            kind = CaptureDocumentKind.RCA_POLICY,
+            fields = listOf(
+                captureField(CaptureFieldKeys.LICENSE_PLATE, CaptureValue.Text("B-123-ABC")),
+                captureField(CaptureFieldKeys.EXPIRY_DATE, CaptureValue.Day(CalendarDay.valid(2027, 12, 1)!!)),
+            ),
+            recognizedText = "RCA B-123-ABC",
+        )
+        fun locks() = binder.snapshot().let { snap ->
+            binder.locks.binder(snap.all(Tables.templates), snap.all(Tables.assets).map { it.templateKey })
+        }
+        val vehicles = templates.getValue(BuiltInTemplates.Key.VEHICLE)
+        val lockedVehicles = binder.locks.setLock(vehicles, locked = true, lowering = null, now = binder.now)
+        binder.unit.perform { step -> step.update(lockedVehicles) }
+
+        // No car yet: the policy makes a new one, which shows nothing that was locked.
+        val newCar = CaptureReview.build(result, binder.snapshot())
+        assertTrue(newCar.destination is CaptureReview.Destination.NewSection)
+        assertFalse(filer.opensLockedSection(newCar, binder.snapshot(), locks()))
+
+        val car = AssetActions(binder.unit).create(
+            name = "VW Golf 2018",
+            template = binder.stored(lockedVehicles),
+            values = FieldValues(mapOf(VehicleFields.PLATE to FieldValue.Text("B-123-ABC"))),
+        )
+        val intoCar = CaptureReview.build(result, binder.snapshot(), car)
+        assertTrue(intoCar.destination is CaptureReview.Destination.Section)
+        assertTrue(filer.opensLockedSection(intoCar, binder.snapshot(), locks()))
     }
 }

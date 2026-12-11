@@ -54,6 +54,7 @@ import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.UndoReceipt
+import com.ar.dosarcusina.store.capture.CaptureFilingError
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.schema.keptBlueprints
@@ -133,6 +134,12 @@ interface CaptureProcessingPort {
     fun reinterpret(result: CaptureResult, asKind: CaptureDocumentKind): CaptureResult
 
     fun appendPages(existing: CapturePayload, added: CapturePayload): CapturePayload?
+
+    /**
+     * Lets go of the pages a reading of this port staged for [document] (iOS `CaptureSession` releasing
+     * its holdings): when the review closes, or a newer reading replaces the one that staged them.
+     */
+    fun release(document: CapturedDocumentRef) = Unit
 }
 
 /** Destination chosen on the capture review screen. */
@@ -180,11 +187,17 @@ interface CaptureFilingPort {
         today: CalendarDay,
     ): CaptureFilingPlanSummary
 
+    /**
+     * Files [review]. When the filing writes into a locked section that exists, or moves a kept
+     * document out of one, [opensLocked] is asked first (the unlock session); nothing is written and it
+     * throws [com.ar.dosarcusina.store.capture.CaptureFilingError.Locked] when it isn't opened.
+     */
     suspend fun save(
         context: Context,
         review: CaptureReviewState,
         payload: CapturePayload,
         lowerReading: LowerReadingAnswer? = null,
+        opensLocked: suspend () -> Boolean = { false },
     ): CaptureFilingOutcome
 }
 
@@ -549,10 +562,19 @@ class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilin
         review: CaptureReviewState,
         payload: CapturePayload,
         lowerReading: LowerReadingAnswer?,
+        opensLocked: suspend () -> Boolean,
     ): CaptureFilingOutcome = withContext(Dispatchers.IO) {
         val now = Instant.now()
         val snap = binder.snapshot.value
         val templates = snap.all(Tables.templates).byKey()
+        // A locked section that exists is opened before anything is written into it.
+        val locks = binder.binderLocks(snap)
+        val destination = (review.destination as? CaptureDestination.ExistingAsset)
+            ?.let { chosen -> snap.all(Tables.assets).firstOrNull { it.id == chosen.assetId } }
+        val writesIntoLocked = generateSequence(destination) { node ->
+            node.parent?.let { parent -> snap.row(Tables.assets, parent) }
+        }.any { locks.isLocked(it.templateKey) }
+        if (writesIntoLocked && !opensLocked()) throw CaptureFilingError.Locked()
         val picked = preparePickedDocument(context, review, payload)
         var targetAsset: Asset? = null
         try {

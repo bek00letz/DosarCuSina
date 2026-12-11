@@ -175,6 +175,8 @@ class Phase5CaptureIntegrationTest {
         assertFalse(undone.all(Tables.assets).any { !it.isExample && it.id == outcome.assetId })
         assertTrue(undone.all(Tables.history).isEmpty())
         assertTrue(undone.all(Tables.attachments).isEmpty())
+        // The lessons were kept in the filing's own step, so its undo takes them back too.
+        assertTrue(binder.issuerLessons.book().lessons.isEmpty(), "Undo must take back the lessons")
     }
 
     private fun renderDocumentPng(lines: List<String>, width: Int = 960, height: Int = 640): ByteArray {
