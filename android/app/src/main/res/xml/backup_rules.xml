@@ -5,5 +5,4 @@
     <include domain="root" path="." requireFlags="deviceToDeviceTransfer" />
     <include domain="device_root" path="." requireFlags="deviceToDeviceTransfer" />
     <exclude domain="root" path="files/reminders/scheduled.json" />
-    <exclude domain="file" path="reminders/scheduled.json" />
 </full-backup-content>

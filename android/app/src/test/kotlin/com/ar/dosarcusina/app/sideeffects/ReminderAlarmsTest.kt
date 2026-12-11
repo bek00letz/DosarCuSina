@@ -77,7 +77,6 @@ class ReminderAlarmsTest {
             val excluded = (0 until excludes.length).map { excludes.item(it) as Element }
                 .filter { (it.parentNode as Element).tagName != "cloud-backup" }
                 .map { it.getAttribute("domain") to it.getAttribute("path") }
-            assertTrue("file" to "reminders/${ScheduledReminderLedger.FILE_NAME}" in excluded, rules)
             assertTrue("root" to "files/reminders/${ScheduledReminderLedger.FILE_NAME}" in excluded, rules)
         }
     }
