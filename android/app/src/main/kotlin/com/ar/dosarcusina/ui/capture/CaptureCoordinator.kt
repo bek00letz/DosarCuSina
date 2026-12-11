@@ -20,6 +20,7 @@ import com.ar.dosarcusina.core.capture.CaptureRouter
 import com.ar.dosarcusina.core.capture.CaptureSuggestion
 import com.ar.dosarcusina.core.capture.CaptureTier
 import com.ar.dosarcusina.core.capture.CaptureValue
+import com.ar.dosarcusina.core.capture.CapturedDocumentRef
 import com.ar.dosarcusina.core.capture.LessonBook
 import com.ar.dosarcusina.core.capture.PhoneOnlyReading
 import com.ar.dosarcusina.core.capture.ReadingArbiter
@@ -568,6 +569,17 @@ class CaptureCoordinator(
     private var hasAnsweredSending = false
     private var activeJob: Job? = null
 
+    /** The pages the reading shown now staged: held until a newer reading replaces it or the session ends. */
+    private var heldDocument: CapturedDocumentRef? = null
+
+    /** Holds [result]'s pages, letting go of the ones an earlier reading staged (iOS `Holdings`). */
+    private fun hold(result: CaptureResult) {
+        val document = result.document
+        if (document == heldDocument) return
+        heldDocument?.let(processingPort::release)
+        heldDocument = document
+    }
+
     fun start(payload: CapturePayload) {
         if (_phase.value is CapturePhase.Reading) return
         currentPayload = payload
@@ -584,6 +596,7 @@ class CaptureCoordinator(
                 val pages = processingPort.previewPages(context, payload)
                 _previewPages.value = pages
                 val result = processingPort.process(context, payload, ownerId, lessons)
+                hold(result)
                 _phase.value = CapturePhase.Read(result)
                 afterInitialReading(result)
             } catch (cancel: CancellationException) {
@@ -645,6 +658,7 @@ class CaptureCoordinator(
             ) {
                 is CloudExtractionOutcome.Merged -> {
                     hasAnsweredSending = true
+                    hold(outcome.result)
                     _rereadResult.value = outcome.result
                 }
                 CloudExtractionOutcome.BlockedPhoneOnly -> Unit
@@ -685,6 +699,7 @@ class CaptureCoordinator(
                 val pages = processingPort.previewPages(context, combined)
                 _previewPages.value = pages
                 val result = processingPort.process(context, combined, ownerId, lessons)
+                hold(result)
                 currentPayload = combined
                 _rereadResult.value = result
             } catch (cancel: CancellationException) {
@@ -697,8 +712,11 @@ class CaptureCoordinator(
         }
     }
 
+    /** Ends the session: stops any reading and lets go of the pages it staged (kept ones are in the binder). */
     fun close() {
         activeJob?.cancel()
         activeJob = null
+        heldDocument?.let(processingPort::release)
+        heldDocument = null
     }
 }
