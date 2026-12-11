@@ -164,7 +164,9 @@ private fun SettingsPageBody(
             SettingsPage.AI -> AiSettingsSection(onOpenLearned = { onOpenPage(SettingsPage.LEARNED) })
             SettingsPage.LEARNED -> IssuerLessonsSection()
             SettingsPage.EXAMPLES -> ExamplesSettingsSection()
-            SettingsPage.ABOUT -> AboutSettingsSection()
+            SettingsPage.ABOUT ->
+                AboutSettingsSection(onOpenShareProblems = { onOpenPage(SettingsPage.SHARE_PROBLEMS) })
+            SettingsPage.SHARE_PROBLEMS -> ShareProblemsSection()
             SettingsPage.REPAIRS -> Unit
         }
     }
@@ -200,5 +202,6 @@ private class SettingsHubStatus(
         SettingsPage.REPAIRS -> SettingsStatus.repairs(repairsCount)
         SettingsPage.EXAMPLES -> SettingsStatus.examples()
         SettingsPage.ABOUT -> SettingsStatus.about(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+        SettingsPage.SHARE_PROBLEMS -> ""
     }
 }

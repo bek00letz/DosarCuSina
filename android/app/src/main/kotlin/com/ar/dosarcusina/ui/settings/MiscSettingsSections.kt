@@ -126,8 +126,9 @@ fun ExamplesSettingsSection() {
 /** Settings › Despre: on-device privacy statement, public links, and app version/build. */
 @Suppress("MaxLineLength")
 @Composable
-fun AboutSettingsSection() {
+fun AboutSettingsSection(onOpenShareProblems: () -> Unit = {}) {
     val context = LocalContext.current
+    val shareProblems = rememberShareProblems()
     val privacyText = Word.app(
         "Fără cont, fără reclame, fără urmărire. Copia de siguranță o faci tu, când vrei. Internetul îl folosesc doar dacă pui cheia ta de la un serviciu AI (%@). Atunci actele citite cu el ajung la acel serviciu.",
         Word.text(Word.app("Citire cu AI").written()),
@@ -154,6 +155,17 @@ fun AboutSettingsSection() {
             symbol = DSSymbol.INFO,
             onClick = { openExternalUrl(context, HELP_URL) },
         )
+        // Only while a file shared from another app didn't arrive: fewer rows otherwise. Its page,
+        // once open, stays open when emptied there (it sits above Despre in the pages' stack).
+        if (ShareProblems.showsRow(shareProblems)) {
+            SettingsRowDivider()
+            SettingsNavigationRow(
+                title = Word.app("Probleme la primire").written(),
+                subtitle = ShareProblems.status(ShareProblems.files(shareProblems)),
+                symbol = DSSymbol.WARNING,
+                onClick = onOpenShareProblems,
+            )
+        }
         SettingsRowDivider()
         DSActionValueRow(
             title = Word.app("Versiunea").written(),
