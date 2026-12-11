@@ -200,9 +200,11 @@ class OutsideActionFailures(
 
 /**
  * Persistent queue of widget „Gata” taps waiting for the binder to open (or if an action ran while
- * the store was busy), drained into [OutsideActionEngine] by [SideEffectsCoordinator].
+ * the store was busy), drained into [OutsideActionEngine] by [SideEffectsCoordinator]. One per file in
+ * the process ([at]): the widget's tap, the widget's drawing and the coordinator share it, so a tap is
+ * never written over by another's read and write.
  */
-class WidgetCompletionQueue(
+class WidgetCompletionQueue private constructor(
     private val file: File,
     private val log: PersistenceLog,
 ) {
@@ -231,6 +233,21 @@ class WidgetCompletionQueue(
             val next = current.filter { it.obligationId in openIds }
             if (next.size != current.size) writeAll(next)
         }
+    }
+
+    companion object {
+        /** The queue's file in the widgets folder. */
+        const val FILE_NAME: String = "completion-queue.json"
+
+        private val instances = HashMap<String, WidgetCompletionQueue>()
+
+        /** The one queue for [file] in this process. */
+        fun at(file: File, log: PersistenceLog): WidgetCompletionQueue = synchronized(instances) {
+            instances.getOrPut(file.absoluteFile.normalize().path) { WidgetCompletionQueue(file, log) }
+        }
+
+        /** The one queue in [widgetsDir]. */
+        fun inFolder(widgetsDir: File, log: PersistenceLog): WidgetCompletionQueue = at(File(widgetsDir, FILE_NAME), log)
     }
 
     private fun readAll(): List<WidgetCompletion> {

@@ -110,7 +110,7 @@ class AppGraph(
     val outsideFailures = OutsideActionFailures(File(places.widgets, "outside-failures.json"), log)
 
     /** Widget „Gata” completions queued until the binder reconciles them into the store. */
-    val widgetQueue = WidgetCompletionQueue(File(places.widgets, "completion-queue.json"), log)
+    val widgetQueue = WidgetCompletionQueue.inFolder(places.widgets, log)
 
     /** Executes reminder and widget quick actions against the open binder. */
     val outsideEngine = OutsideActionEngine(preferences, outsideFailures, log)

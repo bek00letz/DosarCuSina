@@ -64,7 +64,7 @@ class UpcomingWidgetProvider : AppWidgetProvider() {
             val stateMeta = WidgetStateMeta.read(places.widgets, log)
             val feedFile = File(places.widgets, WidgetFeed.FILE_NAME)
             val feed = JsonFileStore.readText(feedFile, log, "Reading widget feed")?.let(WidgetFeed::decode)
-            val pending = WidgetCompletionQueue(File(places.widgets, "completion-queue.json"), log).all()
+            val pending = WidgetCompletionQueue.inFolder(places.widgets, log).all()
             val today = DosarCalendar.today()
             val rows = WidgetContent.rows(
                 feed = feed,

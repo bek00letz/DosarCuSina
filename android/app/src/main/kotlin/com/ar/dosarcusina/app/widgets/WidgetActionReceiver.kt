@@ -14,7 +14,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.io.File
 import java.util.UUID
 
 /**
@@ -28,9 +27,11 @@ class WidgetActionReceiver : BroadcastReceiver() {
         val dueDay = StoredDay.day(intent.getStringExtra(EXTRA_DUE_DAY_ISO)) ?: return
         val pendingResult = goAsync()
         val app = context.applicationContext as? DosarApplication
-        val places = app?.graph?.places ?: AppPlaces.under(context.filesDir, context.cacheDir)
-        val log = app?.graph?.log ?: PersistenceLog {}
-        WidgetCompletionQueue(File(places.widgets, "completion-queue.json"), log).enqueue(
+        val queue = app?.graph?.widgetQueue ?: WidgetCompletionQueue.inFolder(
+            AppPlaces.under(context.filesDir, context.cacheDir).widgets,
+            PersistenceLog {},
+        )
+        queue.enqueue(
             WidgetCompletion(obligationId, dueDay),
         )
         UpcomingWidgetProvider.updateAll(context)
