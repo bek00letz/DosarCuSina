@@ -14,10 +14,19 @@ import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.File
 import java.time.Instant
+import javax.imageio.ImageIO
 
 class OnnxPaddleRecognizerTest {
     private val appMainDir = File(requireNotNull(System.getProperty("dosar.appMain")))
     private val ocrDir = File(appMainDir, "assets/ocr")
+
+    /**
+     * The pages these tests read are committed pictures, not drawn on the machine running the test:
+     * each machine draws "SansSerif" with a font of its own, and the reader's answer changed with it
+     * (GitHub's Linux font lost ș and ț where the Mac's kept them). Same pixels everywhere, same answer.
+     * `-PwriteOcrPages` draws them afresh from the lines below.
+     */
+    private val pagesDir = File(File(requireNotNull(System.getProperty("dosar.appTest"))), "resources/ocr-pages")
 
     @Test
     fun `real PP-OCRv5 ONNX models recognize synthetic Romanian placeholder invoice and diacritics`() = runBlocking {
@@ -31,7 +40,7 @@ class OnnxPaddleRecognizerTest {
             "Total de plată: 123,45 lei",
             "Diacritice: ă â î ș ț Ă Â Î Ș Ț",
         )
-        val image = renderDocument(lines, width = 960, height = 720)
+        val image = page("invoice", lines, width = 960, height = 720)
         OnnxPaddleRecognizer.fromDirectory(ocrDir).use { recognizer ->
             // Warm up once, then measure steady-state latency and accuracy.
             recognizer.recognize(image)
@@ -97,7 +106,7 @@ class OnnxPaddleRecognizerTest {
             "Ploiești, Brăila, Însurăței, Galați",
             "ĂȘȚÎÂ ășțîâ",
         )
-        val img = renderDocument(lines, width = 800, height = 300)
+        val img = page("diacritics", lines, width = 800, height = 300)
         OnnxPaddleRecognizer.fromDirectory(ocrDir).use { recognizer ->
             val page = recognizer.recognize(img)
             println("Romanian words result:\n${page.text}")
@@ -110,7 +119,24 @@ class OnnxPaddleRecognizerTest {
         }
     }
 
-    private fun renderDocument(lines: List<String>, width: Int, height: Int): CapturePixelBuffer {
+    private fun page(name: String, lines: List<String>, width: Int, height: Int): CapturePixelBuffer {
+        val file = File(pagesDir, "$name.png")
+        if (System.getProperty("dosar.writeOcrPages") == "1") {
+            file.parentFile?.mkdirs()
+            ImageIO.write(renderDocument(lines, width, height), "png", file)
+        }
+        assertTrue(
+            file.isFile,
+            "Missing $file: run ./gradlew :app:testDebugUnitTest --tests '*OnnxPaddleRecognizerTest' -PwriteOcrPages",
+        )
+        val image = ImageIO.read(file)
+        assertEquals(width to height, image.width to image.height, "$file was drawn at another size")
+        val pixels = IntArray(width * height)
+        image.getRGB(0, 0, width, height, pixels, 0, width)
+        return CapturePixelBuffer(width, height, pixels)
+    }
+
+    private fun renderDocument(lines: List<String>, width: Int, height: Int): BufferedImage {
         val buffered = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
         val g = buffered.createGraphics()
         try {
@@ -128,9 +154,7 @@ class OnnxPaddleRecognizerTest {
         } finally {
             g.dispose()
         }
-        val pixels = IntArray(width * height)
-        buffered.getRGB(0, 0, width, height, pixels, 0, width)
-        return CapturePixelBuffer(width, height, pixels)
+        return buffered
     }
 
     private fun characterAccuracy(expected: String, actual: String): Double {

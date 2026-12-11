@@ -58,6 +58,11 @@ android {
             // The tests read the iOS app's answers and the app's own resources from the repository.
             it.systemProperty("dosar.shared", rootDir.resolve("../shared").canonicalPath)
             it.systemProperty("dosar.appMain", file("src/main").canonicalPath)
+            it.systemProperty("dosar.appTest", file("src/test").canonicalPath)
+            // `-PwriteOcrPages` draws the reading tests' pages afresh into src/test/resources/ocr-pages.
+            if (providers.gradleProperty("writeOcrPages").isPresent) {
+                it.systemProperty("dosar.writeOcrPages", "1")
+            }
             it.inputs.dir(rootDir.resolve("../shared/test-vectors/history"))
                 .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("historyVectors")
         }
