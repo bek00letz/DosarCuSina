@@ -15,6 +15,7 @@ import com.ar.dosarcusina.app.R
 import com.ar.dosarcusina.app.phone.JsonFileStore
 import com.ar.dosarcusina.core.reminders.DeliveredReminder
 import com.ar.dosarcusina.core.reminders.PlannedReminder
+import com.ar.dosarcusina.core.reminders.ReminderActions
 import com.ar.dosarcusina.core.reminders.ReminderIdentifiers
 import com.ar.dosarcusina.core.reminders.ReminderMessage
 import com.ar.dosarcusina.core.values.CalendarDay
@@ -182,7 +183,7 @@ class AndroidNotificationClient(
             if (!reminder.isProtected) {
                 builder.addAction(
                     0,
-                    Word.app("Amână 3 zile").written(),
+                    ReminderActions.snoozeTitle,
                     snoozeActionIntent(reminder.identifier, obligationId),
                 )
             }

@@ -48,9 +48,10 @@ sealed interface OutsideAction {
         val cycle: CalendarDay,
     ) : OutsideAction
 
+    /** „Amână”: the deadline comes back [days] days later; a reminder's button gives `ReminderActions.SNOOZE_DAYS`. */
     data class Snooze(
         override val obligationId: UUID,
-        val days: Int = 3,
+        val days: Int,
     ) : OutsideAction
 }
 

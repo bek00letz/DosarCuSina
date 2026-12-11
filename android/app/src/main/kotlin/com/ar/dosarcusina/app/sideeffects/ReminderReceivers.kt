@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.ar.dosarcusina.app.DosarApplication
 import com.ar.dosarcusina.core.reminders.PlannedReminder
+import com.ar.dosarcusina.core.reminders.ReminderActions
 import com.ar.dosarcusina.core.reminders.ReminderCopy
 import com.ar.dosarcusina.core.reminders.ReminderIdentifiers
 import com.ar.dosarcusina.core.reminders.ReminderMessage
@@ -216,7 +217,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
                 val cycle = StoredDay.day(intent.getStringExtra(EXTRA_CYCLE_ISO)) ?: return null
                 OutsideAction.Complete(obligationId, cycle)
             }
-            ACTION_SNOOZE -> OutsideAction.Snooze(obligationId, days = SNOOZE_DAYS)
+            ACTION_SNOOZE -> OutsideAction.Snooze(obligationId, days = ReminderActions.SNOOZE_DAYS)
             else -> null
         }
     }
@@ -227,7 +228,6 @@ class ReminderActionReceiver : BroadcastReceiver() {
         private const val EXTRA_IDENTIFIER = "dosar.action.identifier"
         private const val EXTRA_OBLIGATION_ID = "dosar.action.obligationId"
         private const val EXTRA_CYCLE_ISO = "dosar.action.cycleIso"
-        private const val SNOOZE_DAYS = 3
 
         fun completeIntent(
             context: Context,
