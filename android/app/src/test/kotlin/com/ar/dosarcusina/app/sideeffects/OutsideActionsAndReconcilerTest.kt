@@ -290,6 +290,54 @@ class OutsideActionsAndReconcilerTest {
     }
 
     @Test
+    fun `a reminder's tap for a deadline locked since waits in Urmeaza too`() = runBlocking {
+        val (graph, binder) = openGraph("notification-locked")
+        try {
+            val idTemplate = binder.snapshot.value.all(Tables.templates).byKey()
+                .getValue(BuiltInTemplates.Key.DOCUMENTS)
+            val doc = binder.assets.create("Ion Popescu", idTemplate, FieldValues())
+            val due = today.addingDays(1)
+            val obligation = binder.obligations.create("Reînnoire buletin", ObligationKind.LEGAL, due, doc)
+            binder.unit.perform(now = fixedInstant) { step ->
+                step.update(binder.locks.setLock(idTemplate, locked = true, lowering = null, now = fixedInstant))
+            }
+            binder.refreshSnapshot()
+            graph.outsideEngine.perform(
+                binder,
+                OutsideAction.Complete(obligation.id, due),
+                OutsideSurface.NOTIFICATION,
+                fixedInstant,
+            )
+            val failure = graph.outsideFailures.failures.value.single()
+            assertEquals(obligation.id, failure.obligationId)
+            assertEquals(OutsideSurface.NOTIFICATION, failure.surface)
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
+    fun `a reminder's tap while the binder can't be opened is kept for Urmeaza`() {
+        val (graph, binder) = openGraph("unavailable")
+        try {
+            val id = java.util.UUID.randomUUID()
+            val outcome = graph.outsideEngine.performOrKeep(
+                null,
+                OutsideAction.Snooze(id, today, days = 3),
+                OutsideSurface.NOTIFICATION,
+                fixedInstant,
+            )
+            assertEquals(OutsideOutcome.Failed(id), outcome)
+            val failure = graph.outsideFailures.failures.value.single()
+            assertEquals(id, failure.obligationId)
+            assertEquals(OutsideSurface.NOTIFICATION, failure.surface)
+            assertEquals(fixedInstant, failure.failedAt)
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
     fun `coordinator schedules reminders, writes widget feed, drains queue, and masks when locked`() = runBlocking {
         val (graph, binder) = openGraph("coordinator")
         val client = graph.notificationClient as InMemoryNotificationClient

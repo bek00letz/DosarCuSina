@@ -163,12 +163,13 @@ class ReminderActionReceiver : BroadcastReceiver() {
         val identifier = intent.getStringExtra(EXTRA_IDENTIFIER)
         val action = parseAction(intent) ?: return
         val graph = app.graph
+        val binder = graph.ready()
+        // Saved, or kept for Urmează („Nu s-a salvat”) when it couldn't be: only then does the reminder go.
+        graph.outsideEngine.performOrKeep(binder, action, OutsideSurface.NOTIFICATION)
         if (identifier != null) {
             graph.notificationClient.cancelActive(setOf(identifier))
         }
-        val binder = graph.ready() ?: return
-        graph.outsideEngine.perform(binder, action, OutsideSurface.NOTIFICATION)
-        graph.sideEffects.reconcileNow(binder)
+        binder?.let { graph.sideEffects.reconcileNow(it) }
     }
 
     private fun parseAction(intent: Intent): OutsideAction? {

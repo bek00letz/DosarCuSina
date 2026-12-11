@@ -36,7 +36,12 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 
-/** Where a background action came from, matching iOS `IntentEngine` / `NotificationResponder`. */
+/**
+ * Where a background action came from, matching iOS `IntentEngine` / `NotificationResponder`. Neither
+ * answers in place (iOS's `answersInPlace` is only Siri's and Shortcuts'), and both reach the engine
+ * from a broadcast, which can't bring the app forward: whatever a tap leaves for the app, and every tap
+ * that couldn't be saved, waits in Urmează under „Nu s-a salvat”.
+ */
 enum class OutsideSurface {
     NOTIFICATION,
     WIDGET,
@@ -263,6 +268,22 @@ class OutsideActionEngine(
     private val failures: OutsideActionFailures,
     private val log: PersistenceLog,
 ) {
+    /**
+     * [perform] against the binder, or, when it couldn't be opened, the tap kept for Urmează, as iOS's
+     * `IntentEngine.perform` does when the store is unavailable. Either way the tap is saved or kept.
+     */
+    fun performOrKeep(
+        binder: OpenBinder?,
+        action: OutsideAction,
+        surface: OutsideSurface,
+        now: Instant = Instant.now(),
+        zone: ZoneId = DosarCalendar.zone(),
+    ): OutsideOutcome {
+        if (binder != null) return perform(binder, action, surface, now, zone)
+        failures.record(action, surface, now)
+        return OutsideOutcome.Failed(action.obligationId)
+    }
+
     fun perform(
         binder: OpenBinder,
         action: OutsideAction,
@@ -273,6 +294,24 @@ class OutsideActionEngine(
         val snap = binder.snapshot.value
         val obligation = snap.all(Tables.obligations).firstOrNull { it.id == action.obligationId }
         if (obligation == null || obligation.status == ObligationStatus.ARCHIVED) return OutsideOutcome.AlreadyClosed
+        val outcome = decide(binder, snap, obligation, action, surface, now, zone)
+        // What only the app can do (unlock first, ask a new day or a document), from a surface that can't
+        // open it: the deadline waits in Urmează, as on the iPhone (`.leftForTheApp`, `.needsTheApp`).
+        // An example's never does: iOS skips examples before anything else.
+        if (outcome is OutsideOutcome.OpenApp && !obligation.isExample) failures.record(action, surface, now)
+        return outcome
+    }
+
+    @Suppress("LongParameterList")
+    private fun decide(
+        binder: OpenBinder,
+        snap: com.ar.dosarcusina.store.BinderSnapshot,
+        obligation: com.ar.dosarcusina.store.schema.Obligation,
+        action: OutsideAction,
+        surface: OutsideSurface,
+        now: Instant,
+        zone: ZoneId,
+    ): OutsideOutcome {
         val appLockOn = (preferences[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
         val locks = binder.binderLocks(snap)
         val asset = obligation.asset?.let { pk -> snap.all(Tables.assets).firstOrNull { it.pk == pk } }
@@ -284,20 +323,12 @@ class OutsideActionEngine(
                 is OutsideAction.Complete -> AppRoute.Completion(action.obligationId, action.cycle)
                 is OutsideAction.Snooze -> AppRoute.Obligation(action.obligationId)
             }
-            // A widget can't unlock: the deadline waits in Urmează, as on the iPhone.
-            if (surface == OutsideSurface.WIDGET) failures.record(action, surface, now)
             return OutsideOutcome.OpenApp(route)
         }
-        val outcome = when (action) {
+        return when (action) {
             is OutsideAction.Complete -> performComplete(binder, snap, asset, obligation, action, now, zone, surface)
             is OutsideAction.Snooze -> performSnooze(binder, obligation, action, now, zone, surface)
         }
-        // What only the app can ask (a new day, a document) and a widget can't open the app for: it waits
-        // in Urmează, as on the iPhone.
-        if (outcome is OutsideOutcome.OpenApp && surface == OutsideSurface.WIDGET && !obligation.isExample) {
-            failures.record(action, surface, now)
-        }
-        return outcome
     }
 
     private fun performComplete(
