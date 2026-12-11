@@ -54,5 +54,5 @@ dosar:
     excludes: ['**/ui/ds/DSDelayedProgress.kt']
   DosarSideEffectOutsideCoordinator:
     active: true
-    # Only the coordinator, its notification/widget clients, and incoming share alert post side effects.
-    excludes: ['**/app/sideeffects/**', '**/app/widgets/**', '**/app/share/InboxNoticeAndroid.kt']
+    # Only the coordinator, its notification and widget clients, and the share's notice (the one named exception) post side effects.
+    excludes: ['**/app/sideeffects/**', '**/app/widgets/**', '**/app/share/AndroidInboxNoticeCenter.kt']

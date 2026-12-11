@@ -237,18 +237,28 @@ class AndroidNotificationClient(
         ).apply {
             description = Word.app("Termene, cu amintiri din timp.").written()
         }
-        val shareProblems = NotificationChannel(
-            SHARE_PROBLEMS_CHANNEL_ID,
-            Word.app("Probleme la primire").written(),
+        // The share's quiet notice („Am primit 2 acte”), apart so it never makes a sound: the share
+        // posts it (app/share/AndroidInboxNoticeCenter.kt), the coordinator withdraws it.
+        val inbox = NotificationChannel(
+            INBOX_CHANNEL_ID,
+            Word.app("De verificat").written(),
             NotificationManager.IMPORTANCE_DEFAULT,
-        )
+        ).apply {
+            description = Word.app("Ce ai trimis din alte aplicații.").written()
+            setSound(null, null)
+            enableVibration(false)
+        }
         manager.createNotificationChannel(reminders)
-        manager.createNotificationChannel(shareProblems)
+        manager.createNotificationChannel(inbox)
+        // An earlier build made a channel for share problems that nothing ever posted to; those are
+        // listed in Setări › Despre › „Probleme la primire”, never notified.
+        manager.deleteNotificationChannel(RETIRED_SHARE_PROBLEMS_CHANNEL_ID)
     }
 
     companion object {
         const val REMINDERS_CHANNEL_ID: String = "dosar.reminders"
-        const val SHARE_PROBLEMS_CHANNEL_ID: String = "dosar.share.problems"
+        const val INBOX_CHANNEL_ID: String = "dosar.inbox"
+        private const val RETIRED_SHARE_PROBLEMS_CHANNEL_ID = "dosar.share.problems"
 
         private const val EXTRA_IDENTIFIER = "dosar.reminder.identifier"
         private const val EXTRA_OBLIGATION_ID = "dosar.reminder.obligationId"

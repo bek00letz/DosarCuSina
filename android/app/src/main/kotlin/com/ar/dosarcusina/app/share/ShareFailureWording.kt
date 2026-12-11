@@ -3,8 +3,15 @@ package com.ar.dosarcusina.app.share
 import com.ar.dosarcusina.core.wording.Word
 
 /**
- * Plain-Romanian wording for [ShareFailure], matching iOS `ShareFailureWording.swift` with
- * Android-adapted overrides generated via `shared/strings/android-differs.json`.
+ * What a share that didn't arrive says, for each reason ([ShareFailure]), counted by the files it is
+ * about: one is „Fișierul…”, several „Fișierele…”, from the String Catalog's plural forms, as the
+ * iPhone app's `ShareFailureWording`. The one place these words live: the share's confirmation
+ * ([ShareConfirmation]) and Setări › Despre › „Probleme la primire” read them. Where Android says it
+ * differently (no iCloud, its own storage settings) is shared/strings/android-differs.json's.
+ *
+ * - [title]: what happened, when nothing arrived.
+ * - [advice]: what to do next.
+ * - [cause]: how many didn't arrive and why, when others did, followed by the advice.
  */
 object ShareFailureWording {
     fun title(failure: ShareFailure, count: Int = 1): String = when (failure) {
@@ -86,22 +93,33 @@ object ShareFailureWording {
             Word.shared("%lld fișiere au rămas pe dinafară.", Word.count(count)).written()
     }
 
-    fun note(missed: MissedShare): String = missed.parts.joinToString("\n", transform = ::line)
+    /**
+     * What didn't arrive of a share where something did: for each part (the files tried in vain, then
+     * each reason a file was left untried), how many and why, then what to do, a line each.
+     */
+    fun note(missed: ShareFailure.Missed): String = missed.parts.joinToString("\n", transform = ::line)
 
-    fun line(part: MissedSharePart): String = if (!part.isMixed) {
+    /**
+     * One part of the note. A count goes only with what is true of every file it counts: files that
+     * all had one reason are told by it; files with different reasons by what is true of all of them,
+     * then the most telling reason, counted by the files that had it.
+     */
+    fun line(part: ShareFailure.Missed.Part): String = if (!part.isMixed) {
         "${cause(part.failure, part.files)} ${advice(part.failure, part.files)}"
     } else {
         "${cause(ShareFailure.COULD_NOT_COPY, part.files)} ${mixedReason(part)}"
     }
 
-    fun mixedReason(part: MissedSharePart): String {
-        val reason = part.ofReason ?: part.files
-        return if (part.failure in namesNoCause) {
-            advice(ShareFailure.COULD_NOT_COPY, part.files)
-        } else {
-            "${cause(part.failure, reason)} ${advice(part.failure, reason)}"
-        }
+    /**
+     * The most telling reason of files that failed for different reasons, counted by the files that
+     * had it, and what to do about them; for a reason that names no cause, what is true of all of them.
+     */
+    fun mixedReason(part: ShareFailure.Missed.Part): String = if (part.failure in namesNoCause) {
+        advice(ShareFailure.COULD_NOT_COPY, part.files)
+    } else {
+        "${cause(part.failure, part.ofReason)} ${advice(part.failure, part.ofReason)}"
     }
 
+    /** The reasons whose words say only that a file didn't arrive, not why. */
     private val namesNoCause = setOf(ShareFailure.NOT_HANDED_OVER, ShareFailure.COULD_NOT_COPY)
 }

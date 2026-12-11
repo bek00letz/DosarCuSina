@@ -5,6 +5,10 @@ import com.ar.dosarcusina.app.phone.PhonePreferences
 import com.ar.dosarcusina.app.phone.PhoneRecentSearches
 import com.ar.dosarcusina.app.phone.PhoneTrips
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
+import com.ar.dosarcusina.app.share.InboxNoticeCenter
+import com.ar.dosarcusina.app.share.ShareInbox
+import com.ar.dosarcusina.ui.capture.InboxPreviewing
+import com.ar.dosarcusina.ui.capture.IntakeInbox
 import com.ar.dosarcusina.app.sideeffects.InMemoryNotificationClient
 import com.ar.dosarcusina.app.sideeffects.NotificationClient
 import com.ar.dosarcusina.app.sideeffects.OutsideActionEngine
@@ -32,6 +36,7 @@ import com.ar.dosarcusina.store.security.SecretSealer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -81,11 +86,21 @@ class AppGraph(
     val notificationClient: NotificationClient = InMemoryNotificationClient(),
     /** Platform widget invalidator, replaced by `UpcomingWidgetProvider.updateAll` in [DosarApplication]. */
     widgetUpdater: WidgetUpdater = WidgetUpdater.NO_OP,
+    /** The share's notice on the phone ([AndroidInboxNoticeCenter] in [DosarApplication]); none in tests. */
+    inboxNoticeCenter: InboxNoticeCenter = InboxNoticeCenter.NONE,
+    /** Reads a shared item's first page for De verificat ([CaptureInboxPreviewer] in [DosarApplication]). */
+    inboxPreviewer: InboxPreviewing = InboxPreviewing.NONE,
     /** The moment a step saves when it has no clock of its own. */
     private val clock: () -> Instant = Instant::now,
 ) {
     /** This phone's own small things, in one file. */
     val preferences = PhonePreferences(places.preferences, preferencesWriter, log)
+
+    /** What other apps shared, waiting for De verificat: one inbox, written by the share, read by the app. */
+    val inbox = ShareInbox(places.inbox)
+
+    /** De verificat: what waits in [inbox], read for the Adaugă tab and its badge. */
+    val intake = IntakeInbox(inbox, CoroutineScope(SupervisorJob() + Dispatchers.IO), inboxPreviewer, log, clock)
 
     /** Obligations whose last background action from a reminder or widget could not be saved. */
     val outsideFailures = OutsideActionFailures(File(places.widgets, "outside-failures.json"), log)
@@ -107,6 +122,8 @@ class AppGraph(
         failures = outsideFailures,
         log = log,
         clock = clock,
+        inbox = inbox,
+        inboxNotice = inboxNoticeCenter,
     )
 
     /** The person's order of the binder's boxes, on this phone. */
@@ -188,6 +205,8 @@ class AppGraph(
     internal fun open(): BinderState {
         UndoFiles.removeLeftovers(places.undo)
         places.share.deleteRecursively()
+        // What a share ended mid-copy left behind (the system stopped it, the phone restarted).
+        log.attempt(INBOX_STAGING) { inbox.removeAbandonedStaging(clock()) }
         preferences.load()
         return try {
             val store = BinderStore.open(places.binder, databases)
@@ -222,5 +241,6 @@ class AppGraph(
 
     private companion object {
         const val OPENING = "Opening the binder"
+        const val INBOX_STAGING = "Removing abandoned share staging"
     }
 }

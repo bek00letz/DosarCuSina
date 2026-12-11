@@ -4,6 +4,9 @@ import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.phone.JsonFileStore
 import com.ar.dosarcusina.app.phone.PhonePreferences
+import com.ar.dosarcusina.app.share.InboxNotice
+import com.ar.dosarcusina.app.share.InboxNoticeCenter
+import com.ar.dosarcusina.app.share.ShareInbox
 import com.ar.dosarcusina.core.reminders.ReminderClock
 import com.ar.dosarcusina.core.urgency.DeadlineSnapshot
 import com.ar.dosarcusina.core.values.CalendarDay
@@ -89,6 +92,10 @@ class SideEffectsCoordinator(
     private val log: PersistenceLog,
     private val clock: () -> Instant = Instant::now,
     private val zoneProvider: () -> ZoneId = DosarCalendar::zone,
+    /** What other apps shared: the share's notice is withdrawn once none of what it announced waits. */
+    private val inbox: ShareInbox? = null,
+    /** The share's notice on the phone ([InboxNotice]). */
+    private val inboxNotice: InboxNoticeCenter = InboxNoticeCenter.NONE,
 ) {
     private val reconciler = NotificationReconciler(notificationClient)
     private val reconcileMutex = Mutex()
@@ -108,6 +115,10 @@ class SideEffectsCoordinator(
                 }
                 launch {
                     preferences.values.drop(1).collectLatest { reconcileNow(binder) }
+                }
+                launch {
+                    // An item filed or dismissed in De verificat: the share's notice may have done its job.
+                    ShareInbox.changed.drop(1).collectLatest { followInboxNotice() }
                 }
             }
         }
@@ -152,9 +163,26 @@ class SideEffectsCoordinator(
             }
             WidgetStateMeta.write(places.widgets, WidgetStateMeta(appLockOn = appLockOn, hasOpenedOnce = true), log)
             widgetUpdater.updateAll()
+            followInboxNotice(notificationsOn)
             summary
         }
     }
+
+    /**
+     * The share's notice („Am primit 2 acte”), posted by the share itself, withdrawn here once none of
+     * the items it announced still waits, or once „Notificări” is off ([InboxNotice.follow]). The only
+     * thing the app does with it.
+     */
+    fun followInboxNotice(notificationsOn: Boolean = notificationsOn()) {
+        val inbox = inbox ?: return
+        log.attempt("Following the share's notice") {
+            val waiting = inbox.waitingItems()?.map { it.id }?.toSet()
+            InboxNotice.follow(waiting, notificationsOn, inboxNotice)
+        }
+    }
+
+    private fun notificationsOn(): Boolean =
+        (preferences.values.value[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true
 
     private fun drainWidgetQueue(binder: OpenBinder) {
         val pending = completionQueue.all()

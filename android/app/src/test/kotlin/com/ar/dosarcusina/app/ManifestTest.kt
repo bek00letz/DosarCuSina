@@ -60,4 +60,28 @@ class ManifestTest {
         assertEquals(1, providers.length)
         assertEquals(".phone.ShareFileProvider", (providers.item(0) as Element).getAttribute("android:name"))
     }
+
+    @Test
+    fun `the share sheet offers the app for photos, PDFs and text, in a task of its own`() {
+        val activities = document.getElementsByTagName("activity")
+        val share = (0 until activities.length).map { activities.item(it) as Element }
+            .single { it.getAttribute("android:name") == ".share.ShareReceiveActivity" }
+        assertEquals("true", share.getAttribute("android:exported"))
+        assertEquals("true", share.getAttribute("android:excludeFromRecents"))
+        assertEquals("", share.getAttribute("android:taskAffinity"))
+        assertTrue(share.hasAttribute("android:taskAffinity"))
+
+        val filter = share.getElementsByTagName("intent-filter").item(0) as Element
+        val actions = filter.getElementsByTagName("action")
+        assertEquals(
+            listOf("android.intent.action.SEND", "android.intent.action.SEND_MULTIPLE"),
+            (0 until actions.length).map { (actions.item(it) as Element).getAttribute("android:name") },
+        )
+        val types = filter.getElementsByTagName("data")
+        // Never every type („*/*”): a file the inbox can't take is left before it is copied.
+        assertEquals(
+            listOf("image/*", "application/pdf", "text/plain", "application/octet-stream"),
+            (0 until types.length).map { (types.item(it) as Element).getAttribute("android:mimeType") },
+        )
+    }
 }

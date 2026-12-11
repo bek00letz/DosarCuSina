@@ -9,6 +9,8 @@ import com.ar.dosarcusina.app.graph.PhoneDatabases
 import com.ar.dosarcusina.app.graph.PhoneLog
 import com.ar.dosarcusina.app.locale.AppLocale
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
+import com.ar.dosarcusina.app.share.AndroidInboxNoticeCenter
+import com.ar.dosarcusina.app.share.CaptureInboxPreviewer
 import com.ar.dosarcusina.app.sideeffects.AndroidNotificationClient
 import com.ar.dosarcusina.app.sideeffects.WidgetUpdater
 import com.ar.dosarcusina.app.widgets.UpcomingWidgetProvider
@@ -47,6 +49,8 @@ class DosarApplication : Application() {
             sealer = KeystoreSecretSealer.android(),
             notificationClient = notificationClient,
             widgetUpdater = WidgetUpdater { UpcomingWidgetProvider.updateAll(this) },
+            inboxNoticeCenter = AndroidInboxNoticeCenter(this),
+            inboxPreviewer = CaptureInboxPreviewer(this),
         )
         graph.start(scope)
     }

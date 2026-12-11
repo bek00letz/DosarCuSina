@@ -1,14 +1,22 @@
 package com.ar.dosarcusina.ui.add
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,67 +24,109 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import com.ar.dosarcusina.app.share.InboxItem
+import com.ar.dosarcusina.app.share.UnreadableInboxItem
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.schema.Attachment
 import com.ar.dosarcusina.ui.capture.CaptureFlowInput
 import com.ar.dosarcusina.ui.capture.CaptureFlowResult
 import com.ar.dosarcusina.ui.capture.CaptureFlowSheet
 import com.ar.dosarcusina.ui.capture.CapturePayload
 import com.ar.dosarcusina.ui.capture.CapturePortsRegistry
-import com.ar.dosarcusina.ui.capture.IntakeInbox
+import com.ar.dosarcusina.ui.capture.LegacyAttachmentInbox
 import com.ar.dosarcusina.ui.capture.PhotoFirstCaptureHost
 import com.ar.dosarcusina.ui.ds.DS
+import com.ar.dosarcusina.ui.ds.DSButtonRole
 import com.ar.dosarcusina.ui.ds.DSCard
+import com.ar.dosarcusina.ui.ds.DSControl
+import com.ar.dosarcusina.ui.ds.DSIcon
+import com.ar.dosarcusina.ui.ds.DSIconWell
 import com.ar.dosarcusina.ui.ds.DSListRow
 import com.ar.dosarcusina.ui.ds.DSNotice
 import com.ar.dosarcusina.ui.ds.DSNoticeKind
 import com.ar.dosarcusina.ui.ds.DSRowSeparator
 import com.ar.dosarcusina.ui.ds.DSSectionHeader
+import com.ar.dosarcusina.ui.ds.DSShapes
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
+import com.ar.dosarcusina.ui.ds.DSText
+import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.decorationSize
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.locks.LocalUnlockSession
+import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.shell.AddSectionRequest
+import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
+import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellSheets
 import com.ar.dosarcusina.ui.shell.ShellSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
 
 /**
  * Root screen of the Adaugă tab: lets the user attach photos/PDFs into [binder.store.files],
  * shows the calm Phase 5 AI notice, and offers direct manual paths.
  */
+@Suppress("LongMethod", "CyclomaticComplexMethod", "MaxLineLength")
 @Composable
 fun AddRoot() {
     val binder = LocalOpenBinder.current
+    val graph = LocalAppGraph.current
+    val session = LocalUnlockSession.current
     val sheets = LocalShellSheets.current
     val toasts = LocalToastCenter.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val (snap, _) = rememberBinderView()
-    val intakeInbox = remember { IntakeInbox() }
-    val leaving by intakeInbox.leaving.collectAsState()
-    val inbox = remember(snap, leaving) { intakeInbox.waiting(snap) }
+    val (snap, binderLocks) = rememberBinderView()
+    val intake = graph.intake
+    val shared by intake.state.collectAsState()
+    // What waits is read for the locks of the categories it would go to, whether or not they have a
+    // section yet: an item of a locked category names nothing until the lock is opened.
+    val lockedCategories = remember(snap, binderLocks, shared.previews) {
+        val keys = snap.all(Tables.templates).map { it.key } +
+            snap.all(Tables.assets).map { it.templateKey } +
+            shared.previews.values.mapNotNull { it.categoryKey }
+        val locks = BinderLocks.of(snap.all(Tables.templates), keys, binder.locks)
+        keys.filter(locks::isLocked).toSet()
+    }
+    val isUnlocked = session.isUnlocked
+    val legacyInbox = remember { LegacyAttachmentInbox() }
+    val legacyLeaving by legacyInbox.leaving.collectAsState()
+    val legacyWaiting = remember(snap, legacyLeaving) {
+        if (LegacyAttachmentInbox.LISTS_UNFILED_ATTACHMENTS) legacyInbox.waiting(snap) else emptyList()
+    }
     val hasCamera = remember(context) { CapturePortsRegistry.isCameraAvailable(context) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isOpeningInbox by remember { mutableStateOf(false) }
     var inboxCaptureInput by remember { mutableStateOf<CaptureFlowInput?>(null) }
+    var inboxCaptureItem by remember { mutableStateOf<InboxItem?>(null) }
+    var unreadableToRemove by remember { mutableStateOf<UnreadableInboxItem?>(null) }
     var manualMode by remember { mutableStateOf<ManualAddMode?>(null) }
     val unreadableFileMessage = Word.app(
         "Fișierul nu se poate deschide. Poate s-a trimis doar pe jumătate; trimite-l din nou.",
     ).written()
 
-    fun removeFromInbox(attachment: Attachment) {
-        val toast = intakeInbox.dismissalToast(attachment) { doomed ->
+    fun removeLegacy(attachment: Attachment) {
+        val toast = legacyInbox.dismissalToast(attachment) { doomed ->
             scope.launch(Dispatchers.IO) {
                 runCatching {
                     binder.unit.perform(now = Instant.now()) { step ->
@@ -88,7 +138,7 @@ fun AddRoot() {
         toasts?.show(toast)
     }
 
-    fun openInboxAttachment(attachment: Attachment) {
+    fun openLegacyAttachment(attachment: Attachment) {
         if (isOpeningInbox) return
         val digest = attachment.fileData
         if (digest == null) {
@@ -106,14 +156,8 @@ fun AddRoot() {
                     if (isPdf) {
                         CapturePayload.Pdf(bytes = bytes, displayName = attachment.fileName)
                     } else {
-                        CapturePayload.Images(
-                            listOf(
-                                CapturePayload.Images.Page(
-                                    bytes = bytes,
-                                    displayName = attachment.fileName,
-                                ),
-                            ),
-                        )
+                        val page = CapturePayload.Images.Page(bytes = bytes, displayName = attachment.fileName)
+                        CapturePayload.Images(listOf(page))
                     }
                 }
             }
@@ -121,9 +165,9 @@ fun AddRoot() {
             loaded.onSuccess { payload ->
                 inboxCaptureInput = CaptureFlowInput(
                     payload = payload,
-                    inboxItemTitle = IntakeInbox.rowTitle(attachment),
+                    inboxItemTitle = LegacyAttachmentInbox.rowTitle(attachment),
                     onRemoveFromInbox = {
-                        removeFromInbox(attachment)
+                        removeLegacy(attachment)
                         CaptureFlowResult.Dismissed
                     },
                 )
@@ -133,9 +177,64 @@ fun AddRoot() {
         }
     }
 
+    /** „Șterge” on a row: out of De verificat, with „Anulează”. */
+    fun dismiss(item: InboxItem) {
+        val title = InboxWording.title(item, shared.previews[item.id], lockedCategories, isUnlocked)
+        toasts?.show(intake.dismissal(item, title))
+    }
+
+    /** Opens a shared item into capture: its review files it, and it leaves De verificat. */
+    fun openShared(item: InboxItem) {
+        if (isOpeningInbox) return
+        isOpeningInbox = true
+        errorMessage = null
+        scope.launch {
+            val row = intake.row(item, lockedCategories, isUnlocked)
+            val reason = Word.app("Deschide ce ai trimis").written()
+            if (row.isProtected && session.unlock(reason) != UnlockResult.SUCCESS) {
+                isOpeningInbox = false
+                return@launch
+            }
+            val loaded = runCatching { withContext(Dispatchers.IO) { intake.payload(item) } }
+            isOpeningInbox = false
+            loaded.onSuccess { payload ->
+                // Opened, so its lock is open: the review names it as it is.
+                val title = InboxWording.title(item, shared.previews[item.id], emptySet(), isSessionUnlocked = true)
+                inboxCaptureItem = item
+                inboxCaptureInput = CaptureFlowInput(
+                    payload = payload,
+                    inboxItemTitle = title,
+                    onRemoveFromInbox = { CaptureFlowResult.RemovedFromInbox(intake.dismissal(item, title)) },
+                )
+            }.onFailure {
+                // The files went (another device, the phone's cleanup): it is read again, set aside.
+                errorMessage = unreadableFileMessage
+                scope.launch(Dispatchers.IO) { intake.refresh() }
+            }
+        }
+    }
+
     CaptureFlowSheet(
         input = inboxCaptureInput,
-        onDismiss = { inboxCaptureInput = null },
+        onDismiss = {
+            inboxCaptureInput = null
+        },
+        shaping = { result -> inboxCaptureItem?.let { intake.leaving(result, it) } ?: result },
+    )
+
+    DSDialog(
+        visible = unreadableToRemove != null,
+        title = Word.app("Nu am putut deschide ce ai trimis").written(),
+        message = Word.app(
+            "S-a stricat pe drum sau vine de la o versiune mai nouă a aplicației. Trimite-l din nou din aplicația din care a venit.",
+        ).written(),
+        confirmTitle = Word.app("Șterge").written(),
+        role = DSButtonRole.DESTRUCTIVE,
+        onConfirm = {
+            unreadableToRemove?.let(intake::remove)
+            unreadableToRemove = null
+        },
+        onDismissRequest = { unreadableToRemove = null },
     )
 
     DSSheet(visible = manualMode != null, onDismissRequest = { manualMode = null }) {
@@ -149,7 +248,16 @@ fun AddRoot() {
     ) { _, startCamera, startPhotos, startFiles ->
         Scaffold(topBar = { DSTopBar(title = Word.app("Adaugă").written()) }) { padding ->
             AddRootBody(
-                inbox = inbox,
+                inbox = SharedInbox(
+                    rows = shared.waiting.map { item ->
+                        SharedRow(item, intake.row(item, lockedCategories, isUnlocked), shared.thumbnails[item.id])
+                    },
+                    unreadable = shared.unreadable,
+                    onOpen = ::openShared,
+                    onDismiss = ::dismiss,
+                    onUnreadable = { unreadableToRemove = it },
+                ),
+                legacyInbox = legacyWaiting,
                 errorMessage = errorMessage,
                 isBusy = isOpeningInbox,
                 hasCamera = hasCamera,
@@ -157,7 +265,7 @@ fun AddRoot() {
                 onTakePhoto = startCamera,
                 onPickImage = startPhotos,
                 onPickFile = startFiles,
-                onOpenInboxItem = ::openInboxAttachment,
+                onOpenLegacyItem = ::openLegacyAttachment,
                 onOpenSection = { sheets?.present(ShellSheet.AddSection(AddSectionRequest())) },
                 onOpenDocument = { sheets?.present(ShellSheet.AddPersonalDocument(holderId = null)) },
                 onOpenManual = { manualMode = it },
@@ -166,10 +274,24 @@ fun AddRoot() {
     }
 }
 
+/** De verificat's rows and what they do. */
+private class SharedInbox(
+    val rows: List<SharedRow>,
+    val unreadable: List<UnreadableInboxItem>,
+    val onOpen: (InboxItem) -> Unit,
+    val onDismiss: (InboxItem) -> Unit,
+    val onUnreadable: (UnreadableInboxItem) -> Unit,
+) {
+    val count: Int get() = rows.size + unreadable.size
+}
+
+private class SharedRow(val item: InboxItem, val row: InboxWording.Row, val thumbnail: File?)
+
 @Suppress("LongParameterList")
 @Composable
 private fun AddRootBody(
-    inbox: List<Attachment>,
+    inbox: SharedInbox,
+    legacyInbox: List<Attachment>,
     errorMessage: String?,
     isBusy: Boolean,
     hasCamera: Boolean,
@@ -177,7 +299,7 @@ private fun AddRootBody(
     onTakePhoto: () -> Unit,
     onPickImage: () -> Unit,
     onPickFile: () -> Unit,
-    onOpenInboxItem: (Attachment) -> Unit,
+    onOpenLegacyItem: (Attachment) -> Unit,
     onOpenSection: () -> Unit,
     onOpenDocument: () -> Unit,
     onOpenManual: (ManualAddMode) -> Unit,
@@ -202,8 +324,12 @@ private fun AddRootBody(
             onPickImage = onPickImage,
             onPickFile = onPickFile,
         )
-        if (inbox.isNotEmpty()) {
-            InboxAttachmentsCard(inbox = inbox, onOpenItem = onOpenInboxItem)
+        if (inbox.count > 0) {
+            SharedInboxCard(inbox = inbox, isBusy = isBusy)
+        }
+        // The way back, switched off (LegacyAttachmentInbox.LISTS_UNFILED_ATTACHMENTS): always empty.
+        if (legacyInbox.isNotEmpty()) {
+            InboxAttachmentsCard(inbox = legacyInbox, onOpenItem = onOpenLegacyItem)
         }
         ManualPathsCard(
             onOpenSection = onOpenSection,
@@ -267,8 +393,8 @@ private fun InboxAttachmentsCard(
         Column {
             inbox.forEachIndexed { index, attachment ->
                 if (index > 0) DSRowSeparator()
-                val rowTitle = IntakeInbox.rowTitle(attachment)
-                val subtitle = IntakeInbox.receivedLabel(attachment.createdAt)
+                val rowTitle = LegacyAttachmentInbox.rowTitle(attachment)
+                val subtitle = LegacyAttachmentInbox.receivedLabel(attachment.createdAt)
                 DSListRow(
                     title = rowTitle,
                     subtitle = subtitle,
@@ -280,6 +406,139 @@ private fun InboxAttachmentsCard(
             }
         }
     }
+}
+
+/**
+ * De verificat, as on the iPhone: what other apps shared, newest first, each row telling what it is
+ * and when it came, opening its review; a long press offers „Verifică” and „Șterge”. What couldn't be
+ * opened stays at the end, calmly, until it is removed.
+ */
+@Composable
+private fun SharedInboxCard(inbox: SharedInbox, isBusy: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
+        DSSectionHeader(title = Word.app("De verificat").written(), count = inbox.count)
+        DSText(
+            Word.app("Ce ai trimis din alte aplicații.").written(),
+            DSTextStyle.FOOTNOTE,
+            color = DS.colors.secondaryLabel,
+        )
+    }
+    DSCard {
+        Column {
+            inbox.rows.forEachIndexed { index, shared ->
+                if (index > 0) DSRowSeparator()
+                SharedItemRow(
+                    shared,
+                    isBusy,
+                    onOpen = { inbox.onOpen(shared.item) },
+                    onDismiss = { inbox.onDismiss(shared.item) },
+                )
+            }
+            inbox.unreadable.forEachIndexed { index, item ->
+                if (index > 0 || inbox.rows.isNotEmpty()) DSRowSeparator()
+                DSListRow(
+                    title = Word.app("Nu am putut deschide").written(),
+                    subtitle = InboxWording.received(item.setAsideAt),
+                    symbol = DSSymbol.WARNING,
+                    tint = DS.colors.status.soon,
+                    showsChevron = true,
+                    modifier = Modifier.clickable { inbox.onUnreadable(item) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SharedItemRow(shared: SharedRow, isBusy: Boolean, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val hint = if (shared.row.isProtected) {
+        Word.app("Deschide după deblocare, ca să verifici și să salvezi.").written()
+    } else {
+        Word.app("Deschide ca să verifici și să salvezi.").written()
+    }
+    val thumbnail = rememberThumbnail(shared.thumbnail.takeIf { shared.row.showsThumbnail })
+    Box {
+        DSListRow(
+            title = shared.row.title,
+            subtitle = shared.row.detail,
+            showsChevron = true,
+            leading = { SharedItemPicture(thumbnail, shared.row.symbol) },
+            trailing = if (shared.item.isPractice) {
+                { DSText(Word.app("Exercițiu").written(), DSTextStyle.FOOTNOTE, color = DS.colors.secondaryLabel) }
+            } else {
+                null
+            },
+            modifier = Modifier
+                .combinedClickable(
+                    enabled = !isBusy,
+                    onClickLabel = hint,
+                    onClick = onOpen,
+                    onLongClick = { menuOpen = true },
+                )
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(Word.app("Șterge").written()) {
+                            onDismiss()
+                            true
+                        },
+                    )
+                },
+        )
+        SharedItemMenu(menuOpen, onClose = { menuOpen = false }, onOpen = onOpen, onDismiss = onDismiss)
+    }
+}
+
+/** The row's first page when it may show one, else its kind's symbol in the same place. */
+@Composable
+private fun SharedItemPicture(thumbnail: ImageBitmap?, symbol: DSSymbol) {
+    if (thumbnail != null) {
+        Image(
+            bitmap = thumbnail,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(decorationSize(DSControl.iconWell)).clip(DSShapes.control),
+        )
+    } else {
+        DSIconWell(symbol, DS.colors.secondaryLabel)
+    }
+}
+
+/** A long press on a row: „Verifică” and „Șterge”, as the iPhone's context menu. */
+@Composable
+private fun SharedItemMenu(open: Boolean, onClose: () -> Unit, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    DropdownMenu(expanded = open, onDismissRequest = onClose) {
+        DropdownMenuItem(
+            text = { DSText(Word.app("Verifică").written(), DSTextStyle.BODY) },
+            leadingIcon = { DSIcon(DSSymbol.DOCUMENT, DS.colors.label) },
+            onClick = {
+                onClose()
+                onOpen()
+            },
+        )
+        DropdownMenuItem(
+            text = { DSText(Word.app("Șterge").written(), DSTextStyle.BODY, color = DS.colors.status.overdue) },
+            leadingIcon = { DSIcon(DSSymbol.TRASH, DS.colors.status.overdue) },
+            onClick = {
+                onClose()
+                onDismiss()
+            },
+        )
+    }
+}
+
+/** A row's first-page picture, read off the main thread from the file kept beside the item. */
+@Composable
+private fun rememberThumbnail(file: File?): ImageBitmap? {
+    var bitmap by remember(file) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(file) {
+        bitmap = file?.let { kept ->
+            withContext(Dispatchers.IO) {
+                runCatching { BitmapFactory.decodeFile(kept.path)?.asImageBitmap() }.getOrNull()
+            }
+        }
+    }
+    return bitmap
 }
 
 @Composable

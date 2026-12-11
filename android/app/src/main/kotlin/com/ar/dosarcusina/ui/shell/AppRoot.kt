@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ar.dosarcusina.app.graph.AppGraph
 import com.ar.dosarcusina.app.graph.BinderState
 import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.share.ShareInbox
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.ui.ds.DS
@@ -47,7 +48,9 @@ import com.ar.dosarcusina.ui.locks.PrivacyCoverOverlay
 import com.ar.dosarcusina.ui.locks.UnlockSession
 import com.ar.dosarcusina.ui.locks.WindowPrivacyPolicy
 import com.ar.dosarcusina.ui.onboarding.OnboardingFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
@@ -201,6 +204,10 @@ private fun ReadyRoot(
     )
     ApplyWindowPrivacy(activity = activity, policy = privacyPolicy, cover = cover)
 
+    // De verificat: read again whenever the app comes to the front and whenever the inbox changes here.
+    FollowIntakeInbox(graph)
+    val intake by graph.intake.state.collectAsState()
+
     val onboardingDone = (preferences[PREF_ONBOARDING_DONE] as? JsonPrimitive)?.booleanOrNull == true
     val hasAssets = snap.all(Tables.assets).isNotEmpty()
     val showOnboarding = !onboardingDone && !hasAssets
@@ -223,6 +230,7 @@ private fun ReadyRoot(
                     router = router,
                     navigator = navigator,
                     lockGate = lockGate,
+                    inboxCount = intake.count,
                 )
             }
             PrivacyCoverOverlay(visible = cover == LockCover.PRIVACY)
@@ -233,3 +241,23 @@ private fun ReadyRoot(
 const val PREF_ONBOARDING_DONE: String = "onboarding.done"
 const val PREF_APP_LOCK: String = "security.appLock"
 const val PREF_NOTIFICATIONS_ON: String = "notifications.on"
+
+/**
+ * Keeps De verificat in step with the share's inbox, as the iPhone app's `IntakeInbox` is: read when
+ * the app comes to the front (a share may have arrived while it was away) and whenever the inbox
+ * changes in this process ([ShareInbox.changed]: a share, a filing, a dismissal).
+ */
+@Composable
+private fun FollowIntakeInbox(graph: AppGraph) {
+    val owner = LocalLifecycleOwner.current
+    val changed by ShareInbox.changed.collectAsState()
+    LaunchedEffect(changed) { withContext(Dispatchers.IO) { graph.intake.refresh() } }
+    val scope = rememberCoroutineScope()
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) scope.launch(Dispatchers.IO) { graph.intake.refresh() }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+}

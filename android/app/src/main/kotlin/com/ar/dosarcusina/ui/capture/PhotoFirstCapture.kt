@@ -156,17 +156,23 @@ fun CaptureCameraSheet(
     }
 }
 
-/** Wraps [CaptureFlowView] inside a routed [DSSheet] and surfaces an undo toast on filing. */
+/**
+ * Wraps [CaptureFlowView] inside a routed [DSSheet] and surfaces an undo toast on filing. [shaping]
+ * lays what else the ending does over its result before its toast shows (an item of De verificat
+ * leaving it: [IntakeInbox.leaving]).
+ */
 @Composable
 fun CaptureFlowSheet(
     input: CaptureFlowInput?,
     onDismiss: () -> Unit,
     onCompleted: (CaptureFlowResult) -> Unit = {},
+    shaping: (CaptureFlowResult) -> CaptureFlowResult = { it },
 ) {
     val toasts = LocalToastCenter.current
     DSSheet(visible = input != null, onDismissRequest = onDismiss) {
         input?.let { active ->
-            CaptureFlowView(input = active) { result ->
+            CaptureFlowView(input = active) { ended ->
+                val result = shaping(ended)
                 onDismiss()
                 when (result) {
                     is CaptureFlowResult.Filed -> toasts?.show(result.toast)

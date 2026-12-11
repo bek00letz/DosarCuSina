@@ -3,42 +3,62 @@ package com.ar.dosarcusina.app.share
 import com.ar.dosarcusina.core.wording.Word
 
 /**
- * UI model for the Android share sheet overlay ([ShareReceiveActivity]), matching iOS
- * `ShareConfirmation.swift`.
+ * What the share's confirmation says and does, phase by phase, as the iPhone app's
+ * `ShareConfirmation`. [ShareReceiveActivity] draws it; it lives apart so the tests pin it.
+ *
+ * It stays until the person taps „Închide”: what happens next („Atinge notificarea ca să continui…”)
+ * matters too much to vanish before it is read.
  */
 data class ShareConfirmation(
     val title: String,
     val message: String? = null,
+    /**
+     * What didn't arrive when something else did: how many files and why, then what to do
+     * ([ShareFailureWording.note]). Part of the one confirmation, under its message.
+     */
     val note: String? = null,
     val action: Action,
 ) {
+    /** Where the share is. */
     sealed interface Phase {
         data object Working : Phase
+
+        /**
+         * [count] documents (photos shared together are one), and what the person does next; with
+         * [notArrived], the files of the same share that didn't arrive, and why.
+         */
         data class Saved(
             val count: Int,
-            val next: InboxNoticeAndroid.NextStep,
-            val notArrived: MissedShare? = null,
+            val next: InboxNotice.NextStep,
+            val notArrived: ShareFailure.Missed? = null,
         ) : Phase
 
+        /** Nothing it can read: not a photo, a PDF or text. */
         data object Unsupported : Phase
-        data class Failed(
-            val failure: ShareFailure,
-            val count: Int = 1,
-            val ofReason: Int? = null,
-        ) : Phase
+
+        /**
+         * Nothing arrived, and why, for [count] files: each reason says what to do next. With
+         * [ofReason], only that many had the reason: the files failed differently.
+         */
+        data class Failed(val failure: ShareFailure, val count: Int = 1, val ofReason: Int? = null) : Phase
 
         companion object {
-            fun nothingSaved(missed: MissedShare?): Phase {
-                val failed = missed?.failedPart ?: return Unsupported
-                return Failed(
-                    failure = failed.failure,
-                    count = failed.files,
-                    ofReason = if (failed.isMixed) failed.ofReason else null,
-                )
+            /**
+             * A share where nothing arrived: why, counted by the files it tried in vain, or that there
+             * was nothing it can read when it tried none.
+             */
+            fun nothingSaved(missed: ShareFailure.Missed?): Phase {
+                val failed = missed?.failed ?: return Unsupported
+                return Failed(failed.failure, failed.files, if (failed.isMixed) failed.ofReason else null)
             }
         }
     }
 
+    /**
+     * The one button under it. Neither is „Gata” nor „Anulează”: while copying it stops before anything
+     * arrives („Renunță”), and once there is something to say it only closes („Închide”). Those two
+     * words keep their one meaning (docs/COPY_GUIDE.md).
+     */
     enum class Action {
         CANCEL,
         CLOSE,
@@ -53,12 +73,10 @@ data class ShareConfirmation(
 
     companion object {
         fun from(phase: Phase): ShareConfirmation = when (phase) {
-            Phase.Working -> ShareConfirmation(
-                title = Word.shared("Se trimite…").written(),
-                action = Action.CANCEL,
-            )
+            Phase.Working -> ShareConfirmation(title = Word.shared("Se trimite…").written(), action = Action.CANCEL)
             is Phase.Saved -> ShareConfirmation(
-                title = InboxNoticeAndroid.receivedTitle(phase.count),
+                // „Am primit un act”, „Am primit 2 acte”: the same words as the notice.
+                title = InboxNotice.receivedTitle(phase.count),
                 message = savedMessage(phase.next),
                 note = phase.notArrived?.let(ShareFailureWording::note),
                 action = Action.CLOSE,
@@ -68,30 +86,32 @@ data class ShareConfirmation(
                 message = ShareFailureWording.advice(ShareFailure.UNSUPPORTED_TYPE),
                 action = Action.CLOSE,
             )
-            is Phase.Failed -> buildFailed(phase)
+            is Phase.Failed -> failed(phase)
         }
 
-        private fun savedMessage(next: InboxNoticeAndroid.NextStep): String = when (next) {
-            InboxNoticeAndroid.NextStep.TAP_NOTICE ->
+        private fun savedMessage(next: InboxNotice.NextStep): String = when (next) {
+            InboxNotice.NextStep.TAP_NOTICE ->
                 Word.shared("Atinge notificarea ca să continui. Te așteaptă în aplicație, la De verificat.").written()
-            InboxNoticeAndroid.NextStep.OPEN_APP ->
+            InboxNotice.NextStep.OPEN_APP ->
                 Word.shared("Deschide Dosar cu Șină ca să continui. Te așteaptă la De verificat.").written()
-            InboxNoticeAndroid.NextStep.PRACTICE ->
+            InboxNotice.NextStep.PRACTICE ->
                 Word.shared("Te întorci în aplicație și vezi unde a ajuns.").written()
         }
 
-        private fun buildFailed(phase: Phase.Failed): ShareConfirmation {
-            val part = MissedSharePart(files = phase.count, failure = phase.failure, ofReason = phase.ofReason)
+        private fun failed(phase: Phase.Failed): ShareConfirmation {
+            val part = ShareFailure.Missed.Part(phase.count, phase.failure, phase.ofReason)
+            // Different reasons: the title says what is true of all of them, the message the most
+            // telling reason, counted by those that had it.
             return if (part.isMixed) {
                 ShareConfirmation(
-                    title = ShareFailureWording.title(ShareFailure.COULD_NOT_COPY, count = phase.count),
+                    title = ShareFailureWording.title(ShareFailure.COULD_NOT_COPY, phase.count),
                     message = ShareFailureWording.mixedReason(part),
                     action = Action.CLOSE,
                 )
             } else {
                 ShareConfirmation(
-                    title = ShareFailureWording.title(phase.failure, count = phase.count),
-                    message = ShareFailureWording.advice(phase.failure, count = phase.count),
+                    title = ShareFailureWording.title(phase.failure, phase.count),
+                    message = ShareFailureWording.advice(phase.failure, phase.count),
                     action = Action.CLOSE,
                 )
             }
