@@ -134,15 +134,16 @@ private fun LoadedUpcomingRoot(
             },
             onOpenLater = { fullListKind = UpcomingListKind.LATER },
             onOpenHidden = { fullListKind = UpcomingListKind.HIDDEN },
-            onOpenCalmNote = { note ->
-                when (note) {
-                    is CalmNote.MissingBill -> router.push(AppRoute.Asset(note.sectionId))
-                    is CalmNote.Suggestions -> router.push(AppRoute.Settings(SettingsSection.REPAIRS))
-                }
-            },
+            onOpenCalmNote = { note -> router.push(calmNoteRoute(note)) },
             onOpenTrip = { router.push(AppRoute.Readiness(ReadinessRoute.Trip(null))) },
         )
     }
+}
+
+/** Where a calm note in Din timp opens. */
+private fun calmNoteRoute(note: CalmNote): AppRoute = when (note) {
+    is CalmNote.MissingBill -> AppRoute.Asset(note.sectionId)
+    is CalmNote.Suggestions -> AppRoute.Settings(SettingsSection.REPAIRS)
 }
 
 @Composable
