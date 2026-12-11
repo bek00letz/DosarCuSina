@@ -52,3 +52,7 @@ dosar:
     active: true
     # The one progress indicator, which waits before it shows.
     excludes: ['**/ui/ds/DSDelayedProgress.kt']
+  DosarSideEffectOutsideCoordinator:
+    active: true
+    # Only the coordinator, its notification/widget clients, and incoming share alert post side effects.
+    excludes: ['**/app/sideeffects/**', '**/app/widgets/**', '**/app/share/InboxNoticeAndroid.kt']

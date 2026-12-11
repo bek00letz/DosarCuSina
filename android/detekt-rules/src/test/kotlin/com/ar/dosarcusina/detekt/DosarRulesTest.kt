@@ -48,6 +48,7 @@ class DosarRulesTest {
             "DosarSheetOutsideRouter" to 2,
             "DosarAnimationOutsideMotion" to 4,
             "DosarBareProgress" to 1,
+            "DosarSideEffectOutsideCoordinator" to 3,
         )
 
         @JvmStatic

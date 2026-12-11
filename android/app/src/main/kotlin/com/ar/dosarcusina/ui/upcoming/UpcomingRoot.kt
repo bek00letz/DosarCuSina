@@ -3,7 +3,6 @@ package com.ar.dosarcusina.ui.upcoming
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,7 +26,6 @@ import com.ar.dosarcusina.store.schema.snoozedUntil
 import com.ar.dosarcusina.ui.ds.DSAnimatedVisibility
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSCenteredScroll
-import com.ar.dosarcusina.ui.ds.DSCompactButton
 import com.ar.dosarcusina.ui.ds.DSDueBadge
 import com.ar.dosarcusina.ui.ds.DSEdge
 import com.ar.dosarcusina.ui.ds.DSEmptyState
@@ -50,6 +48,7 @@ import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSSheet
+import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.SettingsSection
@@ -83,9 +82,11 @@ private fun LoadedUpcomingRoot(
     today: CalendarDay,
 ) {
     val binder = LocalOpenBinder.current
+    val graph = LocalAppGraph.current
     val router = LocalShellRouter.current
     val unlockSession = LocalUnlockSession.current
     val toastCenter = com.ar.dosarcusina.ui.ds.LocalToastCenter.current
+    val failedEntries = rememberFailedEntries(state, today)
     val scope = rememberCoroutineScope()
     var expandedGroupKeys by remember { mutableStateOf(emptySet<String>()) }
     var completeTarget by remember { mutableStateOf<UUID?>(null) }
@@ -114,29 +115,27 @@ private fun LoadedUpcomingRoot(
     Column(modifier = Modifier.fillMaxSize()) {
         DSTopBar(title = Word.app("Urmează").written(), trailing = { DSMoreActionsToolbar(toolbar) })
         UpcomingRootBody(
-            state = state, isUnlocked = isUnlocked, today = today, expandedGroupKeys = expandedGroupKeys,
+            state = state, failedEntries = failedEntries, isUnlocked = isUnlocked, today = today,
+            expandedGroupKeys = expandedGroupKeys,
             onToggleGroup = { k ->
                 expandedGroupKeys = if (k in expandedGroupKeys) expandedGroupKeys - k else expandedGroupKeys + k
             },
             onUnlock = unlockAll, onAddDeadline = { showingNewDeadline = true },
             onOpenObligation = { router.push(AppRoute.Obligation(it)) },
             onCompleteRow = { meta ->
+                graph.outsideFailures.clear(meta.obligation.id)
                 completeUpcomingRow(
                     scope, binder.obligations, unlockSession, toastCenter, meta, isUnlocked,
                     { completeTarget = it }, { exampleQuestion = it },
                 )
             },
             onSnoozeRow = { meta ->
+                graph.outsideFailures.clear(meta.obligation.id)
                 scope.launch { if (confirmProtectedAction(unlockSession, meta, isUnlocked)) snoozeTarget = meta }
             },
             onOpenLater = { fullListKind = UpcomingListKind.LATER },
             onOpenHidden = { fullListKind = UpcomingListKind.HIDDEN },
-            onOpenCalmNote = { note ->
-                when (note) {
-                    is CalmNote.MissingBill -> router.push(AppRoute.Asset(note.sectionId))
-                    is CalmNote.Suggestions -> router.push(AppRoute.Settings(SettingsSection.REPAIRS))
-                }
-            },
+            onOpenCalmNote = { openCalmNoteRoute(router, it) },
             onOpenTrip = { router.push(AppRoute.Readiness(ReadinessRoute.Trip(null))) },
         )
     }
@@ -145,6 +144,7 @@ private fun LoadedUpcomingRoot(
 @Composable
 private fun UpcomingRootBody(
     state: UpcomingState,
+    failedEntries: List<AttentionEntry>,
     isUnlocked: Boolean,
     today: CalendarDay,
     expandedGroupKeys: Set<String>,
@@ -159,7 +159,7 @@ private fun UpcomingRootBody(
     onOpenCalmNote: (CalmNote) -> Unit,
     onOpenTrip: () -> Unit,
 ) {
-    if (state.totalNotArchived == 0 && state.calmNotes.isEmpty()) {
+    if (state.totalNotArchived == 0 && state.calmNotes.isEmpty() && failedEntries.isEmpty()) {
         DSEmptyState(
             title = Word.app("Totul e în regulă").written(),
             message = Word.app("Niciun termen. Adaugă unul și îți amintesc la timp.").written(),
@@ -180,6 +180,17 @@ private fun UpcomingRootBody(
                     title = UpcomingWording.lockedCategoriesSummary(state.lockedCategoriesCount),
                     actionTitle = Word.app("Deblochează").written(),
                     onAction = onUnlock,
+                )
+            }
+            if (failedEntries.isNotEmpty()) {
+                FailedOutsideSection(
+                    entries = failedEntries,
+                    rowsById = state.rowsById,
+                    isUnlocked = isUnlocked,
+                    today = today,
+                    onOpenObligation = onOpenObligation,
+                    onCompleteRow = onCompleteRow,
+                    onSnoozeRow = onSnoozeRow,
                 )
             }
             NowSection(
@@ -204,6 +215,13 @@ private fun UpcomingRootBody(
             CalmNotesSection(state = state, isUnlocked = isUnlocked, onOpenNote = onOpenCalmNote)
             ReadinessCardSection(onOpenTrip = onOpenTrip)
         }
+    }
+}
+
+private fun openCalmNoteRoute(router: com.ar.dosarcusina.ui.shell.ShellRouter, note: CalmNote) {
+    when (note) {
+        is CalmNote.MissingBill -> router.push(AppRoute.Asset(note.sectionId))
+        is CalmNote.Suggestions -> router.push(AppRoute.Settings(SettingsSection.REPAIRS))
     }
 }
 
@@ -313,57 +331,6 @@ private fun SoonSection(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpcomingDeadlineRow(
-    entry: AttentionEntry,
-    meta: UpcomingRowMeta?,
-    isUnlocked: Boolean,
-    today: CalendarDay,
-    showSnooze: Boolean,
-    onOpen: () -> Unit,
-    onComplete: () -> Unit,
-    onSnooze: () -> Unit,
-) {
-    val masked = meta?.isMasked(isUnlocked) == true
-    val title = meta?.displayTitle(isUnlocked) ?: entry.deadline.title
-    val subtitle = if (masked) {
-        null
-    } else {
-        listOfNotNull(meta?.displaySectionName(isUnlocked), meta?.displaySubtitle(isUnlocked, today))
-            .joinToString(" · ")
-            .ifEmpty { null }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
-        DSListRow(
-            title = title,
-            subtitle = subtitle,
-            showsChevron = true,
-            trailing = {
-                if (masked) {
-                    DSStatusBadge(DSStatus.SOON, Word.app("Termen protejat").written())
-                } else {
-                    DSDueBadge(entry.urgency, entry.daysRemaining, today = today)
-                }
-            },
-            modifier = Modifier.clickable(onClick = onOpen),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
-            DSCompactButton(
-                title = Word.app("Am rezolvat").written(),
-                symbol = DSSymbol.DONE,
-                onClick = onComplete,
-            )
-            if (showSnooze) {
-                DSCompactButton(
-                    title = Word.app("Amână").written(),
-                    symbol = DSSymbol.SOON,
-                    onClick = onSnooze,
-                )
             }
         }
     }

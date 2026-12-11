@@ -21,6 +21,7 @@ class DosarRuleSetProvider : RuleSetProvider {
             ::DosarSheetOutsideRouter,
             ::DosarAnimationOutsideMotion,
             ::DosarBareProgress,
+            ::DosarSideEffectOutsideCoordinator,
         ),
     )
 

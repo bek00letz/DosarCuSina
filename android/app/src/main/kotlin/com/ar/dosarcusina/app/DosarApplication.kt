@@ -8,6 +8,10 @@ import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.PhoneDatabases
 import com.ar.dosarcusina.app.graph.PhoneLog
 import com.ar.dosarcusina.app.locale.AppLocale
+import com.ar.dosarcusina.app.security.KeystoreSecretSealer
+import com.ar.dosarcusina.app.sideeffects.AndroidNotificationClient
+import com.ar.dosarcusina.app.sideeffects.WidgetUpdater
+import com.ar.dosarcusina.app.widgets.UpcomingWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import java.util.Locale
@@ -30,11 +34,19 @@ class DosarApplication : Application() {
         Locale.setDefault(AppLocale.locale)
         AppLocale.tellTheSystem(this)
         AppCaptureIntegration.install()
+        val places = AppPlaces.under(files = filesDir, cache = cacheDir)
+        val log = PhoneLog()
+        val notificationClient = AndroidNotificationClient(this, places.reminders, log).apply {
+            ensureChannels()
+        }
         graph = AppGraph(
-            places = AppPlaces.under(files = filesDir, cache = cacheDir),
+            places = places,
             databases = PhoneDatabases(this),
-            log = PhoneLog(),
+            log = log,
             preferencesWriter = Executors.newSingleThreadExecutor(::preferencesThread),
+            sealer = KeystoreSecretSealer.android(),
+            notificationClient = notificationClient,
+            widgetUpdater = WidgetUpdater { UpcomingWidgetProvider.updateAll(this) },
         )
         graph.start(scope)
     }

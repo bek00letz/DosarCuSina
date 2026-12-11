@@ -4,6 +4,14 @@ import com.ar.dosarcusina.app.phone.PhoneBoxOrder
 import com.ar.dosarcusina.app.phone.PhonePreferences
 import com.ar.dosarcusina.app.phone.PhoneRecentSearches
 import com.ar.dosarcusina.app.phone.PhoneTrips
+import com.ar.dosarcusina.app.security.KeystoreSecretSealer
+import com.ar.dosarcusina.app.sideeffects.InMemoryNotificationClient
+import com.ar.dosarcusina.app.sideeffects.NotificationClient
+import com.ar.dosarcusina.app.sideeffects.OutsideActionEngine
+import com.ar.dosarcusina.app.sideeffects.OutsideActionFailures
+import com.ar.dosarcusina.app.sideeffects.SideEffectsCoordinator
+import com.ar.dosarcusina.app.sideeffects.WidgetCompletionQueue
+import com.ar.dosarcusina.app.sideeffects.WidgetUpdater
 import com.ar.dosarcusina.app.wording.AppHistoryWording
 import com.ar.dosarcusina.catalog.Catalog
 import com.ar.dosarcusina.core.readiness.TripPlans
@@ -20,6 +28,7 @@ import com.ar.dosarcusina.store.locks.CategoryLocks
 import com.ar.dosarcusina.store.repairs.DataRepairCenter
 import com.ar.dosarcusina.store.repairs.DataRepairLedger
 import com.ar.dosarcusina.store.repairs.DataRepairs
+import com.ar.dosarcusina.store.security.SecretSealer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -65,11 +74,39 @@ class AppGraph(
     val log: PersistenceLog,
     /** Where this phone's preferences are written, one at a time. */
     preferencesWriter: Executor,
+    /** Seals and opens device-bound PINs and secret codes. */
+    private val sealer: SecretSealer = KeystoreSecretSealer.ephemeral(),
+    /** Platform notification & alarm surface, replaced by Android's client in [DosarApplication]. */
+    val notificationClient: NotificationClient = InMemoryNotificationClient(),
+    /** Platform widget invalidator, replaced by `UpcomingWidgetProvider.updateAll` in [DosarApplication]. */
+    widgetUpdater: WidgetUpdater = WidgetUpdater.NO_OP,
     /** The moment a step saves when it has no clock of its own. */
     private val clock: () -> Instant = Instant::now,
 ) {
     /** This phone's own small things, in one file. */
     val preferences = PhonePreferences(places.preferences, preferencesWriter, log)
+
+    /** Obligations whose last background action from a reminder or widget could not be saved. */
+    val outsideFailures = OutsideActionFailures(File(places.widgets, "outside-failures.json"), log)
+
+    /** Widget „Gata” completions queued until the binder reconciles them into the store. */
+    val widgetQueue = WidgetCompletionQueue(File(places.widgets, "completion-queue.json"), log)
+
+    /** Executes reminder and widget quick actions against the open binder. */
+    val outsideEngine = OutsideActionEngine(preferences, outsideFailures, log)
+
+    /** Coordinates notifications, alarms, widget snapshots, and outside retry state. */
+    val sideEffects = SideEffectsCoordinator(
+        places = places,
+        preferences = preferences,
+        notificationClient = notificationClient,
+        widgetUpdater = widgetUpdater,
+        outsideEngine = outsideEngine,
+        completionQueue = widgetQueue,
+        failures = outsideFailures,
+        log = log,
+        clock = clock,
+    )
 
     /** The person's order of the binder's boxes, on this phone. */
     val boxOrder = PhoneBoxOrder(preferences)
@@ -85,13 +122,21 @@ class AppGraph(
 
     private val state = MutableStateFlow<BinderState>(BinderState.Opening)
     private var started: Job? = null
+    private var observerScope: CoroutineScope? = null
 
     /** Where the binder stands: what screens observe. */
     val binder: StateFlow<BinderState> = state.asStateFlow()
 
     /** Opens the binder in [scope] on [context] (never the main thread), once; later calls give the same work. */
     fun start(scope: CoroutineScope, context: CoroutineContext = Dispatchers.IO): Job = synchronized(this) {
-        started ?: scope.launch(context) { state.value = open() }.also { started = it }
+        observerScope = scope
+        started ?: scope.launch(context) {
+            val opened = open()
+            state.value = opened
+            if (opened is BinderState.Ready) {
+                sideEffects.observe(scope, opened.binder)
+            }
+        }.also { started = it }
     }
 
     /** The binder once it is open; none when it couldn't be. */
@@ -103,7 +148,13 @@ class AppGraph(
     /** Retries opening the binder after an error. */
     suspend fun retryOpening(): BinderState = withContext(Dispatchers.IO) {
         state.value = BinderState.Opening
-        open().also { state.value = it }
+        open().also { opened ->
+            state.value = opened
+            val scope = observerScope
+            if (opened is BinderState.Ready && scope != null) {
+                sideEffects.observe(scope, opened.binder)
+            }
+        }
     }
 
     /**
@@ -116,7 +167,13 @@ class AppGraph(
         val db = places.database
         listOf(db, File(db.path + "-wal"), File(db.path + "-shm")).forEach { it.delete() }
         File(places.binder, BinderStore.FILES_FOLDER).deleteRecursively()
-        open().also { state.value = it }
+        open().also { opened ->
+            state.value = opened
+            val scope = observerScope
+            if (opened is BinderState.Ready && scope != null) {
+                sideEffects.observe(scope, opened.binder)
+            }
+        }
     }
 
     /**
@@ -156,7 +213,7 @@ class AppGraph(
         val unit = UnitOfWork(store, locks, log, clock, places.undo)
         val repairs = DataRepairCenter(DataRepairs(unit, DataRepairLedger.forStore(places.database)))
         val initial = runBlocking { BinderSnapshot.read(store.database) }
-        return OpenBinder(store, unit, locks, repairs, wording, initial, log, clock)
+        return OpenBinder(store, unit, locks, repairs, wording, initial, log, clock, sealer)
     }
 
     private companion object {

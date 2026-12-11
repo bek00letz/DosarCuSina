@@ -60,11 +60,15 @@ object SaveFailureWording {
             Word.app("Scrie numele persoanei.").written()
     }
 
+    @Suppress("MaxLineLength") // Long Romanian String Catalog keys must remain single literals for UiWordsTest.
     fun secretMessage(error: SecretFieldError): String = when (error) {
         is SecretFieldError.KeyUnavailable ->
             Word.app("Codul nu s-a putut păstra în siguranță pe acest telefon. Încearcă din nou peste puțin timp.")
                 .written()
-        is SecretFieldError.Unreadable, is SecretFieldError.NotSealed ->
+        is SecretFieldError.Unreadable -> Word.app(
+            "Codul a fost scris pe alt dispozitiv. Deschide aplicația pe el, apoi încearcă din nou aici peste câteva minute. Dacă tot nu se deschide, pornește Parole în iCloud pe ambele, din Configurări.",
+        ).written()
+        is SecretFieldError.NotSealed ->
             Word.app("Nu am putut salva. Încearcă din nou; dacă tot nu merge, repornește aplicația.").written()
     }
 

@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +47,10 @@ class AppLockGate(
 ) : LockGate {
     private var currentSnapshot by mutableStateOf(binder.snapshot.value)
     private var currentLockGeneration by mutableLongStateOf(binder.locks.choices.generation.value)
+    private var visibleLockedGates by mutableIntStateOf(0)
+
+    /** Whether any route or sheet is currently displaying a locked gate on screen. */
+    val isShowingLockedGate: Boolean get() = visibleLockedGates > 0
 
     /** Keeps Compose snapshot state aligned with [binder]'s flows. */
     fun syncState(snapshot: BinderSnapshot, lockGeneration: Long) {
@@ -69,6 +75,10 @@ class AppLockGate(
 
     @Composable
     override fun Locked(lock: RouteLock, inSheet: Boolean, onClose: () -> Unit) {
+        DisposableEffect(Unit) {
+            visibleLockedGates += 1
+            onDispose { visibleLockedGates = maxOf(0, visibleLockedGates - 1) }
+        }
         val snap = currentSnapshot
         val sectionTitle = when (lock) {
             is RouteLock.Section -> snap.all(Tables.assets).firstOrNull { it.id == lock.assetId }?.name

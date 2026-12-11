@@ -115,6 +115,9 @@ object DosarSnapshotQueries {
                     },
                     sectionId = asset?.id,
                     sectionName = asset?.name,
+                    symbol = asset?.symbolOverride ?: template?.symbol ?: "checklist",
+                    tint = asset?.tintOverrideRaw ?: template?.tintRaw ?: "gray",
+                    kind = obligation.kindRaw,
                 )
             }
     }

@@ -1,5 +1,7 @@
 package com.ar.dosarcusina.ui.shell
 
+import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -36,10 +39,14 @@ import com.ar.dosarcusina.ui.ds.DSSecondaryButton
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.AppLockGate
+import com.ar.dosarcusina.ui.locks.ApplyWindowPrivacy
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
+import com.ar.dosarcusina.ui.locks.LockCover
 import com.ar.dosarcusina.ui.locks.LockedGateView
 import com.ar.dosarcusina.ui.locks.LockedWording
+import com.ar.dosarcusina.ui.locks.PrivacyCoverOverlay
 import com.ar.dosarcusina.ui.locks.UnlockSession
+import com.ar.dosarcusina.ui.locks.WindowPrivacyPolicy
 import com.ar.dosarcusina.ui.onboarding.OnboardingFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
@@ -55,17 +62,26 @@ fun AppRoot(
     graph: AppGraph,
     navigator: AppNavigator,
     onLockChanged: (Boolean) -> Unit = {},
+    unlockSession: UnlockSession = remember { UnlockSession() },
 ) {
     val binderState by graph.binder.collectAsState()
     val preferences by graph.preferences.values.collectAsState()
-    val session = remember { UnlockSession() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var phase by remember { mutableStateOf(LockCover.Phase.ACTIVE) }
 
-    DisposableEffect(lifecycle, session) {
+    DisposableEffect(lifecycle, unlockSession) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_STOP -> session.onBackgrounded()
-                Lifecycle.Event.ON_START -> session.onForegrounded()
+                Lifecycle.Event.ON_START -> {
+                    unlockSession.onForegrounded()
+                    phase = LockCover.Phase.INACTIVE
+                }
+                Lifecycle.Event.ON_RESUME -> phase = LockCover.Phase.ACTIVE
+                Lifecycle.Event.ON_PAUSE -> phase = LockCover.Phase.INACTIVE
+                Lifecycle.Event.ON_STOP -> {
+                    unlockSession.onBackgrounded()
+                    phase = LockCover.Phase.BACKGROUND
+                }
                 else -> Unit
             }
         }
@@ -74,19 +90,27 @@ fun AppRoot(
     }
 
     val appLockOn = (preferences[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
-    LaunchedEffect(appLockOn, session.isUnlocked) {
-        onLockChanged(appLockOn && !session.isUnlocked)
+    LaunchedEffect(appLockOn, unlockSession.isUnlocked) {
+        onLockChanged(appLockOn && !unlockSession.isUnlocked)
     }
 
     CompositionLocalProvider(
         LocalAppGraph provides graph,
-        LocalUnlockSession provides session,
+        LocalUnlockSession provides unlockSession,
     ) {
         Box(Modifier.fillMaxSize().background(DS.colors.background)) {
             when (val state = binderState) {
                 BinderState.Opening -> OpeningView()
                 is BinderState.CouldNotOpen -> RecoveryView(graph)
-                is BinderState.Ready -> ReadyRoot(graph, state.binder, navigator, session, appLockOn, preferences)
+                is BinderState.Ready -> ReadyRoot(
+                    graph = graph,
+                    binder = state.binder,
+                    navigator = navigator,
+                    session = unlockSession,
+                    appLockOn = appLockOn,
+                    phase = phase,
+                    preferences = preferences,
+                )
             }
         }
     }
@@ -143,6 +167,7 @@ private fun RecoveryView(graph: AppGraph) {
     )
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun ReadyRoot(
     graph: AppGraph,
@@ -150,36 +175,58 @@ private fun ReadyRoot(
     navigator: AppNavigator,
     session: UnlockSession,
     appLockOn: Boolean,
+    phase: LockCover.Phase,
     preferences: kotlinx.serialization.json.JsonObject,
 ) {
+    val activity = LocalContext.current as? Activity
     val router = remember(binder) { ShellRouter() }
     val lockGate = remember(binder, session) { AppLockGate(binder, session) }
     val snap by binder.snapshot.collectAsState()
     val lockGen by binder.locks.choices.generation.collectAsState()
     lockGate.syncState(snap, lockGen)
 
+    val anySectionLocked = remember(snap, lockGen) { lockGate.binderLocks().anySectionLocked }
+    val cover = LockCover.decide(
+        appLockEnabled = appLockOn,
+        anySectionLocked = anySectionLocked,
+        isSessionUnlocked = session.isUnlocked,
+        phase = phase,
+        isAuthenticating = session.isAuthenticating,
+    )
+    val privacyPolicy = WindowPrivacyPolicy.decide(
+        sdkInt = Build.VERSION.SDK_INT,
+        appLockEnabled = appLockOn,
+        anySectionLocked = anySectionLocked,
+        isSessionUnlocked = session.isUnlocked,
+        isScreenShowingLockedGate = lockGate.isShowingLockedGate,
+    )
+    ApplyWindowPrivacy(activity = activity, policy = privacyPolicy, cover = cover)
+
     val onboardingDone = (preferences[PREF_ONBOARDING_DONE] as? JsonPrimitive)?.booleanOrNull == true
     val hasAssets = snap.all(Tables.assets).isNotEmpty()
     val showOnboarding = !onboardingDone && !hasAssets
 
     CompositionLocalProvider(LocalOpenBinder provides binder) {
-        when {
-            appLockOn && !session.isUnlocked -> LockedGateView(
-                title = Word.app("Dosar cu Șină e blocat").written(),
-                message = Word.app("Deschide cu %@.", Word.text(LockedWording.deviceUnlock)).written(),
-                reason = Word.app("Deschide Dosar cu Șină.").written(),
-                session = session,
-            )
-            showOnboarding -> OnboardingFlow(
-                onFinish = {
-                    graph.preferences[PREF_ONBOARDING_DONE] = JsonPrimitive(true)
-                },
-            )
-            else -> AppShell(
-                router = router,
-                navigator = navigator,
-                lockGate = lockGate,
-            )
+        Box(Modifier.fillMaxSize()) {
+            when {
+                cover == LockCover.LOCK -> LockedGateView(
+                    title = Word.app("Dosar cu Șină e blocat").written(),
+                    message = Word.app("Deschide cu %@.", Word.text(LockedWording.deviceUnlock)).written(),
+                    reason = Word.app("Deschide Dosar cu Șină.").written(),
+                    session = session,
+                )
+                showOnboarding -> OnboardingFlow(
+                    onFinish = {
+                        graph.preferences[PREF_ONBOARDING_DONE] = JsonPrimitive(true)
+                    },
+                )
+                else -> AppShell(
+                    router = router,
+                    navigator = navigator,
+                    lockGate = lockGate,
+                )
+            }
+            PrivacyCoverOverlay(visible = cover == LockCover.PRIVACY)
         }
     }
 }

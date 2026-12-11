@@ -10,3 +10,5 @@ dosar:
     active: true
   DosarBareProgress:
     active: true
+  DosarSideEffectOutsideCoordinator:
+    active: true

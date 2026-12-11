@@ -24,6 +24,7 @@ import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.providers.ProviderActions
 import com.ar.dosarcusina.store.repairs.DataRepairCenter
 import com.ar.dosarcusina.store.sections.AssetActions
+import com.ar.dosarcusina.store.security.SecretSealer
 import com.ar.dosarcusina.store.search.SearchChanges
 import com.ar.dosarcusina.store.search.SearchIndexer
 import com.ar.dosarcusina.store.templates.TemplateStore
@@ -55,10 +56,11 @@ class OpenBinder(
     initialSnapshot: BinderSnapshot = runBlocking { BinderSnapshot.read(store.database) },
     private val log: PersistenceLog = PersistenceLog {},
     private val clock: () -> Instant = Instant::now,
+    val sealer: SecretSealer = SecretSealer.NOT_YET,
 ) {
     val templates = TemplateStore(unit, locks)
     val obligations = ObligationActions(unit)
-    val assets = AssetActions(unit)
+    val assets = AssetActions(unit, sealer = sealer)
     val history = HistoryActions(unit, wording)
     val providers = ProviderActions(unit)
     val issuerLessons = IssuerLessons(unit, now = clock)

@@ -109,6 +109,7 @@ fun KeyFactsRowsList(
     copyKind: Clipboard.Kind,
     onEditFact: (FactRow) -> Unit,
 ) {
+    val binder = LocalOpenBinder.current
     val session = LocalUnlockSession.current
     rows.forEachIndexed { idx, row ->
         if (idx > 0) DSRowSeparator()
@@ -117,13 +118,14 @@ fun KeyFactsRowsList(
                 title = row.label,
                 isSet = !row.sealed.isNullOrEmpty(),
                 onOpen = {
-                    val result = session.unlock(Word.app("Cod secret").written())
+                    val sealed = row.sealed ?: return@DSSecretValueRow SecretRevealOutcome.NotAuthenticated
+                    val result = session.confirmFresh(Word.app("Cod secret").written())
                     if (result != UnlockResult.SUCCESS) {
                         SecretRevealOutcome.NotAuthenticated
                     } else {
-                        SecretRevealOutcome.Failed(
-                            Word.app("Nu am putut salva. Încearcă din nou; dacă tot nu merge, repornește aplicația.")
-                                .written(),
+                        runCatching { binder.sealer.open(sealed) }.fold(
+                            onSuccess = { SecretRevealOutcome.Revealed(it) },
+                            onFailure = { SecretRevealOutcome.Failed(SaveFailureWording.message(it, formKept = false)) },
                         )
                     }
                 },
@@ -149,6 +151,7 @@ fun KeyFactsRowsList(
 fun SecretFieldsCard(asset: Asset, fields: List<FieldDefinition>, onEdit: () -> Unit) {
     val secretFields = remember(fields) { fields.filter { it.isSecret && it.applies(asset.keptValues.value) } }
     if (secretFields.isEmpty()) return
+    val binder = LocalOpenBinder.current
     val session = LocalUnlockSession.current
     val values = asset.keptValues.value
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
@@ -161,12 +164,17 @@ fun SecretFieldsCard(asset: Asset, fields: List<FieldDefinition>, onEdit: () -> 
                     title = field.label,
                     isSet = !raw.isNullOrEmpty(),
                     onOpen = {
-                        val unlock = session.unlock(field.label)
+                        val sealed = raw?.takeIf { it.isNotEmpty() }
+                            ?: return@DSSecretValueRow SecretRevealOutcome.NotAuthenticated
+                        val unlock = session.confirmFresh(field.label)
                         if (unlock != UnlockResult.SUCCESS) {
                             SecretRevealOutcome.NotAuthenticated
                         } else {
-                            SecretRevealOutcome.Failed(
-                                Word.app("Nu am putut salva. Încearcă din nou; dacă tot nu merge, repornește aplicația.").written(),
+                            runCatching { binder.sealer.open(sealed) }.fold(
+                                onSuccess = { SecretRevealOutcome.Revealed(it) },
+                                onFailure = {
+                                    SecretRevealOutcome.Failed(SaveFailureWording.message(it, formKept = false))
+                                },
                             )
                         }
                     },

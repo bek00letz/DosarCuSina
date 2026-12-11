@@ -765,7 +765,8 @@
     <string name="app_ca_la_plante_toate_stau_la_un_82c6cd">Ca la plante: toate stau la un loc.</string>
     <string name="app_ca_sa_te_anunt_porneste_le_din_fba83c">Ca să te anunț, pornește-le din Setări › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează.</string>
     <string name="app_ca_sa_ti_amintesc_in_continuare_b5b6d3">Ca să-ți amintesc în continuare de termene, deschide aplicația.</string>
-    <string name="app_ca_sa_ti_amintesc_la_timp_iphone_79ce7d">Ca să-ți amintesc la timp, iPhone-ul te întreabă acum o singură dată dacă am voie să-ți trimit notificări. Alege „Permite”.</string>
+    <!-- iOS: Ca să-ți amintesc la timp, iPhone-ul te întreabă acum o singură dată dacă am voie să-ți trimit notificări. Alege „Permite”. · Android says it differently: Android phones are not iPhones. -->
+    <string name="app_ca_sa_ti_amintesc_la_timp_iphone_79ce7d">Ca să-ți amintesc la timp, telefonul te întreabă acum o singură dată dacă am voie să-ți trimit notificări. Alege „Permite”.</string>
     <string name="app_ca_un_singur_pdf_c91c38">Ca un singur PDF</string>
     <string name="app_cabinet_veterinar_exemplu_b0385f">Cabinet veterinar exemplu</string>
     <string name="app_cabinet_veterinar_exemplu_81f959">Cabinet Veterinar Exemplu</string>
@@ -1010,7 +1011,8 @@
     <string name="app_cod_loc_de_consum_gaze_clc_211e1f">Cod loc de consum gaze (CLC)</string>
     <string name="app_cod_secret_f99a17">Cod secret</string>
     <string name="app_codul_dbba92">Codul</string>
-    <string name="app_codul_a_fost_scris_pe_alt_a97bb3">Codul a fost scris pe alt dispozitiv. Deschide aplicația pe el, apoi încearcă din nou aici peste câteva minute. Dacă tot nu se deschide, pornește Parole în iCloud pe ambele, din Configurări.</string>
+    <!-- iOS: Codul a fost scris pe alt dispozitiv. Deschide aplicația pe el, apoi încearcă din nou aici peste câteva minute. Dacă tot nu se deschide, pornește Parole în iCloud pe ambele, din Configurări. · Android says it differently: Android has no iCloud Keychain sync; a sealed secret from another device can't be opened here and is re-entered in Editează. -->
+    <string name="app_codul_a_fost_scris_pe_alt_a97bb3">Codul a fost păstrat pe alt telefon și cheia lui nu se mută. Scrie-l din nou din Editează.</string>
     <string name="app_codul_a_fost_scris_pe_alt_6e8fdc">Codul a fost scris pe alt dispozitiv. Deschide aplicația pe el, cu Parole în iCloud pornit, apoi încearcă din nou aici peste câteva minute.</string>
     <!-- iOS: Codul de jos al documentului arată: %@ -->
     <string name="app_codul_de_jos_al_documentului_1a16a8">Codul de jos al documentului arată: %1$s</string>
@@ -3098,11 +3100,11 @@
         <item quantity="few">%1$,d fișiere nu au mai încăput pe telefon.</item>
         <item quantity="other">%1$,d de fișiere nu au mai încăput pe telefon.</item>
     </plurals>
-    <!-- iOS: %lld fișiere sunt încă în iCloud. -->
+    <!-- iOS: %lld fișiere sunt încă în iCloud. · Android says it differently: Android files from cloud providers are not necessarily in iCloud. -->
     <plurals name="shared_n_fisiere_sunt_inca_in_icloud_26fc6b">
-        <item quantity="one">Un fișier e încă în iCloud.</item>
-        <item quantity="few">%1$,d fișiere sunt încă în iCloud.</item>
-        <item quantity="other">%1$,d de fișiere sunt încă în iCloud.</item>
+        <item quantity="one">Un fișier e încă în cloud.</item>
+        <item quantity="few">%1$,d fișiere sunt încă în cloud.</item>
+        <item quantity="other">%1$,d de fișiere sunt încă în cloud.</item>
     </plurals>
     <!-- iOS: %lld fișiere sunt prea mari. -->
     <plurals name="shared_n_fisiere_sunt_prea_mari_251899">
@@ -3160,11 +3162,11 @@
         <item quantity="few">Nu s-au trimis</item>
         <item quantity="other">Nu s-au trimis</item>
     </plurals>
-    <!-- iOS: Cele %lld fișiere sunt încă în iCloud -->
+    <!-- iOS: Cele %lld fișiere sunt încă în iCloud · Android says it differently: Android files from cloud providers are not necessarily in iCloud. -->
     <plurals name="shared_cele_n_fisiere_sunt_inca_in_48a3a7">
-        <item quantity="one">Fișierul e încă în iCloud</item>
-        <item quantity="few">Fișierele sunt încă în iCloud</item>
-        <item quantity="other">Fișierele sunt încă în iCloud</item>
+        <item quantity="one">Fișierul e încă în cloud</item>
+        <item quantity="few">Fișierele sunt încă în cloud</item>
+        <item quantity="other">Fișierele sunt încă în cloud</item>
     </plurals>
     <!-- iOS: Cele %lld fișiere sunt prea mari -->
     <plurals name="shared_cele_n_fisiere_sunt_prea_mari_eab05a">
@@ -3187,11 +3189,11 @@
         <item quantity="few">Deschide Dosar cu Șină o dată, apoi trimite-le din nou.</item>
         <item quantity="other">Deschide Dosar cu Șină o dată, apoi trimite-le din nou.</item>
     </plurals>
-    <!-- iOS: Fă loc din Configurări › General › Spațiu iPhone, apoi trimite cele %lld fișiere din nou. -->
+    <!-- iOS: Fă loc din Configurări › General › Spațiu iPhone, apoi trimite cele %lld fișiere din nou. · Android says it differently: Android storage settings live under Configurări › Stocare rather than iPhone storage. -->
     <plurals name="shared_fa_loc_din_configurari_general_dfdc69">
-        <item quantity="one">Fă loc din Configurări › General › Spațiu iPhone, apoi trimite-l din nou.</item>
-        <item quantity="few">Fă loc din Configurări › General › Spațiu iPhone, apoi trimite-le din nou.</item>
-        <item quantity="other">Fă loc din Configurări › General › Spațiu iPhone, apoi trimite-le din nou.</item>
+        <item quantity="one">Fă loc din Configurări › Stocare, apoi trimite-l din nou.</item>
+        <item quantity="few">Fă loc din Configurări › Stocare, apoi trimite-le din nou.</item>
+        <item quantity="other">Fă loc din Configurări › Stocare, apoi trimite-le din nou.</item>
     </plurals>
     <!-- iOS: în %@ -->
     <string name="shared_in_x_f3965b">în %1$s</string>

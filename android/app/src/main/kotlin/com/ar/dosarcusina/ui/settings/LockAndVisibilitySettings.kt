@@ -1,12 +1,17 @@
 package com.ar.dosarcusina.ui.settings
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ar.dosarcusina.app.graph.AppGraph
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.wording.SaveFailureWording
@@ -52,6 +60,7 @@ import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
+import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ASKED
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import kotlinx.coroutines.CoroutineScope
@@ -68,24 +77,26 @@ import java.time.Instant
 fun NotificationsSettingsSection() {
     val context = LocalContext.current
     val graph = LocalAppGraph.current
+    val binder = LocalOpenBinder.current
     val prefs by graph.preferences.values.collectAsState()
-
-    val systemAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    val permission = rememberNotificationPermissionState(context, graph, binder)
     val notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true
+    val notificationsAsked = (prefs[PREF_NOTIFICATIONS_ASKED] as? JsonPrimitive)?.booleanOrNull == true
+    val canRequest = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationsAsked
     val minuteOfDay = (prefs[PREF_REMINDER_MINUTE] as? JsonPrimitive)?.intOrNull ?: ReminderClock.DEFAULT_MINUTE_OF_DAY
-
-    val springNote = remember(minuteOfDay) { springForwardNote(minuteOfDay) }
     val footer = listOfNotNull(
         Word.app("Amintirile vin la ora asta, dacă un termen nu are ora lui.").written(),
-        springNote,
+        remember(minuteOfDay) { springForwardNote(minuteOfDay) },
     ).joinToString(" ")
 
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.l)) {
         SettingsSectionBlock(header = Word.app("Notificări").written(), footer = footer) {
             NotificationPermissionBlock(
-                systemAllowed = systemAllowed,
+                systemAllowed = permission.systemAllowed,
                 notificationsOn = notificationsOn,
+                canAskSystemPermission = canRequest,
                 onToggle = { graph.preferences[PREF_NOTIFICATIONS_ON] = JsonPrimitive(it) },
+                onRequestPermission = permission.request,
                 onOpenSystemSettings = { openNotificationSettings(context) },
             )
             SettingsRowDivider()
@@ -101,11 +112,55 @@ fun NotificationsSettingsSection() {
     }
 }
 
+private class NotificationPermissionState(
+    val systemAllowed: Boolean,
+    val request: () -> Unit,
+)
+
+@Composable
+private fun rememberNotificationPermissionState(
+    context: Context,
+    graph: AppGraph,
+    binder: OpenBinder,
+): NotificationPermissionState {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    var systemAllowed by remember {
+        mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
+    }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                systemAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        graph.preferences[PREF_NOTIFICATIONS_ASKED] = JsonPrimitive(true)
+        systemAllowed = granted || NotificationManagerCompat.from(context).areNotificationsEnabled()
+        scope.launch { graph.sideEffects.reconcileNow(binder) }
+    }
+    return NotificationPermissionState(
+        systemAllowed = systemAllowed,
+        request = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        },
+    )
+}
+
 @Composable
 private fun NotificationPermissionBlock(
     systemAllowed: Boolean,
     notificationsOn: Boolean,
+    canAskSystemPermission: Boolean,
     onToggle: (Boolean) -> Unit,
+    onRequestPermission: () -> Unit,
     onOpenSystemSettings: () -> Unit,
 ) {
     if (systemAllowed) {
@@ -120,6 +175,14 @@ private fun NotificationPermissionBlock(
             onCheckedChange = onToggle,
             subtitle = subtitle,
         )
+    } else if (canAskSystemPermission) {
+        Column(
+            modifier = Modifier.padding(vertical = DSSpace.xs),
+            verticalArrangement = Arrangement.spacedBy(DSSpace.s),
+        ) {
+            DSNotice(DSNoticeKind.INFO, Word.app("Nu ai ales încă dacă primești amintiri.").written())
+            DSLinkButton(Word.app("Pornește notificările").written(), onRequestPermission)
+        }
     } else {
         Column(
             modifier = Modifier.padding(vertical = DSSpace.xs),

@@ -135,3 +135,6 @@ val AppTab.symbol: DSSymbol
     }
 
 private const val INDICATOR_TINT = 0.14f
+
+/** Preference tracking whether the user has been asked Android 13+ notification permission yet. */
+const val PREF_NOTIFICATIONS_ASKED: String = "notifications.asked"

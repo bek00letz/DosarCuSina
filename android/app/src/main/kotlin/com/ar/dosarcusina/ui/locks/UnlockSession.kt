@@ -75,6 +75,21 @@ class UnlockSession(
     }
 
     /**
+     * Always asks for a fresh biometric or device-PIN check even when the session is already open
+     * (used before revealing or copying a sealed PIN/secret code, matching iOS `SecretReveal`).
+     */
+    suspend fun confirmFresh(reason: String): UnlockResult = mutex.withLock {
+        isAuthenticating = true
+        try {
+            val result = prompt.confirm(reason)
+            if (result == UnlockResult.SUCCESS) isUnlocked = true
+            result
+        } finally {
+            isAuthenticating = false
+        }
+    }
+
+    /**
      * Confirms lowering a lock (turning off app lock or a category lock, or keeping locks after an
      * unreadable file) every time, even when the session is already open.
      */

@@ -22,6 +22,9 @@ data class AppPlaces(
     val undo: File,
     val backups: File = File(undo.parentFile ?: undo, "backups"),
     val share: File = File(undo.parentFile ?: undo, "share"),
+    val widgets: File = File(binder.parentFile ?: binder, "widgets"),
+    val reminders: File = File(binder.parentFile ?: binder, "reminders"),
+    val inbox: File = File(binder.parentFile ?: binder, "inbox"),
 ) {
     /** The binder's database file, which the lock choices and the repair ledger sit beside. */
     val database: File get() = File(binder, BinderStore.DATABASE_NAME)
@@ -37,6 +40,9 @@ data class AppPlaces(
             undo = File(cache, "Anulare"),
             backups = File(cache, "backups"),
             share = File(cache, "share"),
+            widgets = File(files, "widgets"),
+            reminders = File(files, "reminders"),
+            inbox = File(files, "inbox"),
         )
     }
 }

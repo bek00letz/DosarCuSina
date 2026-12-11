@@ -1,0 +1,164 @@
+package com.ar.dosarcusina.app.sideeffects
+
+import com.ar.dosarcusina.app.graph.AppGraph
+import com.ar.dosarcusina.app.graph.AppPlaces
+import com.ar.dosarcusina.app.graph.BinderState
+import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.graph.PhoneLog
+import com.ar.dosarcusina.archive.v3.FieldValues
+import com.ar.dosarcusina.catalog.BuiltInTemplates
+import com.ar.dosarcusina.core.values.CalendarDay
+import com.ar.dosarcusina.core.values.DosarCalendar
+import com.ar.dosarcusina.core.values.ObligationKind
+import com.ar.dosarcusina.core.values.ObligationStatus
+import com.ar.dosarcusina.core.widgets.WidgetCompletion
+import com.ar.dosarcusina.core.widgets.WidgetFeed
+import com.ar.dosarcusina.store.DatabaseBuilders
+import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.obligations.status
+import com.ar.dosarcusina.store.templates.byKey
+import com.ar.dosarcusina.ui.shell.AppRoute
+import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
+import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.time.Instant
+
+class OutsideActionsAndReconcilerTest {
+    @TempDir
+    lateinit var tempDir: File
+
+    private val fixedInstant = Instant.parse("2026-11-10T07:00:00Z")
+    private val today = CalendarDay.of(fixedInstant, DosarCalendar.zone())
+
+    private fun openGraph(name: String): Pair<AppGraph, OpenBinder> {
+        val root = File(tempDir, name)
+        val places = AppPlaces.under(File(root, "files"), File(root, "cache"))
+        val client = InMemoryNotificationClient()
+        var widgetRefreshes = 0
+        val graph = AppGraph(
+            places = places,
+            databases = DatabaseBuilders.JVM,
+            log = PhoneLog {},
+            preferencesWriter = { it.run() },
+            notificationClient = client,
+            widgetUpdater = WidgetUpdater { widgetRefreshes += 1 },
+        ) { fixedInstant }
+        val state = graph.open()
+        assertInstanceOf(BinderState.Ready::class.java, state)
+        return graph to (state as BinderState.Ready).binder
+    }
+
+    @Test
+    fun `completing open obligation outside the app advances cycle and ignores stale cycle`() = runBlocking {
+        val (graph, binder) = openGraph("open")
+        try {
+            val vehicle = binder.snapshot.value.all(Tables.templates).byKey().getValue(BuiltInTemplates.Key.VEHICLE)
+            val car = binder.assets.create("VW Golf 2018", vehicle, FieldValues())
+            val due = today.addingDays(2)
+            val created = binder.obligations.create("ITP", ObligationKind.LEGAL, due, car)
+            binder.refreshSnapshot()
+
+            val first = graph.outsideEngine.perform(
+                binder,
+                OutsideAction.Complete(created.id, due),
+                OutsideSurface.WIDGET,
+                fixedInstant,
+            )
+            assertEquals(OutsideOutcome.Applied, first)
+
+            val reloaded = binder.snapshot.value.all(Tables.obligations).first { it.id == created.id }
+            assertEquals(ObligationStatus.DONE, reloaded.status)
+
+            val stale = graph.outsideEngine.perform(
+                binder,
+                OutsideAction.Complete(created.id, due),
+                OutsideSurface.NOTIFICATION,
+                fixedInstant,
+            )
+            assertEquals(OutsideOutcome.AlreadyClosed, stale)
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
+    fun `locked category or app lock refuses silent completion and requests open route`() = runBlocking {
+        val (graph, binder) = openGraph("locked")
+        try {
+            val idTemplate = binder.snapshot.value.all(Tables.templates).byKey()
+                .getValue(BuiltInTemplates.Key.DOCUMENTS)
+            val doc = binder.assets.create("Ion Popescu", idTemplate, FieldValues())
+            binder.unit.perform(now = fixedInstant) { step ->
+                step.update(binder.locks.setLock(idTemplate, locked = true, lowering = null, now = fixedInstant))
+            }
+            val due = today.addingDays(1)
+            val obligation = binder.obligations.create("Reînnoire buletin", ObligationKind.LEGAL, due, doc)
+            binder.refreshSnapshot()
+
+            val lockedOutcome = graph.outsideEngine.perform(
+                binder,
+                OutsideAction.Complete(obligation.id, due),
+                OutsideSurface.NOTIFICATION,
+                fixedInstant,
+            )
+            assertEquals(
+                OutsideOutcome.OpenApp(AppRoute.Completion(obligation.id, due)),
+                lockedOutcome,
+            )
+            val stillOpen = binder.snapshot.value.all(Tables.obligations).first { it.id == obligation.id }
+            assertEquals(ObligationStatus.ACTIVE, stillOpen.status)
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
+    fun `coordinator schedules reminders, writes widget feed, drains queue, and masks when locked`() = runBlocking {
+        val (graph, binder) = openGraph("coordinator")
+        val client = graph.notificationClient as InMemoryNotificationClient
+        try {
+            val vehicle = binder.snapshot.value.all(Tables.templates).byKey().getValue(BuiltInTemplates.Key.VEHICLE)
+            val car = binder.assets.create("VW Golf 2018", vehicle, FieldValues())
+            val due = today.addingDays(5)
+            val obligation = binder.obligations.create("RCA", ObligationKind.LEGAL, due, car)
+            binder.refreshSnapshot()
+            graph.sideEffects.reconcileNow(binder)
+
+            assertTrue(client.scheduled.isNotEmpty())
+            val feedFile = File(graph.places.widgets, WidgetFeed.FILE_NAME)
+            assertTrue(feedFile.exists())
+            val feed = WidgetFeed.decode(feedFile.readText())
+            assertNotNull(feed)
+            assertEquals(listOf(obligation.id), feed!!.items.map { it.obligationId })
+            assertEquals("RCA", feed.items.single().title)
+
+            graph.preferences[PREF_APP_LOCK] = JsonPrimitive(true)
+            graph.sideEffects.reconcileNow(binder)
+            assertTrue(client.scheduled.values.all { it.planned.isProtected })
+            assertTrue(client.scheduled.values.none { it.message.title.contains("RCA") })
+
+            graph.preferences[PREF_APP_LOCK] = JsonPrimitive(false)
+            graph.widgetQueue.enqueue(WidgetCompletion(obligation.id, due))
+            graph.sideEffects.reconcileNow(binder)
+            assertTrue(graph.widgetQueue.all().isEmpty())
+            val updated = binder.snapshot.value.all(Tables.obligations).first { it.id == obligation.id }
+            assertEquals(ObligationStatus.DONE, updated.status)
+
+            graph.preferences[PREF_NOTIFICATIONS_ON] = JsonPrimitive(false)
+            graph.sideEffects.reconcileNow(binder)
+            assertTrue(client.scheduled.isEmpty())
+            assertFalse(WidgetStateMeta.read(graph.places.widgets, graph.log).appLockOn)
+        } finally {
+            binder.store.close()
+        }
+    }
+}

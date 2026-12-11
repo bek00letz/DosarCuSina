@@ -41,6 +41,9 @@ data class Word(val book: WordBook, val key: String, val args: List<WordArg> = e
         /** A word of the Shared table. */
         fun shared(key: String, vararg args: WordArg): Word = Word(WordBook.SHARED, key, args.toList())
 
+        /** A word of the widgets' catalog. */
+        fun widgets(key: String, vararg args: WordArg): Word = Word(WordBook.WIDGETS, key, args.toList())
+
         fun text(text: String): WordArg = WordArg.Text(text)
 
         fun count(count: Int): WordArg = WordArg.Count(count.toLong())
