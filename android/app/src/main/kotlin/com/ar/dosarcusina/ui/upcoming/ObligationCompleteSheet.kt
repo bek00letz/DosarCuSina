@@ -78,6 +78,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
+import java.util.UUID
 
 /**
  * Shaped completion form for one deadline (`Am rezolvat`), driven by its [CompletionKind] and
@@ -412,7 +413,9 @@ private fun launchCompletion(
 ) {
     scope.launch {
         onFailure(null)
-        val res = runCompletionSave(binder, obligation, assetPk, draft, pickedPaper, keepAttachedPhoto, cycle, lowerAnswer, zone)
+        val res = runCompletionSave(
+            binder, obligation, assetPk, draft, pickedPaper, keepAttachedPhoto, cycle, lowerAnswer, zone,
+        )
         // Saved, the sheet goes and stays saving until then; refused, it can be tried again.
         if (res.isFailure) onSavingChange(false)
         res.onSuccess { undone ->
