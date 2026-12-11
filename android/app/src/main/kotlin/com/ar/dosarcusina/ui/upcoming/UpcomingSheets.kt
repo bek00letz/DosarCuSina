@@ -153,7 +153,16 @@ private fun FullListRow(
 }
 
 /**
+ * Whether Urmează offers „Adaugă un termen” ([NewDeadlineSheet]). Off: the iOS app's Urmează has no such
+ * entry, and a deadline is added from its section (the deadline form, `DeadlineForm`), the one path that
+ * stands behind the section's lock. This sheet listed every section by name, locked ones included, and
+ * wrote into them; it is kept switched off, as a way back, until the owner decides to remove it.
+ */
+internal const val UPCOMING_OFFERS_NEW_DEADLINE = false
+
+/**
  * Sheet creating a new personal or household deadline from Urmează via [ObligationActions.create].
+ * Switched off ([UPCOMING_OFFERS_NEW_DEADLINE]).
  */
 @Composable
 internal fun NewDeadlineSheet(onDismiss: () -> Unit) {

@@ -49,8 +49,12 @@ import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.locks.LocalUnlockSession
+import com.ar.dosarcusina.ui.locks.UnlockResult
+import com.ar.dosarcusina.ui.shell.LocalLockGate
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
+import com.ar.dosarcusina.ui.shell.RouteLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -116,6 +120,8 @@ internal fun AddPersonalDocumentContent(
     onFiled: (documentId: UUID) -> Unit,
 ) {
     val binder = LocalOpenBinder.current
+    val lockGate = LocalLockGate.current
+    val unlockSession = LocalUnlockSession.current
     val (snap, _) = rememberBinderView()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -155,6 +161,17 @@ internal fun AddPersonalDocumentContent(
         isSaving = true
         saveError = null
         scope.launch {
+            // Closing the replaced document's renewal closes a deadline of its section: a locked one asks
+            // first, as closing any locked category's deadline does.
+            val closesLocked = replaceable != null && draft.closeExistingRenewal &&
+                lockGate.isClosed(RouteLock.Section(replaceable.document.id))
+            if (closesLocked && unlockSession.confirmAction(
+                    Word.app("Confirmă că ești tu ca să bifezi termenul protejat.").written(),
+                ) != UnlockResult.SUCCESS
+            ) {
+                isSaving = false
+                return@launch
+            }
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     persistPersonalDocument(binder, snap, template, draft, selectedHolder, replaceable)
