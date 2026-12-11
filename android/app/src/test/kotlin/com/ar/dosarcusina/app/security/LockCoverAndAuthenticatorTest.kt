@@ -70,6 +70,17 @@ class LockCoverAndAuthenticatorTest {
     }
 
     @Test
+    fun `revealing a code never opens the session`() = runBlocking {
+        val session = UnlockSession(prompt = LockPrompt { UnlockResult.SUCCESS }, monotonicClock = { 0L })
+        assertEquals(UnlockResult.SUCCESS, session.confirmFresh("PIN"))
+        assertFalse(session.isUnlocked)
+
+        session.unlock("Open")
+        session.confirmFresh("PIN")
+        assertTrue(session.isUnlocked)
+    }
+
+    @Test
     fun `LockCover matches iOS rules for app lock, authenticating, and background`() {
         assertEquals(
             LockCover.LOCK,
