@@ -75,6 +75,8 @@ fun UpcomingRoot() {
     LoadedUpcomingRoot(state = state, isUnlocked = unlockSession.isUnlocked, today = today)
 }
 
+// Urmează's one holder of state: what is open over it and every row's action.
+@Suppress("LongMethod")
 @Composable
 private fun LoadedUpcomingRoot(
     state: UpcomingState,
@@ -118,7 +120,9 @@ private fun LoadedUpcomingRoot(
             expandedGroupKeys = expandedGroupKeys,
             onToggleGroup = { k -> expandedGroupKeys = expandedGroupKeys.toggling(k) },
             onUnlock = unlockAll,
-            onAddDeadline = { if (UPCOMING_OFFERS_NEW_DEADLINE) showingNewDeadline = true else router.open(AppRoute.Intake) },
+            onAddDeadline = {
+                if (UPCOMING_OFFERS_NEW_DEADLINE) showingNewDeadline = true else router.open(AppRoute.Intake)
+            },
             onOpenObligation = { router.push(AppRoute.Obligation(it)) },
             onCompleteRow = { meta ->
                 graph.outsideFailures.clear(meta.obligation.id)
@@ -131,7 +135,8 @@ private fun LoadedUpcomingRoot(
                 graph.outsideFailures.clear(meta.obligation.id)
                 scope.launch { if (confirmProtectedAction(unlockSession, meta, isUnlocked)) snoozeTarget = meta }
             },
-            onOpenLater = { fullListKind = UpcomingListKind.LATER }, onOpenHidden = { fullListKind = UpcomingListKind.HIDDEN },
+            onOpenLater = { fullListKind = UpcomingListKind.LATER },
+            onOpenHidden = { fullListKind = UpcomingListKind.HIDDEN },
             onOpenCalmNote = { note -> router.push(calmNoteRoute(note)) },
             onOpenTrip = { router.push(AppRoute.Readiness(ReadinessRoute.Trip(null))) },
         )
