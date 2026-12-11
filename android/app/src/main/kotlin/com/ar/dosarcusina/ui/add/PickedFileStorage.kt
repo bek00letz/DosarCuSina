@@ -115,7 +115,11 @@ object PickedFileStorage {
         )
     }
 
-    /** Stores a picked [uri] directly into [binder] as an undoable [Attachment] (for Adaugă picker). */
+    /**
+     * Stores a picked [uri] directly into [binder] as an undoable [Attachment] with no parent (for Adaugă's
+     * picker). Only the switched-off pickers call it ([ADD_KEEPS_UNFILED_DOCUMENTS]): a document is kept
+     * filed under what it belongs to ([insertInStep] with its parent).
+     */
     fun storeStandalone(context: Context, binder: OpenBinder, uri: Uri): Undoable<Attachment> {
         val picked = prepare(context, uri)
         try {
