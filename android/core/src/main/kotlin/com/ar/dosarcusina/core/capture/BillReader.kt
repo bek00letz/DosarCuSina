@@ -105,12 +105,14 @@ object BillReader {
 
     fun readingBasis(text: CaptureText, layout: LabelledLayout<String>): CaptureField? {
         val cues = CaptureDocumentKind.UTILITY_INVOICE.profile.meterReadingCues ?: return null
-        val fromIndex = layout.allFound(CaptureFieldKeys.METER_INDEX).firstOrNull()?.let { found ->
-            meterNumberAndRest(found.folded)?.let { (_, rest) ->
-                val label = text.folded[found.label.line].substring(found.label.start, found.label.end)
-                MeterReadingCues.basis(cues, "$label $rest", rest)?.let { basis ->
-                    field(CaptureFieldKeys.METER_READING, CaptureValue.Text(basis.raw), 0.75, found.source)
-                }
+        // The first place the index is printed with a number says how it was taken; one without a
+        // number is passed over (iOS `readingBasis`).
+        val fromIndex = layout.allFound(CaptureFieldKeys.METER_INDEX).firstNotNullOfOrNull { found ->
+            meterNumberAndRest(found.folded)?.let { found to it.second }
+        }?.let { (found, rest) ->
+            val label = text.folded[found.label.line].substring(found.label.start, found.label.end)
+            MeterReadingCues.basis(cues, "$label $rest", rest)?.let { basis ->
+                field(CaptureFieldKeys.METER_READING, CaptureValue.Text(basis.raw), 0.75, found.source)
             }
         }
         val fromReading = if (fromIndex == null) {
@@ -179,6 +181,6 @@ internal object MeterReadingCues {
 
     private fun startsWith(marks: List<String>, text: String): Boolean {
         val alts = marks.joinToString("|") { Regex.escape(it) }
-        return TextPattern.first("^[\\s\\-\u2013:]*[(|\\[]?\\s*(?:$alts)\\s*[)\\]]?(?![\\p{L}\\d])", text) != null
+        return TextPattern.first("^[\\s\\-\u2013:]*[(\\[]?\\s*(?:$alts)\\s*[)\\]]?(?![\\p{L}\\d])", text) != null
     }
 }
