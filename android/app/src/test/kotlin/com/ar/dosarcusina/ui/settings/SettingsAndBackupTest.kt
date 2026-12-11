@@ -7,10 +7,12 @@ import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.graph.PhoneLog
 import com.ar.dosarcusina.archive.ArchiveEncryption
 import com.ar.dosarcusina.archive.ArchiveImportMode
+import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.locks.LockLowering
 import com.ar.dosarcusina.store.repairs.DataRepairGroup
+import com.ar.dosarcusina.store.schema.IssuerLesson
 import com.ar.dosarcusina.ui.locks.LockPrompt
 import com.ar.dosarcusina.ui.locks.LockedWording
 import com.ar.dosarcusina.ui.locks.UnlockResult
@@ -46,6 +48,26 @@ class SettingsAndBackupTest {
         val state = graph.open()
         assertInstanceOf(BinderState.Ready::class.java, state)
         return graph to (state as BinderState.Ready).binder
+    }
+
+    @Test
+    fun `a firm learned of in a category that isn't there stays protected, and still counts`() {
+        val (_, binder) = openBinder()
+        binder.unit.perform { step ->
+            step.insert(
+                IssuerLesson(
+                    issuerKey = "cui:RO123",
+                    issuerName = "ENGIE Romania S.A.",
+                    fieldKey = "total",
+                    label = "Total de plată",
+                    categoryKey = "o-categorie-care-nu-exista",
+                ),
+            )
+        }
+        val snapshot = runBlocking { BinderSnapshot.read(binder.store.database) }
+        val issuer = IssuerLessonsHelper.issuers(snapshot, binder.locks).single()
+        assertTrue(issuer.isProtected)
+        assertEquals(1, IssuerLessonsHelper.issuerCount(snapshot))
     }
 
     @Test
