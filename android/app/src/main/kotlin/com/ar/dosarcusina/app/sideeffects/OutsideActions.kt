@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -79,50 +80,116 @@ sealed interface OutsideOutcome {
 }
 
 /**
- * Persistent list of obligations whose last widget or notification action could not save cleanly,
- * so `Urmează` surfaces them at the top under „Nu s-a salvat” until the user retries or closes.
+ * Reminder buttons and widget taps that couldn't be saved, kept on this phone until the cycle they were
+ * for closes, anywhere (its own page, another device, an import), or the person retries or dismisses
+ * them, as the iPhone app's `OutsideActionFailures` (ios/DosarCuSina/Intents/IntentEngine.swift). Urmează
+ * shows them under „Nu s-a salvat”. One per deadline, the latest.
  */
 class OutsideActionFailures(
     private val file: File,
     private val log: PersistenceLog,
 ) {
+    /** One action that couldn't be saved. */
+    data class Failure(
+        val obligationId: UUID,
+        /**
+         * The cycle the action was for. Null only for one kept before the cycle was (a bare id): it is
+         * given the deadline's open cycle the first time it is settled ([settled]).
+         */
+        val cycle: CalendarDay?,
+        /** What was tapped; null for one kept before it was. */
+        val change: DeadlineChange?,
+        val surface: OutsideSurface?,
+        val failedAt: Instant?,
+    ) {
+        /** Whether it is still about the deadline as it is: active, and on the cycle it was for. */
+        fun isFor(status: ObligationStatus, dueDay: CalendarDay): Boolean =
+            status == ObligationStatus.ACTIVE && (cycle == null || cycle == dueDay)
+    }
+
     private val lock = Any()
-    private val state = MutableStateFlow<Set<UUID>>(readInitial())
+    private val state = MutableStateFlow(readInitial())
 
-    val failedIds: StateFlow<Set<UUID>> = state.asStateFlow()
+    /** Every failure kept, newest first. */
+    val failures: StateFlow<List<Failure>> = state.asStateFlow()
 
-    fun record(obligationId: UUID) {
-        update { it + obligationId }
+    /** Keeps [action]'s failure, in place of any earlier one for its deadline. */
+    fun record(action: OutsideAction, surface: OutsideSurface, at: Instant) {
+        val failure = Failure(action.obligationId, action.cycle, action.change, surface, at)
+        update { items -> listOf(failure) + items.filterNot { it.obligationId == action.obligationId } }
     }
 
+    /** The person retried it and it saved, or dismissed it. */
     fun clear(obligationId: UUID) {
-        update { it - obligationId }
+        update { items -> items.filterNot { it.obligationId == obligationId } }
     }
 
-    fun retainOnly(openIds: Set<UUID>) {
-        update { it.intersect(openIds) }
+    /** Forgets every failure whose cycle has closed: [openCycles] holds each active deadline's due day. */
+    fun settle(openCycles: Map<UUID, CalendarDay>) {
+        update { items -> settled(items, openCycles) }
     }
 
-    private fun update(transform: (Set<UUID>) -> Set<UUID>) {
+    private fun update(transform: (List<Failure>) -> List<Failure>) {
         synchronized(lock) {
             val current = state.value
             val next = transform(current)
             if (next != current) {
                 state.value = next
-                val array = buildJsonArray {
-                    next.sortedBy { it.toString() }.forEach { add(JsonPrimitive(it.toString())) }
-                }
-                JsonFileStore.writeJson(file, array, log, "Writing outside action failures")
+                JsonFileStore.writeJson(file, buildJsonArray { next.forEach { add(json(it)) } }, log, WRITING)
             }
         }
     }
 
-    private fun readInitial(): Set<UUID> {
+    private fun readInitial(): List<Failure> {
         val array = JsonFileStore.readJson(file, log, "Reading outside action failures") as? JsonArray
-            ?: return emptySet()
-        return array.mapNotNull { element ->
-            (element as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(::parseUuid)
-        }.toSet()
+            ?: return emptyList()
+        return array.mapNotNull(::failure).distinctBy { it.obligationId }
+    }
+
+    companion object {
+        private const val WRITING = "Writing outside action failures"
+
+        /**
+         * The failures still worth showing: their deadline active and on the cycle they were for. One kept
+         * before failures carried their cycle takes the deadline's open one, which is what it was kept for.
+         */
+        fun settled(items: List<Failure>, openCycles: Map<UUID, CalendarDay>): List<Failure> =
+            items.mapNotNull { failure ->
+                val open = openCycles[failure.obligationId] ?: return@mapNotNull null
+                when (failure.cycle) {
+                    null -> failure.copy(cycle = open)
+                    open -> failure
+                    else -> null
+                }
+            }
+
+        private fun json(failure: Failure): JsonObject = buildJsonObject {
+            put("obligationId", JsonPrimitive(failure.obligationId.toString().lowercase()))
+            failure.cycle?.let { put("cycle", JsonPrimitive(StoredDay.text(it))) }
+            failure.change?.let { put("action", JsonPrimitive(it.name.lowercase())) }
+            failure.surface?.let { put("surface", JsonPrimitive(it.name.lowercase())) }
+            failure.failedAt?.let { put("failedAt", JsonPrimitive(it.toString())) }
+        }
+
+        /** A failure as kept: an object, or a bare id from before failures carried their cycle. */
+        private fun failure(element: JsonElement): Failure? {
+            if (element is JsonPrimitive) {
+                val id = element.takeIf { it.isString }?.content?.let(::parseUuid) ?: return null
+                return Failure(id, cycle = null, change = null, surface = null, failedAt = null)
+            }
+            val obj = element as? JsonObject ?: return null
+            val id = obj.text("obligationId")?.let(::parseUuid) ?: return null
+            return Failure(
+                obligationId = id,
+                cycle = StoredDay.day(obj.text("cycle")),
+                change = DeadlineChange.entries.firstOrNull { it.name.lowercase() == obj.text("action") },
+                surface = OutsideSurface.entries.firstOrNull { it.name.lowercase() == obj.text("surface") },
+                failedAt = obj.text("failedAt")?.let { runCatching { Instant.parse(it) }.getOrNull() },
+            )
+        }
+
+        private fun JsonObject.text(key: String): String? =
+            (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
     }
 }
 
@@ -262,7 +329,7 @@ class OutsideActionEngine(
             @Suppress("TooGenericExceptionCaught") error: Exception,
         ) {
             log.failed("Outside complete (${surface.name})", error)
-            failures.record(action.obligationId)
+            failures.record(action, surface, now)
             OutsideOutcome.Failed(action.obligationId)
         }
     }
@@ -297,7 +364,7 @@ class OutsideActionEngine(
             @Suppress("TooGenericExceptionCaught") error: Exception,
         ) {
             log.failed("Outside snooze (${surface.name})", error)
-            failures.record(action.obligationId)
+            failures.record(action, surface, now)
             OutsideOutcome.Failed(action.obligationId)
         }
     }

@@ -197,6 +197,29 @@ class OutsideActionsAndReconcilerTest {
     }
 
     @Test
+    fun `a failed tap is forgotten once its cycle closes on the deadline's page`() = runBlocking {
+        val (graph, binder) = openGraph("failure-cycle")
+        try {
+            val vehicle = binder.snapshot.value.all(Tables.templates).byKey().getValue(BuiltInTemplates.Key.VEHICLE)
+            val car = binder.assets.create("VW Golf 2018", vehicle, FieldValues())
+            val due = today.addingDays(2)
+            val created = binder.obligations.create("ITP", ObligationKind.LEGAL, due, car)
+            binder.refreshSnapshot()
+            graph.outsideFailures.record(OutsideAction.Complete(created.id, due), OutsideSurface.WIDGET, fixedInstant)
+            graph.sideEffects.reconcileNow(binder)
+            assertEquals(listOf(created.id), graph.outsideFailures.failures.value.map { it.obligationId })
+
+            // Closed from its own page, not from Urmează's retry: the failure goes with its cycle.
+            binder.obligations.complete(created, cycle = due)
+            binder.refreshSnapshot()
+            graph.sideEffects.reconcileNow(binder)
+            assertTrue(graph.outsideFailures.failures.value.isEmpty())
+        } finally {
+            binder.store.close()
+        }
+    }
+
+    @Test
     fun `coordinator schedules reminders, writes widget feed, drains queue, and masks when locked`() = runBlocking {
         val (graph, binder) = openGraph("coordinator")
         val client = graph.notificationClient as InMemoryNotificationClient

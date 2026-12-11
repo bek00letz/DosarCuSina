@@ -33,10 +33,14 @@ import java.util.UUID
 @Composable
 internal fun rememberFailedEntries(state: UpcomingState, today: CalendarDay): List<AttentionEntry> {
     val graph = LocalAppGraph.current
-    val failedIds by graph.outsideFailures.failedIds.collectAsState()
-    return remember(failedIds, state.rowsById, today) {
-        failedIds.mapNotNull { id -> state.rowsById[id]?.let { meta -> AttentionModel.entry(meta.snapshot, today) } }
-            .sortedBy { it.deadline.dueDay }
+    val failures by graph.outsideFailures.failures.collectAsState()
+    return remember(failures, state.rowsById, today) {
+        // Only while its deadline is still on the cycle the tap was for: one closed since is forgotten.
+        failures.mapNotNull { failure ->
+            state.rowsById[failure.obligationId]
+                ?.takeIf { failure.isFor(it.snapshot.status, it.snapshot.dueDay) }
+                ?.let { meta -> AttentionModel.entry(meta.snapshot, today) }
+        }.sortedBy { it.deadline.dueDay }
     }
 }
 

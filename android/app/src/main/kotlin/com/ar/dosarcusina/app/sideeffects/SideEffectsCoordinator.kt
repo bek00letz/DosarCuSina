@@ -139,9 +139,10 @@ class SideEffectsCoordinator(
             val snap = binder.snapshot.value
             val locks = binder.binderLocks(snap)
             val outside = DeadlineSnapshot.forOutside(DosarSnapshotQueries.deadlines(snap, locks, zone))
-            val activeOpenIds = outside.filter { it.status == ObligationStatus.ACTIVE }.map { it.id }.toSet()
-            failures.retainOnly(activeOpenIds)
-            completionQueue.retainOnly(activeOpenIds)
+            val openCycles = outside.filter { it.status == ObligationStatus.ACTIVE }.associate { it.id to it.dueDay }
+            // A failed tap is forgotten once its cycle has closed, wherever it closed (its page, a sync, an import).
+            failures.settle(openCycles)
+            completionQueue.retainOnly(openCycles.keys)
 
             val summary = reconciler.reconcile(
                 deadlines = outside,
