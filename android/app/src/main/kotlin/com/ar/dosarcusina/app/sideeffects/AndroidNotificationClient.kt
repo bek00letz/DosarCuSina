@@ -161,6 +161,16 @@ class AndroidNotificationClient(
             .setContentIntent(contentPending)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            // On the lock screen, what the phone's own setting allows: with previews hidden, only the
+            // app's name and „Termen”, the iPhone's `hiddenPreviewsBodyPlaceholder`.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(context, REMINDERS_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                    .setContentText(Word.app("Termen").written())
+                    .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                    .build(),
+            )
             .setPriority(
                 if (reminder.isTimeSensitive) NotificationCompat.PRIORITY_HIGH
                 else NotificationCompat.PRIORITY_DEFAULT,
