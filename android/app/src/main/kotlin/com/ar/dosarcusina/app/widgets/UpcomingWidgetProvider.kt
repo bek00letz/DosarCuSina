@@ -77,7 +77,14 @@ class UpcomingWidgetProvider : AppWidgetProvider() {
                 val options = manager.getAppWidgetOptions(appWidgetId)
                 val minWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 110)
                 val family = WidgetLayout.familyForWidthDp(minWidthDp)
-                val views = buildViews(context, stateMeta, rows, family)
+                // Upright on a phone the widget is its least width and its most height.
+                val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+                val shown = when (family) {
+                    WidgetLayout.Family.SMALL -> WidgetLayout.SMALL_ROWS
+                    WidgetLayout.Family.MEDIUM ->
+                        WidgetLayout.mediumRows(heightDp, context.resources.configuration.fontScale)
+                }
+                val views = buildViews(context, stateMeta, rows, family, shown)
                 manager.updateAppWidget(appWidgetId, views)
             }
         }
@@ -87,6 +94,7 @@ class UpcomingWidgetProvider : AppWidgetProvider() {
             meta: WidgetStateMeta,
             rows: List<WidgetRow>,
             family: WidgetLayout.Family,
+            shown: Int,
         ): RemoteViews {
             if (meta.appLockOn) {
                 return buildEmptyViews(
@@ -106,7 +114,7 @@ class UpcomingWidgetProvider : AppWidgetProvider() {
                     routeUrl = "dosarcusina://upcoming",
                 )
             }
-            val visible = rows.take(WidgetLayout.rows(family))
+            val visible = rows.take(shown)
             if (visible.isEmpty()) {
                 return buildEmptyViews(
                     context = context,
