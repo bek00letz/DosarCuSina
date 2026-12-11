@@ -119,6 +119,19 @@ object DataRepairWording {
             Word.text(DosarFormat.longDay(subject.day)),
             Word.text(subject.section),
         ).written()
+        is DataRepairSubject.SameBill -> if (subject.merge.isEmpty()) {
+            Word.app(
+                "Factura din %@ de la „%@” are indexul sau termenul de plată de mai multe ori. Le las o singură dată?",
+                Word.text(DosarFormat.longDay(subject.day)),
+                Word.text(subject.section),
+            ).written()
+        } else {
+            Word.app(
+                "„%@” are factura din %@ de mai multe ori în Istoric. O las o singură dată?",
+                Word.text(subject.section),
+                Word.text(DosarFormat.longDay(subject.day)),
+            ).written()
+        }
         is DataRepairSubject.SameVisit -> Word.app(
             "Factura din %@ e trecută de mai multe ori în istoricul „%@”. O las o singură dată?",
             Word.text(DosarFormat.longDay(subject.day)),
