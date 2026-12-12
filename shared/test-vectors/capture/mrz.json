@@ -109,6 +109,28 @@
         "surname" : "ERIKSSON"
       },
       "text" : "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\nL898902C39UTO7408122F3104150ZE184226B<<<<<16"
+    },
+    {
+      "id" : "td2-letters-read-as-digits",
+      "result" : {
+        "allChecksValid" : true,
+        "birthDate" : "1980-01-01",
+        "birthDateValid" : true,
+        "compositeValid" : true,
+        "documentCode" : "ID",
+        "documentNumber" : "XT123456",
+        "documentNumberValid" : true,
+        "expiryDate" : "2030-01-01",
+        "expiryDateValid" : true,
+        "format" : "td2",
+        "givenNames" : "ION",
+        "issuingCountry" : "ROU",
+        "nationality" : "ROU",
+        "optionalData" : "1990006",
+        "sex" : "M",
+        "surname" : "POPESCU"
+      },
+      "text" : "IDR0UP0PESCU<<I0N<<<<<<<<<<<<<<<<<<<\nXT123456<9R0U8001014M300101919900069"
     }
   ],
   "rule" : "ICAO Doc 9303 TD1/TD2/TD3 MRZ parsing and check-digit-guided OCR-B repair",
