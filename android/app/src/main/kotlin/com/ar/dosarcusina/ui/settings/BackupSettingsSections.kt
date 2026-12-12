@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,11 +56,14 @@ import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import java.io.File
 
 private const val STREAM_MODE = "application/octet-stream"
@@ -72,7 +76,8 @@ private class BackupScreenState(
     private val binder: OpenBinder,
     private val unlockSession: UnlockSession,
     private val scope: CoroutineScope,
-    private val anyLockOn: Boolean,
+    /** Whether a section is locked now (`BinderLocks.anySectionLocked`), read when the binder is asked for. */
+    private val anySectionLocked: () -> Boolean,
 ) {
     var work by mutableStateOf<BackupWorkKind?>(null)
     var isChoosingPassword by mutableStateOf(false)
@@ -84,13 +89,15 @@ private class BackupScreenState(
     var isConfirmingReset by mutableStateOf(false)
     var keptRefreshTick by mutableIntStateOf(0)
 
-    private suspend fun confirmIfLocked(): Boolean {
-        if (!anyLockOn) return true
-        val result = unlockSession.confirmAction(Word.app("Confirmă că ești tu.").written())
-        if (result == UnlockResult.SUCCESS) return true
-        result.feedbackMessage?.let { errorMessage = it }
-        return false
-    }
+    /**
+     * The phone's lock for the whole binder, whenever any lock is on, as iOS's `BackupFlow`: every time,
+     * even with the session open, which it leaves as it is. The work is already marked started.
+     */
+    private suspend fun confirmWholeBinder(reason: String): Boolean = unlockSession.confirmWholeBinder(
+        appLockOn = (graph.preferences.values.value[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true,
+        anySectionLocked = anySectionLocked(),
+        reason = reason,
+    ) == UnlockResult.SUCCESS
 
     fun inspectFile(file: File, password: String?) {
         scope.launch {
@@ -154,7 +161,7 @@ private class BackupScreenState(
         if (work != null) return
         scope.launch {
             work = BackupWorkKind.CONFIRMING
-            if (!confirmIfLocked()) {
+            if (!confirmWholeBinder(Word.app("Fă o copie de siguranță a dosarului.").written())) {
                 work = null
                 return@launch
             }
@@ -177,7 +184,13 @@ private class BackupScreenState(
         pendingImport = null
         scope.launch {
             work = BackupWorkKind.CONFIRMING
-            if (!confirmIfLocked()) {
+            val reason = when (mode) {
+                ArchiveImportMode.REPLACE -> Word.app("Înlocuiește tot dosarul cu copia.").written()
+                ArchiveImportMode.MERGE -> Word.app("Adaugă în dosar ce e în copie.").written()
+            }
+            if (!confirmWholeBinder(reason)) {
+                // Not confirmed: the backup's choice comes back, as on the iPhone.
+                pendingImport = pending
                 work = null
                 return@launch
             }
@@ -206,7 +219,8 @@ private class BackupScreenState(
         isConfirmingReset = false
         scope.launch {
             work = BackupWorkKind.CONFIRMING
-            if (!confirmIfLocked()) {
+            // The whole binder is set aside, as „Înlocuiește tot” replaces it: the same ask.
+            if (!confirmWholeBinder(Word.app("Confirmă că ești tu.").written())) {
                 work = null
                 return@launch
             }
@@ -230,8 +244,9 @@ fun BackupSettingsSection() {
     val (_, binderLocks) = rememberBinderView()
     val scope = rememberCoroutineScope()
 
-    val state = remember(binder, binderLocks.anySectionLocked) {
-        BackupScreenState(context, graph, binder, unlockSession, scope, binderLocks.anySectionLocked)
+    val currentLocks by rememberUpdatedState(binderLocks)
+    val state = remember(binder) {
+        BackupScreenState(context, graph, binder, unlockSession, scope) { currentLocks.anySectionLocked }
     }
     val saveLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(BackupOperations.EXPORT_MIME_TYPE),

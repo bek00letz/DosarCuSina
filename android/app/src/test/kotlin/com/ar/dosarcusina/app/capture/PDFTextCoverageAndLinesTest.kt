@@ -174,6 +174,27 @@ class PDFTextCoverageAndLinesTest {
         assertTrue(CaptureNotice.PagesTruncated(25, 30) in truncated.result.notices)
     }
 
+    @Test
+    fun `a PDF read for its first page reads only that page and says nothing was cut`() = runBlocking {
+        val dummyBuffer = CapturePixelBuffer(1414, 2000, IntArray(1414 * 2000) { -1 })
+        val bigPdf = buildMinimalPdf(List(30) { PageSpec(stream = "") })
+        var ocrCount = 0
+        val processor = CaptureInputProcessor(
+            recognizer = CaptureRecognizing {
+                ocrCount++
+                RecognizedPage(listOf(RecognizedLine("Text pagina")))
+            },
+            pdfRasterizer = object : PdfRasterizer {
+                override suspend fun pageCount(pdfData: ByteArray) = 30
+                override suspend fun renderPage(pdfData: ByteArray, pageIndex: Int, longEdge: Int) = dummyBuffer
+            },
+        )
+        val first = processor.process(CapturePayload.Pdf(bigPdf, pageLimit = 1))
+        assertEquals(1, ocrCount)
+        assertEquals(1, first.source.pages.size)
+        assertTrue(first.result.notices.none { it is CaptureNotice.PagesTruncated })
+    }
+
     private sealed interface XObjectSpec {
         data object Image : XObjectSpec
         data class Form(val matrix: String, val imageName: String) : XObjectSpec

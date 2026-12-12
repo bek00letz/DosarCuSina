@@ -25,6 +25,7 @@ object GallerySamples {
     const val PIN = "0000"
     const val PHONE = "0712000000"
     const val SECTION = "Acte"
+    const val HIDE = "Ascunde"
 
     /** A long list of choices (more than a menu holds), as countries would be. */
     val countries: List<String> = (1..COUNTRIES).map { "Țara $it" }

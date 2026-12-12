@@ -1,5 +1,7 @@
 package com.ar.dosarcusina.ui.shell
 
+import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +17,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,6 +28,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ar.dosarcusina.app.graph.AppGraph
 import com.ar.dosarcusina.app.graph.BinderState
 import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.share.ShareInbox
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.ui.ds.DS
@@ -36,12 +40,19 @@ import com.ar.dosarcusina.ui.ds.DSSecondaryButton
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.AppLockGate
+import com.ar.dosarcusina.ui.locks.ApplyWindowPrivacy
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
+import com.ar.dosarcusina.ui.locks.LockCover
 import com.ar.dosarcusina.ui.locks.LockedGateView
 import com.ar.dosarcusina.ui.locks.LockedWording
+import com.ar.dosarcusina.ui.locks.PrivacyCoverOverlay
 import com.ar.dosarcusina.ui.locks.UnlockSession
+import com.ar.dosarcusina.ui.locks.WindowPrivacyPolicy
 import com.ar.dosarcusina.ui.onboarding.OnboardingFlow
+import com.ar.dosarcusina.ui.upcoming.ProvideReminderPermission
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
@@ -55,17 +66,26 @@ fun AppRoot(
     graph: AppGraph,
     navigator: AppNavigator,
     onLockChanged: (Boolean) -> Unit = {},
+    unlockSession: UnlockSession = remember { UnlockSession() },
 ) {
     val binderState by graph.binder.collectAsState()
     val preferences by graph.preferences.values.collectAsState()
-    val session = remember { UnlockSession() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var phase by remember { mutableStateOf(LockCover.Phase.ACTIVE) }
 
-    DisposableEffect(lifecycle, session) {
+    DisposableEffect(lifecycle, unlockSession) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_STOP -> session.onBackgrounded()
-                Lifecycle.Event.ON_START -> session.onForegrounded()
+                Lifecycle.Event.ON_START -> {
+                    unlockSession.onForegrounded()
+                    phase = LockCover.Phase.INACTIVE
+                }
+                Lifecycle.Event.ON_RESUME -> phase = LockCover.Phase.ACTIVE
+                Lifecycle.Event.ON_PAUSE -> phase = LockCover.Phase.INACTIVE
+                Lifecycle.Event.ON_STOP -> {
+                    unlockSession.onBackgrounded()
+                    phase = LockCover.Phase.BACKGROUND
+                }
                 else -> Unit
             }
         }
@@ -74,19 +94,27 @@ fun AppRoot(
     }
 
     val appLockOn = (preferences[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
-    LaunchedEffect(appLockOn, session.isUnlocked) {
-        onLockChanged(appLockOn && !session.isUnlocked)
+    LaunchedEffect(appLockOn, unlockSession.isUnlocked) {
+        onLockChanged(appLockOn && !unlockSession.isUnlocked)
     }
 
     CompositionLocalProvider(
         LocalAppGraph provides graph,
-        LocalUnlockSession provides session,
+        LocalUnlockSession provides unlockSession,
     ) {
         Box(Modifier.fillMaxSize().background(DS.colors.background)) {
             when (val state = binderState) {
                 BinderState.Opening -> OpeningView()
                 is BinderState.CouldNotOpen -> RecoveryView(graph)
-                is BinderState.Ready -> ReadyRoot(graph, state.binder, navigator, session, appLockOn, preferences)
+                is BinderState.Ready -> ReadyRoot(
+                    graph = graph,
+                    binder = state.binder,
+                    navigator = navigator,
+                    session = unlockSession,
+                    appLockOn = appLockOn,
+                    phase = phase,
+                    preferences = preferences,
+                )
             }
         }
     }
@@ -143,6 +171,7 @@ private fun RecoveryView(graph: AppGraph) {
     )
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun ReadyRoot(
     graph: AppGraph,
@@ -150,36 +179,68 @@ private fun ReadyRoot(
     navigator: AppNavigator,
     session: UnlockSession,
     appLockOn: Boolean,
+    phase: LockCover.Phase,
     preferences: kotlinx.serialization.json.JsonObject,
 ) {
+    val activity = LocalActivity.current
     val router = remember(binder) { ShellRouter() }
     val lockGate = remember(binder, session) { AppLockGate(binder, session) }
     val snap by binder.snapshot.collectAsState()
     val lockGen by binder.locks.choices.generation.collectAsState()
     lockGate.syncState(snap, lockGen)
 
+    val anySectionLocked = remember(snap, lockGen) { lockGate.binderLocks().anySectionLocked }
+    val cover = LockCover.decide(
+        appLockEnabled = appLockOn,
+        anySectionLocked = anySectionLocked,
+        isSessionUnlocked = session.isUnlocked,
+        phase = phase,
+        isAuthenticating = session.isAuthenticating,
+    )
+    val privacyPolicy = WindowPrivacyPolicy.decide(
+        sdkInt = Build.VERSION.SDK_INT,
+        appLockEnabled = appLockOn,
+        anySectionLocked = anySectionLocked,
+        isSessionUnlocked = session.isUnlocked,
+        isScreenShowingLockedGate = lockGate.isShowingLockedGate,
+    )
+    ApplyWindowPrivacy(activity = activity, policy = privacyPolicy, cover = cover)
+
+    // De verificat: read again whenever the app comes to the front and whenever the inbox changes here.
+    FollowIntakeInbox(graph)
+    val intake by graph.intake.state.collectAsState()
+
     val onboardingDone = (preferences[PREF_ONBOARDING_DONE] as? JsonPrimitive)?.booleanOrNull == true
     val hasAssets = snap.all(Tables.assets).isNotEmpty()
     val showOnboarding = !onboardingDone && !hasAssets
+    // Opening the app with something new from another app lands on De verificat, once.
+    LandOnInbox(graph, navigator, isBusy = { showOnboarding || router.sheets.isBusy })
 
     CompositionLocalProvider(LocalOpenBinder provides binder) {
-        when {
-            appLockOn && !session.isUnlocked -> LockedGateView(
-                title = Word.app("Dosar cu Șină e blocat").written(),
-                message = Word.app("Deschide cu %@.", Word.text(LockedWording.deviceUnlock)).written(),
-                reason = Word.app("Deschide Dosar cu Șină.").written(),
-                session = session,
-            )
-            showOnboarding -> OnboardingFlow(
-                onFinish = {
-                    graph.preferences[PREF_ONBOARDING_DONE] = JsonPrimitive(true)
-                },
-            )
-            else -> AppShell(
-                router = router,
-                navigator = navigator,
-                lockGate = lockGate,
-            )
+        // Notification permission, asked after its explanation by any screen that saves a reminder.
+        ProvideReminderPermission(graph, binder) {
+            Box(Modifier.fillMaxSize()) {
+                when {
+                    cover == LockCover.LOCK -> LockedGateView(
+                        title = Word.app("Dosar cu Șină e blocat").written(),
+                        message = Word.app("Deschide cu %@.", Word.text(LockedWording.deviceUnlock)).written(),
+                        reason = Word.app("Deschide Dosar cu Șină.").written(),
+                        session = session,
+                    )
+                    showOnboarding -> OnboardingFlow(
+                        onFinish = {
+                            graph.preferences[PREF_ONBOARDING_DONE] = JsonPrimitive(true)
+                        },
+                    )
+                    else -> AppShell(
+                        router = router,
+                        navigator = navigator,
+                        lockGate = lockGate,
+                        inboxCount = intake.count,
+                    )
+                }
+                PrivacyCoverOverlay(visible = cover == LockCover.PRIVACY)
+            }
         }
     }
 }
@@ -187,3 +248,53 @@ private fun ReadyRoot(
 const val PREF_ONBOARDING_DONE: String = "onboarding.done"
 const val PREF_APP_LOCK: String = "security.appLock"
 const val PREF_NOTIFICATIONS_ON: String = "notifications.on"
+
+/**
+ * Keeps De verificat in step with the share's inbox, as the iPhone app's `IntakeInbox` is: read when
+ * the app comes to the front (a share may have arrived while it was away) and whenever the inbox
+ * changes in this process ([ShareInbox.changed]: a share, a filing, a dismissal).
+ */
+@Composable
+private fun FollowIntakeInbox(graph: AppGraph) {
+    val owner = LocalLifecycleOwner.current
+    val changed by ShareInbox.changed.collectAsState()
+    LaunchedEffect(changed) { withContext(Dispatchers.IO) { graph.intake.refresh() } }
+    val scope = rememberCoroutineScope()
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) scope.launch(Dispatchers.IO) { graph.intake.refresh() }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+}
+
+/**
+ * Lands on De verificat when the app comes back from the background with something new waiting
+ * ([InboxLanding]): through the [navigator], so a locked app hands it out only once unlocked, and only
+ * when nothing is open over the tabs ([isBusy]).
+ */
+@Composable
+private fun LandOnInbox(graph: AppGraph, navigator: AppNavigator, isBusy: () -> Boolean) {
+    val owner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    val busy by rememberUpdatedState(isBusy)
+    DisposableEffect(owner, navigator) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> graph.inboxLanding.didEnterBackground(navigator)
+                Lifecycle.Event.ON_RESUME -> scope.launch {
+                    withContext(Dispatchers.IO) { graph.intake.refresh() }
+                    graph.inboxLanding.didBecomeActive(
+                        waiting = { graph.intake.state.value.waiting },
+                        navigator = navigator,
+                        isBusy = busy,
+                    )
+                }
+                else -> Unit
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+}

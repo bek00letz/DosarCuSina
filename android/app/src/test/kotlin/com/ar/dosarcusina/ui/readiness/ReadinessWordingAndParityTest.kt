@@ -4,6 +4,7 @@ import com.ar.dosarcusina.app.graph.AppGraph
 import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.BinderState
 import com.ar.dosarcusina.app.graph.PhoneLog
+import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.catalog.BuiltInTemplates
@@ -25,6 +26,7 @@ import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.templates.byKey
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
@@ -130,7 +132,8 @@ class ReadinessWordingAndParityTest {
     @Test
     fun `situations card offers matching situations per category and binder mapper converts room data`() {
         val places = AppPlaces.under(File(tempDir, "files"), File(tempDir, "cache"))
-        val graph = AppGraph(places, DatabaseBuilders.JVM, PhoneLog {}, { it.run() }) {
+        val sealer = KeystoreSecretSealer.ephemeral()
+        val graph = AppGraph(places, DatabaseBuilders.JVM, PhoneLog {}, { it.run() }, sealer) {
             Instant.parse("2026-06-15T09:00:00Z")
         }
         val state = graph.open()
@@ -172,7 +175,7 @@ class ReadinessWordingAndParityTest {
                 ReadinessRoute.Trip(created.id),
             )
         } finally {
-            binder.store.close()
+            runBlocking { binder.close() }
         }
     }
 }

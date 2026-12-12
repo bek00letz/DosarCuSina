@@ -57,6 +57,12 @@ data class DeadlineSnapshot(
     val sectionId: UUID? = null,
     /** That section's name, which orders the groups of „Curând”; null with no section. */
     val sectionName: String? = null,
+    /** Stored symbol name of its section or category, for widgets. */
+    val symbol: String = "checklist",
+    /** Stored tint name of its section or category, for widgets. */
+    val tint: String = "gray",
+    /** Stored obligation kind (`ObligationKind`), for widgets. */
+    val kind: String = "routine",
 ) {
     /** How urgent it is on every surface: its cycle's reminders' rule. */
     val urgencyRule: UrgencyRule get() = reminders.urgencyRule

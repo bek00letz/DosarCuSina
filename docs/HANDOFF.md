@@ -111,6 +111,18 @@ Newest first. Copy this template:
 - **Decisions:** entries added to or questioned in DECISIONS.md, or "none".
 ```
 
+### 2026-12-11 — owner (with Claude) — `ag/android-p6-outside`
+- **Did:** took over the Android port from Antigravity.
+  - Reviewed, fixed and merged PR `#186` (Phase 4 Wave B) and PR `#187` (Phase 5 capture, with `claude/android-p5-blockers`).
+  - Finished Phase 6 in PR `#188` (see `docs/ANDROID_PLAN.md`): the share target into *De verificat*, the notification permission after the explanation, reminder words read when the alarm fires, `DeadlineChange`, „Nu s-a salvat” kept per cycle, alarms set again after a restart, a pass at midnight, and the iPhone's whole-binder ask before backups.
+- **Tests:** each change's covering JVM suites, then `detekt`, `lint` and `android-words.py --check --self-test`, all through `dosar-turn.sh`. The full `android-build-and-test` and `android-lint` run on GitHub. No device or emulator run.
+- **Left open:**
+  - Smaller follow-ups from the reviews of PR `#186` and `#187`, kept with the owner.
+  - Capture's visit papers should open the visit form as on the iPhone, before `logNonBillHistory` is switched off.
+  - A check on a real phone (Pixel 6a): the share sheet, reminders after a restart, the widget at large text, OCR of ș and ț on real photos.
+- **Next:** the owner's check on the Pixel 6a, then Phase 7.
+- **Decisions:** 2026-12-11, Android does what the iPhone does wherever Android can; the whole-app lock protects reminders only as the iPhone's does.
+
 ### 2026-12-08 — owner (with Antigravity) — `ag/android-p5-capture`
 - **Did:** pushed `ag/android-p4-wave-b` and opened PR `#186` into `main`, then built and integrated Android Phase 5 across Wave A (`ag/android-p5-a-capture-core` `3aeeb0dd`: iOS capture catalog/vector exports + 35 pure-Kotlin capture files + `:catalog` component resolver), `5-B1` (`ag/android-p5-b1-store-filing` `7c51c040`: `:store` `CaptureFiler`, `CaptureReview`, `CaptureFilingPlan`, `CaptureDestinations`, `CaptureDocumentStore`, `IssuerLessons`, back-side `editDocument`, and all 9 remaining `WaitingSteps` leaving 32 active `DataRepairs` steps and 0 waiting), `5-B2` (`ag/android-p5-b2-ocr-scanner` `5b4bc3bc`: Apache-2.0 PP-OCRv5 ONNX Runtime offline OCR with 12.28 MB models, CameraX deps, quad warp, PDF coverage routing), `5-B3` (`ag/android-p5-b3-ai-and-review-ui` `5612b630`: BYOK AI providers + Keystore AES-GCM key store, `CaptureReviewView`/`CaptureFlowView`/`AISettingsView`, and entry hooks), plus end-to-end wiring (`AppCaptureIntegration`, `CameraXCaptureSheet`, `OpenBinder` capture/lesson wiring, and `Phase5CaptureIntegrationTest`).
 - **Tests:** full `./gradlew assembleDebug assembleRelease test lint detekt animalsnifferMain :core:animalsnifferSelfTest` (all modules, zero warnings/errors), `scripts/android-words.py --self-test --check`, `scripts/architecture-check.sh --self-test`, `scripts/privacy-check.sh`, `scripts/project-check.py`, and targeted iOS `CaptureLexiconExportTests` + `CaptureVectorsTests` on iPhone 18 Pro (iOS 27.0).

@@ -46,6 +46,9 @@ enum class SettingsPage(val section: SettingsSection?) {
     REPAIRS(SettingsSection.REPAIRS),
     EXAMPLES(SettingsSection.EXAMPLES),
     ABOUT(SettingsSection.ABOUT),
+
+    /** Despre's „Probleme la primire”: opened from Despre, never listed on the hub. */
+    SHARE_PROBLEMS(null),
     ;
 
     val title: String
@@ -59,6 +62,7 @@ enum class SettingsPage(val section: SettingsSection?) {
             REPAIRS -> Word.app("De corectat").written()
             EXAMPLES -> Word.app("Exemple").written()
             ABOUT -> Word.app("Despre").written()
+            SHARE_PROBLEMS -> Word.app("Probleme la primire").written()
         }
 
     val symbol: DSSymbol
@@ -72,6 +76,7 @@ enum class SettingsPage(val section: SettingsSection?) {
             REPAIRS -> DSSymbol.WRENCH
             EXAMPLES -> DSSymbol.STAR
             ABOUT -> DSSymbol.INFO
+            SHARE_PROBLEMS -> DSSymbol.WARNING
         }
 
     companion object {
@@ -79,7 +84,7 @@ enum class SettingsPage(val section: SettingsSection?) {
             section?.let { target -> entries.firstOrNull { it.section == target } }
 
         fun groups(hasExamples: Boolean): List<List<SettingsPage>> {
-            val active = entries.filter { it != EXAMPLES || hasExamples }.toSet()
+            val active = entries.filter { (it != EXAMPLES || hasExamples) && it != SHARE_PROBLEMS }.toSet()
             return listOf(
                 listOf(NOTIFICATIONS, PROTECTION),
                 listOf(DOSAR_SCREEN, BACKUP),

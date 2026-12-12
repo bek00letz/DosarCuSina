@@ -19,10 +19,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.app.NotificationManagerCompat
 import com.ar.dosarcusina.app.BuildConfig
 import com.ar.dosarcusina.app.ai.AIProvider
 import com.ar.dosarcusina.app.ai.AISettingsStore
+import com.ar.dosarcusina.app.sideeffects.ReminderChannels
 import com.ar.dosarcusina.catalog.Box as CatalogBox
 import com.ar.dosarcusina.core.reminders.ReminderClock
 import com.ar.dosarcusina.core.wording.Word
@@ -43,6 +43,8 @@ import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import com.ar.dosarcusina.ui.shell.SettingsSection
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.upcoming.LocalReminderPermission
+import com.ar.dosarcusina.ui.upcoming.ReminderAuthorization
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
@@ -96,10 +98,15 @@ private fun SettingsHub(onOpenPage: (SettingsPage) -> Unit) {
         AISettingsStore.forGraph(context, graph.preferences)
     }
     val aiRevision by aiSettings.revision.collectAsState()
+    // Read again whenever the app comes back to the front (ReminderPermission).
+    val permissionStatus = LocalReminderPermission.current?.status
 
-    val statusContext = remember(snapshot, binderLocks, prefs, repairState, lockGeneration, aiRevision) {
+    val statusContext = remember(
+        snapshot, binderLocks, prefs, repairState, lockGeneration, aiRevision, permissionStatus,
+    ) {
         SettingsHubStatus(
-            systemAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled(),
+            systemAllowed = permissionStatus?.let { it == ReminderAuthorization.AUTHORIZED }
+                ?: ReminderChannels.remindersOn(context),
             notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true,
             minuteOfDay = (prefs[PREF_REMINDER_MINUTE] as? JsonPrimitive)?.intOrNull
                 ?: ReminderClock.DEFAULT_MINUTE_OF_DAY,
@@ -164,7 +171,9 @@ private fun SettingsPageBody(
             SettingsPage.AI -> AiSettingsSection(onOpenLearned = { onOpenPage(SettingsPage.LEARNED) })
             SettingsPage.LEARNED -> IssuerLessonsSection()
             SettingsPage.EXAMPLES -> ExamplesSettingsSection()
-            SettingsPage.ABOUT -> AboutSettingsSection()
+            SettingsPage.ABOUT ->
+                AboutSettingsSection(onOpenShareProblems = { onOpenPage(SettingsPage.SHARE_PROBLEMS) })
+            SettingsPage.SHARE_PROBLEMS -> ShareProblemsSection()
             SettingsPage.REPAIRS -> Unit
         }
     }
@@ -200,5 +209,6 @@ private class SettingsHubStatus(
         SettingsPage.REPAIRS -> SettingsStatus.repairs(repairsCount)
         SettingsPage.EXAMPLES -> SettingsStatus.examples()
         SettingsPage.ABOUT -> SettingsStatus.about(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+        SettingsPage.SHARE_PROBLEMS -> ""
     }
 }

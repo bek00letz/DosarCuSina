@@ -22,6 +22,8 @@ import com.ar.dosarcusina.store.schema.Provider
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSCancelButton
 import com.ar.dosarcusina.ui.ds.DSCard
+import com.ar.dosarcusina.ui.ds.DSContactField
+import com.ar.dosarcusina.ui.ds.DSContactValue
 import com.ar.dosarcusina.ui.ds.DSDiscardGuard
 import com.ar.dosarcusina.ui.ds.DSMultiChoiceField
 import com.ar.dosarcusina.ui.ds.DSPinnedActionScaffold
@@ -54,6 +56,7 @@ fun ProviderEditSheet(
     var email by remember(provider) { mutableStateOf(provider?.email.orEmpty()) }
     var address by remember(provider) { mutableStateOf(provider?.address.orEmpty()) }
     var notes by remember(provider) { mutableStateOf(provider?.notes.orEmpty()) }
+    var pickedContact by remember(provider) { mutableStateOf<DSContactValue?>(null) }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -64,7 +67,7 @@ fun ProviderEditSheet(
         email = email,
         address = address,
         notes = notes,
-        contactIdentifier = provider?.contactIdentifier,
+        contactIdentifier = pickedContact?.contactIdentifier ?: provider?.contactIdentifier,
     )
     val dirty = if (initial != null) draft.kept != initial.kept else name.isNotBlank() || phone.isNotBlank()
     DSDiscardGuard(hasChanges = dirty)
@@ -85,6 +88,7 @@ fun ProviderEditSheet(
                     email = email.trim().takeIf { it.isNotEmpty() },
                     address = address.trim().takeIf { it.isNotEmpty() },
                     notes = notes.trim().takeIf { it.isNotEmpty() },
+                    contactIdentifier = pickedContact?.contactIdentifier,
                     linkedTo = listOfNotNull(linkTo),
                 )
             }
@@ -119,6 +123,21 @@ fun ProviderEditSheet(
                     },
                     trailing = { DSCancelButton() },
                 )
+                DSCard {
+                    DSContactField(
+                        title = Word.app("Din agenda telefonului (opțional)").written(),
+                        contact = pickedContact,
+                        onContactChange = { picked ->
+                            pickedContact = picked
+                            if (picked != null) {
+                                name = picked.name
+                                picked.phone?.let { phone = it }
+                                picked.email?.let { email = it }
+                            }
+                        },
+                        footnote = Word.app("Aplicația vede doar persoana pe care o alegi.").written(),
+                    )
+                }
                 DSCard {
                     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.m)) {
                         DSTextField(

@@ -52,7 +52,7 @@ class DataRepairs(
         unit.perform(ChangeOrigin.APP) { step ->
             for (repair in steps) if (repair.runsByItself) repair.runByItself(step, context)
         }
-        val view = runBlocking { BinderSnapshot.read(unit.store.database) }
+        val view = runBlocking { unit.store.reading(BinderSnapshot::read) }
         val scan = DataRepairScan(view, context)
         val found = steps.filterNot { it.runsByItself }.flatMap { it.findings(scan) }
         val dismissed = ledger.dismissed

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 11. The same rules as data_extraction_rules.xml: everything goes only in a
-     transfer to a new phone, never to the cloud. -->
+     transfer to a new phone, never to the cloud, except the ledger of this phone's alarms. -->
 <full-backup-content>
     <include domain="root" path="." requireFlags="deviceToDeviceTransfer" />
     <include domain="device_root" path="." requireFlags="deviceToDeviceTransfer" />
+    <exclude domain="root" path="files/reminders/scheduled.json" />
 </full-backup-content>

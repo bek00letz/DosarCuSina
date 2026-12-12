@@ -57,9 +57,11 @@ data class CaptureImageInput(
 /** One capture payload: photographed/gallery pages, a PDF document, or pasted text. */
 sealed interface CapturePayload {
     data class Images(val images: List<CaptureImageInput>) : CapturePayload
-    data class Pdf(val data: ByteArray) : CapturePayload {
-        override fun equals(other: Any?): Boolean = other is Pdf && data.contentEquals(other.data)
-        override fun hashCode(): Int = data.contentHashCode()
+    /** A PDF, read up to [pageLimit] pages (De verificat reads only the first, as iOS's `InboxPreviewer`). */
+    data class Pdf(val data: ByteArray, val pageLimit: Int = CaptureInputProcessor.MAX_PDF_PAGES) : CapturePayload {
+        override fun equals(other: Any?): Boolean =
+            other is Pdf && data.contentEquals(other.data) && pageLimit == other.pageLimit
+        override fun hashCode(): Int = 31 * data.contentHashCode() + pageLimit
     }
     data class Text(val text: String) : CapturePayload
 }
@@ -157,7 +159,7 @@ class CaptureInputProcessor(
         val analyzer = CaptureAnalyzer.standard(componentResolver).learning(options.lessons)
         return when (payload) {
             is CapturePayload.Images -> processImages(payload.images, options, analyzer)
-            is CapturePayload.Pdf -> processPdf(payload.data, options)
+            is CapturePayload.Pdf -> processPdf(payload.data, payload.pageLimit.coerceIn(1, MAX_PDF_PAGES), options)
             is CapturePayload.Text -> processText(payload.text, options)
         }
     }
@@ -303,16 +305,18 @@ class CaptureInputProcessor(
 
     private suspend fun processPdf(
         data: ByteArray,
+        readUpTo: Int,
         options: CaptureProcessOptions,
     ): CaptureProcessOutput {
         val notices = mutableListOf<CaptureNotice>()
-        val extracted = PDFTextLines.extract(data, MAX_PDF_PAGES)
+        val extracted = PDFTextLines.extract(data, readUpTo)
         val totalPages = max(extracted.pageCount, pdfRasterizer?.pageCount(data) ?: 0)
-        if (totalPages > MAX_PDF_PAGES) {
+        // Said only when the person's document was cut, never for a first page read on purpose.
+        if (readUpTo == MAX_PDF_PAGES && totalPages > MAX_PDF_PAGES) {
             notices.add(CaptureNotice.PagesTruncated(MAX_PDF_PAGES, totalPages))
         }
 
-        val pageLimit = min(max(totalPages, extracted.pages.size), MAX_PDF_PAGES)
+        val pageLimit = min(max(totalPages, extracted.pages.size), readUpTo)
         val pages = extracted.pages.toMutableList()
         while (pages.size < pageLimit) pages.add(emptyList())
 

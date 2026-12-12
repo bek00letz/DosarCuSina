@@ -75,6 +75,21 @@ class UnlockSession(
     }
 
     /**
+     * Always asks for a fresh biometric or device-PIN check even when the session is already open
+     * (used before revealing or copying a sealed PIN/secret code, matching iOS `SecretReveal`). It never
+     * opens or closes the session: the answer is for this one reveal only, as iOS's
+     * `BiometricVaultManager.authenticateForReveal`.
+     */
+    suspend fun confirmFresh(reason: String): UnlockResult = mutex.withLock {
+        isAuthenticating = true
+        try {
+            prompt.confirm(reason)
+        } finally {
+            isAuthenticating = false
+        }
+    }
+
+    /**
      * Confirms lowering a lock (turning off app lock or a category lock, or keeping locks after an
      * unreadable file) every time, even when the session is already open.
      */
@@ -87,7 +102,29 @@ class UnlockSession(
         }
     }
 
-    /** Confirms exporting or importing a backup when any lock is on, or closing a locked deadline. */
+    /**
+     * Asks before the whole binder leaves the app or is brought in over it (a backup's export, either
+     * way of bringing one in), whenever any lock is on ([appLockOn] or [anySectionLocked]): every time,
+     * even with the session open, and never opening or closing it. With no lock on, nothing is asked.
+     * iOS's `BiometricVaultManager.confirmWholeBinder`.
+     */
+    suspend fun confirmWholeBinder(appLockOn: Boolean, anySectionLocked: Boolean, reason: String): UnlockResult =
+        if (appLockOn || anySectionLocked) confirmFresh(reason) else UnlockResult.SUCCESS
+
+    /**
+     * Asks before a locked category's deadline is closed, when the session isn't open, and opens it, as
+     * opening the section would; with the session open, nothing is asked. The caller asks only where
+     * [com.ar.dosarcusina.core.deadlines.DeadlineChange] says closing asks. iOS's
+     * `BiometricVaultManager.confirmClosing` (its `unlock`).
+     */
+    suspend fun confirmClosing(reason: String): UnlockResult =
+        if (isUnlocked) UnlockResult.SUCCESS else unlock(reason)
+
+    /**
+     * Before [confirmWholeBinder] and [confirmClosing]: one answer for a backup and a locked deadline,
+     * which let a backup through without asking while the session was open and never opened the session
+     * for a deadline. No longer called; kept as the way back.
+     */
     suspend fun confirmAction(reason: String): UnlockResult = mutex.withLock {
         if (isUnlocked) return@withLock UnlockResult.SUCCESS
         isAuthenticating = true

@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.app.graph
 
+import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.store.BinderStore
 import com.ar.dosarcusina.store.ChangeOrigin
 import com.ar.dosarcusina.store.DatabaseBuilders
@@ -9,6 +10,7 @@ import com.ar.dosarcusina.store.UndoFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -43,7 +45,8 @@ class AppGraphTest {
         DatabaseBuilders.JVM.builder(path, factory)
     }
 
-    private fun graph(): AppGraph = AppGraph(places, databases, PhoneLog(lines::add), direct, clock = { NOW })
+    private fun graph(): AppGraph =
+        AppGraph(places, databases, PhoneLog(lines::add), direct, KeystoreSecretSealer.ephemeral(), clock = { NOW })
 
     @Test
     fun `making the graph reads and writes nothing`() {
@@ -58,8 +61,10 @@ class AppGraphTest {
         val graph = graph()
         assertSame(BinderState.Opening, graph.binder.value)
         val background = Executors.newSingleThreadExecutor { Thread(it, "p4wiring-background") }
+        // The app's scope: what follows the open binder (reminders, the widget) runs in it until the test ends.
+        val appScope = CoroutineScope(SupervisorJob())
         try {
-            graph.start(CoroutineScope(SupervisorJob()), background.asCoroutineDispatcher()).join()
+            graph.start(appScope, background.asCoroutineDispatcher()).join()
         } finally {
             background.shutdown()
         }
@@ -71,6 +76,8 @@ class AppGraphTest {
         assertSame(binder, graph.ready())
         assertTrue(lines.isEmpty(), "Nothing failed: $lines")
         assertTrue(places.database.isFile)
+        binder.close()
+        appScope.cancel()
     }
 
     @Test
@@ -81,6 +88,8 @@ class AppGraphTest {
         assertSame(first, graph.start(scope))
         first.join()
         assertEquals(1, openedOn.size)
+        graph.ready()?.close()
+        scope.cancel()
     }
 
     @Test
@@ -97,10 +106,10 @@ class AppGraphTest {
     fun `the next start opens the same binder`() {
         val first = assertInstanceOf(BinderState.Ready::class.java, graph().open()).binder
         val ids = templateIds(first)
-        first.store.close()
+        runBlocking { first.close() }
         val again = assertInstanceOf(BinderState.Ready::class.java, graph().open()).binder
         assertEquals(ids, templateIds(again))
-        again.store.close()
+        runBlocking { again.close() }
     }
 
     @Test
@@ -123,7 +132,7 @@ class AppGraphTest {
         val document = File(places.binder, "files/page.heic").apply { parentFile?.mkdirs(); writeText("page") }
         val lockFile = File(places.binder, "locks.json").apply { writeText("{}") }
 
-        assertInstanceOf(BinderState.Ready::class.java, graph.resetBinder()).binder.store.close()
+        assertInstanceOf(BinderState.Ready::class.java, graph.resetBinder()).binder.close()
 
         val aside = File(places.binder.parentFile, BinderAside.FOLDER).listFiles().orEmpty().single()
         assertTrue(File(aside, BinderStore.DATABASE_NAME).isFile)

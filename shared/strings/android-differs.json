@@ -3,6 +3,18 @@
   "words": [
     {
       "book": "app",
+      "key": "Ca să-ți amintesc la timp, iPhone-ul te întreabă acum o singură dată dacă am voie să-ți trimit notificări. Alege „Permite”.",
+      "android": "Ca să-ți amintesc la timp, telefonul te întreabă acum o singură dată dacă am voie să-ți trimit notificări. Alege „Permite”.",
+      "why": "Android phones are not iPhones."
+    },
+    {
+      "book": "app",
+      "key": "Codul a fost scris pe alt dispozitiv. Deschide aplicația pe el, apoi încearcă din nou aici peste câteva minute. Dacă tot nu se deschide, pornește Parole în iCloud pe ambele, din Configurări.",
+      "android": "Codul a fost păstrat pe alt telefon și cheia lui nu se mută. Scrie-l din nou din Editează.",
+      "why": "Android has no iCloud Keychain sync; a sealed secret from another device can't be opened here and is re-entered in Editează."
+    },
+    {
+      "book": "app",
       "key": "Codul rămâne ascuns. Îl vezi după Face ID, din pagina actului.",
       "android": "Codul rămâne ascuns. Îl vezi după deblocarea telefonului, din pagina actului.",
       "why": "Android unlocks with the fingerprint, the face or the phone's PIN, and has no Face ID: „deblocarea telefonului” covers all three (the owner's choice, 26 November 2026)."
@@ -54,6 +66,42 @@
       "key": "Termenul e într-o categorie protejată. Deschide-l în Dosar cu Șină și confirmă cu Face ID ca să-l bifezi.",
       "android": "Termenul e într-o categorie protejată. Deschide-l în Dosar cu Șină și confirmă cu deblocarea telefonului ca să-l bifezi.",
       "why": "Android unlocks with the fingerprint, the face or the phone's PIN, and has no Face ID: „deblocarea telefonului” covers all three (the owner's choice, 26 November 2026)."
+    },
+    {
+      "book": "shared",
+      "key": "Fă loc din Configurări › General › Spațiu iPhone, apoi trimite cele %lld fișiere din nou.",
+      "android": {
+        "one": "Fă loc din Configurări › Stocare, apoi trimite-l din nou.",
+        "few": "Fă loc din Configurări › Stocare, apoi trimite-le din nou.",
+        "other": "Fă loc din Configurări › Stocare, apoi trimite-le din nou."
+      },
+      "why": "Android storage settings live under Configurări › Stocare rather than iPhone storage."
+    },
+    {
+      "book": "shared",
+      "key": "Cele %lld fișiere sunt încă în iCloud",
+      "android": {
+        "one": "Fișierul e încă în cloud",
+        "few": "Fișierele sunt încă în cloud",
+        "other": "Fișierele sunt încă în cloud"
+      },
+      "why": "Android files from cloud providers are not necessarily in iCloud."
+    },
+    {
+      "book": "shared",
+      "key": "%lld fișiere sunt încă în iCloud.",
+      "android": {
+        "one": "Un fișier e încă în cloud.",
+        "few": "%lld fișiere sunt încă în cloud.",
+        "other": "%lld de fișiere sunt încă în cloud."
+      },
+      "why": "Android files from cloud providers are not necessarily in iCloud."
+    },
+    {
+      "book": "app",
+      "key": "Ca să te anunț, pornește-le din Setări › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează.",
+      "android": "Ca să te anunț, pornește-le din Setări › Aplicații › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează.",
+      "why": "Android's settings keep an app's notifications under Aplicații; the iPhone lists the app at the top level of Settings."
     }
   ]
 }

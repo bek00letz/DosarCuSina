@@ -64,8 +64,23 @@ Recurrence, reminder profiles and urgency, the attention list behind Urmează, b
 - **On-device OCR & scanner** (`5-B2` + `CameraXCaptureSheet`): bundled Apache-2.0 PP-OCRv5 mobile models on Microsoft ONNX Runtime (`ppocrv5_mobile_det.onnx` 4.83 MB, `latin_ppocrv5_mobile_rec.onnx` 8.04 MB, `latin_ppocrv5_dict.txt` with `ă â î ș ț`, 12.28 MB total, 0 `com.google.*` deps; 960×720 Romanian invoice benchmark ~315–505 ms on JVM with 96.24% character accuracy), 4-point quad detector & planar homography warp, CameraX multi-page scanner, and PDF text-coverage OCR fallback via PDFBox.
 - **BYOK AI, review UI & end-to-end wiring** (`5-B3` + `AppCaptureIntegration`): Android Keystore AES-GCM key storage for Gemini/OpenAI/Anthropic/compatible (`PhoneOnlyReading` enforced), `CaptureReviewView`, `CaptureFlowView`, `AISettingsView`, intake hooks across Adaugă/Dosar/Urmează/Setări, and live port binding into `CapturePortsRegistry` and `OpenBinder`.
 
-### Phase 6: what lives outside the app (three agents)
-Reminders and their buttons, home screen widgets, receiving files shared from other apps (*De verificat*), locks with the fingerprint or the phone's screen lock, sealed PIN codes, covering the app in the recent-apps view, adding to Calendar, picking a contact.
+### Phase 6: what lives outside the app (three agents) — done
+**Done** on 11 December 2026 (`ag/android-p6-outside`, PR `#188`, with `claude/android-p6-share`). Reminders and their buttons, home screen widgets, receiving files shared from other apps (*De verificat*), locks with the fingerprint or the phone's screen lock, sealed PIN codes, covering the app in the recent-apps view, adding to Calendar, picking a contact. Each matches the iPhone wherever Android can (decision 2026-12-11):
+- **Reminders** through `SideEffectsCoordinator` alone (detekt's `DosarSideEffectOutsideCoordinator`): their words are read from the binder as the alarm fires (`ReminderAtFireTime`), so a renamed, closed or since-locked deadline never shows what it was. Alarms the phone forgot (a restart, a force stop, a move) are set again (`ScheduledReminderLedger`, left out of backups). There is a pass at midnight and when the clock or time zone moves. Time-sensitive reminders have a channel of their own. On the lock screen, with previews hidden, a reminder says only „Termen”.
+- **Buttons and the widget's „Gata”** go through one way in (`OutsideActionEngine`), closing only the cycle that was shown. One rule says what asks to unlock (`DeadlineChange`: closing a locked category's deadline does, snoozing never does). „Am rezolvat” asks to unlock the phone from Android 12 (API 31). A tap that couldn't be saved waits in Urmează's „Nu s-a salvat”, drawn as on the iPhone, until its cycle closes or it is hidden. The widget queue is one per process, keeps when a tap was made and keeps a tap until it is saved.
+- **Notification permission** is asked after the in-app explanation, at the moments the iPhone asks (`ReminderPermission`), with the calm notice where reminders are set up when notifications are off. It is read again on every resume, and „are reminders on” is one answer (`ReminderChannels.remindersOn`).
+- **Share target** (`ShareReceiveActivity`, `ShareReceiving`, `ShareInbox`): files are streamed into *De verificat* with the iPhone's limits, cancellation and failure log (`ShareProblems`, *Probleme la primire*). The quiet notice comes on its own channel, and the app lands once on *De verificat* (`InboxLanding`). The preview reads only the first page.
+- **Locks:**
+  - `BiometricPrompt` (`AndroidLockPrompt`) over one `UnlockSession` held by the application, so it survives recreating the screen.
+  - Revealing a code never changes the session.
+  - A backup and bringing one in ask every time while any lock is on (`confirmWholeBinder`).
+  - `KeystoreSecretSealer` seals codes; `AppGraph` takes its sealer from the application only.
+  - `LockCover` covers the recent-apps view.
+- **Platform limits:**
+  - On Android 11 a notification's button can't require the phone to be unlocked.
+  - Android has no time-sensitive level, so a channel stands in for it.
+  - Android 13+ may show its permission question twice; one ask counts as decided.
+- **The whole-app lock** protects reminders and the widget only as the iPhone's does: a reminder names its deadline and closes in place unless its category is locked (decision 2026-12-11; the earlier behaviour kept off behind `OutsideAppLock.PROTECTS_OUTSIDE`).
 
 ### Phase 7: finish and release
 An accessibility and "every size" pass, the break-it and framework reviews that iOS had, the Play listing in Romanian, the Data safety answers, the public pages in `site/` updated for Android in both languages, then Play's testing tracks before release.

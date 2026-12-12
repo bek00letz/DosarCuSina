@@ -228,7 +228,10 @@ private fun ObligationDetailSections(
         ) {
             ObligationHeaderCard(obligation = obligation, dueDay = dueDay, today = today, shape = shape)
             if (showReplacementCard) DocumentReplacementCard(onAddNewDocument = onAddReplacement)
-            ObligationScheduleCard(obligation = obligation, usualMinute = usualMinute)
+            // How it repeats and when it reminds: while it runs, as on the iPhone.
+            if (obligation.status == ObligationStatus.ACTIVE) {
+                ObligationScheduleCard(obligation = obligation, usualMinute = usualMinute)
+            }
             facts.lastCompletion?.let { LastCompletionCard(it) }
             PolicyAndDocumentsCard(facts = facts)
             ObligationRequirementsCard(items = requirements)
@@ -298,6 +301,8 @@ private fun ObligationScheduleCard(obligation: Obligation, usualMinute: Int) {
     val spring = obligation.reminderMinuteOfDay?.let { ReminderWording.springForward(it) }
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
         DSSectionHeader(title = Word.app("Cum se repetă și când te anunț").written())
+        // Notifications turned off say so here, with the way to turn them on.
+        ReminderPermissionNotice()
         DSCard {
             Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
                 DSText(RepeatWording.sentence(obligation.recurrence), DSTextStyle.BODY)

@@ -102,11 +102,18 @@ sealed interface CapturePayload {
         }
     }
 
-    data class Pdf(val bytes: ByteArray, val displayName: String? = null) : CapturePayload {
+    /** A PDF; [pageLimit] reads only its first pages (null: as many as capture reads). */
+    data class Pdf(
+        val bytes: ByteArray,
+        val displayName: String? = null,
+        val pageLimit: Int? = null,
+    ) : CapturePayload {
         override fun equals(other: Any?): Boolean =
-            other is Pdf && bytes.contentEquals(other.bytes) && displayName == other.displayName
+            other is Pdf && bytes.contentEquals(other.bytes) && displayName == other.displayName &&
+                pageLimit == other.pageLimit
 
-        override fun hashCode(): Int = 31 * bytes.contentHashCode() + (displayName?.hashCode() ?: 0)
+        override fun hashCode(): Int =
+            (31 * bytes.contentHashCode() + (displayName?.hashCode() ?: 0)) * 31 + (pageLimit ?: 0)
     }
 
     data class Text(val content: String, val displayName: String? = null) : CapturePayload

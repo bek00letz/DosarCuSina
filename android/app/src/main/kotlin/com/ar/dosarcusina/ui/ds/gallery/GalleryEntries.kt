@@ -35,6 +35,7 @@ import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSStatus
 import com.ar.dosarcusina.ui.ds.DSStatusBadge
 import com.ar.dosarcusina.ui.ds.DSStatusDot
+import com.ar.dosarcusina.ui.ds.DSSwipeAction
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
@@ -54,6 +55,7 @@ object GalleryEntries {
         GalleryEntry("DSPrimaryButton, DSSecondaryButton") { FullWidthButtons() },
         GalleryEntry("DSCompactButton, DSLinkButton") { SmallButtons() },
         GalleryEntry("DSListRow, DSIconWell, DSRowValue") { Rows() },
+        GalleryEntry("DSSwipeAction") { SwipeAction() },
         GalleryEntry("DSCard, DSSectionHeader, DSRowSeparator, DSSeeAllRow") { Cards() },
         GalleryEntry("DSStatusBadge, DSDueBadge, DSExpiryBadge, DSStatusDot") { Badges() },
         GalleryEntry("DSAdaptiveStack") { Adaptive() },
@@ -115,6 +117,20 @@ private fun Rows() {
         DSListRow(GallerySamples.LONG_TITLE, trailing = { DSRowValue(GallerySamples.ODOMETER) })
         DSRowSeparator()
         DSListRow(GallerySamples.PERSON, symbol = DSSymbol.PEOPLE, trailing = { DSStatusBadge(DSStatus.DONE) })
+    }
+}
+
+@Composable
+private fun SwipeAction() {
+    DSCard {
+        DSSwipeAction(GallerySamples.HIDE, DSSymbol.HIDE, onAction = {}) {
+            DSListRow(
+                GallerySamples.CAR,
+                subtitle = GallerySamples.STATUS_LINE,
+                symbol = DSSymbol.REFRESH,
+                showsChevron = true,
+            )
+        }
     }
 }
 

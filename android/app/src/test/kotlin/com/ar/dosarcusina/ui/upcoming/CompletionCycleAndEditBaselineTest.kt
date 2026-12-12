@@ -33,7 +33,7 @@ class CompletionCycleAndEditBaselineTest {
     private val today = CalendarDay(2026, 6, 1)
 
     private class Binder(val store: BinderStore, val actions: ObligationActions) {
-        fun read(): BinderSnapshot = runBlocking { BinderSnapshot.read(store.database) }
+        fun read(): BinderSnapshot = runBlocking { store.reading(BinderSnapshot::read) }
         fun deadline() = read().all(Tables.obligations).single()
         fun records() = read().all(Tables.history).size
     }

@@ -87,7 +87,7 @@ class ReminderAndEditLogicTest {
         val unit = UnitOfWork(store, locks, PersistenceLog {}, clock = { today.noon(bucharest) }, undoRoot = undoDir)
         val actions = ObligationActions(unit, now = { today.noon(bucharest) }, zone = { bucharest })
 
-        fun readSnap() = runBlocking { BinderSnapshot.read(store.database) }
+        fun readSnap() = runBlocking { store.reading(BinderSnapshot::read) }
 
         val created = actions.create(
             title = "Verificare anuală",

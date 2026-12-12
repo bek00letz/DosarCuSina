@@ -5,6 +5,7 @@ import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.BinderState
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.graph.PhoneLog
+import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.archive.ArchiveEncryption
 import com.ar.dosarcusina.archive.ArchiveImportMode
 import com.ar.dosarcusina.store.BinderSnapshot
@@ -43,6 +44,7 @@ class SettingsAndBackupTest {
             databases = DatabaseBuilders.JVM,
             log = PhoneLog {},
             preferencesWriter = Executor { it.run() },
+            sealer = KeystoreSecretSealer.ephemeral(),
             clock = { Instant.parse("2026-06-15T09:00:00Z") },
         )
         val state = graph.open()
@@ -64,7 +66,7 @@ class SettingsAndBackupTest {
                 ),
             )
         }
-        val snapshot = runBlocking { BinderSnapshot.read(binder.store.database) }
+        val snapshot = runBlocking { binder.store.reading(BinderSnapshot::read) }
         val issuer = IssuerLessonsHelper.issuers(snapshot, binder.locks).single()
         assertTrue(issuer.isProtected)
         assertEquals(1, IssuerLessonsHelper.issuerCount(snapshot))
@@ -127,7 +129,7 @@ class SettingsAndBackupTest {
                 assertTrue(BackupWording.result(imported).isNotBlank())
                 assertEquals(1, KeptCopies.list(places.keptCopies).size)
             } finally {
-                binder.store.close()
+                binder.close()
             }
         }
 
@@ -144,7 +146,7 @@ class SettingsAndBackupTest {
             }
             assertEquals(KeptCopies.MAX_KEPT, KeptCopies.list(places.keptCopies).size)
         } finally {
-            binder.store.close()
+            runBlocking { binder.close() }
         }
     }
 
@@ -169,7 +171,7 @@ class SettingsAndBackupTest {
             binder.templates.setSensitive(tpl, isSensitive = false, lowering = lowering)
             assertFalse(binder.locks.isSensitive(tpl))
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 

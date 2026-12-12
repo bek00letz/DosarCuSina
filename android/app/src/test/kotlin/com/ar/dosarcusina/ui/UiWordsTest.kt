@@ -8,8 +8,8 @@ import org.junit.jupiter.api.Test
 import java.io.File
 
 /**
- * Every word the screens say by its iOS key (`Word.app("…")`, `Word.shared("…")`) is in the words
- * generated from the String Catalogs, so a key that isn't fails here, not on a screen.
+ * Every word the screens say by its iOS key (`Word.app("…")`, `Word.shared("…")`, `Word.widgets("…")`)
+ * is in the words generated from the String Catalogs, so a key that isn't fails here, not on a screen.
  */
 class UiWordsTest {
     @Test
@@ -26,12 +26,16 @@ class UiWordsTest {
         assertEquals(emptyList<Triple<String, String, String>>(), missing)
     }
 
-    private fun bookOf(name: String): WordBook = if (name == "shared") WordBook.SHARED else WordBook.APP
+    private fun bookOf(name: String): WordBook = when (name) {
+        "shared" -> WordBook.SHARED
+        "widgets" -> WordBook.WIDGETS
+        else -> WordBook.APP
+    }
 
     private fun unescaped(key: String): String = key.replace("\\\"", "\"").replace("\\$", "$")
 
     private companion object {
-        /** `Word.app("key"` and `Word.shared("key"`, the key as written in the source. */
-        val KEY = Regex("""Word\.(app|shared)\(\s*"((?:[^"\\]|\\.)*)"""")
+        /** `Word.app("key"`, `Word.shared("key"`, and `Word.widgets("key"`, the key as written in the source. */
+        val KEY = Regex("""Word\.(app|shared|widgets)\(\s*"((?:[^"\\]|\\.)*)"""")
     }
 }

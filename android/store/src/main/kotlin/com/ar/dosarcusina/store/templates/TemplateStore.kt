@@ -376,7 +376,7 @@ class TemplateStore(
         step.row(Tables.templates, template.pk) ?: throw TemplateStoreError.NotFound()
 
     private fun stored(): List<CategoryTemplate> = runBlocking {
-        unit.store.database.withReadTransaction { Tables.templates.readAll(unit.store.database) }
+        unit.store.reading { database -> database.withReadTransaction { Tables.templates.readAll(database) } }
     }
 
     private fun ordered(templates: List<CategoryTemplate>): List<CategoryTemplate> =

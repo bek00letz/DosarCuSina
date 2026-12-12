@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.automirrored.rounded.StarHalf
 import androidx.compose.material.icons.rounded.AccountCircle
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.rounded.FlightTakeoff
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Kitchen
@@ -45,6 +47,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PedalBike
@@ -53,6 +56,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
@@ -83,6 +87,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 enum class DSSymbol(val systemName: String, val vector: ImageVector) {
     OVERDUE("exclamationmark.circle.fill", Icons.Rounded.Error),
     SOON("clock.fill", Icons.Rounded.Schedule),
+    REMINDERS("bell.badge.fill", Icons.Rounded.NotificationsActive),
     CALENDAR("calendar", Icons.Rounded.CalendarToday),
     CALENDAR_ADD("calendar.badge.plus", Icons.Rounded.EventAvailable),
     DONE("checkmark.circle.fill", Icons.Rounded.CheckCircle),
@@ -156,6 +161,11 @@ enum class DSSymbol(val systemName: String, val vector: ImageVector) {
     WRENCH("wrench.and.screwdriver.fill", Icons.Rounded.Build),
     BOX("shippingbox.fill", Icons.Rounded.Inventory2),
     GIFT("gift.fill", Icons.Rounded.CardGiftcard),
+
+    // What something shared from another app is made of (De verificat).
+    PHOTO("photo", Icons.Rounded.Image),
+    PDF("doc.richtext", Icons.Rounded.PictureAsPdf),
+    TEXT("text.alignleft", Icons.AutoMirrored.Rounded.Notes),
     ;
 
     companion object {

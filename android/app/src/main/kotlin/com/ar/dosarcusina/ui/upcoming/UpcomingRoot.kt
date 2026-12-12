@@ -3,7 +3,6 @@ package com.ar.dosarcusina.ui.upcoming
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,6 +17,7 @@ import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.core.attention.AttentionEntry
 import com.ar.dosarcusina.core.attention.AttentionSectionGroup
 import com.ar.dosarcusina.core.attention.CalmNote
+import com.ar.dosarcusina.core.deadlines.DeadlineChange
 import com.ar.dosarcusina.core.readiness.ReadinessRoute
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
@@ -27,7 +27,6 @@ import com.ar.dosarcusina.store.schema.snoozedUntil
 import com.ar.dosarcusina.ui.ds.DSAnimatedVisibility
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSCenteredScroll
-import com.ar.dosarcusina.ui.ds.DSCompactButton
 import com.ar.dosarcusina.ui.ds.DSDueBadge
 import com.ar.dosarcusina.ui.ds.DSEdge
 import com.ar.dosarcusina.ui.ds.DSEmptyState
@@ -76,6 +75,8 @@ fun UpcomingRoot() {
     LoadedUpcomingRoot(state = state, isUnlocked = unlockSession.isUnlocked, today = today)
 }
 
+// Urmează's one holder of state: what is open over it and every row's action.
+@Suppress("LongMethod")
 @Composable
 private fun LoadedUpcomingRoot(
     state: UpcomingState,
@@ -86,6 +87,8 @@ private fun LoadedUpcomingRoot(
     val router = LocalShellRouter.current
     val unlockSession = LocalUnlockSession.current
     val toastCenter = com.ar.dosarcusina.ui.ds.LocalToastCenter.current
+    val failedEntries = rememberFailedEntries(state, today)
+    val unsavedTaps = rememberUnsavedTaps(state)
     val scope = rememberCoroutineScope()
     var expandedGroupKeys by remember { mutableStateOf(emptySet<String>()) }
     var completeTarget by remember { mutableStateOf<CompletionRequest?>(null) }
@@ -93,9 +96,8 @@ private fun LoadedUpcomingRoot(
     var showingNewDeadline by remember { mutableStateOf(false) }
     var fullListKind by remember { mutableStateOf<UpcomingListKind?>(null) }
     var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
-    val unlockAll = {
+    val unlockAll: () -> Unit = {
         scope.launch { unlockSession.unlock(Word.app("Deschide Dosar cu Șină ca să vezi termenele.").written()) }
-        Unit
     }
     UpcomingRootModals(
         state, isUnlocked, today, completeTarget, snoozeTarget, showingNewDeadline, fullListKind, exampleQuestion,
@@ -114,7 +116,9 @@ private fun LoadedUpcomingRoot(
     Column(modifier = Modifier.fillMaxSize()) {
         DSTopBar(title = Word.app("Urmează").written(), trailing = { DSMoreActionsToolbar(toolbar) })
         UpcomingRootBody(
-            state = state, isUnlocked = isUnlocked, today = today, expandedGroupKeys = expandedGroupKeys,
+            state = state, failedEntries = failedEntries, unsavedTaps = unsavedTaps, isUnlocked = isUnlocked,
+            today = today,
+            expandedGroupKeys = expandedGroupKeys,
             onToggleGroup = { k ->
                 expandedGroupKeys = if (k in expandedGroupKeys) expandedGroupKeys - k else expandedGroupKeys + k
             },
@@ -123,14 +127,21 @@ private fun LoadedUpcomingRoot(
                 if (UPCOMING_OFFERS_NEW_DEADLINE) showingNewDeadline = true else router.open(AppRoute.Intake)
             },
             onOpenObligation = { router.push(AppRoute.Obligation(it)) },
+            // A failed reminder or widget tap leaves „Nu s-a salvat” only once its cycle closes, or with a
+            // swipe, as on the iPhone (OutsideActionFailures.settle): never by itself on a retry.
             onCompleteRow = { meta ->
                 completeUpcomingRow(
                     scope, binder.obligations, unlockSession, toastCenter, meta, isUnlocked,
                     { completeTarget = it }, { exampleQuestion = it },
                 )
             },
+            // „Amână” never asks to unlock, a locked category's deadline included (DeadlineChange, the rule
+            // closing reads too): its sheet and toast name it only as „Termen protejat”.
             onSnoozeRow = { meta ->
-                scope.launch { if (confirmProtectedAction(unlockSession, meta, isUnlocked)) snoozeTarget = meta }
+                scope.launch {
+                    val confirmed = confirmProtectedAction(unlockSession, meta, isUnlocked, DeadlineChange.SNOOZE)
+                    if (confirmed) snoozeTarget = meta
+                }
             },
             onOpenLater = { fullListKind = UpcomingListKind.LATER },
             onOpenHidden = { fullListKind = UpcomingListKind.HIDDEN },
@@ -140,6 +151,12 @@ private fun LoadedUpcomingRoot(
     }
 }
 
+/**
+ * „Nu s-a salvat” drew each deadline's own row with „Am rezolvat” and „Amână”. Switched off: it says
+ * which tap didn't save, where and when, and opens the deadline, as on the iPhone ([UnsavedTapsSection]).
+ */
+private const val UNSAVED_ROWS_OFFER_THEIR_ACTIONS = false
+
 /** Where a calm note in Din timp opens. */
 private val CalmNote.route: AppRoute
     get() = when (this) {
@@ -147,9 +164,36 @@ private val CalmNote.route: AppRoute
         is CalmNote.Suggestions -> AppRoute.Settings(SettingsSection.REPAIRS)
     }
 
+/** Urmează with nothing in it: what to add for it to fill. */
+@Composable
+private fun UpcomingEmptyState(onAddDeadline: () -> Unit) {
+    if (UPCOMING_OFFERS_NEW_DEADLINE) {
+        DSEmptyState(
+            title = Word.app("Totul e în regulă").written(),
+            message = Word.app("Niciun termen. Adaugă unul și îți amintesc la timp.").written(),
+            symbol = DSSymbol.DONE,
+            actionTitle = Word.app("Adaugă un termen").written(),
+            onAction = onAddDeadline,
+        )
+    } else {
+        // As the iOS app's Urmează: anything added (a document, a car, a bill) brings its deadlines.
+        DSEmptyState(
+            title = Word.app("Totul e în regulă").written(),
+            message = Word.app(
+                "Adaugă un document, o mașină sau o factură și îți spun din timp ce urmează.",
+            ).written(),
+            symbol = DSSymbol.DONE,
+            actionTitle = Word.app("Adaugă ceva").written(),
+            onAction = onAddDeadline,
+        )
+    }
+}
+
 @Composable
 private fun UpcomingRootBody(
     state: UpcomingState,
+    failedEntries: List<AttentionEntry>,
+    unsavedTaps: List<UnsavedTap>,
     isUnlocked: Boolean,
     today: CalendarDay,
     expandedGroupKeys: Set<String>,
@@ -164,27 +208,9 @@ private fun UpcomingRootBody(
     onOpenCalmNote: (CalmNote) -> Unit,
     onOpenTrip: () -> Unit,
 ) {
-    if (state.totalNotArchived == 0 && state.calmNotes.isEmpty()) {
-        if (UPCOMING_OFFERS_NEW_DEADLINE) {
-            DSEmptyState(
-                title = Word.app("Totul e în regulă").written(),
-                message = Word.app("Niciun termen. Adaugă unul și îți amintesc la timp.").written(),
-                symbol = DSSymbol.DONE,
-                actionTitle = Word.app("Adaugă un termen").written(),
-                onAction = onAddDeadline,
-            )
-        } else {
-            // As the iOS app's Urmează: anything added (a document, a car, a bill) brings its deadlines.
-            DSEmptyState(
-                title = Word.app("Totul e în regulă").written(),
-                message = Word.app(
-                    "Adaugă un document, o mașină sau o factură și îți spun din timp ce urmează.",
-                ).written(),
-                symbol = DSSymbol.DONE,
-                actionTitle = Word.app("Adaugă ceva").written(),
-                onAction = onAddDeadline,
-            )
-        }
+    val hasUnsaved = if (UNSAVED_ROWS_OFFER_THEIR_ACTIONS) failedEntries.isNotEmpty() else unsavedTaps.isNotEmpty()
+    if (state.totalNotArchived == 0 && state.calmNotes.isEmpty() && !hasUnsaved) {
+        UpcomingEmptyState(onAddDeadline)
         return
     }
     DSCenteredScroll {
@@ -198,6 +224,20 @@ private fun UpcomingRootBody(
                     title = UpcomingWording.lockedCategoriesSummary(state.lockedCategoriesCount),
                     actionTitle = Word.app("Deblochează").written(),
                     onAction = onUnlock,
+                )
+            }
+            if (!UNSAVED_ROWS_OFFER_THEIR_ACTIONS && unsavedTaps.isNotEmpty()) {
+                UnsavedTapsSection(unsavedTaps, isUnlocked, today, onOpenObligation)
+            }
+            if (UNSAVED_ROWS_OFFER_THEIR_ACTIONS && failedEntries.isNotEmpty()) {
+                FailedOutsideSection(
+                    entries = failedEntries,
+                    rowsById = state.rowsById,
+                    isUnlocked = isUnlocked,
+                    today = today,
+                    onOpenObligation = onOpenObligation,
+                    onCompleteRow = onCompleteRow,
+                    onSnoozeRow = onSnoozeRow,
                 )
             }
             NowSection(
@@ -331,57 +371,6 @@ private fun SoonSection(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpcomingDeadlineRow(
-    entry: AttentionEntry,
-    meta: UpcomingRowMeta?,
-    isUnlocked: Boolean,
-    today: CalendarDay,
-    showSnooze: Boolean,
-    onOpen: () -> Unit,
-    onComplete: () -> Unit,
-    onSnooze: () -> Unit,
-) {
-    val masked = meta?.isMasked(isUnlocked) == true
-    val title = meta?.displayTitle(isUnlocked) ?: entry.deadline.title
-    val subtitle = if (masked) {
-        null
-    } else {
-        listOfNotNull(meta?.displaySectionName(isUnlocked), meta?.displaySubtitle(isUnlocked, today))
-            .joinToString(" · ")
-            .ifEmpty { null }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
-        DSListRow(
-            title = title,
-            subtitle = subtitle,
-            showsChevron = true,
-            trailing = {
-                if (masked) {
-                    DSStatusBadge(DSStatus.SOON, Word.app("Termen protejat").written())
-                } else {
-                    DSDueBadge(entry.urgency, entry.daysRemaining, today = today)
-                }
-            },
-            modifier = Modifier.clickable(onClick = onOpen),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
-            DSCompactButton(
-                title = Word.app("Am rezolvat").written(),
-                symbol = DSSymbol.DONE,
-                onClick = onComplete,
-            )
-            if (showSnooze) {
-                DSCompactButton(
-                    title = Word.app("Amână").written(),
-                    symbol = DSSymbol.SOON,
-                    onClick = onSnooze,
-                )
             }
         }
     }

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12 and later. Cloud backup takes nothing; a transfer to a new phone takes
-     everything the app keeps. -->
+     everything the app keeps, except the ledger of this phone's alarms: the new phone has none of
+     them, and its reminders are set from the binder when the app first opens there. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />
@@ -16,5 +17,6 @@
     <device-transfer>
         <include domain="root" path="." />
         <include domain="device_root" path="." />
+        <exclude domain="root" path="files/reminders/scheduled.json" />
     </device-transfer>
 </data-extraction-rules>

@@ -7,8 +7,12 @@ import com.ar.dosarcusina.store.locks.SectionLocks
 import com.ar.dosarcusina.store.schema.BinderDatabase
 import com.ar.dosarcusina.store.schema.BinderDatabase_Impl
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock as locked
 
 /**
  * The binder's store on this phone: the database ([database]), the files it names beside it
@@ -19,9 +23,15 @@ import java.io.File
  * it removes from the files once its transaction is kept, so a file one step copies in is never
  * removed by another. The unit of work ([UnitOfWork]) takes it for every save, an import's
  * included, and is the only code that writes the database.
+ *
+ * Outside a unit, the database is read only through [reading]. It closes once ([close]) and only
+ * when nothing uses it: a unit or a read under way ends first, and one after it is refused
+ * ([BinderClosed]). Room closes a database by closing its connections at once, even one a read is
+ * running on, which in the bundled SQLite stops the whole process: so nothing may be under way.
  */
 class BinderStore private constructor(
-    val database: BinderDatabase,
+    /** The database: for a unit's step ([UnitOfWork]), else through [reading]. */
+    internal val database: BinderDatabase,
     val files: StoreFiles,
     /**
      * Which categories this phone keeps locked: beside the database, never in it, one for each store
@@ -35,7 +45,57 @@ class BinderStore private constructor(
     /** The unit of work open on each thread, which a unit opened inside it joins. */
     internal val openScope: ThreadLocal<UnitOfWork.Scope?> = ThreadLocal()
 
-    override fun close() = database.close()
+    /** Guards [closed] and [readers]. */
+    private val gate = ReentrantLock()
+    private val noReaders = gate.newCondition()
+    private var readers = 0
+
+    @Volatile
+    private var closed = false
+
+    /** Whether the store has closed: nothing reads or writes it any more. */
+    val isClosed: Boolean get() = closed
+
+    /**
+     * Reads the database outside a unit with [block], and [close] waits for it to end; refused
+     * ([BinderClosed]) once the store is closing. [block] only reads: it never opens a unit, which
+     * a close under way would keep waiting.
+     */
+    suspend fun <T> reading(block: suspend (BinderDatabase) -> T): T {
+        gate.locked {
+            if (closed) throw BinderClosed()
+            readers += 1
+        }
+        try {
+            return block(database)
+        } finally {
+            gate.locked {
+                readers -= 1
+                if (readers == 0) noReaders.signalAll()
+            }
+        }
+    }
+
+    /**
+     * Closes the store once nothing uses it: the unit under way, if one is, saves first, then the
+     * reads under way end ([reading]); none starts after ([BinderClosed]). Then Room closes the
+     * database. Closing it again does nothing. Never from inside a unit or a read, which would wait
+     * for itself.
+     */
+    override fun close() {
+        check(openScope.get() == null) { "A store is closed outside its units" }
+        val closing = runBlocking {
+            writing.withLock {
+                gate.locked {
+                    val first = !closed
+                    closed = true
+                    while (readers > 0) noReaders.awaitUninterruptibly()
+                    first
+                }
+            }
+        }
+        if (closing) database.close()
+    }
 
     companion object {
         /** The database's file in a store's folder. */
@@ -78,6 +138,13 @@ class BinderStore private constructor(
                 .addMigrations(*BinderMigrations.all)
     }
 }
+
+/**
+ * A unit or a read started on a store that has closed ([BinderStore.close]): the binder it was
+ * meant for is gone (set aside for an empty one), so nothing of it is read or written. The iOS app's
+ * `BinderReopened`.
+ */
+class BinderClosed : IllegalStateException("The binder was closed before this step")
 
 /**
  * Room's builder for the database in a file: where the JVM and the phone differ. Room's JVM builder

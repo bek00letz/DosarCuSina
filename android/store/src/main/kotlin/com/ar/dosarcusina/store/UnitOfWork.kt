@@ -140,6 +140,10 @@ class UnitOfWork(
 
     private fun <T> run(origin: ChangeOrigin, now: Instant?, receipt: UndoReceipt?, work: (Step) -> T): T {
         runBlocking { store.writing.lock() }
+        if (store.isClosed) {
+            store.writing.unlock()
+            throw BinderClosed()
+        }
         val scope = Scope(origin, now, Step(store.database, store.files), receipt)
         store.openScope.set(scope)
         var wrote = false
@@ -211,7 +215,7 @@ class UnitOfWork(
 }
 
 private fun namedFiles(store: BinderStore): Set<String> =
-    runBlocking { store.database.withReadTransaction { store.database.files().named().toSet() } }
+    runBlocking { store.reading { it.withReadTransaction { it.files().named().toSet() } } }
 
 private fun afterSaving(log: PersistenceLog, actions: List<() -> Unit>) {
     for (action in actions) log.attempt("Work after a save", action)
@@ -233,4 +237,4 @@ private fun noteQuestionAskedLate(log: PersistenceLog, error: Throwable, step: S
  * opens its own unit, so an action that joins another's unit (the examples, made in one save) sees
  * what that unit made before it, as the iOS app's context does.
  */
-fun UnitOfWork.view(): BinderView = store.openScope.get()?.step ?: runBlocking { BinderSnapshot.read(store.database) }
+fun UnitOfWork.view(): BinderView = store.openScope.get()?.step ?: runBlocking { store.reading(BinderSnapshot::read) }

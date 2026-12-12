@@ -31,7 +31,16 @@ class ManifestTest {
         val permissions = document.getElementsByTagName("uses-permission")
         val asked = (0 until permissions.length).map { permissions.item(it) as Element }
         assertEquals(
-            listOf("android.permission.INTERNET", "android.permission.CAMERA"),
+            listOf(
+                "android.permission.INTERNET",
+                "android.permission.CAMERA",
+                // Reminders: asked for after Setări's explanation, on Android 13 and later.
+                "android.permission.POST_NOTIFICATIONS",
+                // Reminders planned again after the phone restarts.
+                "android.permission.RECEIVE_BOOT_COMPLETED",
+                // Face or fingerprint for the app's and the sections' locks.
+                "android.permission.USE_BIOMETRIC",
+            ),
             asked.map { it.getAttribute("android:name") },
         )
         assertTrue(asked.all { it.getAttribute("tools:node").isEmpty() })
@@ -50,5 +59,45 @@ class ManifestTest {
         val providers = document.getElementsByTagName("provider")
         assertEquals(1, providers.length)
         assertEquals(".phone.ShareFileProvider", (providers.item(0) as Element).getAttribute("android:name"))
+    }
+
+    @Test
+    fun `the share sheet offers the app for photos, PDFs and text, in a task of its own`() {
+        val activities = document.getElementsByTagName("activity")
+        val share = (0 until activities.length).map { activities.item(it) as Element }
+            .single { it.getAttribute("android:name") == ".share.ShareReceiveActivity" }
+        assertEquals("true", share.getAttribute("android:exported"))
+        assertEquals("true", share.getAttribute("android:excludeFromRecents"))
+        assertEquals("", share.getAttribute("android:taskAffinity"))
+        assertTrue(share.hasAttribute("android:taskAffinity"))
+
+        val filter = share.getElementsByTagName("intent-filter").item(0) as Element
+        val actions = filter.getElementsByTagName("action")
+        assertEquals(
+            listOf("android.intent.action.SEND", "android.intent.action.SEND_MULTIPLE"),
+            (0 until actions.length).map { (actions.item(it) as Element).getAttribute("android:name") },
+        )
+        val types = filter.getElementsByTagName("data")
+        // Never every type („*/*”): a file the inbox can't take is left before it is copied.
+        assertEquals(
+            listOf("image/*", "application/pdf", "text/plain", "application/octet-stream"),
+            (0 until types.length).map { (types.item(it) as Element).getAttribute("android:mimeType") },
+        )
+    }
+
+    @Test
+    fun `the day changing is heard through the midnight alarm, never the manifest's date broadcast`() {
+        val receivers = document.getElementsByTagName("receiver")
+        val all = (0 until receivers.length).map { receivers.item(it) as Element }
+        val actions = all.flatMap { receiver ->
+            val tags = receiver.getElementsByTagName("action")
+            (0 until tags.length).map { (tags.item(it) as Element).getAttribute("android:name") }
+        }
+        // Android 8 and later deliver it to no receiver in the manifest.
+        assertTrue("android.intent.action.DATE_CHANGED" !in actions)
+        assertTrue("android.intent.action.TIME_SET" in actions)
+        assertTrue("android.intent.action.TIMEZONE_CHANGED" in actions)
+        val newDay = all.single { it.getAttribute("android:name") == ".sideeffects.NewDayReceiver" }
+        assertEquals("false", newDay.getAttribute("android:exported"))
     }
 }

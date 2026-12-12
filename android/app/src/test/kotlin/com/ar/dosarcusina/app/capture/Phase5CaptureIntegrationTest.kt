@@ -6,6 +6,7 @@ import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.BinderState
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.graph.PhoneLog
+import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.catalog.CatalogComponentResolver
 import com.ar.dosarcusina.core.capture.CaptureDocumentKind
 import com.ar.dosarcusina.core.capture.CaptureField
@@ -61,7 +62,8 @@ class Phase5CaptureIntegrationTest {
     private fun openBinder(): OpenBinder {
         val root = File(tempDir, "binder")
         val places = AppPlaces.under(File(root, "files"), File(root, "cache"))
-        val graph = AppGraph(places, DatabaseBuilders.JVM, PhoneLog {}, { it.run() }) { fixedInstant }
+        val sealer = KeystoreSecretSealer.ephemeral()
+        val graph = AppGraph(places, DatabaseBuilders.JVM, PhoneLog {}, { it.run() }, sealer) { fixedInstant }
         val state = graph.open()
         assertInstanceOf(BinderState.Ready::class.java, state)
         return (state as BinderState.Ready).binder
@@ -123,7 +125,7 @@ class Phase5CaptureIntegrationTest {
             assertFiledAndLearned(binder, staging, outcome)
         } finally {
             recognizer.close()
-            binder.store.close()
+            binder.close()
         }
     }
 
