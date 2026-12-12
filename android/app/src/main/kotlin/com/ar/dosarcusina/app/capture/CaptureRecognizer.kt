@@ -5,6 +5,7 @@ import com.ar.dosarcusina.core.capture.MRZParser
 import com.ar.dosarcusina.core.capture.RecognizedLine
 import com.ar.dosarcusina.core.capture.TextBox
 import com.ar.dosarcusina.core.capture.TextLayout
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -176,12 +177,25 @@ fun interface CaptureBarcodeDetecting {
     }
 }
 
+/** A line as the reader found it, with the four corners of its box as shares of the page's width and height. */
+data class ReadFragment(val line: RecognizedLine, val quad: DocumentQuad)
+
 /**
  * Locates the machine-readable zone near the bottom of an identity document so it can be
  * cropped, enlarged, and kept last without coordinates (never misread under a printed label).
  */
+@Suppress("TooManyFunctions")
 object MachineReadableBand {
     const val READING_WIDTH = 2400
+
+    /**
+     * The earlier rule for which lines the zone takes from the page: every line whose centre lies
+     * in the padded band across the page's whole width. On a card photographed at an angle the
+     * zone's boxes stand tall and the band took the address, the issuer and the validity above it.
+     * Switched off; kept as the way back.
+     */
+    internal const val DROPS_THE_BAND_ACROSS_THE_PAGE = false
+
     private const val MIN_FILLER_LINE = 20
     private const val MIN_FILLERS = 3
     private const val MIN_PLAIN_MRZ_LINE = 28
@@ -198,15 +212,91 @@ object MachineReadableBand {
         return fillers >= 1 && compact.all { (it in 'A'..'Z') || (it in '0'..'9') || it == '<' || it == '«' }
     }
 
+    /**
+     * The band the zone is cropped from to be read again: across the page, padded by a line above
+     * and below (so a line read without fillers is inside it). Nil when no line looks like the zone.
+     */
     fun find(inLines: List<RecognizedLine>): TextBox? {
         val boxes = inLines.filter(::looksLikeZone).mapNotNull { it.box }
         val first = boxes.firstOrNull() ?: return null
         val union = boxes.drop(1).fold(first) { acc, box -> acc.union(box) }
         val lineHeight = boxes.sumOf { it.height } / boxes.size
-        val padding = lineHeight * if (boxes.size >= 2) MULTI_LINE_PAD else SINGLE_LINE_PAD
+        val padding = lineHeight * padFactor(boxes.size)
         val top = max(0.0, union.minY - padding)
         val bottom = min(1.0, union.maxY + padding)
         return TextBox(x = 0.0, y = top, width = 1.0, height = bottom - top)
+    }
+
+    private fun padFactor(lineCount: Int): Double = if (lineCount >= 2) MULTI_LINE_PAD else SINGLE_LINE_PAD
+
+    /**
+     * The band the zone's own lines make, along their slant: as tall as they are, padded by a line
+     * above and below as [find]'s band is, and across the whole page. On a card photographed at an
+     * angle it leaves the lines above the zone where they are.
+     */
+    class Zone internal constructor(private val frame: Frame, private val across: ClosedFloatingPointRange<Double>) {
+        /** Whether the centre of [box] lies in the zone. */
+        fun covers(box: TextBox): Boolean = frame.across(box.midX, box.midY) in across
+
+        companion object {
+            /**
+             * The zone of [fragments] that look like it, or that a zone line [arranged] from them
+             * holds; null when none does. [aspect] is the page's width over its height.
+             */
+            fun of(fragments: List<ReadFragment>, arranged: List<RecognizedLine>, aspect: Double): Zone? {
+                val zoneLines = arranged.filter(::looksLikeZone)
+                val zone = fragments.filter { fragment ->
+                    looksLikeZone(fragment.line) || zoneLines.any { it.holds(fragment) }
+                }
+                if (zone.isEmpty()) return null
+                val frame = Frame.along(zone.map { it.quad }, aspect) ?: return null
+                val across = zone.flatMap { it.quad.corners }.map { frame.across(it.x, it.y) }
+                val thickness = zone.sumOf { frame.thickness(it.quad) } / zone.size
+                val padding = thickness * padFactor(max(zoneLines.size, 1))
+                return Zone(frame, (across.min() - padding)..(across.max() + padding))
+            }
+
+            private fun RecognizedLine.holds(fragment: ReadFragment): Boolean {
+                val box = box ?: return false
+                val inner = fragment.line.box ?: return false
+                return inner in box && fragment.line.text in text
+            }
+        }
+    }
+
+    /** The direction the zone's lines run in on the page, ([ux], [uy]) in units of the page's height. */
+    internal class Frame(private val aspect: Double, private val ux: Double, private val uy: Double) {
+        /** How far down the page a point lies, measured across the zone's lines rather than straight down. */
+        fun across(x: Double, y: Double): Double = -x * aspect * uy + y * ux
+
+        /** How thick a line's box is across the zone's lines. */
+        fun thickness(quad: DocumentQuad): Double {
+            val across = quad.corners.map { across(it.x, it.y) }
+            return across.max() - across.min()
+        }
+
+        companion object {
+            /** The direction the [quads]' long sides run in, left to right, weighted by their length. */
+            fun along(quads: List<DocumentQuad>, aspect: Double): Frame? {
+                var sx = 0.0
+                var sy = 0.0
+                for (quad in quads) {
+                    val (dx, dy) = longSide(quad, aspect)
+                    sx += dx
+                    sy += dy
+                }
+                val length = hypot(sx, sy)
+                return if (length > 0.0) Frame(aspect, sx / length, sy / length) else null
+            }
+
+            private fun longSide(quad: DocumentQuad, aspect: Double): Pair<Double, Double> {
+                fun side(a: Point2D, b: Point2D) = ((b.x - a.x) * aspect) to (b.y - a.y)
+                val top = side(quad.topLeft, quad.topRight)
+                val left = side(quad.topLeft, quad.bottomLeft)
+                val long = if (hypot(top.first, top.second) >= hypot(left.first, left.second)) top else left
+                return if (long.first < 0.0) (-long.first to -long.second) else long
+            }
+        }
     }
 
     fun score(lines: List<String>): Int {
@@ -214,16 +304,26 @@ object MachineReadableBand {
         return 1 + result.passingChecks
     }
 
-    fun arrangeWithMrz(lines: List<RecognizedLine>, enlargedMrzLines: List<String>? = null): List<RecognizedLine> {
+    /**
+     * The page's lines with the zone's last and without positions: its lines as read, or as read
+     * again enlarged when those pass more check digits. A line the [zone] covers, or with a filler,
+     * is not the page's own text.
+     */
+    fun arrangeWithMrz(
+        lines: List<RecognizedLine>,
+        zone: Zone?,
+        enlargedMrzLines: List<String>? = null,
+    ): List<RecognizedLine> {
         val arranged = TextLayout.arrange(lines)
-        val band = find(arranged)
+        val band = if (DROPS_THE_BAND_ACROSS_THE_PAGE) find(arranged) else null
         var mrz = arranged.filter(::looksLikeZone).map { RecognizedLine(it.text) }
         if (enlargedMrzLines != null && score(enlargedMrzLines) >= score(mrz.map { it.text })) {
             mrz = enlargedMrzLines.map { RecognizedLine(it) }
         }
         val body = arranged.filterNot { line ->
             val box = line.box
-            '<' in line.text || (band != null && box != null && box in band)
+            val inZone = box != null && if (band != null) box in band else zone?.covers(box) == true
+            '<' in line.text || inZone
         }
         return TextLayout.arrange(body) + mrz
     }

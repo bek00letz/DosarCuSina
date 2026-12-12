@@ -45,26 +45,31 @@ class OnnxPaddleRecognizer(
     }
 
     override suspend fun recognize(image: CapturePixelBuffer): RecognizedPage = withContext(Dispatchers.Default) {
-        val rawLines = recognizeLines(image)
-        val arranged = TextLayout.arrange(rawLines)
+        val fragments = readFragments(image)
+        val arranged = TextLayout.arrange(fragments.map { it.line })
         val band = MachineReadableBand.find(arranged)
         val enlargedMrz = band?.let { readMrzBand(image, it) }
-        val finalLines = MachineReadableBand.arrangeWithMrz(arranged, enlargedMrz)
+        val zone = MachineReadableBand.Zone.of(fragments, arranged, image.width.toDouble() / image.height)
+        val finalLines = MachineReadableBand.arrangeWithMrz(arranged, zone, enlargedMrz)
         val barcodes = barcodeDetector.detect(image)
         RecognizedPage(items = finalLines, barcodes = barcodes)
     }
 
     /** Runs detection + recognition without MRZ post-pass, returning raw positioned lines. */
-    fun recognizeLines(image: CapturePixelBuffer): List<RecognizedLine> {
+    fun recognizeLines(image: CapturePixelBuffer): List<RecognizedLine> =
+        TextLayout.arrange(readFragments(image).map { it.line })
+
+    /** Every line detection found and recognition read, with its box's corners, in detection's order. */
+    private fun readFragments(image: CapturePixelBuffer): List<ReadFragment> {
         val boxes = detectBoxes(image)
-        if (boxes.isEmpty()) return emptyList()
-        val lines = mutableListOf<RecognizedLine>()
+        val fragments = mutableListOf<ReadFragment>()
         for (candidate in boxes) {
             val recognized = recognizeQuad(image, candidate.quad) ?: continue
             val box = normalizedBox(candidate.quad, image.width, image.height)
-            lines.add(RecognizedLine(recognized.text, box))
+            val corners = candidate.quad.scaled(1.0 / image.width, 1.0 / image.height)
+            fragments.add(ReadFragment(RecognizedLine(recognized.text, box), corners))
         }
-        return TextLayout.arrange(lines)
+        return fragments
     }
 
     /** Detects oriented text boxes in reading order. */
