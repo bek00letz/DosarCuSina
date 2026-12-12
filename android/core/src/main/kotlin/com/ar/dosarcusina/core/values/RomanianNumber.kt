@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.core.values
 
+import com.ar.dosarcusina.core.text.UnicodePattern
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.math.RoundingMode
@@ -223,7 +224,7 @@ object RomanianNumber {
     private const val GROUP = 3
 
     /** The machine form: digits (Unicode's, as the iOS pattern reads them), maybe a dot and more. */
-    private val CANONICAL: Pattern = Pattern.compile("^-?\\d+(\\.\\d+)?$", Pattern.UNICODE_CHARACTER_CLASS)
+    private val CANONICAL: Pattern = UnicodePattern.compile("^-?\\d+(\\.\\d+)?$")
 
     /** "Index nou: 12.345" → "12.345". Only a label without digits is dropped, so "12:30" stays unreadable. */
     private fun droppingLabel(text: String): String {
@@ -282,7 +283,7 @@ private object GroupedDigits {
     private const val GROUP = 3
 
     /** Digits with dots, commas or spaces between them. */
-    private val GROUPED: Pattern = Pattern.compile("^\\d+([., ]\\d+)*$", Pattern.UNICODE_CHARACTER_CLASS)
+    private val GROUPED: Pattern = UnicodePattern.compile("^\\d+([., ]\\d+)*$")
 
     class Parsed(val value: BigDecimal, val ambiguous: Boolean)
 

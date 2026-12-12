@@ -49,6 +49,7 @@ class DosarRulesTest {
             "DosarAnimationOutsideMotion" to 4,
             "DosarBareProgress" to 1,
             "DosarSideEffectOutsideCoordinator" to 5,
+            "DosarPatternFlagAndroidRefuses" to 3,
         )
 
         @JvmStatic

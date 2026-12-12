@@ -22,6 +22,7 @@ class DosarRuleSetProvider : RuleSetProvider {
             ::DosarAnimationOutsideMotion,
             ::DosarBareProgress,
             ::DosarSideEffectOutsideCoordinator,
+            ::DosarPatternFlagAndroidRefuses,
         ),
     )
 
