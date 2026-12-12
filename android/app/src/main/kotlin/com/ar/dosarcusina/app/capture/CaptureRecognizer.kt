@@ -199,6 +199,7 @@ object MachineReadableBand {
     private const val MIN_FILLER_LINE = 20
     private const val MIN_FILLERS = 3
     private const val MIN_PLAIN_MRZ_LINE = 28
+    private const val MIN_ZONE_PIECE = 8
     private const val LOWER_HALF_MID_Y = 0.5
     private const val MULTI_LINE_PAD = 0.8
     private const val SINGLE_LINE_PAD = 1.8
@@ -209,8 +210,22 @@ object MachineReadableBand {
         if (compact.length >= MIN_FILLER_LINE && (fillers >= MIN_FILLERS || "<<" in compact)) return true
         val box = line.box ?: return false
         if (compact.length < MIN_PLAIN_MRZ_LINE || box.midY <= LOWER_HALF_MID_Y) return false
-        return fillers >= 1 && compact.all { (it in 'A'..'Z') || (it in '0'..'9') || it == '<' || it == '«' }
+        return fillers >= 1 && compact.all(::isZoneCharacter)
     }
+
+    /**
+     * Whether [line] is a piece of a zone line the reader found in parts: only the zone's letters,
+     * digits and fillers, with a filler, in the page's lower half. Read at full size, a zone line
+     * can come apart where its characters stand apart („XT123456<9R0U800”, then the rest).
+     */
+    fun looksLikePieceOfZone(line: RecognizedLine): Boolean {
+        val compact = line.text.uppercase().filterNot { it.isWhitespace() }
+        val box = line.box ?: return false
+        if (compact.length < MIN_ZONE_PIECE || box.midY <= LOWER_HALF_MID_Y) return false
+        return compact.any { it == '<' || it == '«' } && compact.all(::isZoneCharacter)
+    }
+
+    private fun isZoneCharacter(c: Char): Boolean = (c in 'A'..'Z') || (c in '0'..'9') || c == '<' || c == '«'
 
     /**
      * The band the zone is cropped from to be read again: across the page, padded by a line above
@@ -240,13 +255,16 @@ object MachineReadableBand {
 
         companion object {
             /**
-             * The zone of [fragments] that look like it, or that a zone line [arranged] from them
-             * holds; null when none does. [aspect] is the page's width over its height.
+             * The zone of [fragments] that look like it or like a piece of it, or that a zone line
+             * [arranged] from them holds; null when none does. [aspect] is the page's width over its
+             * height. A zone line found only in pieces still counts as one of its lines, so the band
+             * is padded as for the lines it has, never as for a single line that might miss one.
              */
             fun of(fragments: List<ReadFragment>, arranged: List<RecognizedLine>, aspect: Double): Zone? {
-                val zoneLines = arranged.filter(::looksLikeZone)
+                val zoneLines = arranged.filter { looksLikeZone(it) || looksLikePieceOfZone(it) }
                 val zone = fragments.filter { fragment ->
-                    looksLikeZone(fragment.line) || zoneLines.any { it.holds(fragment) }
+                    looksLikeZone(fragment.line) || looksLikePieceOfZone(fragment.line) ||
+                        zoneLines.any { it.holds(fragment) }
                 }
                 if (zone.isEmpty()) return null
                 val frame = Frame.along(zone.map { it.quad }, aspect) ?: return null

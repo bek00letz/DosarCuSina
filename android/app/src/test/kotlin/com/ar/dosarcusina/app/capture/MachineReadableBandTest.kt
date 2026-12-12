@@ -103,6 +103,37 @@ class MachineReadableBandTest {
     }
 
     @Test
+    fun `a zone line read in pieces counts as one of the zone's lines`() {
+        val tilted = 1.5
+        val pieces = card(tilted).dropLast(1) + listOf(
+            line("XT123456<9ROU800", 40.0, 470.0, 600.0, tilted, 40.0),
+            line("4", 520.0, 540.0, 600.0, tilted, 20.0),
+            line("9900069", 780.0, 960.0, 600.0, tilted, 30.0),
+        )
+        val piece = pieces[pieces.size - 3].line
+        assertTrue(MachineReadableBand.looksLikePieceOfZone(piece))
+        assertFalse(MachineReadableBand.looksLikeZone(piece))
+
+        // Taken for a zone of one line, the band is padded to reach a line it may have missed,
+        // and takes the issuer and the validity printed just above it.
+        val lines = read(pieces)
+        for (body in listOf("SPCLEP Sector 1", "15.03.20-01.01.2030")) {
+            assertTrue(lines.any { body in it }, "Expected \"$body\" kept in $lines")
+        }
+        assertFalse(lines.any { "XT123456<" in it && it != mrzTop }, "Expected the zone's pieces dropped in $lines")
+    }
+
+    @Test
+    fun `a line of the page's own text is no piece of the zone`() {
+        for (text in listOf("SPCLEP Sector 1", "15.03.20-01.01.2030", "Mun.București Sec.1 Str.Exemplu nr.1")) {
+            val box = TextBox(0.2, 0.8, 0.4, 0.04)
+            assertFalse(MachineReadableBand.looksLikePieceOfZone(RecognizedLine(text, box)), text)
+        }
+        val upper = RecognizedLine("XT123456<9ROU800", TextBox(0.2, 0.2, 0.4, 0.04))
+        assertFalse(MachineReadableBand.looksLikePieceOfZone(upper), "Only in the page's lower half")
+    }
+
+    @Test
     fun `no zone on a page without one`() {
         val fragments = card(-10.0).take(5)
         val arranged = TextLayout.arrange(fragments.map { it.line })

@@ -74,7 +74,7 @@ class OnnxPaddleRecognizer(
 
     /** Detects oriented text boxes in reading order. */
     fun detectBoxes(image: CapturePixelBuffer): List<DbNetPostProcessor.BoxCandidate> {
-        val (detW, detH) = detectionSize(image.width, image.height)
+        val (detW, detH) = DetectionSize.of(image.width, image.height)
         val resized = image.resizeBilinear(detW, detH)
         val tensorData = prepareDetTensor(resized)
         val shape = longArrayOf(1L, CHANNELS.toLong(), detH.toLong(), detW.toLong())
@@ -142,14 +142,6 @@ class OnnxPaddleRecognizer(
         }
         if (decoded.text.isBlank() || decoded.confidence < MIN_REC_CONFIDENCE) return null
         return decoded
-    }
-
-    private fun detectionSize(width: Int, height: Int): Pair<Int, Int> {
-        val longEdge = max(width, height)
-        val ratio = if (longEdge > DET_LIMIT_SIDE_LEN) DET_LIMIT_SIDE_LEN.toDouble() / longEdge else 1.0
-        val w = max(DET_STRIDE, ((width * ratio) / DET_STRIDE).roundToInt() * DET_STRIDE)
-        val h = max(DET_STRIDE, ((height * ratio) / DET_STRIDE).roundToInt() * DET_STRIDE)
-        return w to h
     }
 
     private fun prepareDetTensor(buf: CapturePixelBuffer): FloatArray {
@@ -239,8 +231,6 @@ class OnnxPaddleRecognizer(
 
         private const val DEFAULT_THREADS = 2
         private const val CHANNELS = 3
-        private const val DET_LIMIT_SIDE_LEN = 960
-        private const val DET_STRIDE = 32
         private const val REC_HEIGHT = 48
         private const val MIN_REC_WIDTH = 16
         private const val REC_MAX_WIDTH = 3200

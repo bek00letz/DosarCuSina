@@ -16,7 +16,8 @@ import kotlin.math.hypot
 /**
  * An identity card photographed as people photograph one, read from the photo to its fields
  * with the real reader: on a phone's screen, small on a dark table, held in a hand at an angle.
- * Each photo is a committed picture (`ocr-pages/cards`), so every machine reads the same pixels.
+ * Each photo is a committed picture (`ocr-pages/cards`), so every machine reads the same pixels;
+ * a driving licence is photographed on a dark table and on a phone's screen.
  *
  * Before the card was found as the iPhone finds it, the phone's screen was taken for the card,
  * the small card wasn't found at all, and the band around the zone of a card held at an angle
@@ -84,6 +85,20 @@ class CardPhotosTest {
             assertEquals("2020-03-15", held.text(CaptureFieldKeys.ISSUE_DATE))
             assertEquals("2030-01-01", held.text(CaptureFieldKeys.EXPIRY_DATE))
             assertEquals("XT123456", held.text(CaptureFieldKeys.DOCUMENT_NUMBER))
+
+            // Shrunk to 960 pixels, the licence's small field numbers were lost or split from their
+            // values: its issue date, number, given name and categories went unread.
+            for (name in listOf("licence-on-dark-table", "licence-on-phone-screen")) {
+                val (licence, licenceText) = read(name)
+                assertEquals("ION", licence.text(CaptureFieldKeys.GIVEN_NAMES), "$name:\n$licenceText")
+                assertEquals("2020-03-15", licence.text(CaptureFieldKeys.ISSUE_DATE), "$name:\n$licenceText")
+                assertEquals("2030-03-14", licence.text(CaptureFieldKeys.EXPIRY_DATE), "$name:\n$licenceText")
+                assertEquals("P123456RO", licence.text(CaptureFieldKeys.DOCUMENT_NUMBER), "$name:\n$licenceText")
+                assertEquals("1800101990006", licence.text(CaptureFieldKeys.PERSONAL_NUMBER), "$name:\n$licenceText")
+                val issuer = licence.text(CaptureFieldKeys.ISSUER).orEmpty()
+                assertTrue(issuer.startsWith("SRPCIV BUCURE"), "$name: issuer $issuer\n$licenceText")
+                assertTrue(licence.field(CaptureFieldKeys.LICENCE_CATEGORIES) != null, "$name:\n$licenceText")
+            }
         }
     }
 
