@@ -92,7 +92,7 @@ class UpcomingLockRuleTest {
             assertTrue(confirmProtectedAction(refusing, locked, isUnlocked = true, DeadlineChange.CLOSE))
             assertEquals(1, asked)
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 }

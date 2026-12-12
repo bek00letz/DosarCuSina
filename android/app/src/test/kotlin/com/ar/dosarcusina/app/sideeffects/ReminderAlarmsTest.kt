@@ -113,9 +113,9 @@ class ReminderAlarmsTest {
             client.alarmsWereForgotten()
             val summary = graph.sideEffects.reconcileNow(binder)
             assertEquals(planned, client.scheduled.keys)
-            assertEquals(planned.size, summary.scheduledCount)
+            assertEquals(planned.size, summary?.scheduledCount)
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 
@@ -138,7 +138,7 @@ class ReminderAlarmsTest {
             graph.sideEffects.reconcileNow(binder)
             assertEquals(setOf(fired.planned.identifier), client.shown.keys)
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 }

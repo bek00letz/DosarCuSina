@@ -26,6 +26,7 @@ import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.templates.byKey
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
@@ -174,7 +175,7 @@ class ReadinessWordingAndParityTest {
                 ReadinessRoute.Trip(created.id),
             )
         } finally {
-            binder.store.close()
+            runBlocking { binder.close() }
         }
     }
 }

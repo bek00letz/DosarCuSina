@@ -140,6 +140,10 @@ class UnitOfWork(
 
     private fun <T> run(origin: ChangeOrigin, now: Instant?, receipt: UndoReceipt?, work: (Step) -> T): T {
         runBlocking { store.writing.lock() }
+        if (store.isClosed) {
+            store.writing.unlock()
+            throw BinderClosed()
+        }
         val scope = Scope(origin, now, Step(store.database, store.files), receipt)
         store.openScope.set(scope)
         var wrote = false

@@ -16,6 +16,7 @@ import com.ar.dosarcusina.core.values.ObligationKind
 import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.templates.byKey
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
@@ -96,7 +97,7 @@ class UnsavedTapsTest {
             assertEquals("Un termen protejat", UnsavedTapWording.name(locked, isUnlocked = false))
             assertEquals("RCA", UnsavedTapWording.name(locked, isUnlocked = true))
         } finally {
-            binder.store.close()
+            runBlocking { binder.close() }
         }
     }
 }

@@ -125,7 +125,7 @@ class Phase5CaptureIntegrationTest {
             assertFiledAndLearned(binder, staging, outcome)
         } finally {
             recognizer.close()
-            binder.store.close()
+            binder.close()
         }
     }
 

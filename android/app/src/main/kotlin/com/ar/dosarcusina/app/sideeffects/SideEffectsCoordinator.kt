@@ -104,6 +104,10 @@ class SideEffectsCoordinator(
     private val observerLock = Any()
     private var observationJob: Job? = null
 
+    /**
+     * Follows [binder] in [scope]: a pass now, and again whenever it saves, a lock or a preference
+     * changes. The binder's close ([OpenBinder.close]) cancels this and waits for it to end.
+     */
     fun observe(scope: CoroutineScope, binder: OpenBinder) {
         synchronized(observerLock) {
             observationJob?.cancel()
@@ -122,55 +126,61 @@ class SideEffectsCoordinator(
                     // An item filed or dismissed in De verificat: the share's notice may have done its job.
                     ShareInbox.changed.drop(1).collectLatest { followInboxNotice() }
                 }
-            }
+            }.also(binder::follows)
         }
     }
 
-    suspend fun reconcileNow(binder: OpenBinder): ReconcileSummary = withContext(Dispatchers.IO) {
-        reconcileMutex.withLock {
-            drainWidgetQueue(binder)
-            val now = clock()
-            val zone = zoneProvider()
-            val today = CalendarDay.of(now, zone)
-            // The day changes at midnight where the phone is now: the next pass is then.
-            midnightAlarm.setFor(TimeChanges.nextMidnight(now, zone))
-            val prefs = preferences.values.value
-            val notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true
-            val appLockOn = (prefs[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
-            val minuteOfDay = (prefs[PREF_REMINDER_MINUTE] as? JsonPrimitive)?.intOrNull
-                ?: ReminderClock.DEFAULT_MINUTE_OF_DAY
+    /**
+     * One pass over [binder], one at a time; none once the binder is closing (null), and its close
+     * waits for a pass under way ([OpenBinder.whileOpen]).
+     */
+    suspend fun reconcileNow(binder: OpenBinder): ReconcileSummary? = withContext(Dispatchers.IO) {
+        reconcileMutex.withLock { binder.whileOpen { pass(binder) } }
+    }
 
-            val snap = binder.snapshot.value
-            val locks = binder.binderLocks(snap)
-            val outside = DeadlineSnapshot.forOutside(DosarSnapshotQueries.deadlines(snap, locks, zone))
-            val openCycles = outside.filter { it.status == ObligationStatus.ACTIVE }.associate { it.id to it.dueDay }
-            // A failed tap is forgotten once its cycle has closed, wherever it closed (its page, a sync, an import).
-            failures.settle(openCycles)
-            completionQueue.retainOnly(openCycles.keys)
+    private fun pass(binder: OpenBinder): ReconcileSummary {
+        drainWidgetQueue(binder)
+        val now = clock()
+        val zone = zoneProvider()
+        val today = CalendarDay.of(now, zone)
+        // The day changes at midnight where the phone is now: the next pass is then.
+        midnightAlarm.setFor(TimeChanges.nextMidnight(now, zone))
+        val prefs = preferences.values.value
+        val notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true
+        val appLockOn = (prefs[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
+        val minuteOfDay = (prefs[PREF_REMINDER_MINUTE] as? JsonPrimitive)?.intOrNull
+            ?: ReminderClock.DEFAULT_MINUTE_OF_DAY
 
-            val summary = reconciler.reconcile(
-                deadlines = outside,
-                notificationsOn = notificationsOn,
-                appLockOn = appLockOn,
-                defaultMinuteOfDay = minuteOfDay,
-                now = now,
-                zone = zone,
-            )
+        val snap = binder.snapshot.value
+        val locks = binder.binderLocks(snap)
+        val outside = DeadlineSnapshot.forOutside(DosarSnapshotQueries.deadlines(snap, locks, zone))
+        val openCycles = outside.filter { it.status == ObligationStatus.ACTIVE }.associate { it.id to it.dueDay }
+        // A failed tap is forgotten once its cycle has closed, wherever it closed (its page, a sync, an import).
+        failures.settle(openCycles)
+        completionQueue.retainOnly(openCycles.keys)
 
-            val feed = WidgetFeed.build(
-                deadlines = outside,
-                today = today,
-                generatedAt = now,
-                unassignedName = Word.app("Fără secțiune").written(),
-            )
-            log.attempt("Writing widget feed") {
-                JsonFileStore.writeTextAtomic(File(places.widgets, WidgetFeed.FILE_NAME), WidgetFeed.encode(feed))
-            }
-            WidgetStateMeta.write(places.widgets, WidgetStateMeta(appLockOn = appLockOn, hasOpenedOnce = true), log)
-            widgetUpdater.updateAll()
-            followInboxNotice(notificationsOn)
-            summary
+        val summary = reconciler.reconcile(
+            deadlines = outside,
+            notificationsOn = notificationsOn,
+            appLockOn = appLockOn,
+            defaultMinuteOfDay = minuteOfDay,
+            now = now,
+            zone = zone,
+        )
+
+        val feed = WidgetFeed.build(
+            deadlines = outside,
+            today = today,
+            generatedAt = now,
+            unassignedName = Word.app("Fără secțiune").written(),
+        )
+        log.attempt("Writing widget feed") {
+            JsonFileStore.writeTextAtomic(File(places.widgets, WidgetFeed.FILE_NAME), WidgetFeed.encode(feed))
         }
+        WidgetStateMeta.write(places.widgets, WidgetStateMeta(appLockOn = appLockOn, hasOpenedOnce = true), log)
+        widgetUpdater.updateAll()
+        followInboxNotice(notificationsOn)
+        return summary
     }
 
     /**

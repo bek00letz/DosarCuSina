@@ -7,7 +7,9 @@ import com.ar.dosarcusina.store.locks.SectionLocks
 import com.ar.dosarcusina.store.schema.BinderDatabase
 import com.ar.dosarcusina.store.schema.BinderDatabase_Impl
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /**
@@ -19,6 +21,10 @@ import java.io.File
  * it removes from the files once its transaction is kept, so a file one step copies in is never
  * removed by another. The unit of work ([UnitOfWork]) takes it for every save, an import's
  * included, and is the only code that writes the database.
+ *
+ * It closes once ([close]): a unit under way saves first, and a unit after it is refused
+ * ([BinderClosed]). Reads are ended before it closes by whoever holds it: the app closes a binder
+ * only through its one close, which stops and waits for what reads it first.
  */
 class BinderStore private constructor(
     val database: BinderDatabase,
@@ -35,7 +41,24 @@ class BinderStore private constructor(
     /** The unit of work open on each thread, which a unit opened inside it joins. */
     internal val openScope: ThreadLocal<UnitOfWork.Scope?> = ThreadLocal()
 
-    override fun close() = database.close()
+    @Volatile
+    private var closed = false
+
+    /** Whether the store has closed: nothing reads or writes it any more. */
+    val isClosed: Boolean get() = closed
+
+    /**
+     * Closes the store once nothing uses it: the unit under way, if one is, saves first and none
+     * starts after ([BinderClosed]); then Room closes the database. Closing it again does nothing. Never from
+     * inside a unit, which would wait for itself.
+     */
+    override fun close() {
+        check(openScope.get() == null) { "A store is closed outside its units" }
+        val closing = runBlocking {
+            writing.withLock { (!closed).also { closed = true } }
+        }
+        if (closing) database.close()
+    }
 
     companion object {
         /** The database's file in a store's folder. */
@@ -78,6 +101,13 @@ class BinderStore private constructor(
                 .addMigrations(*BinderMigrations.all)
     }
 }
+
+/**
+ * A unit opened on a store that has closed ([BinderStore.close]): the binder it was meant for is
+ * gone (set aside for an empty one), so nothing of it is read or written. The iOS app's
+ * `BinderReopened`.
+ */
+class BinderClosed : IllegalStateException("The binder was closed before this step")
 
 /**
  * Room's builder for the database in a file: where the JVM and the phone differ. Room's JVM builder

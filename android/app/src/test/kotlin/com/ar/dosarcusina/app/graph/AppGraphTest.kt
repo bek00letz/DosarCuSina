@@ -76,8 +76,8 @@ class AppGraphTest {
         assertSame(binder, graph.ready())
         assertTrue(lines.isEmpty(), "Nothing failed: $lines")
         assertTrue(places.database.isFile)
+        binder.close()
         appScope.cancel()
-        binder.store.close()
     }
 
     @Test
@@ -88,8 +88,8 @@ class AppGraphTest {
         assertSame(first, graph.start(scope))
         first.join()
         assertEquals(1, openedOn.size)
+        graph.ready()?.close()
         scope.cancel()
-        graph.ready()?.store?.close()
     }
 
     @Test
@@ -106,10 +106,10 @@ class AppGraphTest {
     fun `the next start opens the same binder`() {
         val first = assertInstanceOf(BinderState.Ready::class.java, graph().open()).binder
         val ids = templateIds(first)
-        first.store.close()
+        runBlocking { first.close() }
         val again = assertInstanceOf(BinderState.Ready::class.java, graph().open()).binder
         assertEquals(ids, templateIds(again))
-        again.store.close()
+        runBlocking { again.close() }
     }
 
     @Test
@@ -132,7 +132,7 @@ class AppGraphTest {
         val document = File(places.binder, "files/page.heic").apply { parentFile?.mkdirs(); writeText("page") }
         val lockFile = File(places.binder, "locks.json").apply { writeText("{}") }
 
-        assertInstanceOf(BinderState.Ready::class.java, graph.resetBinder()).binder.store.close()
+        assertInstanceOf(BinderState.Ready::class.java, graph.resetBinder()).binder.close()
 
         val aside = File(places.binder.parentFile, BinderAside.FOLDER).listFiles().orEmpty().single()
         assertTrue(File(aside, BinderStore.DATABASE_NAME).isFile)

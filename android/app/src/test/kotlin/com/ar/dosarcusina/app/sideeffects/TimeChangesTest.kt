@@ -46,7 +46,7 @@ class TimeChangesTest {
             graph.sideEffects.reconcileNow(binder)
             assertEquals(TimeChanges.nextMidnight(now, DosarCalendar.zone()), set.last())
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 }

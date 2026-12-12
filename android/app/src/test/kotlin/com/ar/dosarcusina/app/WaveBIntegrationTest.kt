@@ -63,8 +63,8 @@ class WaveBIntegrationTest {
             verifyLockToggle(source)
             verifyBackupRoundTrip(source, sourcePlaces, target, targetPlaces)
         } finally {
-            source.store.close()
-            target.store.close()
+            source.close()
+            target.close()
         }
     }
 

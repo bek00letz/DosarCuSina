@@ -192,8 +192,10 @@ class AppGraph(
      * When the binder can't be set aside, nothing is lost: it opens again as it was.
      */
     suspend fun resetBinder(): BinderState = withContext(Dispatchers.IO) {
-        (state.value as? BinderState.Ready)?.binder?.store?.close()
+        val previous = (state.value as? BinderState.Ready)?.binder
+        // Screens let go of the binder first; then it closes once nothing still reads it.
         state.value = BinderState.Opening
+        previous?.close()
         try {
             BinderAside.move(places.binder, clock())
         } catch (error: IOException) {
@@ -221,10 +223,9 @@ class AppGraph(
         preferences.load()
         return try {
             val store = BinderStore.open(places.binder, databases)
-            val binder = assemble(store)
-            reads(binder)
-            binder.launch.prepare(clock())
-            binder.refreshSnapshot()
+            val binder = runCatching { assemble(store) }.onFailure { store.close() }.getOrThrow()
+            // A binder that stops half way through its start closes, the one way a binder closes.
+            runCatching { starts(binder) }.onFailure { runBlocking { binder.close() } }.getOrThrow()
             BinderState.Ready(binder)
         } catch (
             // Whatever stops the store opening is shown as one state, and logged by its kind.
@@ -235,11 +236,14 @@ class AppGraph(
         }
     }
 
-    /** Reads the binder once, which opens the database and brings it to the current version; closes it if it can't. */
-    private fun reads(binder: OpenBinder) {
-        runCatching { binder.unit.perform(ChangeOrigin.APP) { it.all(Tables.templates).size } }
-            .onFailure { binder.store.close() }
-            .getOrThrow()
+    /**
+     * Reads the binder once, which opens the database and brings it to the current version, then
+     * does what the app does at every start.
+     */
+    private fun starts(binder: OpenBinder) {
+        binder.unit.perform(ChangeOrigin.APP) { it.all(Tables.templates).size }
+        binder.launch.prepare(clock())
+        binder.refreshSnapshot()
     }
 
     private fun assemble(store: BinderStore): OpenBinder {

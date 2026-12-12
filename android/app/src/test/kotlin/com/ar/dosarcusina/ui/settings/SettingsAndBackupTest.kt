@@ -129,7 +129,7 @@ class SettingsAndBackupTest {
                 assertTrue(BackupWording.result(imported).isNotBlank())
                 assertEquals(1, KeptCopies.list(places.keptCopies).size)
             } finally {
-                binder.store.close()
+                binder.close()
             }
         }
 
@@ -146,7 +146,7 @@ class SettingsAndBackupTest {
             }
             assertEquals(KeptCopies.MAX_KEPT, KeptCopies.list(places.keptCopies).size)
         } finally {
-            binder.store.close()
+            runBlocking { binder.close() }
         }
     }
 
@@ -171,7 +171,7 @@ class SettingsAndBackupTest {
             binder.templates.setSensitive(tpl, isSensitive = false, lowering = lowering)
             assertFalse(binder.locks.isSensitive(tpl))
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 

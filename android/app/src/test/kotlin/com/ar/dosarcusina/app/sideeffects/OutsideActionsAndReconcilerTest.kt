@@ -1,5 +1,7 @@
 package com.ar.dosarcusina.app.sideeffects
 
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import com.ar.dosarcusina.app.graph.AppGraph
 import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.BinderState
@@ -90,7 +92,7 @@ class OutsideActionsAndReconcilerTest {
             )
             assertEquals(OutsideOutcome.AlreadyClosed, stale)
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 
@@ -121,7 +123,7 @@ class OutsideActionsAndReconcilerTest {
             val stillOpen = binder.snapshot.value.all(Tables.obligations).first { it.id == obligation.id }
             assertEquals(ObligationStatus.ACTIVE, stillOpen.status)
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 
@@ -170,7 +172,7 @@ class OutsideActionsAndReconcilerTest {
             )
             assertEquals(OutsideOutcome.OpenApp(AppRoute.Completion(obligation.id, due)), closing)
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 
@@ -192,7 +194,7 @@ class OutsideActionsAndReconcilerTest {
             assertEquals(OutsideOutcome.AlreadyClosed, stale)
             assertNull(binder.snapshot.value.all(Tables.obligations).first { it.id == created.id }.snoozedUntil)
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 
@@ -215,7 +217,7 @@ class OutsideActionsAndReconcilerTest {
             graph.sideEffects.reconcileNow(binder)
             assertTrue(graph.outsideFailures.failures.value.isEmpty())
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 
@@ -257,7 +259,7 @@ class OutsideActionsAndReconcilerTest {
             graph.outsideFailures.dismiss(created.id)
             assertTrue(graph.outsideFailures.failures.value.isEmpty())
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 
@@ -285,7 +287,7 @@ class OutsideActionsAndReconcilerTest {
             assertEquals(obligation.id, failure.obligationId)
             assertEquals(OutsideSurface.WIDGET, failure.surface)
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 
@@ -312,7 +314,7 @@ class OutsideActionsAndReconcilerTest {
             assertEquals(obligation.id, failure.obligationId)
             assertEquals(OutsideSurface.NOTIFICATION, failure.surface)
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 
@@ -333,7 +335,7 @@ class OutsideActionsAndReconcilerTest {
             assertEquals(OutsideSurface.NOTIFICATION, failure.surface)
             assertEquals(fixedInstant, failure.failedAt)
         } finally {
-            binder.store.close()
+            runBlocking { binder.close() }
         }
     }
 
@@ -354,7 +356,7 @@ class OutsideActionsAndReconcilerTest {
             val entry = binder.snapshot.value.all(Tables.history).single { it.cycleDueDayISO == due.isoString }
             assertEquals(tappedAt, entry.occurredAt)
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 
@@ -368,12 +370,20 @@ class OutsideActionsAndReconcilerTest {
         binder.refreshSnapshot()
         val tap = WidgetCompletion(obligation.id, due, requestedAt = fixedInstant)
         graph.widgetQueue.enqueue(tap)
-        // The store can't be written now: the tap fails.
-        binder.store.close()
-        runCatching { graph.sideEffects.reconcileNow(binder) }
+        try {
+            // The store refuses what the tap saves (a full disk, say): the tap fails.
+            binder.store.database.useWriterConnection {
+                it.executeSQL(
+                    "CREATE TRIGGER fullDisk BEFORE INSERT ON HistoryEntry BEGIN SELECT RAISE(ABORT, 'full'); END",
+                )
+            }
+            graph.sideEffects.reconcileNow(binder)
 
-        assertEquals(listOf(tap), graph.widgetQueue.all())
-        assertEquals(obligation.id, graph.outsideFailures.failures.value.single().obligationId)
+            assertEquals(listOf(tap), graph.widgetQueue.all())
+            assertEquals(obligation.id, graph.outsideFailures.failures.value.single().obligationId)
+        } finally {
+            binder.close()
+        }
     }
 
     @Test
@@ -387,7 +397,7 @@ class OutsideActionsAndReconcilerTest {
             graph.widgetQueue.remove(emptyList(), fixedInstant)
             assertEquals(listOf(today.addingDays(1)), graph.widgetQueue.all().map { it.dueDay })
         } finally {
-            binder.store.close()
+            runBlocking { binder.close() }
         }
     }
 
@@ -429,7 +439,7 @@ class OutsideActionsAndReconcilerTest {
             assertTrue(client.scheduled.isEmpty())
             assertFalse(WidgetStateMeta.read(graph.places.widgets, graph.log).appLockOn)
         } finally {
-            binder.store.close()
+            binder.close()
         }
     }
 
@@ -481,7 +491,7 @@ class OutsideActionsAndReconcilerTest {
                 )
                 assertEquals(OutsideOutcome.OpenApp(AppRoute.Completion(itp.id, due)), opened)
             } finally {
-                binder.store.close()
+                binder.close()
             }
         }
 }
