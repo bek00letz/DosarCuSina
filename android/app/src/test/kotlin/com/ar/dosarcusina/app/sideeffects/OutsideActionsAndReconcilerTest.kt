@@ -372,10 +372,12 @@ class OutsideActionsAndReconcilerTest {
         graph.widgetQueue.enqueue(tap)
         try {
             // The store refuses what the tap saves (a full disk, say): the tap fails.
-            binder.store.database.useWriterConnection {
-                it.executeSQL(
-                    "CREATE TRIGGER fullDisk BEFORE INSERT ON HistoryEntry BEGIN SELECT RAISE(ABORT, 'full'); END",
-                )
+            binder.store.reading { database ->
+                database.useWriterConnection {
+                    it.executeSQL(
+                        "CREATE TRIGGER fullDisk BEFORE INSERT ON HistoryEntry BEGIN SELECT RAISE(ABORT, 'full'); END",
+                    )
+                }
             }
             graph.sideEffects.reconcileNow(binder)
 

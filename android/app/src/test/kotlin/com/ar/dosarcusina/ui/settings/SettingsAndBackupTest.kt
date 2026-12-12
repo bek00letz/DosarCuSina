@@ -66,7 +66,7 @@ class SettingsAndBackupTest {
                 ),
             )
         }
-        val snapshot = runBlocking { BinderSnapshot.read(binder.store.database) }
+        val snapshot = runBlocking { binder.store.reading(BinderSnapshot::read) }
         val issuer = IssuerLessonsHelper.issuers(snapshot, binder.locks).single()
         assertTrue(issuer.isProtected)
         assertEquals(1, IssuerLessonsHelper.issuerCount(snapshot))

@@ -250,7 +250,7 @@ class AppGraph(
         val locks = CategoryLocks(store.locks, Catalog.builtIn)
         val unit = UnitOfWork(store, locks, log, clock, places.undo)
         val repairs = DataRepairCenter(DataRepairs(unit, DataRepairLedger.forStore(places.database)))
-        val initial = runBlocking { BinderSnapshot.read(store.database) }
+        val initial = runBlocking { store.reading(BinderSnapshot::read) }
         return OpenBinder(store, unit, locks, repairs, wording, initial, log, clock, sealer)
     }
 

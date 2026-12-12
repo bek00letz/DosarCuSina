@@ -63,7 +63,7 @@ class OpenBinder(
     /** The repair list, the calm prompt and the suggestions' note read its state. */
     val repairs: DataRepairCenter,
     wording: HistoryWording,
-    initialSnapshot: BinderSnapshot = runBlocking { BinderSnapshot.read(store.database) },
+    initialSnapshot: BinderSnapshot = runBlocking { store.reading(BinderSnapshot::read) },
     private val log: PersistenceLog = PersistenceLog {},
     private val clock: () -> Instant = Instant::now,
     val sealer: SecretSealer = SecretSealer.NOT_YET,
@@ -132,7 +132,7 @@ class OpenBinder(
 
     /** Re-reads the stored snapshot into [snapshot]; nothing once the binder is closing. */
     fun refreshSnapshot() {
-        whileOpen { snapshotState.value = runBlocking { BinderSnapshot.read(store.database) } }
+        whileOpen { snapshotState.value = runBlocking { store.reading(BinderSnapshot::read) } }
     }
 
     /**

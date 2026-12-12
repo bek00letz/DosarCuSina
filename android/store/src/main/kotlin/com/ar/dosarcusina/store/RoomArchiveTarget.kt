@@ -55,7 +55,7 @@ class RoomArchiveTarget(
     internal var beforeLocks: () -> Unit = {}
 
     override fun snapshot(): Binder {
-        val snapshot = runBlocking { BinderSnapshot.read(unit.store.database) }
+        val snapshot = runBlocking { unit.store.reading(BinderSnapshot::read) }
         val locked = unit.locks.locked(snapshot.all(Tables.templates))
         return BinderReading(unit.store.files, zone()).read(snapshot, locked)
     }

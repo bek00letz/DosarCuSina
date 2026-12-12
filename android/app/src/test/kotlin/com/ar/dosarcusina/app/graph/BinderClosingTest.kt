@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.time.Instant
@@ -35,6 +36,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * and only then does its store close. Before, „Pornește cu un dosar gol” closed the store under the
  * coordinator's pass and the search index, and the bundled SQLite stopped the whole process.
  */
+// A close that waits for itself would hang the run: each test fails after two minutes instead.
+@Timeout(value = 120, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class BinderClosingTest {
     @TempDir
     lateinit var root: File

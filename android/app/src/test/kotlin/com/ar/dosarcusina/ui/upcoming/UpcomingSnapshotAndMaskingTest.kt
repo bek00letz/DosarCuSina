@@ -73,7 +73,7 @@ class UpcomingSnapshotAndMaskingTest {
     }
 
     private fun readSnap(store: BinderStore): BinderSnapshot =
-        runBlocking { BinderSnapshot.read(store.database) }
+        runBlocking { store.reading(BinderSnapshot::read) }
 
     private fun lockCategory(store: BinderStore, unit: UnitOfWork, locks: CategoryLocks, key: String) {
         val template = readSnap(store).all(Tables.templates).first { it.key == key }

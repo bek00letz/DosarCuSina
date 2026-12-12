@@ -98,7 +98,7 @@ class SearchIndexer(
     }
 
     private suspend fun read(): BinderSearch {
-        val snapshot = BinderSnapshot.read(store.database)
+        val snapshot = store.reading(BinderSnapshot::read)
         val named = snapshot.all(Tables.assets).map { it.templateKey }
         val binderLocks = BinderLocks.of(snapshot.all(Tables.templates), named, locks)
         return BinderSearch(snapshot, binderLocks, wording, zone())
