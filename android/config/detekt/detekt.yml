@@ -56,3 +56,7 @@ dosar:
     active: true
     # Only the coordinator, its notification and widget clients, and the share's notice (the one named exception) post side effects.
     excludes: ['**/app/sideeffects/**', '**/app/widgets/**', '**/app/share/AndroidInboxNoticeCenter.kt']
+  DosarPatternFlagAndroidRefuses:
+    active: true
+    # The one place that asks for Unicode's reading, only where the platform accepts the flag.
+    excludes: ['**/core/text/UnicodePattern.kt']
