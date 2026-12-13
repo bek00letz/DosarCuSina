@@ -248,7 +248,8 @@ class LabelledLayout<Key>(
         return if (next < text.original.size && !isLabelLine(next)) next else null
     }
 
-    private fun span(position: Position<Key>): TextBox? {
+    /** Where [position]'s label stands on its line's box, or null without positions. */
+    internal fun span(position: Position<Key>): TextBox? {
         val box = text.boxes[position.line] ?: return null
         val folded = text.folded[position.line]
         return box.slice(position.start, position.end, folded.length)
