@@ -61,6 +61,9 @@ object IdentityDocumentReader {
     const val ANYWHERE = 0.7
     const val REGIONAL = 0.55
     const val FAILED_FORMAT = 0.45
+
+    /** A value read in its unread number's place in the printed order ([NumberedOrder]). */
+    const val IN_NUMBERED_PLACE = 0.7
     private const val CNP_CONFIDENCE = 0.97
 
     private val networkWords: List<Pair<String, List<String>>> = listOf(
@@ -88,11 +91,15 @@ object IdentityDocumentReader {
             if (fields.none { it.key == key }) fields.add(CaptureField(key, value, conf, src, tier))
         }
 
+        val numbered = NumberedOrder.of(template, text)
         for (field in template.fields) {
             if (!readSingleField(field, layout, ::win, ::add)) {
                 val region = field.region
                 val fromRegion = region?.let { inRegion(it, text, field.format, win(field.key)) }
-                if (fromRegion != null) {
+                val placed = numbered?.let { inNumberedPlace(it, field, layout, win(field.key)) }
+                if (placed != null) {
+                    add(field.key, placed.first.value, IN_NUMBERED_PLACE, placed.second, placed.first.tier)
+                } else if (fromRegion != null) {
                     add(field.key, fromRegion.first, REGIONAL, fromRegion.second, CaptureTier.HEURISTIC)
                 } else if (field.searchesEverywhere) {
                     anywhere(text, field.format, win(field.key))?.let { found ->
@@ -111,6 +118,27 @@ object IdentityDocumentReader {
             add(CaptureFieldKeys.HOLDER_NAME, CaptureValue.Text(full), surname.confidence, null, surname.tier)
         }
         return fields
+    }
+
+    /**
+     * [field]'s value read from its place in the printed order when its own number went unread: one
+     * line, passing the field's format; null for a value printed across a range or in parts, and for
+     * a field searched for everywhere whose value is found more surely there (a CNP by its check).
+     */
+    private fun inNumberedPlace(
+        order: NumberedOrder,
+        field: IdentityTemplateField,
+        layout: LabelledLayout<Any?>,
+        window: DateWindow,
+    ): Pair<Parsed, String>? {
+        if (field.format is IdentityFormat.DateRange || field.format is IdentityFormat.Composite) return null
+        val number = NumberedOrder.numberOf(field) ?: return null
+        val line = order.lineOf(number, layout::isLabelLine) ?: return null
+        val raw = layout.text.original[line]
+        val parsed = parse(raw, field.format, window)?.takeIf { it.passed } ?: return null
+        val surer = field.searchesEverywhere &&
+            (anywhere(layout.text, field.format, window)?.confidence ?: 0.0) > IN_NUMBERED_PLACE
+        return if (surer) null else parsed to raw
     }
 
     private fun readSingleField(
