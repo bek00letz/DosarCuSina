@@ -30,6 +30,15 @@ enum LabelWording: Hashable, Sendable {
         case .numbered(let number): number.count
         }
     }
+
+    /// Where a field number stands in its document's order: by its number, then its letter
+    /// ("4a" after "4", before "4b" and "5"). Nil for words.
+    var place: (number: Int, letter: String)? {
+        guard case .numbered(let printed) = self else { return nil }
+        let digits = printed.prefix { $0.isNumber }
+        guard let number = Int(digits) else { return nil }
+        return (number, String(printed.dropFirst(digits.count)))
+    }
 }
 
 /// Reads documents laid out as printed labels with values beside or under them:
@@ -52,6 +61,8 @@ enum LabelWording: Hashable, Sendable {
 struct LabelledLayout<Key: Hashable> {
     struct Position {
         let key: Key
+        /// The wording matched: which field number it is, on a document whose fields are numbered.
+        let wording: LabelWording
         let line: Int
         /// Where the label starts and ends on its folded line.
         let start: String.Index
@@ -82,6 +93,9 @@ struct LabelledLayout<Key: Hashable> {
     let positions: [Position]
     /// How far to the right of its label, in line heights, a value beside it on its row may sit.
     let reach: Double
+    /// The field numbers of the table, in the order the document prints them (`LabelWording.place`),
+    /// each with its key: what a value whose number wasn't read is placed by (`placedByOrder`).
+    let numberedOrder: [(number: LabelWording, key: Key)]
     private let positionsByLine: [Int: [Position]]
 
     init(text: CaptureText, labels: [(Key, [LabelWording])], reach: Double = LabelledLayout.maximumBesideGap) {
@@ -96,12 +110,16 @@ struct LabelledLayout<Key: Hashable> {
             for (key, wording) in wordings {
                 for match in TextPattern.matches(wording.pattern, in: line) where !taken.contains(where: { $0.overlaps(match.range) }) {
                     taken.append(match.range)
-                    found.append(Position(key: key, line: index, start: match.range.lowerBound, end: match.range.upperBound))
+                    found.append(Position(key: key, wording: wording, line: index, start: match.range.lowerBound, end: match.range.upperBound))
                 }
             }
         }
         positions = found.sorted { ($0.line, $0.start) < ($1.line, $1.start) }
         positionsByLine = Dictionary(grouping: positions, by: \.line)
+        numberedOrder = labels
+            .flatMap { key, words in words.compactMap { wording in wording.place.map { (place: $0, number: wording, key: key) } } }
+            .sorted { ($0.place.number, $0.place.letter) < ($1.place.number, $1.place.letter) }
+            .map { (number: $0.number, key: $0.key) }
     }
 
     init(text: CaptureText, words: [(Key, [String])], reach: Double = LabelledLayout.maximumBesideGap) {
@@ -351,7 +369,7 @@ struct LabelledLayout<Key: Hashable> {
     }
 
     /// The label's horizontal span on its page: its share of its line's box.
-    private func span(of position: Position) -> TextBox? {
+    func span(of position: Position) -> TextBox? {
         guard let box = text.boxes[position.line] else { return nil }
         let folded = text.folded[position.line]
         let start = folded.distance(from: folded.startIndex, to: position.start)
