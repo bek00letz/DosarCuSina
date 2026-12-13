@@ -17,6 +17,7 @@ import com.ar.dosarcusina.core.capture.CaptureAnalyzer
 import com.ar.dosarcusina.core.capture.CaptureBarcode
 import com.ar.dosarcusina.core.capture.CaptureComponentResolving
 import com.ar.dosarcusina.core.capture.CaptureDocumentKind
+import com.ar.dosarcusina.core.capture.CaptureFieldRules
 import com.ar.dosarcusina.core.capture.CaptureInterpreter
 import com.ar.dosarcusina.core.capture.CaptureNotice
 import com.ar.dosarcusina.core.capture.CaptureReadingSource
@@ -192,23 +193,26 @@ class CaptureInputProcessor(
         analyzer: CaptureAnalyzer,
     ): CaptureProcessOutput {
         var preparedPages = images.map(::preparePage)
-        var recognizedPages = mutableListOf<List<RecognizedLine>>()
+        var reads = mutableListOf<RecognizedPage>()
         var barcodes = mutableListOf<CaptureBarcode>()
         for (page in preparedPages) {
             val read = recognizer.recognize(page.prepared)
-            recognizedPages.add(read.items)
+            reads.add(read)
             barcodes.addAll(read.barcodes)
         }
 
-        var analysis = analyzer.analyze(recognizedPages, barcodes, options.referenceAt, options.forcedKind)
+        var analysis = analyzer.analyze(reads.map { it.items }, barcodes, options.referenceAt, options.forcedKind)
         if (preparedPages.isNotEmpty() && readsPoorly(analysis)) {
             val retried = retryImages(preparedPages, barcodes, options, analyzer, analysis)
             if (retried != null) {
                 preparedPages = retried.pages
-                recognizedPages = retried.recognized.toMutableList()
+                reads = retried.reads.toMutableList()
                 barcodes = retried.barcodes.toMutableList()
+                analysis = retried.analysis
             }
         }
+        lookAgain(preparedPages, reads, barcodes, options, analyzer, analysis)?.let { reads = it.toMutableList() }
+        val recognizedPages = reads.map { it.items }
 
         val text = recognizedPages.joinToString("\n") { lines -> lines.joinToString("\n") { it.text } }
         val source = CaptureReadingSource(
@@ -244,9 +248,38 @@ class CaptureInputProcessor(
 
     private data class RetryWinner(
         val pages: List<PreparedCapturePage>,
-        val recognized: List<List<RecognizedLine>>,
+        val reads: List<RecognizedPage>,
         val barcodes: List<CaptureBarcode>,
+        val analysis: CaptureAnalyzer.Analysis,
     )
+
+    /**
+     * A personal document read without every field its templates list is looked at again
+     * ([CaptureRecognizing.lookAgain]): the detector is unsteady on short marks, a licence's „1.”
+     * among them, and finds at one size what it lost at another. The second reading is kept only when
+     * it lacks fewer of those fields and reads no worse; null when there is nothing to look for, the
+     * reader has no second look, or it didn't help.
+     */
+    private suspend fun lookAgain(
+        pages: List<PreparedCapturePage>,
+        reads: List<RecognizedPage>,
+        barcodes: List<CaptureBarcode>,
+        options: CaptureProcessOptions,
+        analyzer: CaptureAnalyzer,
+        analysis: CaptureAnalyzer.Analysis,
+    ): List<RecognizedPage>? {
+        val missing = CaptureFieldRules.missingExpectedFields(analysis.kind, analysis.fields)
+        if (missing.isEmpty()) return null
+        var changed = false
+        val again = pages.zip(reads).map { (page, read) ->
+            recognizer.lookAgain(page.prepared, read)?.also { changed = true } ?: read
+        }
+        if (!changed) return null
+        val second = analyzer.analyze(again.map { it.items }, barcodes, options.referenceAt, options.forcedKind)
+        val stillMissing = CaptureFieldRules.missingExpectedFields(second.kind, second.fields)
+        val helped = stillMissing.size < missing.size && readingScore(second) >= readingScore(analysis)
+        return again.takeIf { helped }
+    }
 
     private suspend fun retryImages(
         preparedPages: List<PreparedCapturePage>,
@@ -292,15 +325,15 @@ class CaptureInputProcessor(
         options: CaptureProcessOptions,
         analyzer: CaptureAnalyzer,
     ): Pair<Int, RetryWinner> {
-        val recognized = mutableListOf<List<RecognizedLine>>()
+        val reads = mutableListOf<RecognizedPage>()
         val extraBarcodes = initialBarcodes.toMutableList()
         for (p in pages) {
             val read = recognizer.recognize(p.prepared)
-            recognized.add(read.items)
+            reads.add(read)
             extraBarcodes.addAll(read.barcodes)
         }
-        val analysis = analyzer.analyze(recognized, extraBarcodes, options.referenceAt, options.forcedKind)
-        return readingScore(analysis) to RetryWinner(pages, recognized, extraBarcodes)
+        val analysis = analyzer.analyze(reads.map { it.items }, extraBarcodes, options.referenceAt, options.forcedKind)
+        return readingScore(analysis) to RetryWinner(pages, reads, extraBarcodes, analysis)
     }
 
     private suspend fun processPdf(
