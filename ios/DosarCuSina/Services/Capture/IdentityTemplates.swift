@@ -58,17 +58,40 @@ struct IdentityTemplate: Sendable {
         /// formats nothing else on the document matches (a CNP's control digit, a whole
         /// line shaped like the document number).
         var searchesEverywhere = false
+        /// Whether every document of this layout prints the field on the side its other values
+        /// are read from, so a reading without it missed it (`IdentityTemplates.alwaysPrintedKeys`,
+        /// what makes capture look at the page a second time). False for a field a document may
+        /// leave out (a licence's national 4d, a certificate's CNP), print on its other side (an
+        /// electronic identity card's issuer) or show only as a picture (a bank card's network).
+        var alwaysPrinted = true
 
-        init(_ key: CaptureFieldKey, _ labels: [String], _ format: IdentityFormat, region: TextBox? = nil, searchesEverywhere: Bool = false) {
-            self.init(key, labels: labels.map(LabelWording.words), format, region: region, searchesEverywhere: searchesEverywhere)
+        init(_ key: CaptureFieldKey, _ labels: [String], _ format: IdentityFormat, region: TextBox? = nil, searchesEverywhere: Bool = false,
+             alwaysPrinted: Bool = true) {
+            self.init(key, labels: labels.map(LabelWording.words), format, region: region, searchesEverywhere: searchesEverywhere,
+                      alwaysPrinted: alwaysPrinted)
         }
 
-        init(_ key: CaptureFieldKey, labels: [LabelWording], _ format: IdentityFormat, region: TextBox? = nil, searchesEverywhere: Bool = false) {
+        init(_ key: CaptureFieldKey, labels: [LabelWording], _ format: IdentityFormat, region: TextBox? = nil, searchesEverywhere: Bool = false,
+             alwaysPrinted: Bool = true) {
             self.key = key
             self.labels = labels
             self.format = format
             self.region = region
             self.searchesEverywhere = searchesEverywhere
+            self.alwaysPrinted = alwaysPrinted
+        }
+
+        /// The same field on a layout that may not print it where its other values are.
+        var printedOnlySometimes: Field {
+            var field = self
+            field.alwaysPrinted = false
+            return field
+        }
+
+        /// The keys the field fills: a validity printed as one range gives its first day, then its last.
+        var keys: [CaptureFieldKey] {
+            if case .dateRange(let start) = format { return [start, key] }
+            return [key]
         }
     }
 
@@ -132,12 +155,21 @@ enum IdentityTemplates {
     /// Every field key a kind's templates read, once each, in the order they list them:
     /// a validity printed as one range gives its first day, then its last.
     static func orderedFieldKeys(for kind: CaptureDocumentKind) -> [CaptureFieldKey] {
-        all.filter { $0.kind == kind }.flatMap { template in
-            template.fields.flatMap { field -> [CaptureFieldKey] in
-                if case .dateRange(let start) = field.format { return [start, field.key] }
-                return [field.key]
+        all.filter { $0.kind == kind }.flatMap { template in template.fields.flatMap(\.keys) }
+            .reduce(into: []) { keys, key in if !keys.contains(key) { keys.append(key) } }
+    }
+
+    /// The fields every document of a kind prints, in the kind's order: those every one of its
+    /// templates reads and marks as always printed (`IdentityTemplate.Field.alwaysPrinted`). A
+    /// reading without one of them missed it (`CaptureDocumentKind.missingExpectedFields`).
+    /// Empty for a kind without templates: nothing says what all of its papers print.
+    static func alwaysPrintedKeys(for kind: CaptureDocumentKind) -> [CaptureFieldKey] {
+        let templates = all.filter { $0.kind == kind }
+        return orderedFieldKeys(for: kind).filter { key in
+            !templates.isEmpty && templates.allSatisfy { template in
+                template.fields.contains { $0.alwaysPrinted && $0.keys.contains(key) }
             }
-        }.reduce(into: []) { keys, key in if !keys.contains(key) { keys.append(key) } }
+        }
     }
 
     /// The printed labels of a field on a kind's templates, the first template that
@@ -185,12 +217,13 @@ enum IdentityTemplates {
             .init(.sex, ["sex / sex", "sex/sex", "sex"], .sex),
             .init(.nationality, ["cetatenie / nationality", "cetatenie/nationality", "cetatenie", "nationality"], .country),
             .init(.birthDate, ["data nasterii / date of birth", "data nasterii", "date of birth"], .date),
-            personalNumberLabel,
+            // The CNP, the day it was issued and who issued it may stand on the back, with the zone.
+            personalNumberLabel.printedOnlySometimes,
             .init(.documentNumber, ["nr. document / document no", "nr. document/document no", "nr. document", "document no"],
                   .composite(.identityCard), searchesEverywhere: true),
             .init(.expiryDate, ["data expirarii / date of expiry", "data expirarii", "date of expiry"], .date),
-            .init(.issueDate, ["data emiterii / date of issue", "data emiterii", "date of issue", "data eliberarii"], .date),
-            .init(.issuer, ["emisa de / issued by", "emisa de", "issued by", "autoritatea emitenta", "issuing authority"], .text),
+            .init(.issueDate, ["data emiterii / date of issue", "data emiterii", "date of issue", "data eliberarii"], .date, alwaysPrinted: false),
+            .init(.issuer, ["emisa de / issued by", "emisa de", "issued by", "autoritatea emitenta", "issuing authority"], .text, alwaysPrinted: false),
         ],
         otherLabels: [
             "romania", "carte de identitate", "carte electronica de identitate", "identity card", "semnatura titularului",
@@ -278,16 +311,17 @@ enum IdentityTemplates {
         fields: [
             .init(.surname, ["nume / surname", "nume/surname", "nume", "surname"], .name),
             .init(.givenNames, ["prenume / given names", "prenume/given names", "prenume", "given names"], .name),
-            .init(.nationality, ["cetatenie / nationality", "cetatenie/nationality", "cetatenie", "nationality"], .country),
-            .init(.sex, ["sex / sex", "sex/sex", "sex"], .sex),
-            .init(.birthDate, ["data nasterii / date of birth", "data nasterii", "date of birth"], .date),
-            personalNumberLabel,
+            // The uniform format prints these on either side: the card's front alone may lack them.
+            .init(.nationality, ["cetatenie / nationality", "cetatenie/nationality", "cetatenie", "nationality"], .country, alwaysPrinted: false),
+            .init(.sex, ["sex / sex", "sex/sex", "sex"], .sex, alwaysPrinted: false),
+            .init(.birthDate, ["data nasterii / date of birth", "data nasterii", "date of birth"], .date, alwaysPrinted: false),
+            personalNumberLabel.printedOnlySometimes,
             .init(.documentNumber, ["nr. document / document no", "nr. document", "document no", "nr. permis", "permit no"],
                   .documentNumber(pattern: #"\b([A-Z]{1,3}\d{6,9})\b"#)),
             .init(.expiryDate, ["valabil pana la / valid until", "valabil pana la", "valid until", "data expirarii", "date of expiry"], .date),
             .init(.issueDate, ["locul si data eliberarii / place and date of issue", "locul si data eliberarii", "place and date of issue",
-                               "data eliberarii", "date of issue"], .date),
-            .init(.issuer, ["emis de / issued by", "emis de", "issued by", "autoritatea emitenta", "issuing authority"], .text),
+                               "data eliberarii", "date of issue"], .date, alwaysPrinted: false),
+            .init(.issuer, ["emis de / issued by", "emis de", "issued by", "autoritatea emitenta", "issuing authority"], .text, alwaysPrinted: false),
         ],
         otherLabels: [
             "permis de sedere", "residence permit", "carte de rezidenta", "residence card", "tipul permisului / type of permit",
@@ -298,8 +332,11 @@ enum IdentityTemplates {
         machineReadableCodes: ["IR"]
     )
 
-    /// The EU driving licence: numbered fields, the value after the number. On Romanian
-    /// licences 4d holds the CNP; it is only taken as one when its control digit is valid.
+    /// The EU driving licence: numbered fields, the value after the number, in the order the
+    /// numbers give (a value whose number wasn't read is found by that order,
+    /// `LabelledLayout.placedByOrder`). On Romanian licences 4d holds the CNP; it is only taken
+    /// as one when its control digit is valid. 4d is a national field, which a licence from
+    /// another country may leave out.
     static let drivingLicence = IdentityTemplate(
         id: "eu.drivingLicence",
         kind: .drivingLicence,
@@ -313,7 +350,7 @@ enum IdentityTemplates {
             .init(.issueDate, labels: [.numbered("4a")], .date),
             .init(.expiryDate, labels: [.numbered("4b")], .date),
             .init(.issuer, labels: [.numbered("4c")], .text),
-            .init(.personalNumber, labels: [.numbered("4d")], .personalNumber),
+            .init(.personalNumber, labels: [.numbered("4d")], .personalNumber, alwaysPrinted: false),
             .init(.documentNumber, labels: [.numbered("5")], .documentNumber(pattern: #"\b([A-Z0-9]{5,14})\b"#)),
             .init(.licenceCategories, labels: [.numbered("9")], .categories),
         ],
@@ -336,15 +373,16 @@ enum IdentityTemplates {
             distinctive: distinctive,
             machineReadableFormats: [],
             fields: [
-                .init(.holderName, ["numele si prenumele", "nume si prenume"], .name),
-                .init(.surname, ["numele", "nume"], .name),
-                .init(.givenNames, ["prenumele", "prenume"], .name),
-                .init(.birthDate, ["data nasterii", "nascut la", "nascuta la", "nascut(a) la"], .date),
+                // The name is printed whole or in its parts, so neither form is on every one.
+                .init(.holderName, ["numele si prenumele", "nume si prenume"], .name, alwaysPrinted: false),
+                .init(.surname, ["numele", "nume"], .name, alwaysPrinted: false),
+                .init(.givenNames, ["prenumele", "prenume"], .name, alwaysPrinted: false),
+                .init(.birthDate, ["data nasterii", "nascut la", "nascuta la", "nascut(a) la"], .date, alwaysPrinted: false),
                 .init(.personalNumber, ["cod numeric personal", "cnp"], .personalNumber, searchesEverywhere: true),
                 .init(.documentNumber, ["nr. certificat", "certificat nr.", "certificat nr", "numarul certificatului", "numar certificat"],
                       .documentNumber(pattern: #"\b([A-Z]{0,4}\s?\d{3,12}(?:/\d{1,6})?)\b"#)),
                 .init(.issueDate, ["data eliberarii", "eliberat la", "eliberat astazi", "data emiterii", "emis la"], .date),
-                .init(.issuer, ["eliberat de", "emis de", "unitatea emitenta", "emitent"], .text),
+                .init(.issuer, ["eliberat de", "emis de", "unitatea emitenta", "emitent"], .text, alwaysPrinted: false),
                 .init(.recordResult, [], .recordResult, searchesEverywhere: true),
             ],
             otherLabels: [
@@ -424,11 +462,13 @@ enum IdentityTemplates {
                       ("visa", 2), ("debit", 1), ("credit", 1), ("contactless", 1)],
             distinctive: distinctive,
             machineReadableFormats: [],
+            // A card may print its number and expiry on the back and its network and bank only
+            // as logos, so none of them is on every side read.
             fields: [
-                .init(.cardLastFour, [], .cardLastFour, searchesEverywhere: true),
-                .init(.expiryDate, cardExpiryCaptions + ["expira la", "valabil pana la"], .cardExpiry, searchesEverywhere: true),
-                .init(.cardNetwork, [], .cardNetwork, searchesEverywhere: true),
-                .init(.issuer, [], .bankName, searchesEverywhere: true),
+                .init(.cardLastFour, [], .cardLastFour, searchesEverywhere: true, alwaysPrinted: false),
+                .init(.expiryDate, cardExpiryCaptions + ["expira la", "valabil pana la"], .cardExpiry, searchesEverywhere: true, alwaysPrinted: false),
+                .init(.cardNetwork, [], .cardNetwork, searchesEverywhere: true, alwaysPrinted: false),
+                .init(.issuer, [], .bankName, searchesEverywhere: true, alwaysPrinted: false),
             ],
             otherLabels: ["debit", "credit", "contactless", "business", "member since", "client din"].map(LabelWording.words),
             agreements: [
@@ -515,7 +555,7 @@ enum IdentityTemplates {
         fields: [
             .init(.holderName, ["titularul certificatului", "titular certificat", "nume titular", "titular", "emis pentru", "emis catre",
                                 "issued to", "nume si prenume", "numele si prenumele"], .name),
-            .init(.personalNumber, ["cod numeric personal", "cnp"], .personalNumber, searchesEverywhere: true),
+            .init(.personalNumber, ["cod numeric personal", "cnp"], .personalNumber, searchesEverywhere: true, alwaysPrinted: false),
             .init(.documentNumber, ["numar serial", "numarul serial", "numar de serie", "numarul de serie", "serie certificat",
                                     "seria certificatului", "serial number", "serial no", "nr. serie"],
                   .documentNumber(pattern: #"\b([0-9A-F]{2}(?:[ :]?[0-9A-F]{2}){3,24})\b"#)),

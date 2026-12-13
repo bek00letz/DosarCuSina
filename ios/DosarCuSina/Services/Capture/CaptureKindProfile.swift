@@ -115,6 +115,10 @@ struct CaptureKindProfile: Sendable {
     /// its `IdentityTemplates` read). Apple's on-device model is asked for exactly these,
     /// and the AI provider for these first (`ModelQuestions`).
     let expectedKeys: [CaptureFieldKey]
+    /// The fields every document of this kind prints, so a reading without one missed it: a
+    /// personal document's, from its templates (`IdentityTemplates.alwaysPrintedKeys`); none
+    /// for any other kind, whose papers differ by who issued them.
+    var alwaysPrintedKeys: [CaptureFieldKey] = []
     /// It lists what was done or bought, line by line ("Ce s-a făcut").
     let carriesLineItems: Bool
     /// An invoice with parts and jobs: it opens the visit form, not the plain review.
@@ -162,12 +166,12 @@ struct CaptureKindProfile: Sendable {
     /// A payment barcode on it is its payment code (a bill, a service invoice, any other paper).
     var readsPaymentCode = false
     /// An identity document (passport, identity card, driving licence): it belongs in a
-    /// sensitive category by default, and a reading without its essentials is retried with
-    /// another view of the photo.
+    /// sensitive category by default, and a reading without its essentials is weak
+    /// (`ReadingArbiter.weaknesses`).
     var isIdentityDocument = false
     /// The fields that, read by the phone's own tiers with good confidence, make the
-    /// on-device model unnecessary (`isComplete`), and by which a weak reading is judged
-    /// (`lacksExpectedFields`). Empty means the model always helps.
+    /// on-device model unnecessary (`isComplete`), and without which an identity document's
+    /// reading is weak (`ReadingArbiter.weaknesses`). Empty means the model always helps.
     var essentialKeys: [CaptureFieldKey] = []
     /// Its machine-readable zone is printed on its back (an identity card): read from the
     /// front alone, the review offers to add the back, and the zone's values are said to be
@@ -689,6 +693,7 @@ struct CaptureKindProfile: Sendable {
             carriesLineItems: false, opensVisitFlow: false, logsHistory: false, identifierKeys: [.documentNumber],
             name: name, noun: noun, titleRule: .name, modelDescription: model, sectionName: .holder
         )
+        profile.alwaysPrintedKeys = IdentityTemplates.alwaysPrintedKeys(for: kind)
         profile.photoIsOptIn = photoIsOptIn
         profile.isIdentityDocument = isIdentityDocument
         // An identity document is read well when its holder, its number and its expiry are.

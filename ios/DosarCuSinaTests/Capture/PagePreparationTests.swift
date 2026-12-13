@@ -136,10 +136,11 @@ struct PagePreparationTests {
         #expect(result.notices.filter { $0 == .littleTextRecognized }.count == 1)
     }
 
-    @Test("An identity document without any of its fields counts as a poor reading")
+    @Test("A personal document without any of the fields it always prints counts as a poor reading")
     func identityWithoutFields() {
+        #expect(CaptureDocumentKind.passport.lacksExpectedFields([]))
         #expect(CaptureDocumentKind.passport.lacksExpectedFields([
-            CaptureField(key: .nationality, value: .text("ROU"), confidence: 0.8, tier: .heuristic),
+            CaptureField(key: .holderName, value: .text("EXEMPLU"), confidence: 0.8, tier: .heuristic),
         ]))
         #expect(!CaptureDocumentKind.passport.lacksExpectedFields([
             CaptureField(key: .surname, value: .text("EXEMPLU"), confidence: 0.8, tier: .heuristic),
