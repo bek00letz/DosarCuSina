@@ -37,6 +37,18 @@ public struct TextBox: Hashable, Sendable, Codable {
         max(0, min(maxY, other.maxY) - max(minY, other.minY))
     }
 
+    /// Whether two boxes stand for the same text: they share at least a quarter of the smaller
+    /// one's area. Two readings of one page place the same word a little apart, so this is what
+    /// tells a second reading's word from one the first already has (`TextLayout.adding`), while
+    /// a short mark that only touches the value beside it ("1." before "POPESCU") stays apart.
+    public func coversSameText(as other: TextBox) -> Bool {
+        let shared = horizontalOverlap(other) * verticalOverlap(other)
+        return shared > 0 && shared >= Self.sameTextShare * min(width * height, other.width * other.height)
+    }
+
+    /// The share of the smaller box two boxes must share to stand for the same text.
+    static let sameTextShare = 0.25
+
     /// Two boxes sit on one row when they share at least half of the smaller one's height.
     public func isOnSameRow(as other: TextBox) -> Bool {
         verticalOverlap(other) >= 0.5 * min(height, other.height)
@@ -106,6 +118,22 @@ enum TextLayout {
         return rows
             .sorted { $0.anchor.minY < $1.anchor.minY }
             .map { row in row.lines.sorted { ($0.box?.minX ?? 0) < ($1.box?.minX ?? 0) } }
+    }
+
+    /// A second reading of a page added to the first: the first reading's lines are kept as
+    /// they are, and only the second's that stand where the first read nothing (no box of the
+    /// first's covers the same text, `TextBox.coversSameText`) are added, then all are put in
+    /// reading order. A line without a position in the second reading is left out: where it
+    /// stands can't be told. What a closer look at a page finds is added this way
+    /// (`CaptureRecognizing.lookCloser`).
+    static func adding(_ second: [RecognizedLine], to first: [RecognizedLine]) -> [RecognizedLine] {
+        let taken = first.compactMap(\.box)
+        let new = second.filter { line in
+            guard let box = line.box else { return false }
+            return !taken.contains { $0.coversSameText(as: box) }
+        }
+        guard !new.isEmpty else { return first }
+        return arrange(first + new)
     }
 
     /// One row with neighbouring fragments joined, left to right.

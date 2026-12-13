@@ -1,14 +1,16 @@
 import Foundation
 
 /// Reads an identity document with its template (`IdentityTemplates`): each field at
-/// its printed label (column-aware, through `LabelledLayout`), else in its usual
-/// region, else anywhere when its format can't be mistaken, then checked against
-/// its format and against the other values.
+/// its printed label (column-aware, through `LabelledLayout`), else, on a document whose
+/// fields are numbered, where the order of the numbers read puts it
+/// (`LabelledLayout.placedByOrder`), else in its usual region, else anywhere when its
+/// format can't be mistaken, then checked against its format and against the other values.
 ///
 /// Confidence comes from those checks, not from guesses:
 /// - a CNP with a valid control digit is certain, and so are the birth date and sex it encodes;
 /// - a value read at its label that passes its format is trusted (no "Verifică");
-/// - a value found only in a region, or that fails its format, is marked for a check;
+/// - a value placed by the numbers' order, found only in a region, or that fails its format,
+///   is marked for a check;
 /// - two sources agreeing (printed and CNP, printed and MRZ) raise confidence.
 ///
 /// Every date must sit at its own label, so a birth date is never an issue or expiry date.
@@ -20,6 +22,9 @@ enum IdentityDocumentReader {
     static let anywhere = 0.7
     /// Confidence for a value found only in its usual region.
     static let regional = 0.55
+    /// Confidence for a value placed by the order of the numbers read around it, not beside
+    /// its own: below `CaptureField.checkThreshold`, so the review asks for a look.
+    static let byOrder = 0.55
     /// Confidence for a value that failed its format check.
     static let failedFormat = 0.45
 
@@ -33,12 +38,16 @@ enum IdentityDocumentReader {
             fields.append(CaptureField(key: key, value: value, confidence: confidence, sourceText: source, tier: tier))
         }
 
+        /// The fields whose numbers always stand for a printed value: what a lost number is counted by.
+        let printed = Set(template.fields.filter(\.alwaysPrinted).map { IdentityLabelKey.field($0.key) })
         for field in template.fields {
             let key = IdentityLabelKey.field(field.key)
             if case .dateRange(let startKey) = field.format {
-                if let range = dateRange(at: layout.found(for: key), start: window(startKey), end: window(field.key)) {
-                    add(field.key, .day(range.end), labelled, range.source)
-                    add(startKey, .day(range.start), labelled, range.source)
+                let found = layout.found(for: key).map { (folded: $0.folded, source: $0.source, confidence: labelled) }
+                    ?? layout.placedByOrder(key, printed: printed).map { (folded: $0.folded, source: $0.source, confidence: byOrder) }
+                if let found, let range = dateRange(in: found.folded, source: found.source, start: window(startKey), end: window(field.key)) {
+                    add(field.key, .day(range.end), found.confidence, range.source)
+                    add(startKey, .day(range.start), found.confidence, range.source)
                 }
                 continue
             }
@@ -62,6 +71,11 @@ enum IdentityDocumentReader {
                 }
             } else if let found = layout.found(for: key), let parsed = parse(found.value, as: field.format, window: window(field.key)) {
                 add(field.key, parsed.value, parsed.passed ? labelled : failedFormat, found.source, tier: parsed.tier)
+                continue
+            }
+            if let placed = layout.placedByOrder(key, printed: printed),
+               let parsed = parse(placed.value, as: field.format, window: window(field.key)) {
+                add(field.key, parsed.value, parsed.passed ? byOrder : failedFormat, placed.source, tier: parsed.tier)
                 continue
             }
             if let region = field.region, let found = inRegion(region, of: text, format: field.format, window: window(field.key)) {
@@ -187,12 +201,11 @@ enum IdentityDocumentReader {
     /// A validity range at its label: two dates, the first before the second, on the
     /// value or on the line after the label. Each date's two-digit year is read in its
     /// own window ("12.03.18-31.12.28": issued 2018, valid until 2028).
-    private static func dateRange(at found: LabelledLayout<IdentityLabelKey>.Found?, start: DateWindow, end: DateWindow) -> (start: CalendarDay, end: CalendarDay, source: String)? {
-        guard let found else { return nil }
-        let starts = RomanianFieldExtractor.dates(inLine: found.folded, index: found.label.line, window: start)
-        let ends = RomanianFieldExtractor.dates(inLine: found.folded, index: found.label.line, window: end)
+    private static func dateRange(in folded: String, source: String, start: DateWindow, end: DateWindow) -> (start: CalendarDay, end: CalendarDay, source: String)? {
+        let starts = RomanianFieldExtractor.dates(inLine: folded, index: 0, window: start)
+        let ends = RomanianFieldExtractor.dates(inLine: folded, index: 0, window: end)
         guard starts.count == 2, ends.count == 2, starts[0].day < ends[1].day else { return nil }
-        return (starts[0].day, ends[1].day, found.source)
+        return (starts[0].day, ends[1].day, source)
     }
 
     /// A value in the field's usual region that passes its format.

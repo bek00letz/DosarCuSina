@@ -48,13 +48,23 @@ extension CaptureDocumentKind {
     /// model unnecessary: the profile's (`CaptureKindProfile.essentialKeys`).
     var essentialKeys: [CaptureFieldKey] { profile.essentialKeys }
 
-    /// Whether a reading of this kind has none of the fields it should carry: for an
-    /// identity document, not one of its essentials, its personal number or birth date.
-    /// Such a reading is retried with another view of the photo.
+    /// The fields every document of this kind prints that a reading doesn't have, in the
+    /// kind's order: what was missed (`CaptureKindProfile.alwaysPrintedKeys`). A value only
+    /// guessed at, one the review would ask to check (`CaptureField.needsCheck`: placed by the
+    /// numbers' order, or failing its format), counts as missed too: a better look may read it
+    /// where it is printed. A reading that misses one is looked at a second time
+    /// (`CaptureEngine.looksAgain`), and the reading that misses fewer is kept
+    /// (`CaptureEngine.readingScore`). Empty for a kind nothing says all of whose papers print
+    /// a field (an invoice, a bank card).
+    func missingExpectedFields(_ fields: [CaptureField]) -> [CaptureFieldKey] {
+        profile.alwaysPrintedKeys.missing(from: fields)
+    }
+
+    /// Whether a reading of this kind has none of the fields every such document prints:
+    /// nothing of what makes it this document was read (`missingExpectedFields` lists them all).
     func lacksExpectedFields(_ fields: [CaptureField]) -> Bool {
-        guard isIdentityDocument else { return false }
-        let expected = Set(essentialKeys + [.personalNumber, .birthDate, .givenNames])
-        return !fields.contains { expected.contains($0.key) }
+        let printed = profile.alwaysPrintedKeys
+        return !printed.isEmpty && missingExpectedFields(fields).count == printed.count
     }
 
     /// Whether the patterns already read everything that matters on this document.
@@ -103,5 +113,15 @@ extension CaptureKindProfile {
             keys.formUnion(CaptureAnalyzer.machineReadableKeys)
         }
         return keys
+    }
+}
+
+extension Array where Element == CaptureFieldKey {
+    /// These keys, but those a reading has a value of that stands without a check: the one
+    /// test of what a reading missed (`CaptureDocumentKind.missingExpectedFields`,
+    /// `CaptureEngine.readingScore`).
+    func missing(from fields: [CaptureField]) -> [CaptureFieldKey] {
+        let read = Set(fields.filter { !$0.needsCheck }.map(\.key))
+        return filter { !read.contains($0) }
     }
 }

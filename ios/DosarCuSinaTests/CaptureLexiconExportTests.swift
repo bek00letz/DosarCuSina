@@ -281,6 +281,7 @@ struct CaptureLexiconExportTests {
             "documentVariant": optionalString(template.documentVariant),
             "fields": .array(template.fields.map { field in
                 .object([
+                    "alwaysPrinted": .bool(field.alwaysPrinted),
                     "format": encodeFormat(field.format),
                     "key": .string(field.key.rawValue),
                     "labels": .array(field.labels.map(encodeWording)),
