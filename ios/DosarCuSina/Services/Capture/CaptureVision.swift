@@ -27,6 +27,16 @@ public struct RecognizedPage: Sendable, Hashable {
 /// Reads text and codes from an image. A protocol so tests and previews can supply fixed text.
 public protocol CaptureRecognizing: Sendable {
     func recognize(_ image: CGImage) async throws -> RecognizedPage
+    /// The page's lines after a second, closer look at the same image: `first`, what the first
+    /// reading found, with what the closer look finds where the first read nothing
+    /// (`TextLayout.adding`). The engine's second look at a page that missed fields every such
+    /// document prints (`CaptureEngine.looksAgain`).
+    func lookCloser(at image: CGImage, after first: [RecognizedLine]) async throws -> [RecognizedLine]
+}
+
+extension CaptureRecognizing {
+    /// A reader that can't look closer reads what it read.
+    public func lookCloser(at image: CGImage, after first: [RecognizedLine]) async throws -> [RecognizedLine] { first }
 }
 
 /// On-device recognition with Vision. Runs offline.
@@ -76,10 +86,7 @@ public struct VisionCaptureRecognizer: CaptureRecognizing {
             // Without the corrected pass, the literal one is the page's text.
             lines = literalLines
         }
-        lines.removeAll { line in
-            line.text.contains("<") || (band.map { band in line.box.map { band.contains($0) } ?? false } ?? false)
-        }
-        lines = TextLayout.arrange(lines) + machineReadable
+        lines = TextLayout.arrange(MachineReadableBand.outside(band, lines)) + machineReadable
 
         let barcodes = (await Self.attempt("barcodes") { try await DetectBarcodesRequest().perform(on: image) })?
             .compactMap { observation -> CaptureBarcode? in
@@ -88,6 +95,32 @@ public struct VisionCaptureRecognizer: CaptureRecognizing {
             } ?? []
 
         return RecognizedPage(items: lines, barcodes: barcodes)
+    }
+
+    /// The smallest text a closer look reads, as a share of the page's height: an eighth of
+    /// Vision's own floor (1/32). Vision skips text shorter than its floor, and the floor is a
+    /// share of the image, so enlarging the page doesn't lower it: a short field number ("1.")
+    /// on a card that fills little of the photo (a licence shown on a phone's screen) is
+    /// found only below it. Measured on placeholder cards: Vision's floor missed "1.", "5.",
+    /// "8." and "9." on such a licence, 1/64 and lower found them, as fast as the first look.
+    static let closerTextHeight: Float = 1 / 128
+
+    /// A second, closer look at the page: the text pass again with a lower floor for the
+    /// height of the text it reads (`closerTextHeight`), its words added where the first
+    /// reading found nothing (`TextLayout.adding`). Word by word, so a mark read here together
+    /// with the value beside it ("1. POPESCU") still adds the mark. The machine-readable zone
+    /// is left out, as in the first look: its lines are the first look's.
+    public func lookCloser(at image: CGImage, after first: [RecognizedLine]) async throws -> [RecognizedLine] {
+        var request = RecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = [Locale.Language(identifier: "ro-RO"), Locale.Language(identifier: "en-US")]
+        request.usesLanguageCorrection = true
+        request.minimumTextHeightFraction = Self.closerTextHeight
+        let pass = request
+        guard let observations = await Self.attempt("closer", { try await pass.perform(on: image) }) else { return first }
+        let words = Self.words(observations)
+        let band = MachineReadableBand.find(in: TextLayout.arrange(Self.lines(observations)))
+        return TextLayout.adding(MachineReadableBand.outside(band, words), to: first)
     }
 
     /// The band cropped across the page's width, enlarged so OCR-B characters are large,
@@ -140,13 +173,26 @@ public struct VisionCaptureRecognizer: CaptureRecognizing {
     static func lines(_ observations: [RecognizedTextObservation]) -> [RecognizedLine] {
         observations.compactMap { observation in
             guard let string = observation.topCandidates(1).first?.string else { return nil }
-            let box = observation.boundingBox
-            // Vision's origin is bottom-left: flip y so a smaller y is higher on the page.
-            return RecognizedLine(string, box: TextBox(
-                x: Double(box.origin.x), y: Double(1 - box.origin.y - box.height),
-                width: Double(box.width), height: Double(box.height)
-            ))
+            return RecognizedLine(string, box: textBox(observation.boundingBox))
         }
+    }
+
+    /// Each word of each observation's best candidate, with the box Vision gives that word.
+    /// A word Vision gives no box for is left out.
+    static func words(_ observations: [RecognizedTextObservation]) -> [RecognizedLine] {
+        observations.flatMap { observation -> [RecognizedLine] in
+            guard let candidate = observation.topCandidates(1).first else { return [] }
+            let string = candidate.string
+            return string.split(separator: " ").compactMap { word in
+                guard let piece = candidate.boundingBox(for: word.startIndex..<word.endIndex) else { return nil }
+                return RecognizedLine(String(word), box: textBox(piece.boundingBox))
+            }
+        }
+    }
+
+    /// Vision's box with its origin turned to the top-left: a smaller y is higher on the page.
+    private static func textBox(_ box: NormalizedRect) -> TextBox {
+        TextBox(x: Double(box.origin.x), y: Double(1 - box.origin.y - box.height), width: Double(box.width), height: Double(box.height))
     }
 }
 
@@ -180,6 +226,14 @@ enum MachineReadableBand {
         let top = max(0, union.minY - padding)
         let bottom = min(1, union.maxY + padding)
         return TextBox(x: 0, y: top, width: 1, height: bottom - top)
+    }
+
+    /// The page's lines that aren't the zone's: none with a filler, none inside its band. The
+    /// zone is read apart, so its lines never stand as a printed label's value.
+    static func outside(_ band: TextBox?, _ lines: [RecognizedLine]) -> [RecognizedLine] {
+        lines.filter { line in
+            !line.text.contains("<") && !(band.map { band in line.box.map { band.contains($0) } ?? false } ?? false)
+        }
     }
 
     /// How well a set of lines reads as a zone: a parse, then each check digit that passes.

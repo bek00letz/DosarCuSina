@@ -208,9 +208,11 @@ public final class CaptureEngine: Sendable {
             ? analyzer.analyze(text: text, barcodes: barcodes, referenceDate: options.referenceDate)
             : analyzer.analyze(pages: recognized, barcodes: barcodes, referenceDate: options.referenceDate)
 
-        // One retry for photos that read poorly: each page's best other variant (a quarter
-        // turn, or the photo uncorrected), read once more; the better reading is kept.
-        if !readImages.isEmpty, let normalizer, Self.readsPoorly(analysis) {
+        // One second look at photos that read poorly or missed a field every such document
+        // prints (`looksAgain`), page by page: another view of the page when one reads better
+        // (a quarter turn, or the photo uncorrected), else a closer look at the same view
+        // (`CaptureRecognizing.lookCloser`); the reading that `readingScore` puts first is kept.
+        if !readImages.isEmpty, Self.looksAgain(analysis) {
             var retried = recognized
             var retriedImages = readImages
             var retriedFramings = framings
@@ -218,18 +220,24 @@ public final class CaptureEngine: Sendable {
             var changed = false
             for index in readImages.indices {
                 let prepared = PreparedPage(image: readImages[index], framing: framings[index])
-                guard let variant = await normalizer.retryVariant(of: prepared, original: pages[index]),
-                      let read = try? await recognizer.recognize(variant.image) else { continue }
-                retried[index] = read.items
-                retriedImages[index] = variant.image
-                retriedFramings[index] = variant.framing
-                retriedBarcodes += read.barcodes
-                changed = true
+                if let normalizer, let variant = await normalizer.retryVariant(of: prepared, original: pages[index]),
+                   let read = try? await recognizer.recognize(variant.image) {
+                    retried[index] = read.items
+                    retriedImages[index] = variant.image
+                    retriedFramings[index] = variant.framing
+                    retriedBarcodes += read.barcodes
+                    changed = true
+                } else if let closer = try? await recognizer.lookCloser(at: readImages[index], after: recognized[index]),
+                          closer != recognized[index] {
+                    retried[index] = closer
+                    changed = true
+                }
             }
             if changed {
                 let second = analyzer.analyze(pages: retried, barcodes: barcodes + retriedBarcodes, referenceDate: options.referenceDate)
-                CaptureLog.engine.info("Retried a poor read: \(Self.readingScore(analysis)) → \(Self.readingScore(second))")
-                if Self.readingScore(second) > Self.readingScore(analysis) {
+                let scores = Self.readingScores(analysis, second)
+                CaptureLog.engine.info("Looked again: \(scores.first.description, privacy: .public) → \(scores.second.description, privacy: .public)")
+                if scores.second > scores.first {
                     analysis = second
                     recognized = retried
                     readImages = retriedImages
@@ -465,18 +473,53 @@ public final class CaptureEngine: Sendable {
         return Settled(fields: fields, alternatives: alternatives, notices: notices)
     }
 
-    /// Whether a reading is too poor to trust: little text, or an identity document
-    /// without any of the fields every such document carries.
+    /// Whether a reading is too poor to trust: little text, or none of the fields every
+    /// document of its kind prints (`CaptureDocumentKind.lacksExpectedFields`).
     static func readsPoorly(_ analysis: CaptureAnalyzer.Analysis) -> Bool {
         if analysis.notices.contains(.littleTextRecognized) { return true }
-        return analysis.kind.isIdentityDocument && analysis.kind.lacksExpectedFields(analysis.fields)
+        return analysis.kind.lacksExpectedFields(analysis.fields)
     }
 
-    /// How good a reading is, for keeping the better of two: fields first, then text.
-    static func readingScore(_ analysis: CaptureAnalyzer.Analysis) -> Int {
-        let checked = analysis.fields.filter { $0.tier == .deterministic }.count
-        let letters = analysis.text.joinedOriginal.filter { $0.isLetter || $0.isNumber }.count
-        return checked * 1_000 + analysis.fields.count * 100 + min(letters, 99)
+    /// Whether a photo's reading is worth a second look: it reads poorly, or it misses a field
+    /// every document of its kind prints (`CaptureDocumentKind.missingExpectedFields`). At most
+    /// one second look per capture.
+    static func looksAgain(_ analysis: CaptureAnalyzer.Analysis) -> Bool {
+        readsPoorly(analysis) || !analysis.kind.missingExpectedFields(analysis.fields).isEmpty
+    }
+
+    /// How good a reading is, for keeping the better of two, the one rule: fewer of the
+    /// fields its kind always prints missing, then more values proven by a check, then more
+    /// values, then more text (up to a line's worth). Two readings are scored against the same
+    /// fields, those either one's kind always prints, so a reading isn't better for being read
+    /// as a kind that names none.
+    struct ReadingScore: Comparable, CustomStringConvertible {
+        let missing: Int
+        let checked: Int
+        let fields: Int
+        let letters: Int
+
+        static func < (lhs: ReadingScore, rhs: ReadingScore) -> Bool {
+            (-lhs.missing, lhs.checked, lhs.fields, lhs.letters) < (-rhs.missing, rhs.checked, rhs.fields, rhs.letters)
+        }
+
+        var description: String { "\(missing) missing, \(checked) checked, \(fields) fields, \(letters) letters" }
+    }
+
+    /// Two readings of the same pages, scored against the fields either one's kind always prints.
+    static func readingScores(_ first: CaptureAnalyzer.Analysis, _ second: CaptureAnalyzer.Analysis) -> (first: ReadingScore, second: ReadingScore) {
+        var expected = first.kind.profile.alwaysPrintedKeys
+        expected += second.kind.profile.alwaysPrintedKeys.filter { !expected.contains($0) }
+        return (readingScore(first, expecting: expected), readingScore(second, expecting: expected))
+    }
+
+    /// A reading scored against `expected`, the fields it should have.
+    static func readingScore(_ analysis: CaptureAnalyzer.Analysis, expecting expected: [CaptureFieldKey]) -> ReadingScore {
+        ReadingScore(
+            missing: expected.missing(from: analysis.fields).count,
+            checked: analysis.fields.filter { $0.tier == .deterministic }.count,
+            fields: analysis.fields.count,
+            letters: min(analysis.text.joinedOriginal.filter { $0.isLetter || $0.isNumber }.count, 99)
+        )
     }
 
     /// Values computed from other fields after all tiers have run.
