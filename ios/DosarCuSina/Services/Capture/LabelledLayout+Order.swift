@@ -61,11 +61,12 @@ extension LabelledLayout {
     private func columns(of read: [(index: Int, position: Position)]) -> [[(index: Int, position: Position)]] {
         var columns: [[(index: Int, position: Position)]] = []
         for entry in read {
-            let span = span(of: entry.position)
+            let label = self.span(of: entry.position)
             let joins = columns.firstIndex { column in
                 guard let first = column.first, text.pages[first.position.line] == text.pages[entry.position.line] else { return false }
-                guard let span, let other = self.span(of: first.position) else { return span == nil && self.span(of: first.position) == nil }
-                return abs(span.minX - other.minX) <= max(span.height, other.height)
+                let other = self.span(of: first.position)
+                guard let label, let other else { return label == nil && other == nil }
+                return abs(label.minX - other.minX) <= max(label.height, other.height)
             }
             if let joins { columns[joins].append(entry) } else { columns.append([entry]) }
         }
