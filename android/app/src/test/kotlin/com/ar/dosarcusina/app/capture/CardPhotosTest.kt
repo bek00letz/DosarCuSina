@@ -87,9 +87,11 @@ class CardPhotosTest {
             assertEquals("XT123456", held.text(CaptureFieldKeys.DOCUMENT_NUMBER))
 
             // Shrunk to 960 pixels, the licence's small field numbers were lost or split from their
-            // values: its issue date, number, given name and categories went unread.
+            // values: its issue date, number, given name and categories went unread. Its „1.” the
+            // detector loses at the first look's size, and a second look finds it.
             for (name in listOf("licence-on-dark-table", "licence-on-phone-screen")) {
                 val (licence, licenceText) = read(name)
+                assertEquals("POPESCU", licence.text(CaptureFieldKeys.SURNAME), "$name:\n$licenceText")
                 assertEquals("ION", licence.text(CaptureFieldKeys.GIVEN_NAMES), "$name:\n$licenceText")
                 assertEquals("2020-03-15", licence.text(CaptureFieldKeys.ISSUE_DATE), "$name:\n$licenceText")
                 assertEquals("2030-03-14", licence.text(CaptureFieldKeys.EXPIRY_DATE), "$name:\n$licenceText")

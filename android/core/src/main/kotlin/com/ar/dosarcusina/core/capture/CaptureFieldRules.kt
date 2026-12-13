@@ -59,6 +59,17 @@ object CaptureFieldRules {
         return fields.none { it.key in expected }
     }
 
+    /**
+     * The fields a personal document of this kind carries that a reading of it lacks, in the order
+     * its templates list them: what a second look at its photo is for. Empty for any other kind,
+     * whose expected fields are what a model is asked, not what every one of its papers prints.
+     */
+    fun missingExpectedFields(kind: CaptureDocumentKind, fields: List<CaptureField>): List<String> {
+        if (!kind.isIdentityDocument) return emptyList()
+        val read = fields.mapTo(HashSet()) { it.key }
+        return kind.profile.expectedKeys.filterNot { it in read }
+    }
+
     fun isComplete(
         kind: CaptureDocumentKind,
         fields: List<CaptureField>,
