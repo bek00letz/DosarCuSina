@@ -128,6 +128,15 @@ internal object MRZRepair {
         return results.map { String(it) }
     }
 
+    /**
+     * A field that holds only letters (a country's code, a name, the document's code): a digit
+     * read there can only be the letter it looks like (`0` is `O`, `1` is `I`), by recognition's
+     * one list of look-alikes. Not a guess, as a letter where only a digit stands isn't.
+     */
+    fun letters(field: String): String = field.map { ch ->
+        if (ch in '0'..'9') CaptureText.lookAlikes.firstOrNull { ch in it }?.firstOrNull { it.isLetter() } ?: ch else ch
+    }.joinToString("")
+
     fun fillers(field: String): String {
         val chars = field.toCharArray()
         for (i in chars.indices) if (chars[i] == '«') chars[i] = '<'

@@ -6,6 +6,8 @@ import java.time.Instant
 
 /**
  * Reads the ICAO Doc 9303 machine-readable zone on passports (TD3) and ID cards (TD1, TD2).
+ * Where only letters stand (the country codes, the names) a digit is read as its look-alike
+ * letter ([MRZRepair.letters]), so a nationality read "R0U" is "ROU".
  */
 @Suppress("MagicNumber", "TooManyFunctions")
 object MRZParser {
@@ -129,10 +131,10 @@ object MRZParser {
         }
         return Result(
             format = Format.TD3,
-            documentCode = cleanFiller(l1.substring(0, 2)),
-            issuingCountry = cleanFiller(l1.substring(2, 5)),
+            documentCode = cleanFiller(MRZRepair.letters(l1.substring(0, 2))),
+            issuingCountry = cleanFiller(MRZRepair.letters(l1.substring(2, 5))),
             documentNumber = cleanFiller(doc.value),
-            nationality = cleanFiller(l2.substring(10, 13)),
+            nationality = cleanFiller(MRZRepair.letters(l2.substring(10, 13))),
             birthDate = dayFromYYMMDD(birth.value, birthWin),
             sex = sexValue(l2[20]),
             expiryDate = dayFromYYMMDD(expiry.value, expWin),
@@ -160,10 +162,10 @@ object MRZParser {
         if (!compositeValid) doc = doc.unrepaired
         return Result(
             format = Format.TD2,
-            documentCode = cleanFiller(l1.substring(0, 2)),
-            issuingCountry = cleanFiller(l1.substring(2, 5)),
+            documentCode = cleanFiller(MRZRepair.letters(l1.substring(0, 2))),
+            issuingCountry = cleanFiller(MRZRepair.letters(l1.substring(2, 5))),
             documentNumber = cleanFiller(doc.value),
-            nationality = cleanFiller(l2.substring(10, 13)),
+            nationality = cleanFiller(MRZRepair.letters(l2.substring(10, 13))),
             birthDate = dayFromYYMMDD(birth.value, birthWin),
             sex = sexValue(l2[20]),
             expiryDate = dayFromYYMMDD(expiry.value, expWin),
@@ -209,10 +211,10 @@ object MRZParser {
         val (surname, given) = parseNames(l3)
         return Result(
             format = Format.TD1,
-            documentCode = cleanFiller(l1.substring(0, 2)),
-            issuingCountry = cleanFiller(l1.substring(2, 5)),
+            documentCode = cleanFiller(MRZRepair.letters(l1.substring(0, 2))),
+            issuingCountry = cleanFiller(MRZRepair.letters(l1.substring(2, 5))),
             documentNumber = cleanFiller(doc.value),
-            nationality = cleanFiller(l2.substring(15, 18)),
+            nationality = cleanFiller(MRZRepair.letters(l2.substring(15, 18))),
             birthDate = dayFromYYMMDD(birth.value, birthWin),
             sex = sexValue(l2[7]),
             expiryDate = dayFromYYMMDD(expiry.value, expWin),
@@ -227,7 +229,7 @@ object MRZParser {
     }
 
     private fun parseNames(field: String): Pair<String, String> {
-        val parts = MRZRepair.fillers(field).split("<<")
+        val parts = MRZRepair.letters(MRZRepair.fillers(field)).split("<<")
         val surname = parts.firstOrNull()?.let(::cleanFiller) ?: ""
         val given = parts.drop(1).joinToString(" ")
         return surname to cleanFiller(given)

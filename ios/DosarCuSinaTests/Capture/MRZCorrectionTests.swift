@@ -45,6 +45,19 @@ struct MRZCorrectionTests {
         #expect(result.expiryDate == CalendarDay(printedYear: 2031, month: 4, day: 12))
     }
 
+    @Test("A digit where only letters stand is the letter it looks like")
+    func lettersWhereOnlyLettersStand() throws {
+        // "UTO" read as "UT0" on both lines: a country's code holds no digits.
+        var text = MRZFixtures.replacing(MRZFixtures.passport(), line: 0, at: 4, with: "0")
+        text = MRZFixtures.replacing(text, line: 1, at: 12, with: "0")
+        let result = try #require(MRZParser.parse(text: text, referenceDate: now))
+        #expect(result.issuingCountry == "UTO")
+        #expect(result.nationality == "UTO")
+        #expect(result.allChecksValid)
+        #expect(MRZParser.letters("P0PESCU<<I0N") == "POPESCU<<ION")
+        #expect(MRZParser.letters("R3U") == "R3U")
+    }
+
     @Test("Fillers read as K or « are fillers")
     func fillers() throws {
         var text = MRZFixtures.passport()

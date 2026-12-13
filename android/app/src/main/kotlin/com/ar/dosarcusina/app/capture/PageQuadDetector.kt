@@ -11,14 +11,24 @@ import kotlin.math.sqrt
 /**
  * Edge and region-contour quadrilateral detector for photographed documents and cards.
  * Operates on [CapturePixelBuffer] so the exact same pipeline runs on Android and JVM tests.
+ *
+ * What it picks is the iPhone's rule ([DocumentFinder]): the most card-like outline first, a
+ * card lying on a screen or a sheet of paper included, and the page only when there is no
+ * card or the card-shaped outline is a box printed on that page.
  */
 @Suppress("MagicNumber", "TooManyFunctions")
 object PageQuadDetector {
+    /**
+     * The earlier selection, the largest outline of two: it took a phone's screen around a
+     * card, or a card with the fingers holding it. Switched off; kept as the way back.
+     */
+    internal const val PICKS_LARGEST_OUTLINE = false
+
     private const val DETECT_LONG_EDGE = 320
     private const val MIN_DIM = 32
-    private const val MIN_AREA_SHARE = 0.08
-    private const val MAX_AREA_SHARE = 0.96
-    private const val MIN_EDGE_SUPPORT = 18.0
+    internal const val MIN_AREA_SHARE = 0.08
+    internal const val MAX_AREA_SHARE = 0.96
+    internal const val MIN_EDGE_SUPPORT = 18.0
     private const val MIN_ANGLE_COS = -0.65 // ~130 deg
     private const val MAX_ANGLE_COS = 0.65  // ~50 deg
     private const val EDGE_SAMPLE_STEPS = 24
@@ -26,10 +36,15 @@ object PageQuadDetector {
     private const val PAPER_ASPECT_A4 = 1.0 / 1.414
     private const val ASPECT_TOLERANCE = 0.25
 
+    /** The photo made small for finding outlines: its blurred brightness and its gradient. */
+    internal class DetectionView(val width: Int, val height: Int, val luma: IntArray, val gradient: IntArray) {
+        val area: Double get() = width.toDouble() * height
+    }
+
     /**
-     * Finds the strongest document quadrilateral in [source], returning corners in pixel
-     * coordinates of [source] ordered `(topLeft, topRight, bottomRight, bottomLeft)`, or `null`
-     * when no clear document boundary is detected.
+     * Finds the document in [source], returning corners in pixel coordinates of [source]
+     * ordered `(topLeft, topRight, bottomRight, bottomLeft)`, or `null` when no clear
+     * document boundary is detected.
      */
     fun detect(source: CapturePixelBuffer): DocumentQuad? {
         if (source.width < MIN_DIM || source.height < MIN_DIM) return null
@@ -37,24 +52,26 @@ object PageQuadDetector {
         val dw = max(MIN_DIM, (source.width * scale).roundToInt())
         val dh = max(MIN_DIM, (source.height * scale).roundToInt())
         val small = source.resizeBilinear(dw, dh)
+        val blurred = boxBlur3x3(toLuma(small), dw, dh)
+        val view = DetectionView(dw, dh, blurred, sobelMagnitude(blurred, dw, dh))
+        val best = (if (PICKS_LARGEST_OUTLINE) largestOutline(view) else DocumentFinder.choose(view)) ?: return null
+        return best.scaled(source.width.toDouble() / dw, source.height.toDouble() / dh)
+    }
 
-        val luma = toLuma(small)
-        val blurred = boxBlur3x3(luma, dw, dh)
-        val grad = sobelMagnitude(blurred, dw, dh)
-
+    /**
+     * The earlier selection ([PICKS_LARGEST_OUTLINE]): the better of the largest bright region
+     * and the largest edge outline.
+     */
+    private fun largestOutline(view: DetectionView): DocumentQuad? {
+        val dw = view.width
+        val dh = view.height
         val candidates = mutableListOf<DocumentQuad>()
-        otsuForegroundQuad(blurred, dw, dh)?.let { candidates.add(it) }
-        edgeComponentQuad(grad, dw, dh)?.let { candidates.add(it) }
-
-        val best = candidates
-            .mapNotNull { quad -> scoreCandidate(quad, grad, dw, dh)?.let { quad to it } }
+        otsuForegroundQuad(view.luma, dw, dh)?.let { candidates.add(it) }
+        edgeComponentQuad(view.gradient, dw, dh)?.let { candidates.add(it) }
+        return candidates
+            .mapNotNull { quad -> scoreCandidate(quad, view.gradient, dw, dh)?.let { quad to it } }
             .maxByOrNull { it.second }
             ?.first
-            ?: return null
-
-        val sx = source.width.toDouble() / dw
-        val sy = source.height.toDouble() / dh
-        return best.scaled(sx, sy)
     }
 
     private fun otsuForegroundQuad(luma: IntArray, w: Int, h: Int): DocumentQuad? {
@@ -69,6 +86,14 @@ object PageQuadDetector {
     }
 
     private fun edgeComponentQuad(grad: IntArray, w: Int, h: Int): DocumentQuad? {
+        val dilated = dilate3x3(edgeMask(grad), w, h)
+        val pts = largestComponentBoundary(dilated, w, h)
+        if (pts.size < 4) return null
+        return fitQuadFromPoints(pts)
+    }
+
+    /** The pixels whose gradient stands out from the photo's own: the edges of what it shows, and its print. */
+    internal fun edgeMask(grad: IntArray): BooleanArray {
         var sum = 0L
         var sumSq = 0L
         for (g in grad) {
@@ -79,15 +104,10 @@ object PageQuadDetector {
         val mean = sum / n
         val variance = max(0.0, sumSq / n - mean * mean)
         val thresh = max(35, (mean + 1.2 * sqrt(variance)).roundToInt())
-
-        val edges = BooleanArray(w * h) { grad[it] >= thresh }
-        val dilated = dilate3x3(edges, w, h)
-        val pts = largestComponentBoundary(dilated, w, h)
-        if (pts.size < 4) return null
-        return fitQuadFromPoints(pts)
+        return BooleanArray(grad.size) { grad[it] >= thresh }
     }
 
-    private fun fitQuadFromPoints(points: List<Point2D>): DocumentQuad? {
+    internal fun fitQuadFromPoints(points: List<Point2D>): DocumentQuad? {
         val hull = convexHull(points)
         if (hull.size < 4) return null
         val simplified = simplifyToQuad(hull) ?: extremeCorners(hull)
@@ -147,15 +167,22 @@ object PageQuadDetector {
         if (share < MIN_AREA_SHARE || share > MAX_AREA_SHARE) return null
         val edgeSupport = averageEdgeGradient(pts, grad, w, h)
         if (edgeSupport < MIN_EDGE_SUPPORT) return null
-        val ratio = quad.aspectRatio()
+        return pageScore(share, quad.aspectRatio(), edgeSupport)
+    }
+
+    /** How page-like an outline is: larger, shaped like a card or an A4 sheet, its sides on edges. */
+    internal fun pageScore(share: Double, ratio: Double, edgeSupport: Double): Double {
         val closeness = max(
             1.0 - min(1.0, abs(ratio - CARD_ASPECT_ID1) / ASPECT_TOLERANCE),
             1.0 - min(1.0, abs(ratio - PAPER_ASPECT_A4) / ASPECT_TOLERANCE),
         )
-        return share * (0.5 + closeness) * min(2.0, edgeSupport / 40.0)
+        return share * (0.5 + closeness) * supportFactor(edgeSupport)
     }
 
-    private fun isConvexAndValidAngles(pts: List<Point2D>): Boolean {
+    /** How well an outline's sides lie on edges, as a weight: up to twice an ordinary edge's. */
+    internal fun supportFactor(edgeSupport: Double): Double = min(2.0, edgeSupport / 40.0)
+
+    internal fun isConvexAndValidAngles(pts: List<Point2D>): Boolean {
         val signs = (0 until 4).map { cornerAngleSign(pts, it) }
         val first = signs.firstOrNull() ?: return false
         return first != 0 && signs.all { it == first }
@@ -182,7 +209,7 @@ object PageQuadDetector {
         }
     }
 
-    private fun averageEdgeGradient(pts: List<Point2D>, grad: IntArray, w: Int, h: Int): Double {
+    internal fun averageEdgeGradient(pts: List<Point2D>, grad: IntArray, w: Int, h: Int): Double {
         var total = 0.0
         var count = 0
         for (edge in 0 until 4) {
@@ -263,7 +290,7 @@ object PageQuadDetector {
         return out
     }
 
-    private fun dilate3x3(mask: BooleanArray, w: Int, h: Int): BooleanArray {
+    internal fun dilate3x3(mask: BooleanArray, w: Int, h: Int): BooleanArray {
         val out = BooleanArray(mask.size)
         for (y in 1 until h - 1) {
             val row = y * w
@@ -280,7 +307,7 @@ object PageQuadDetector {
         return out
     }
 
-    private fun otsuThreshold(luma: IntArray): Int {
+    internal fun otsuThreshold(luma: IntArray): Int {
         val hist = IntArray(256)
         for (v in luma) hist[v.coerceIn(0, 255)]++
         val total = luma.size.toDouble()
@@ -340,7 +367,20 @@ object PageQuadDetector {
         return bestBoundary
     }
 
-    private fun traceMaskComponent(
+    /** The outline points of every region of [mask] at least [minPixels] large, largest first. */
+    internal fun componentBoundaries(mask: BooleanArray, w: Int, h: Int, minPixels: Int): List<List<Point2D>> {
+        val visited = BooleanArray(mask.size)
+        val queue = IntArray(mask.size)
+        val found = mutableListOf<Pair<Int, List<Point2D>>>()
+        for (start in mask.indices) {
+            if (!mask[start] || visited[start]) continue
+            val component = traceMaskComponent(mask, visited, queue, start, w, h)
+            if (component.first >= minPixels) found.add(component)
+        }
+        return found.sortedByDescending { it.first }.map { it.second }
+    }
+
+    internal fun traceMaskComponent(
         mask: BooleanArray,
         visited: BooleanArray,
         queue: IntArray,
@@ -397,7 +437,7 @@ object PageQuadDetector {
         return tail to isBoundary
     }
 
-    private fun convexHull(points: List<Point2D>): List<Point2D> {
+    internal fun convexHull(points: List<Point2D>): List<Point2D> {
         val sorted = points.sortedWith(compareBy<Point2D> { it.x }.thenBy { it.y })
         if (sorted.size < 3) return sorted
         val lower = mutableListOf<Point2D>()

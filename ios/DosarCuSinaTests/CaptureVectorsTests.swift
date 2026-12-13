@@ -116,6 +116,11 @@ struct CaptureVectorsTests {
             P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<
             L898902C39UTO7408122F3104150ZE184226B<<<<<16
             """),
+            // Recognition reads the zone's O as 0 and its I as 1: where only letters stand, they are letters.
+            ("td2-letters-read-as-digits", """
+            IDR0UP0PESCU<<I0N<<<<<<<<<<<<<<<<<<<
+            XT123456<9R0U8001014M300101919900069
+            """),
         ]
         let cases = samples.map { id, text -> JSONValue in
             let parsed = MRZParser.parse(text: text, referenceDate: todayDate)

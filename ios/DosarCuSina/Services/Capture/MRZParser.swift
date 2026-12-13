@@ -9,8 +9,10 @@ import Foundation
 /// Supports TD3 (passports, 2 × 44), TD2 (older ID cards, including the older
 /// Romanian buletin, 2 × 36) and TD1 (current ID cards, 3 × 30). Recognition often
 /// confuses OCR-B characters (O/0, I/1/L, B/8, S/5); a field is repaired only when its
-/// own check digit proves the repair (see `checked(_:check:as:)`). Two-digit years take
-/// the century of the date's plausibility window.
+/// own check digit proves the repair (see `checked(_:check:as:)`). Where only letters
+/// stand (the country codes, the names) a digit is read as its look-alike letter
+/// (`letters(_:)`), so a nationality read „R0U” is „ROU”. Two-digit years take the century
+/// of the date's plausibility window.
 public enum MRZParser {
 
     public enum Format: String, Codable, Sendable {
@@ -151,10 +153,10 @@ public enum MRZParser {
             if !compositeValid { doc = doc.unrepaired; optional = optional.unrepaired }
             return Result(
                 format: .td3,
-                documentCode: cleanFiller(String(l1[0..<2])),
-                issuingCountry: cleanFiller(String(l1[2..<5])),
+                documentCode: cleanFiller(letters(String(l1[0..<2]))),
+                issuingCountry: cleanFiller(letters(String(l1[2..<5]))),
                 documentNumber: cleanFiller(doc.value),
-                nationality: cleanFiller(String(l2[10..<13])),
+                nationality: cleanFiller(letters(String(l2[10..<13]))),
                 birthDate: day(fromYYMMDD: birth.value, in: windows.birth),
                 sex: sexValue(l2[20]),
                 expiryDate: day(fromYYMMDD: expiry.value, in: windows.expiry),
@@ -181,10 +183,10 @@ public enum MRZParser {
             if !compositeValid { doc = doc.unrepaired }
             return Result(
                 format: .td2,
-                documentCode: cleanFiller(String(l1[0..<2])),
-                issuingCountry: cleanFiller(String(l1[2..<5])),
+                documentCode: cleanFiller(letters(String(l1[0..<2]))),
+                issuingCountry: cleanFiller(letters(String(l1[2..<5]))),
                 documentNumber: cleanFiller(doc.value),
-                nationality: cleanFiller(String(l2[10..<13])),
+                nationality: cleanFiller(letters(String(l2[10..<13]))),
                 birthDate: day(fromYYMMDD: birth.value, in: windows.birth),
                 sex: sexValue(l2[20]),
                 expiryDate: day(fromYYMMDD: expiry.value, in: windows.expiry),
@@ -226,10 +228,10 @@ public enum MRZParser {
             let names = parseNames(String(l3))
             return Result(
                 format: .td1,
-                documentCode: cleanFiller(String(l1[0..<2])),
-                issuingCountry: cleanFiller(String(l1[2..<5])),
+                documentCode: cleanFiller(letters(String(l1[0..<2]))),
+                issuingCountry: cleanFiller(letters(String(l1[2..<5]))),
                 documentNumber: cleanFiller(documentNumber),
-                nationality: cleanFiller(String(l2[15..<18])),
+                nationality: cleanFiller(letters(String(l2[15..<18]))),
                 birthDate: day(fromYYMMDD: birth.value, in: windows.birth),
                 sex: sexValue(l2[7]),
                 expiryDate: day(fromYYMMDD: expiry.value, in: windows.expiry),
@@ -380,6 +382,16 @@ public enum MRZParser {
         return results.map { String($0) }
     }
 
+    /// A field that holds only letters (a country's code, a name, the document's code): a digit
+    /// read there can only be the letter it looks like (`0` is `O`, `1` is `I`), by recognition's
+    /// one list of look-alikes. Not a guess, as a letter where only a digit stands isn't.
+    static func letters(_ field: String) -> String {
+        String(field.map { character -> Character in
+            guard character.isASCII, character.isNumber else { return character }
+            return confusions.first { $0.contains(character) }?.first { $0.isLetter } ?? character
+        })
+    }
+
     /// `«` and a `K` standing among fillers read as fillers, where the zone pads with `<`.
     static func fillers(_ field: String) -> String {
         var characters = Array(field)
@@ -409,7 +421,7 @@ public enum MRZParser {
     }
 
     private static func parseNames(_ field: String) -> (surname: String, given: String) {
-        let parts = fillers(field).components(separatedBy: "<<")
+        let parts = letters(fillers(field)).components(separatedBy: "<<")
         let surname = parts.first.map(cleanFiller) ?? ""
         let given = parts.dropFirst().joined(separator: " ")
         return (surname, cleanFiller(given))
