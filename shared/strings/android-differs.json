@@ -71,11 +71,11 @@
       "book": "shared",
       "key": "Fă loc din Configurări › General › Spațiu iPhone, apoi trimite cele %lld fișiere din nou.",
       "android": {
-        "one": "Fă loc din Configurări › Stocare, apoi trimite-l din nou.",
-        "few": "Fă loc din Configurări › Stocare, apoi trimite-le din nou.",
-        "other": "Fă loc din Configurări › Stocare, apoi trimite-le din nou."
+        "one": "Fă loc din setările telefonului, la Stocare, apoi trimite-l din nou.",
+        "few": "Fă loc din setările telefonului, la Stocare, apoi trimite-le din nou.",
+        "other": "Fă loc din setările telefonului, la Stocare, apoi trimite-le din nou."
       },
-      "why": "Android storage settings live under Configurări › Stocare rather than iPhone storage."
+      "why": "Android has no iPhone storage page; space is made in the phone's settings, at Stocare. Android's settings app isn't called „Configurări” as on the iPhone, and its name, „Setări”, is also the app's own tab: „setările telefonului” says which (the owner's choice, 14 December 2026)."
     },
     {
       "book": "shared",
@@ -102,6 +102,24 @@
       "key": "Ca să te anunț, pornește-le din Setări › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează.",
       "android": "Ca să te anunț, pornește-le din Setări › Aplicații › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează.",
       "why": "Android's settings keep an app's notifications under Aplicații; the iPhone lists the app at the top level of Settings."
+    },
+    {
+      "book": "app",
+      "key": "Deschide Configurări",
+      "android": "Deschide setările telefonului",
+      "why": "Android's settings app isn't called „Configurări” as on the iPhone, and its name, „Setări”, is also the app's own tab: „setările telefonului” says which (the owner's choice, 14 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Fără ele nu îți pot aminti de ITP, RCA sau acte. Le pornești din Configurări, la Notificări.",
+      "android": "Fără ele nu îți pot aminti de ITP, RCA sau acte. Le pornești din setările telefonului, la Notificări.",
+      "why": "Android's settings app isn't called „Configurări” as on the iPhone, and its name, „Setări”, is also the app's own tab: „setările telefonului” says which (the owner's choice, 14 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Oprite din Configurări",
+      "android": "Oprite din setările telefonului",
+      "why": "Android's settings app isn't called „Configurări” as on the iPhone, and its name, „Setări”, is also the app's own tab: „setările telefonului” says which (the owner's choice, 14 December 2026)."
     }
   ]
 }

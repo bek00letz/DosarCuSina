@@ -205,19 +205,34 @@ sealed interface LabelWording {
 
     val pattern: String
         get() = when (this) {
-            is Words -> "(?<![a-z])${Regex.escape(words)}(?![a-z])"
+            is Words -> "(?<![a-z])${translations(words)}(?![a-z])"
             is Numbered -> {
                 val digits = number.takeWhile { it.isDigit() }
                 val letter = number.drop(digits.length)
+                // „1.” needs its dot, or a word after it („9 AM B1”, the dot unread), so a date at the
+                // start of a line („12.04.1987”) is never a label; „4a” may drop its dot, and its value
+                // may follow it with no space („4d.1800101990006”). Lettered fields share rows
+                // („4a. 20.04.2018  4c. SRPCIV”): mid-line, after a space and with their dot.
                 if (letter.isEmpty()) {
-                    "^\\s*$digits\\.(?!\\d)"
+                    "^\\s*$digits(?:\\.(?!\\d)|\\s+(?=[a-z]))"
                 } else {
                     val suffix = "\\s?${Regex.escape(letter)}"
-                    "(?:^\\s*$digits$suffix\\.?|(?<=\\s)$digits$suffix\\.)(?![a-z0-9])"
+                    "(?:^\\s*$digits$suffix\\.?|(?<=\\s)$digits$suffix\\.)(?![a-z])"
                 }
             }
         }
 }
+
+/**
+ * A caption printed in several languages, apart by slashes („Valabilitate/Validité/Validity”), reads as
+ * one whatever became of its slashes: a photo's reader often drops them, or the spaces around them, and
+ * the translations then run together („ValabilitateValiditeValidity”). Every slash in a wording is such a
+ * separator, printed or not, so no caption of any template reads as its field's value.
+ */
+private fun translations(words: String): String =
+    words.split('/').joinToString(TRANSLATION_SEPARATOR) { Regex.escape(it.trim()) }
+
+private const val TRANSLATION_SEPARATOR = "\\s*/?\\s*"
 
 sealed interface IdentityFormat {
     data object Name : IdentityFormat
@@ -281,6 +296,8 @@ data class IdentityTemplateField(
     val format: IdentityFormat,
     val region: TextBox?,
     val searchesEverywhere: Boolean,
+    /** Every document of its kind prints it (a licence's 4d may not): what a lost number is counted by. */
+    val alwaysPrinted: Boolean = true,
 )
 
 data class IdentityTemplate(

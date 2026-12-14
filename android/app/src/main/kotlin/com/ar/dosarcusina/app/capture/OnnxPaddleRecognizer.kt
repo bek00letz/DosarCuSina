@@ -7,6 +7,7 @@ import android.content.res.AssetManager
 import com.ar.dosarcusina.core.capture.RecognizedLine
 import com.ar.dosarcusina.core.capture.TextBox
 import com.ar.dosarcusina.core.capture.TextLayout
+import com.ar.dosarcusina.core.values.RomanianText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -45,23 +46,56 @@ class OnnxPaddleRecognizer(
     }
 
     override suspend fun recognize(image: CapturePixelBuffer): RecognizedPage = withContext(Dispatchers.Default) {
-        val fragments = readFragments(image)
+        val fragments = readFragments(image, detectBoxes(image))
         val arranged = TextLayout.arrange(fragments.map { it.line })
-        val band = MachineReadableBand.find(arranged)
-        val enlargedMrz = band?.let { readMrzBand(image, it) }
+        val enlargedMrz = MachineReadableBand.find(arranged)?.let { readMrzBand(image, it) }
+        page(image, fragments, enlargedMrz)
+    }
+
+    /**
+     * Looks at the page again at [DetectionSize.secondLook] and adds only the boxes the first look
+     * didn't find ([SecondLook.added]); null when it found none. The machine-readable zone read
+     * enlarged the first time is kept, never read again.
+     */
+    override suspend fun lookAgain(image: CapturePixelBuffer, first: RecognizedPage): RecognizedPage? =
+        withContext(Dispatchers.Default) {
+            val size = DetectionSize.secondLook(image.width, image.height)
+            val candidates = detectBoxes(image, size)
+                .map { it.copy(quad = it.quad.scaled(1.0 / image.width, 1.0 / image.height)) }
+            val added = SecondLook.added(candidates, first.fragments.map { it.quad })
+            if (added.isEmpty()) return@withContext null
+            val unscaled = added.map {
+                it.copy(quad = it.quad.scaled(image.width.toDouble(), image.height.toDouble()))
+            }
+            page(image, first.fragments + readFragments(image, unscaled), first.enlargedMrz)
+        }
+
+    private suspend fun page(
+        image: CapturePixelBuffer,
+        fragments: List<ReadFragment>,
+        enlargedMrz: List<String>?,
+    ): RecognizedPage {
+        val arranged = TextLayout.arrange(fragments.map { it.line })
         val zone = MachineReadableBand.Zone.of(fragments, arranged, image.width.toDouble() / image.height)
         val finalLines = MachineReadableBand.arrangeWithMrz(arranged, zone, enlargedMrz)
         val barcodes = barcodeDetector.detect(image)
-        RecognizedPage(items = finalLines, barcodes = barcodes)
+        return RecognizedPage(
+            items = finalLines,
+            barcodes = barcodes,
+            fragments = fragments,
+            enlargedMrz = enlargedMrz,
+        )
     }
 
     /** Runs detection + recognition without MRZ post-pass, returning raw positioned lines. */
     fun recognizeLines(image: CapturePixelBuffer): List<RecognizedLine> =
-        TextLayout.arrange(readFragments(image).map { it.line })
+        TextLayout.arrange(readFragments(image, detectBoxes(image)).map { it.line })
 
-    /** Every line detection found and recognition read, with its box's corners, in detection's order. */
-    private fun readFragments(image: CapturePixelBuffer): List<ReadFragment> {
-        val boxes = detectBoxes(image)
+    /** Every box detection found that recognition reads, with its corners, in detection's order. */
+    private fun readFragments(
+        image: CapturePixelBuffer,
+        boxes: List<DbNetPostProcessor.BoxCandidate>,
+    ): List<ReadFragment> {
         val fragments = mutableListOf<ReadFragment>()
         for (candidate in boxes) {
             val recognized = recognizeQuad(image, candidate.quad) ?: continue
@@ -72,9 +106,12 @@ class OnnxPaddleRecognizer(
         return fragments
     }
 
-    /** Detects oriented text boxes in reading order. */
-    fun detectBoxes(image: CapturePixelBuffer): List<DbNetPostProcessor.BoxCandidate> {
-        val (detW, detH) = DetectionSize.of(image.width, image.height)
+    /** Detects oriented text boxes in reading order, the page shown to the detector at [size]. */
+    fun detectBoxes(
+        image: CapturePixelBuffer,
+        size: Pair<Int, Int> = DetectionSize.of(image.width, image.height),
+    ): List<DbNetPostProcessor.BoxCandidate> {
+        val (detW, detH) = size
         val resized = image.resizeBilinear(detW, detH)
         val tensorData = prepareDetTensor(resized)
         val shape = longArrayOf(1L, CHANNELS.toLong(), detH.toLong(), detW.toLong())
@@ -321,7 +358,12 @@ class OnnxPaddleRecognizer(
             return OnnxPaddleRecognizer(detBytes, recBytes, dict, barcodeDetector)
         }
 
+        /**
+         * The reader's alphabet, one entry per line. Its ş and ţ with a cedilla read as ș and ț with a
+         * comma below ([RomanianText.commaBelow]): the model holds both and picks between two
+         * look-alikes, so a Romanian word would come out spelled either way.
+         */
         fun parseDictionary(lines: List<String>): List<String> =
-            lines.map { it.trimEnd('\r', '\n') }.filter { it.isNotEmpty() }
+            lines.map { RomanianText.commaBelow(it.trimEnd('\r', '\n')) }.filter { it.isNotEmpty() }
     }
 }

@@ -2,6 +2,7 @@ package com.ar.dosarcusina.ui.shell
 
 import com.ar.dosarcusina.core.readiness.ReadinessRoute
 import com.ar.dosarcusina.core.readiness.ReadinessSituation
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.CalendarDay
 import java.net.URI
 import java.net.URISyntaxException
@@ -49,6 +50,7 @@ object DeepLink {
             "upcoming", "radar" -> AppRoute.Upcoming
             "search" -> AppRoute.Search
             "agenda" -> AppRoute.Agenda
+            "suggestions" -> AppRoute.Suggestions
             "intake" -> AppRoute.Intake
             "visit" -> id?.let(AppRoute::AddVisit)
             "asset" -> id?.let(AppRoute::Asset)
@@ -84,6 +86,7 @@ object DeepLink {
         AppRoute.Upcoming -> "upcoming" to emptyList()
         AppRoute.Search -> "search" to emptyList()
         AppRoute.Agenda -> "agenda" to emptyList()
+        AppRoute.Suggestions -> "suggestions" to emptyList()
         AppRoute.Intake -> "intake" to emptyList()
         is AppRoute.AddVisit -> "visit" to listOf(text(route.assetId))
         is AppRoute.Asset -> "asset" to listOf(text(route.id))
@@ -108,5 +111,7 @@ object DeepLink {
     /** A UUID written as one, 8-4-4-4-12 hex digits, as the iPhone reads it: never a shortened form. */
     private fun uuid(text: String): UUID? = if (UUID_TEXT.matches(text)) UUID.fromString(text) else null
 
-    private val UUID_TEXT = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+    private val UUID_TEXT = UnicodePattern.regex(
+        "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+    )
 }

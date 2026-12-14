@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
@@ -151,7 +152,7 @@ class UpcomingWidgetProvider : AppWidgetProvider() {
                     setTextViewText(R.id.widget_small_subtitle, row.subtitle)
                 }
                 setTextViewText(R.id.widget_small_when, row.whenText)
-                setTextColor(R.id.widget_small_when, whenColor(context, row))
+                setWhenColor(context, R.id.widget_small_when, row)
                 setOnClickPendingIntent(
                     R.id.widget_row_link,
                     openRoutePendingIntent(context, row.deepLink, row.id.hashCode()),
@@ -211,7 +212,7 @@ class UpcomingWidgetProvider : AppWidgetProvider() {
             val subtitleWithWhen =
                 if (row.subtitle.isNullOrBlank()) row.whenText else "${row.subtitle} · ${row.whenText}"
             setTextViewText(whenId, subtitleWithWhen)
-            setTextColor(whenId, whenColor(context, row))
+            setWhenColor(context, whenId, row)
             setOnClickPendingIntent(linkId, openRoutePendingIntent(context, row.deepLink, row.id.hashCode()))
             if (row.canComplete) {
                 setViewVisibility(doneId, View.VISIBLE)
@@ -226,10 +227,20 @@ class UpcomingWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun whenColor(context: Context, row: WidgetRow): Int = ContextCompat.getColor(
-            context,
-            if (row.urgency.isAlarming) R.color.widget_urgent else R.color.widget_accent,
-        )
+        /**
+         * The row's due words in the urgency's colour, given as the colour's resource so the home
+         * screen picks its light or dark value whenever the phone switches (Android 12 and later);
+         * a colour worked out here would stay the theme's of the moment it was drawn. Android 11
+         * has no such call, so there the colour is the one of the latest update.
+         */
+        private fun RemoteViews.setWhenColor(context: Context, viewId: Int, row: WidgetRow) {
+            val color = if (row.urgency.isAlarming) R.color.widget_urgent else R.color.widget_accent
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setColorStateList(viewId, "setTextColor", color)
+            } else {
+                setTextColor(viewId, ContextCompat.getColor(context, color))
+            }
+        }
 
         private fun openRoutePendingIntent(context: Context, url: String, requestCode: Int): PendingIntent {
             val intent = Intent(context, MainActivity::class.java).apply {

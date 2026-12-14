@@ -21,13 +21,38 @@ internal object DetectionSize {
     const val STRIDE = 32
     private const val EARLIER_LONG_EDGE = 960
 
-    /** The detector's width and height for a page of [width] × [height], each a multiple of [STRIDE]. */
-    fun of(width: Int, height: Int): Pair<Int, Int> {
-        val longEdge = max(width, height)
+    /**
+     * The least a second look's size differs from the first's by, as a ratio, to show the detector
+     * the page differently enough to be worth taking.
+     */
+    const val SECOND_LOOK_LEAST_STEP = 1.15
+
+    /**
+     * The detector's width and height for a page of [width] × [height], each a multiple of [STRIDE],
+     * shown at [scale] of its size.
+     */
+    fun of(width: Int, height: Int, scale: Double = 1.0): Pair<Int, Int> {
+        val longEdge = max(width, height) * scale
         val limit = if (SHRINKS_TO_960) EARLIER_LONG_EDGE else MAX_SIDE
-        val ratio = if (longEdge > limit) limit.toDouble() / longEdge else 1.0
+        val ratio = scale * if (longEdge > limit) limit / longEdge else 1.0
         val w = max(STRIDE, ((width * ratio) / STRIDE).roundToInt() * STRIDE)
         val h = max(STRIDE, ((height * ratio) / STRIDE).roundToInt() * STRIDE)
         return w to h
+    }
+
+    /**
+     * The size a second look shows a page of [width] × [height] at: as large as the detector takes,
+     * [MAX_SIDE], so small marks get the most of its pixels; or, where that is too close to the first
+     * look's size, [SECOND_LOOK_LEAST_STEP] smaller than it. Whether the detector finds a short mark
+     * changes from one size to the next close by (a licence's „1.” was found at 2176 pixels and lost
+     * at 2144), so the second look is a size of its own, not a step from the first: measured on the
+     * placeholder card photos, both licences' „1.” lost at the first look was found at it.
+     */
+    fun secondLook(width: Int, height: Int): Pair<Int, Int> {
+        val (firstW, firstH) = of(width, height)
+        val first = max(firstW, firstH)
+        val largest = of(firstW, firstH, MAX_SIDE.toDouble() / first)
+        val smaller = of(firstW, firstH, 1.0 / SECOND_LOOK_LEAST_STEP)
+        return if (MAX_SIDE >= first * SECOND_LOOK_LEAST_STEP) largest else smaller
     }
 }

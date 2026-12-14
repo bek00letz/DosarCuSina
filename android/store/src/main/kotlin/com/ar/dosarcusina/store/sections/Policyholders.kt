@@ -5,6 +5,7 @@ import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.catalog.DocumentFields
 import com.ar.dosarcusina.catalog.MemberFields
 import com.ar.dosarcusina.catalog.Role
+import com.ar.dosarcusina.core.capture.RomanianFieldExtractor
 import com.ar.dosarcusina.core.subscriptions.ServiceKind
 import com.ar.dosarcusina.core.values.RomanianText
 import com.ar.dosarcusina.store.BinderView
@@ -81,7 +82,8 @@ object Policyholders {
         val templates = view.all(Tables.templates)
         val assets = view.all(Tables.assets)
         val holderKeys = templates.filter { it.behavior.role == Role.HOLDER }.map { it.key }.toSet()
-        val holders = assets.filter { it.templateKey in holderKeys }
+        // The household's people, never examples, as iOS reads them.
+        val holders = assets.filter { it.templateKey in holderKeys && !it.isExample }
         val docsByParent = assets.filter { it.parent != null }.groupBy { it.parent }
         return holders.map { holder ->
             val values = holder.keptValues.value
@@ -98,17 +100,13 @@ object Policyholders {
 
     /** Finds a unique holder matching [personalNumber] (first, when present) or folded [named]. */
     fun person(named: String?, personalNumber: String? = null, among: List<Person>): Person? {
-        val cnp = personalNumber?.let(::digitsOnly)?.takeIf { it.isNotEmpty() }
+        val cnp = personalNumber?.let(::digitsOnly)?.takeIf(RomanianFieldExtractor::isValidCNP)
         val byCnp = if (cnp != null) among.filter { cnp in it.personalNumbers } else emptyList()
         if (byCnp.size == 1) return byCnp.first()
 
-        val target = named?.trim()?.takeIf { it.isNotEmpty() }?.let(RomanianText::fold) ?: return null
-        val targetWords = RomanianText.words(target).toSet()
-        if (targetWords.isEmpty()) return null
-        return among.filter { person ->
-            val personWords = RomanianText.words(RomanianText.fold(person.name)).toSet()
-            personWords.isNotEmpty() && (personWords == targetWords || personWords.all { it in targetWords })
-        }.singleOrNull()
+        val name = named?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val id = MemberNames.matching(null, name, among.map { it.asset.id to it.name }) ?: return null
+        return among.firstOrNull { it.asset.id == id }
     }
 
     fun bonusMalus(ofPolicyholder: String?, among: List<Person>): String? =

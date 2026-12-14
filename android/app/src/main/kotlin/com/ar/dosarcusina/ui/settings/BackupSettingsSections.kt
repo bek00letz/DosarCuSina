@@ -3,6 +3,7 @@ package com.ar.dosarcusina.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,12 +17,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,8 +44,8 @@ import com.ar.dosarcusina.ui.ds.DSNotice
 import com.ar.dosarcusina.ui.ds.DSNoticeKind
 import com.ar.dosarcusina.ui.ds.DSPinnedActionScaffold
 import com.ar.dosarcusina.ui.ds.DSPrimaryButton
-import com.ar.dosarcusina.ui.ds.DSSecretField
 import com.ar.dosarcusina.ui.ds.DSSecondaryButton
+import com.ar.dosarcusina.ui.ds.DSSecretField
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
@@ -76,12 +79,17 @@ private class BackupScreenState(
     private val binder: OpenBinder,
     private val unlockSession: UnlockSession,
     private val scope: CoroutineScope,
+    /**
+     * The copy made for „Salvează pe telefon”, by its path, while the person chooses where it goes:
+     * kept with the screen's saved state, so it is still known when their choice comes back to an app
+     * the phone let go meanwhile.
+     */
+    private val pendingSave: MutableState<String?>,
     /** Whether a section is locked now (`BinderLocks.anySectionLocked`), read when the binder is asked for. */
     private val anySectionLocked: () -> Boolean,
 ) {
     var work by mutableStateOf<BackupWorkKind?>(null)
     var isChoosingPassword by mutableStateOf(false)
-    var exportedToSave by mutableStateOf<File?>(null)
     var lockedFile by mutableStateOf<BackupOperations.LockedFile?>(null)
     var pendingImport by mutableStateOf<BackupOperations.PendingImport?>(null)
     var resultText by mutableStateOf<String?>(null)
@@ -130,27 +138,38 @@ private class BackupScreenState(
         }
     }
 
+    /**
+     * Where the person chose to save the copy. The picker makes the file before it answers, so a
+     * copy that can't go into it (no longer here, or the write failed) takes that file away again
+     * and says so: never an empty .dosar that looks like a backup.
+     */
     fun handleSaveUri(uri: Uri?) {
-        val file = exportedToSave
-        exportedToSave = null
-        if (uri == null || file == null) {
+        val file = pendingSave.value?.let(::File)
+        pendingSave.value = null
+        if (uri == null) {
             file?.delete()
             return
         }
         scope.launch {
             val saved = withContext(Dispatchers.IO) {
                 runCatching {
+                    check(file != null && file.exists()) { couldNotSave() }
                     context.contentResolver.openOutputStream(uri)?.use { out ->
                         file.inputStream().use { input -> input.copyTo(out) }
-                    } ?: error(
-                        Word.app("Nu am putut salva. Încearcă din nou; dacă tot nu merge, repornește aplicația.")
-                            .written(),
-                    )
-                }
+                    } ?: error(couldNotSave())
+                }.onFailure { removeChosenFile(uri) }
             }
-            file.delete()
+            file?.delete()
             saved.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
         }
+    }
+
+    private fun couldNotSave(): String =
+        Word.app("Nu am putut salva. Încearcă din nou; dacă tot nu merge, repornește aplicația.").written()
+
+    /** Takes away the file the picker made for a copy that didn't go into it. */
+    private fun removeChosenFile(uri: Uri) {
+        runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
     }
 
     fun startExport(
@@ -170,7 +189,7 @@ private class BackupScreenState(
             work = null
             outcome.onSuccess { file ->
                 if (saveToDevice) {
-                    exportedToSave = file
+                    pendingSave.value = file.path
                     saveLauncher.launch(BackupOperations.exportFileName())
                 } else {
                     shareBackupFile(context, file)
@@ -245,8 +264,9 @@ fun BackupSettingsSection() {
     val scope = rememberCoroutineScope()
 
     val currentLocks by rememberUpdatedState(binderLocks)
+    val pendingSave = rememberSaveable { mutableStateOf<String?>(null) }
     val state = remember(binder) {
-        BackupScreenState(context, graph, binder, unlockSession, scope) { currentLocks.anySectionLocked }
+        BackupScreenState(context, graph, binder, unlockSession, scope, pendingSave) { currentLocks.anySectionLocked }
     }
     val saveLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(BackupOperations.EXPORT_MIME_TYPE),

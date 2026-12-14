@@ -25,7 +25,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.ar.dosarcusina.core.values.RomanianText
@@ -60,7 +68,22 @@ fun <T> DSChoiceField(
     LaunchedEffect(interaction) {
         interaction.interactions.collect { if (it is PressInteraction.Release) isChoosing = true }
     }
-    Box(modifier) {
+    // A finger opens it through the field's press; TalkBack, Switch Access and a keyboard open it as
+    // the one control the field reads as, a list to choose from.
+    val opensWithoutTouch = Modifier
+        .semantics(mergeDescendants = true) {
+            role = Role.DropdownList
+            onClick(label = Word.app("Alege").written()) {
+                isChoosing = true
+                true
+            }
+        }
+        .onPreviewKeyEvent { event ->
+            val opens = event.type == KeyEventType.KeyUp && event.key in OPENING_KEYS
+            if (opens) isChoosing = true
+            opens
+        }
+    Box(modifier.then(opensWithoutTouch)) {
         DSOutlinedField(
             FieldLook(title, validation, footnote, placeholder = Word.app("Alege").written()),
             value = selection?.let(optionTitle).orEmpty(),
@@ -84,6 +107,9 @@ fun <T> DSChoiceField(
         }
     }
 }
+
+/** The keys that open a choice from the keyboard, as a press opens it. */
+private val OPENING_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.DirectionCenter)
 
 @Composable
 private fun MenuOption(title: String, isSelected: Boolean, onClick: () -> Unit) {

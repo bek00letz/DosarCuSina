@@ -70,9 +70,12 @@ struct LocalSecretsKeptTests {
 
     @Test func aSealedValueThisBuildCantReadStays() throws {
         let sealer = SecretSealer.ephemeral()
+        // A space can't appear in sealed text (its prefix and base64), so this
+        // value is found in the result only if the unsealed field came back.
+        let unsealed = "XX 123"
         let stored = try JSONSerialization.data(withJSONObject: [
             "document.pinNou": ["type": "sigiliu-nou", "value": try sealer.seal("0000")],
-            "document.series": ["type": "text", "value": "XX"],
+            "document.series": ["type": "text", "value": unsealed],
         ], options: [.sortedKeys])
         let existing = try JSONDecoder().decode(FieldValues.self, from: stored)
         let kept = SecretFields.sealedValues(in: existing)
@@ -80,6 +83,6 @@ struct LocalSecretsKeptTests {
         let restored = SecretFields.keepingLocalSecrets(FieldValues(), from: existing, definition: nil)
         let json = try #require(String(data: try JSONEncoder().encode(restored), encoding: .utf8))
         #expect(json.contains("sigiliu-nou"))
-        #expect(!json.contains("XX"), "Only what is sealed comes from the phone")
+        #expect(!json.contains(unsealed), "Only what is sealed comes from the phone")
     }
 }

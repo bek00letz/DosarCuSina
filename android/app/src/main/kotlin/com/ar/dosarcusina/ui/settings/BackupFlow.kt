@@ -18,6 +18,7 @@ import com.ar.dosarcusina.ui.ds.DSValidation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -141,6 +142,24 @@ object BackupOperations {
         return "DosarCuSina-$day.dosar"
     }
 
+    /**
+     * Removes the copies made for „Trimite” or „Salvează pe telefon” that an earlier run left in the
+     * backups folder (the whole binder, maybe without a password), once [EXPORT_KEPT_FOR] has passed
+     * since each was written: long enough for the person to choose where a copy goes even when the
+     * phone lets the app go meanwhile, so the copy is still there when their choice comes back.
+     */
+    fun removeLeftoverExports(backups: File, now: Instant) {
+        backups.listFiles().orEmpty()
+            .filter { it.name.startsWith(EXPORT_PREFIX) && it.name.endsWith(EXPORT_SUFFIX) }
+            .filter { Duration.between(Instant.ofEpochMilli(it.lastModified()), now) > EXPORT_KEPT_FOR }
+            .forEach { it.delete() }
+    }
+
+    /** How long a copy made for saving or sending is kept for the person's choice of where it goes. */
+    val EXPORT_KEPT_FOR: Duration = Duration.ofHours(1)
+    private const val EXPORT_PREFIX = "export-"
+    private const val EXPORT_SUFFIX = ".dosar"
+
     suspend fun exportToBackupsCache(
         binder: OpenBinder,
         places: AppPlaces,
@@ -148,7 +167,7 @@ object BackupOperations {
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             places.backups.mkdirs()
-            val out = File(places.backups, "export-${UUID.randomUUID()}.dosar")
+            val out = File(places.backups, "$EXPORT_PREFIX${UUID.randomUUID()}$EXPORT_SUFFIX")
             var succeeded = false
             try {
                 binder.archiveService.export(out, password, BuildConfig.VERSION_NAME)

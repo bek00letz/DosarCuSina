@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.core.capture
 
 import com.ar.dosarcusina.core.text.TextPattern
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.RomanianText
 
 /** How a value printed in pieces (series and number) is parsed, joined, and compared. */
@@ -171,7 +172,7 @@ data class CompositeValue(
         }
 
         fun prepared(text: String): String =
-            RomanianText.fold(text).uppercase().replace(Regex("\\s*/\\s*"), "/")
+            RomanianText.fold(text).uppercase().replace(UnicodePattern.regex("\\s*/\\s*"), "/")
 
         fun reconcile(fields: List<CaptureField>, kind: CaptureDocumentKind): List<CaptureField> {
             val normalized = fields.map { field ->

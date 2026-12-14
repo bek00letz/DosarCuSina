@@ -23,13 +23,18 @@ import com.ar.dosarcusina.archive.v3.DocumentFraming
 import com.ar.dosarcusina.archive.v3.PageFraming
 import com.ar.dosarcusina.archive.v3.StoredFile
 import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
+import com.ar.dosarcusina.core.text.UnicodePattern
+import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.UndoReceipt
+import com.ar.dosarcusina.store.locks.isLocked
 import com.ar.dosarcusina.store.schema.Attachment
 import com.ar.dosarcusina.store.schema.keptFraming
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.schema.withKeptFraming
+import com.ar.dosarcusina.ui.locks.UnlockResult
+import com.ar.dosarcusina.ui.locks.UnlockSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -240,7 +245,34 @@ object DocumentSharer {
         return types.isSharedWithCare(asset.keptValues.value[types.typeField]?.textValue)
     }
 
+    /** How a „Trimite” ended: the share sheet opened, the person didn't confirm, or the files failed. */
+    enum class Outcome { SENT, NOT_CONFIRMED, FAILED }
+
+    /**
+     * Sends [attachment] out of the phone: the one way a document leaves. A document a locked section
+     * holds (any section it belongs to, [BinderLocks.isLocked]) asks the phone's unlock first, every
+     * time ([UnlockSession.confirmSharing]); a cancelled unlock sends nothing and says nothing.
+     */
+    @Suppress("LongParameterList")
     suspend fun share(
+        context: Context,
+        binder: OpenBinder,
+        session: UnlockSession,
+        shareFolder: File,
+        attachment: Attachment,
+        snap: BinderSnapshot,
+        chooserTitle: String,
+    ): Outcome {
+        val locked = binder.binderLocks(snap).isLocked(attachment, DosarSnapshotQueries.documentSections(snap))
+        val reason = Word.app("Confirmă că vrei să trimiți actul.").written()
+        if (session.confirmSharing(fromLockedCategory = locked, reason = reason) != UnlockResult.SUCCESS) {
+            return Outcome.NOT_CONFIRMED
+        }
+        return if (open(context, binder, shareFolder, attachment, snap, chooserTitle)) Outcome.SENT else Outcome.FAILED
+    }
+
+    @Suppress("LongParameterList")
+    private suspend fun open(
         context: Context,
         binder: OpenBinder,
         shareFolder: File,
@@ -277,7 +309,7 @@ object DocumentSharer {
         snap: BinderSnapshot,
     ): Pair<List<Uri>, String>? {
         shareFolder.mkdirs()
-        val baseName = neutralName(snap, attachment).replace(Regex("[^\\p{L}\\p{N}._-]+"), "_")
+        val baseName = neutralName(snap, attachment).replace(UnicodePattern.regex("[^\\p{L}\\p{N}._-]+"), "_")
         val pages = DosarSnapshotQueries.pagesOf(snap, attachment)
         val tag = UUID.randomUUID().toString().take(SHORT_ID_LENGTH)
         return when {

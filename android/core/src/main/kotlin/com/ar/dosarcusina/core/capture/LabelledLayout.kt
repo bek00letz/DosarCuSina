@@ -44,6 +44,11 @@ class LabelledLayout<Key>(
                     found.add(Position(key, index, match.range.first, match.range.last + 1))
                 }
             }
+            if (taken.isEmpty()) {
+                misreadCaption(text.original[index], wordings)?.let { key ->
+                    found.add(Position(key, index, 0, line.length))
+                }
+            }
         }
         positions = found.sortedWith(compareBy({ it.line }, { it.start }))
         positionsByLine = positions.groupBy { it.line }
@@ -248,7 +253,8 @@ class LabelledLayout<Key>(
         return if (next < text.original.size && !isLabelLine(next)) next else null
     }
 
-    private fun span(position: Position<Key>): TextBox? {
+    /** Where [position]'s label stands on its line's box, or null without positions. */
+    internal fun span(position: Position<Key>): TextBox? {
         val box = text.boxes[position.line] ?: return null
         val folded = text.folded[position.line]
         return box.slice(position.start, position.end, folded.length)
@@ -316,6 +322,49 @@ class LabelledLayout<Key>(
         private const val QUARTER = 0.25
         private const val COLUMN_HEIGHT_RATIO = 1.5
         private val LINE_TRIM_CHARS = setOf(' ', '\t', ':', '/', '-', '.')
+
+        /** How much of a caption's letters a line may get wrong and still be it: values miss by twice that. */
+        private const val MOST_MISREAD = 1.0 / 3
+        /** The fewest letters a caption has for a misreading of it to be told from a value. */
+        private const val FEWEST_CAPTION_LETTERS = 12
+
+        /**
+         * The key of the caption [line] is, read with a few of its letters wrong: a small photo's
+         * reader can garble a caption printed in several languages („Emisd de/Dalveo perilssued by”)
+         * past every wording. A line that is nothing but such a caption, within [MOST_MISREAD] of its
+         * letters, still reads as that caption, for every template, so it is never taken as a value.
+         * Only a caption printed in several languages counts: it is long enough that no value comes
+         * near it. Null when no caption is that close; the closest wins.
+         */
+        private fun <Key> misreadCaption(line: String, wordings: List<Pair<Key, LabelWording>>): Key? {
+            val letters = RomanianText.compact(line)
+            return wordings.asSequence()
+                .mapNotNull { (key, wording) ->
+                    val caption = (wording as? LabelWording.Words)?.words
+                        ?.takeIf { '/' in it }
+                        ?.let(RomanianText::compact)
+                        ?.takeIf { it.length >= FEWEST_CAPTION_LETTERS }
+                    caption?.let { key to editDistance(letters, it).toDouble() / it.length }
+                }
+                .filter { it.second <= MOST_MISREAD }
+                .minByOrNull { it.second }
+                ?.first
+        }
+
+        /** The fewest letters to add, drop or change to turn [a] into [b]. */
+        internal fun editDistance(a: String, b: String): Int {
+            var previous = IntArray(b.length + 1) { it }
+            for (i in a.indices) {
+                val current = IntArray(b.length + 1)
+                current[0] = i + 1
+                for (j in b.indices) {
+                    val changed = previous[j] + if (a[i] == b[j]) 0 else 1
+                    current[j + 1] = minOf(previous[j + 1] + 1, current[j] + 1, changed)
+                }
+                previous = current
+            }
+            return previous[b.length]
+        }
 
         fun words(text: CaptureText, words: List<Pair<*, List<String>>>, reach: Double = MAXIMUM_BESIDE_GAP):
             LabelledLayout<Any?> {

@@ -154,10 +154,16 @@ class CapturePixelBuffer(
     }
 }
 
-/** The text and codes recognized on one page. */
+/**
+ * The text and codes recognized on one page. [fragments] are the boxes the reader read, before they
+ * were joined into lines, and [enlargedMrz] the machine-readable zone read again enlarged: what a
+ * second look ([CaptureRecognizing.lookAgain]) builds on.
+ */
 data class RecognizedPage(
     val items: List<RecognizedLine>,
     val barcodes: List<CaptureBarcode> = emptyList(),
+    val fragments: List<ReadFragment> = emptyList(),
+    val enlargedMrz: List<String>? = null,
 ) {
     val lines: List<String> get() = items.map { it.text }
     val text: String get() = lines.joinToString("\n")
@@ -166,6 +172,12 @@ data class RecognizedPage(
 /** Reads text and codes from an image page offline. */
 fun interface CaptureRecognizing {
     suspend fun recognize(image: CapturePixelBuffer): RecognizedPage
+
+    /**
+     * The page read with what a second look at [image] finds and [first] missed, or null when this
+     * reader has no second look or it found nothing new.
+     */
+    suspend fun lookAgain(image: CapturePixelBuffer, first: RecognizedPage): RecognizedPage? = null
 }
 
 /** Optional offline barcode/QR detector hook (zero Google dependencies). */

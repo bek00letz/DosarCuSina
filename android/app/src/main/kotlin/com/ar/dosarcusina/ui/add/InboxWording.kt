@@ -3,6 +3,7 @@ package com.ar.dosarcusina.ui.add
 import com.ar.dosarcusina.app.share.InboxItem
 import com.ar.dosarcusina.app.share.InboxPreview
 import com.ar.dosarcusina.core.search.SearchPrivacy
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.RomanianText
@@ -119,10 +120,10 @@ object InboxWording {
             if (isExtension) text = text.substring(0, dot)
         }
         // „factura_engie__oct” reads „factura engie oct”; a copy's „(1)” or „ copy” goes.
-        text = text.replace(Regex("_+"), " ")
-        text = text.replace(Regex("\\s*\\(\\d+\\)$"), "")
-        text = text.replace(Regex("(?i)[ -](copy|copie)( \\d+)?$"), "")
-        text = text.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+        text = text.replace(UnicodePattern.regex("_+"), " ")
+        text = text.replace(UnicodePattern.regex("\\s*\\(\\d+\\)$"), "")
+        text = text.replace(UnicodePattern.regex("(?i)[ -](copy|copie)( \\d+)?$"), "")
+        text = text.split(UnicodePattern.regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
         val shown = SearchPrivacy.outsideText(text) ?: return null
         return shown.takeUnless(::isNoise)
     }
@@ -134,7 +135,7 @@ object InboxWording {
     fun sender(name: String?): String? {
         name ?: return null
         val folded = RomanianText.fold(name)
-        return if (folded.startsWith("whatsapp ") || Regex("-WA[0-9]{4}").containsMatchIn(name)) WHATSAPP else null
+        return if (folded.startsWith("whatsapp ") || WHATSAPP_COUNTER.containsMatchIn(name)) WHATSAPP else null
     }
 
     /** Words cameras, scanners and apps name files with, which say nothing about the paper. */
@@ -223,7 +224,8 @@ object InboxWording {
         "jan", "jun", "jul",
     )
 
-    private val CAMERA_COUNTER = Regex("^(wa|img|pxl|dsc|vid)?[0-9]+$")
+    private val WHATSAPP_COUNTER = UnicodePattern.regex("-WA[0-9]{4}")
+    private val CAMERA_COUNTER = UnicodePattern.regex("^(wa|img|pxl|dsc|vid)?[0-9]+$")
 
     /** The one sending app whose files say where they came from: a name, not words to translate. */
     private const val WHATSAPP = "WhatsApp"
