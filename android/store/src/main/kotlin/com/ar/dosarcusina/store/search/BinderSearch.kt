@@ -149,7 +149,10 @@ class BinderSearch(
 
     private fun template(key: String): CategoryTemplate? = links.templates[key]
 
-    private fun isLocked(section: Asset?): Boolean = section?.let { locks.isLocked(it.templateKey) } ?: false
+    /** Whether what names the section [pk] (none for the whole household's) is locked: [BinderLocks.isLocked]. */
+    private fun isLocked(pk: Long?, section: Asset?): Boolean = locks.isLocked(namesSection = pk != null, found = section)
+
+    private fun isLocked(section: Asset): Boolean = locks.isLocked(section.templateKey)
 
     private fun kept(section: Asset?): KeptWhole = section?.let { FreeText.keptWhole(it, view) } ?: KeptWhole.NOTHING
 
@@ -195,7 +198,7 @@ class BinderSearch(
             id = obligation.id, title = obligation.title,
             reference = obligation.reference, provider = obligation.provider,
             notes = obligation.notes, dueDay = obligation.dueDay ?: DosarCalendar.day(obligation.createdAt, zone),
-            sectionName = section?.name, isLocked = isLocked(section), keptWhole = kept(section),
+            sectionName = section?.name, isLocked = isLocked(obligation.asset, section), keptWhole = kept(section),
         )
     }
 
@@ -207,7 +210,7 @@ class BinderSearch(
                 SearchRecord.Item(it.name, it.partBrandOrCode, links.providerName(it.supplier))
             },
             providerNames = links.providerNames(entry.pk), note = entry.note, reference = entry.reference,
-            isLocked = isLocked(section), keptWhole = kept(section),
+            isLocked = isLocked(entry.asset, section), keptWhole = kept(section),
         )
     }
 

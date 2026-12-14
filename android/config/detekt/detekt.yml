@@ -60,3 +60,6 @@ dosar:
     active: true
     # The one place that asks for Unicode's reading, only where the platform accepts the flag.
     excludes: ['**/core/text/UnicodePattern.kt']
+  DosarLockReadsOpenWhenMissing:
+    active: true
+    excludes: ['**/src/test/**', '**/detekt-rules/**']

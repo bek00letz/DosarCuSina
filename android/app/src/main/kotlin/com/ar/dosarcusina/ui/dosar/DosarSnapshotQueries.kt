@@ -97,7 +97,7 @@ object DosarSnapshotQueries {
                 val template = asset?.let { byKey[it.templateKey] }
                 val blueprints = template?.keptBlueprints?.items.orEmpty()
                 val shape = obligation.completion(blueprints)
-                val sensitive = asset?.let { locks.isLocked(it.templateKey) } ?: false
+                val sensitive = locks.isLocked(namesSection = obligation.asset != null, found = asset)
                 DeadlineSnapshot(
                     id = obligation.id,
                     status = obligation.status,
