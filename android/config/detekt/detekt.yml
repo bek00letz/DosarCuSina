@@ -65,3 +65,7 @@ dosar:
     active: true
     # The one compiler; the tests and the build-only rules aren't the app's reading.
     excludes: ['**/core/text/UnicodePattern.kt', '**/src/test/**', '**/detekt-rules/**']
+  DosarPinnedContentUnderBar:
+    # A pinned action's content keeps clear of its bar.
+  DosarLockReadsOpenWhenMissing:
+    excludes: ['**/src/test/**', '**/detekt-rules/**']

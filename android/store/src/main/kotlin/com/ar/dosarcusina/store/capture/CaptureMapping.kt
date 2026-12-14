@@ -32,6 +32,7 @@ import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.schema.keptSections
 import com.ar.dosarcusina.store.sections.BonusMalusClass
+import com.ar.dosarcusina.store.sections.MemberNames
 import com.ar.dosarcusina.store.sections.SubscriptionNaming
 
 /**
@@ -327,14 +328,11 @@ object CaptureMapping {
             word.lowercase().replaceFirstChar { it.titlecase() }
         }
 
-    fun nameWords(text: String): Set<String> = RomanianText.words(RomanianText.fold(text)).toSet()
-
-    fun matchingMember(holder: String?, members: List<Asset>): Asset? {
-        val target = holder?.let(::nameWords)?.takeIf { it.isNotEmpty() } ?: return null
-        return members.filter { member ->
-            val words = nameWords(member.name)
-            words.isNotEmpty() && (words == target || words.all { it in target })
-        }.singleOrNull()
+    /** The member a holder's document belongs to, by the one rule ([MemberNames.matching]). */
+    fun matchingMember(holderSurname: String?, holder: String?, members: List<Asset>): Asset? {
+        val name = holder?.takeIf { it.isNotBlank() } ?: return null
+        val id = MemberNames.matching(holderSurname, name, members.map { it.id to it.name }) ?: return null
+        return members.firstOrNull { it.id == id }
     }
 
     fun choices(

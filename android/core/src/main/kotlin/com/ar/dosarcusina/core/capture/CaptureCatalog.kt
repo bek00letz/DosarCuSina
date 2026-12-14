@@ -353,6 +353,7 @@ internal object CaptureCatalogReader {
                             TextBox(dbl(r, "x"), dbl(r, "y"), dbl(r, "width"), dbl(r, "height"))
                         },
                         searchesEverywhere = bool(fo, "searchesEverywhere"),
+                        alwaysPrinted = bool(fo, "alwaysPrinted"),
                     )
                 },
                 otherLabels = wordings(o, "otherLabels"),

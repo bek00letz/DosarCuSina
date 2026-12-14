@@ -11,6 +11,13 @@ public protocol BiometricAuthenticating: Sendable {
     func biometryType() -> LABiometryType
     /// Throws `LAError` when the person cancels or authentication fails.
     func evaluate(localizedReason: String) async throws -> Bool
+    /// The phone has a passcode, so there is something to unlock with. Without one the app's
+    /// locks don't lock: they are the phone's own lock, never a second one of the app's.
+    func phoneHasLock() -> Bool
+}
+
+public extension BiometricAuthenticating {
+    func phoneHasLock() -> Bool { true }
 }
 
 public struct SystemBiometricAuthenticator: BiometricAuthenticating {
@@ -21,6 +28,14 @@ public struct SystemBiometricAuthenticator: BiometricAuthenticating {
         var error: NSError?
         _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
         return context.biometryType
+    }
+
+    /// Only a passcode that isn't set says there is none; anything else (Face ID locked out after
+    /// too many tries, say) still has the passcode to fall back on.
+    public func phoneHasLock() -> Bool {
+        var error: NSError?
+        if LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) { return true }
+        return !(error?.domain == LAErrorDomain && error?.code == LAError.Code.passcodeNotSet.rawValue)
     }
 
     /// Device-owner authentication: Face ID or Touch ID, with the passcode as fallback.
@@ -88,6 +103,10 @@ public struct LockClock: Sendable {
 /// One successful authentication opens the session for both, so the person is
 /// never asked twice in a row. The session closes when the app has been in the
 /// background longer than `relockAfterBackground`, counted on `LockClock`, or on `lock()`.
+///
+/// The locks are the phone's own lock. On a phone with no passcode there is nothing to unlock
+/// with, so the session is open and nothing asks (`phoneHasLock`, read again whenever the app
+/// comes back, so a passcode set meanwhile brings the locks back as they were chosen).
 @MainActor
 @Observable
 public final class BiometricVaultManager {
@@ -96,7 +115,12 @@ public final class BiometricVaultManager {
     /// How long the app may stay in the background before the session closes.
     public static let relockAfterBackground: Duration = .seconds(60)
 
-    public private(set) var isSessionUnlocked = false
+    /// The session is open: the person unlocked just now, or the phone has no passcode.
+    public var isSessionUnlocked: Bool { sessionOpened || !phoneHasLock }
+    /// The phone has a passcode, so the locks lock (`BiometricAuthenticating.phoneHasLock`).
+    public private(set) var phoneHasLock: Bool
+    /// The person unlocked and the session hasn't closed since.
+    private var sessionOpened = false
     /// An authentication prompt is on screen.
     public private(set) var isAuthenticating = false
 
@@ -115,6 +139,7 @@ public final class BiometricVaultManager {
         observesAppLifecycle: Bool = true
     ) {
         self.authenticator = authenticator
+        self.phoneHasLock = authenticator.phoneHasLock()
         self.clock = clock
         self.appLockEnabled = appLockEnabled
         #if canImport(UIKit)
@@ -158,6 +183,7 @@ public final class BiometricVaultManager {
     /// already showing wait for that prompt instead of opening a second one.
     @discardableResult
     public func unlock(reason: String) async -> UnlockResult {
+        readPhoneLock()
         if isSessionUnlocked { return .success }
         if let inFlight { return await inFlight.value }
         let authenticator = authenticator
@@ -179,7 +205,7 @@ public final class BiometricVaultManager {
         inFlight = nil
         isAuthenticating = false
         if result == .success {
-            isSessionUnlocked = true
+            sessionOpened = true
             backgroundedAt = nil
         }
         return result
@@ -189,6 +215,8 @@ public final class BiometricVaultManager {
     /// code), always, even while the session is open. It never opens or closes
     /// the session: the answer is for this one reveal only.
     public func authenticateForReveal(reason: String) async -> UnlockResult {
+        readPhoneLock()
+        guard phoneHasLock else { return .success }
         isAuthenticating = true
         defer { isAuthenticating = false }
         do {
@@ -242,7 +270,14 @@ public final class BiometricVaultManager {
 
     /// Closes the session now.
     public func lock() {
-        isSessionUnlocked = false
+        sessionOpened = false
+    }
+
+    /// Reads again whether the phone has a passcode. Only a change is written, so screens that
+    /// follow the vault aren't drawn again for nothing.
+    func readPhoneLock() {
+        let hasLock = authenticator.phoneHasLock()
+        if hasLock != phoneHasLock { phoneHasLock = hasLock }
     }
 
     // MARK: Lifecycle
@@ -254,6 +289,7 @@ public final class BiometricVaultManager {
     }
 
     func appWillEnterForeground() {
+        readPhoneLock()
         defer { backgroundedAt = nil }
         guard let backgroundedAt else { return }
         if clock.elapsed - backgroundedAt > Self.relockAfterBackground {

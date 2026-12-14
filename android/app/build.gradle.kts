@@ -84,6 +84,14 @@ android {
         }
     }
 
+    // pdfbox-android's Bouncy Castle carries the tables of post-quantum ciphers as resource files
+    // (about 8 MB unpacked); reading a PDF never uses them, and its classes stay as they are.
+    packaging {
+        resources {
+            excludes += "org/bouncycastle/pqc/**"
+        }
+    }
+
     lint {
         lintConfig = rootProject.file("lint.xml")
         warningsAsErrors = true

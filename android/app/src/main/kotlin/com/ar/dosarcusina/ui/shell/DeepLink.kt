@@ -50,6 +50,7 @@ object DeepLink {
             "upcoming", "radar" -> AppRoute.Upcoming
             "search" -> AppRoute.Search
             "agenda" -> AppRoute.Agenda
+            "suggestions" -> AppRoute.Suggestions
             "intake" -> AppRoute.Intake
             "visit" -> id?.let(AppRoute::AddVisit)
             "asset" -> id?.let(AppRoute::Asset)
@@ -85,6 +86,7 @@ object DeepLink {
         AppRoute.Upcoming -> "upcoming" to emptyList()
         AppRoute.Search -> "search" to emptyList()
         AppRoute.Agenda -> "agenda" to emptyList()
+        AppRoute.Suggestions -> "suggestions" to emptyList()
         AppRoute.Intake -> "intake" to emptyList()
         is AppRoute.AddVisit -> "visit" to listOf(text(route.assetId))
         is AppRoute.Asset -> "asset" to listOf(text(route.id))

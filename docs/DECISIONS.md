@@ -8,6 +8,11 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ## 2026-12-14
 
+### With no screen lock on the phone, the app's locks don't lock (owner)
+- **Decided (owner):** the locks (a category's, the whole app's, showing a code, a backup, sending a locked document, turning a lock off) are the phone's own unlock, never a second lock of the app's. On a phone with no passcode, PIN, pattern or password there is nothing to unlock with, so nothing asks and everything opens. The person's choices stay, and lock again as soon as the phone has a screen lock. Settings says so where the locks are set. Both apps, one rule (`BiometricVaultManager.phoneHasLock` on the iPhone).
+- **Why:** the locks keep the binder private from outsiders, not from the phone's owner. Before, the unlock simply failed, and a locked category (Acte and Sănătate start locked) could never be opened on such a phone.
+- **Alternative not taken:** keeping locked sections closed until a screen lock is set.
+
 ### Google Play's Data safety form lists photos and files as optional collection (owner)
 - **Decided (owner):** the form answers Photos and Files and docs: collected, optional, for app functionality, not shared ([marketing/google-play/data-safety.md](../marketing/google-play/data-safety.md)). The privacy pages say why. This replaces the earlier plan to answer „no data collected” on Play (2026-11, the Android app's first decision).
 - **Why:** Play calls any data that leaves the phone collected, whoever receives it, and a page the person sends to their own AI provider leaves the phone. We still receive nothing.

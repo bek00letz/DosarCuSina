@@ -35,7 +35,8 @@ struct AppShell: View {
             anySectionLocked: BinderLocks.read(in: context).anySectionLocked,
             isSessionUnlocked: vault.isSessionUnlocked,
             phase: LockCover.Phase(scenePhase),
-            isAuthenticating: vault.isAuthenticating
+            isAuthenticating: vault.isAuthenticating,
+            phoneHasLock: vault.phoneHasLock
         )
     }
 

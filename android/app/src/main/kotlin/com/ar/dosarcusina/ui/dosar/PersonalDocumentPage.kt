@@ -77,6 +77,7 @@ import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.DSValueAction
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
@@ -320,6 +321,7 @@ private fun DocumentPictureSection(
 ) {
     val binder = LocalOpenBinder.current
     val graph = LocalAppGraph.current
+    val unlockSession = LocalUnlockSession.current
     val router = LocalShellRouter.current
     val toasts = LocalToastCenter.current
     val context = LocalContext.current
@@ -350,15 +352,16 @@ private fun DocumentPictureSection(
 
     fun launchShare() {
         scope.launch {
-            val ok = DocumentSharer.share(
+            val outcome = DocumentSharer.share(
                 context = context,
                 binder = binder,
+                session = unlockSession,
                 shareFolder = graph.places.share,
                 attachment = attachment,
                 snap = snap,
                 chooserTitle = Word.app("Trimite actul").written(),
             )
-            if (!ok) {
+            if (outcome == DocumentSharer.Outcome.FAILED) {
                 onError(
                     Word.app("Încearcă din nou. Dacă nu merge, verifică dacă telefonul mai are spațiu liber.").written(),
                 )
