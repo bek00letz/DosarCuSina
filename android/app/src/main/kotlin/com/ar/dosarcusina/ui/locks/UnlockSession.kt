@@ -149,6 +149,14 @@ class UnlockSession(
         if (appLockOn || anySectionLocked) confirmFresh(reason) else UnlockResult.SUCCESS
 
     /**
+     * Asks before a document of a locked category leaves the phone („Trimite”): every time, even with
+     * the session open, never opening or closing it. A document no locked section holds goes without
+     * asking. iOS's `BiometricVaultManager.confirmSharing(fromLockedCategory:reason:)`.
+     */
+    suspend fun confirmSharing(fromLockedCategory: Boolean, reason: String): UnlockResult =
+        if (fromLockedCategory) confirmFresh(reason) else UnlockResult.SUCCESS
+
+    /**
      * Asks before a locked category's deadline is closed, when the session isn't open, and opens it, as
      * opening the section would; with the session open, nothing is asked. The caller asks only where
      * [com.ar.dosarcusina.core.deadlines.DeadlineChange] says closing asks. iOS's

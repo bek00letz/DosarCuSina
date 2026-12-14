@@ -34,6 +34,16 @@ struct NoPhoneLockTests {
         #expect(vault.isSessionUnlocked, "Closing the session leaves nothing locked either")
     }
 
+    @Test func withNoPasscodeNothingCoversTheApp() {
+        for phase in [LockCover.Phase.active, .inactive, .background] {
+            #expect(LockCover.decide(appLockEnabled: true, anySectionLocked: true, isSessionUnlocked: true,
+                                     phase: phase, isAuthenticating: false, phoneHasLock: false) == nil)
+        }
+        #expect(LockCover.decide(appLockEnabled: true, anySectionLocked: true, isSessionUnlocked: true,
+                                 phase: .background, isAuthenticating: false) == .privacy,
+                "With a passcode the app-switcher cover stays")
+    }
+
     @Test func withAPasscodeTheLocksAskAsBefore() async {
         let authenticator = FakeAuthenticator(.fail)
         let vault = vault(authenticator)
