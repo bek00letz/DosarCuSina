@@ -1,6 +1,9 @@
 package com.ar.dosarcusina.ui.settings
 
+import com.ar.dosarcusina.app.wording.AppFieldFormatter
 import com.ar.dosarcusina.catalog.Role
+import com.ar.dosarcusina.core.readiness.TravelData
+import com.ar.dosarcusina.core.subscriptions.SubscriptionCode
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.DurationWording
@@ -12,6 +15,7 @@ import com.ar.dosarcusina.store.repairs.DataRepairGroup
 import com.ar.dosarcusina.store.repairs.DataRepairSubject
 import com.ar.dosarcusina.store.repairs.DataRepairs
 import com.ar.dosarcusina.store.repairs.DayYearsStep
+import com.ar.dosarcusina.store.repairs.HomePolicySetsStep
 import com.ar.dosarcusina.store.repairs.LostRecordsStep
 
 /** Romanian wording for every [DataRepairGroup], [ApplyVerb], and [DataRepairSubject], matching iOS `DataRepairs`. */
@@ -100,7 +104,94 @@ object DataRepairWording {
         ).written()
         is DataRepairSubject.IntoHome -> intoHomeMessage(subject)
         is DataRepairSubject.LostRecord -> lostRecordMessage(subject.kind)
-        else -> visitAndAgendaMessage(subject)
+        is DataRepairSubject.DuplicateProviders, is DataRepairSubject.StaleLinks, is DataRepairSubject.VisitInvoice,
+        is DataRepairSubject.SameBill, is DataRepairSubject.SameVisit, is DataRepairSubject.LabourPart,
+        -> visitAndAgendaMessage(subject)
+        is DataRepairSubject.CascoInRca, is DataRepairSubject.HomePolicyDeadline, is DataRepairSubject.HomePolicySet,
+        is DataRepairSubject.PolicyNumberParts,
+        -> policyMessage(subject)
+        is DataRepairSubject.ReadingEstimate -> Word.app(
+            "La „%@”, factura din %@ spune că indexul %@ e estimat. Îl marchez ca estimare?",
+            Word.text(subject.section),
+            Word.text(DosarFormat.day(subject.day)),
+            Word.text(UnitWording.written(subject.value, subject.unit, 0, 2)),
+        ).written()
+        is DataRepairSubject.SubscriptionCodeMove -> Word.app(
+            "La „%@”, „%@” e păstrat la „%@”, dar documentele lui din dosar îl numesc „%@”. Îl mut acolo?",
+            Word.text(subject.subscription),
+            Word.text(subject.value),
+            Word.text(codeLabel(subject.from)),
+            Word.text(codeLabel(subject.to)),
+        ).written()
+        is DataRepairSubject.Citizenships -> citizenshipsMessage(subject)
+    }
+
+    private fun citizenshipsMessage(subject: DataRepairSubject.Citizenships): String = Word.app(
+        "Actele din „%@” arată și cetățenia: %@. O păstrez lângă celelalte?",
+        Word.text(subject.person),
+        Word.text(AppFieldFormatter.formatList(subject.add.map(::countryName))),
+    ).written()
+
+    @Suppress("MaxLineLength")
+    private fun policyMessage(subject: DataRepairSubject): String = when (subject) {
+        is DataRepairSubject.CascoInRca -> Word.app(
+            "La %@, numărul %@ e de pe polița CASCO, dar stă la RCA. Îl mut la CASCO, cu asigurătorul și telefonul de daune?",
+            Word.text(subject.section),
+            Word.text(subject.policyNumber),
+        ).written()
+        is DataRepairSubject.HomePolicyDeadline -> Word.app(
+            "Polița „%@” de la %@ nu are termen. Adaug termenul „%@” pe %@?",
+            Word.text(subject.paper),
+            Word.text(subject.section),
+            Word.text(subject.blueprintTitle),
+            Word.text(DosarFormat.longDay(subject.day)),
+        ).written()
+        is DataRepairSubject.HomePolicySet -> if (subject.cover == HomePolicySetsStep.Cover.OPTIONAL) {
+            Word.app(
+                "La %@, „%@” e de la asigurarea facultativă, dar stă la PAD. O mut la asigurarea facultativă, cu asigurătorul și telefonul de daune?",
+                Word.text(subject.section),
+                Word.text(subject.policyNumber),
+            ).written()
+        } else {
+            Word.app(
+                "Verifică asigurarea de la %@: „%@” stă la PAD și nu-mi dau seama dacă e PAD sau asigurarea facultativă. E cea facultativă? O mut acolo, cu asigurătorul și telefonul de daune.",
+                Word.text(subject.section),
+                Word.text(subject.policyNumber),
+            ).written()
+        }
+        is DataRepairSubject.PolicyNumberParts -> subject.to?.let { whole ->
+            Word.app(
+                "La %@, numărul poliței %@ e doar seria „%@”. Îl completez cu „%@”, de pe polița din dosar?",
+                Word.text(subject.section),
+                Word.text(subject.blueprintTitle),
+                Word.text(subject.kept),
+                Word.text(whole),
+            ).written()
+        } ?: Word.app(
+            "La %@, numărul poliței %@ e doar seria „%@”, fără număr. Citește polița din nou sau scrie numărul în Editează.",
+            Word.text(subject.section),
+            Word.text(subject.blueprintTitle),
+            Word.text(subject.kept),
+        ).written()
+        else -> ""
+    }
+
+    /** A country's name by its stored key („country.RO”), as the trip check names it. */
+    private fun countryName(key: String): String = TravelData.builtIn.citizenship.country(key)?.label ?: key
+
+    /** A subscription code's name by the field that keeps it, as its edit form names it. */
+    private fun codeLabel(field: String): String {
+        val key = when (SubscriptionCode.all.firstOrNull { it.fieldKey == field }?.name) {
+            "clientCode" -> "Cod client"
+            "contractNumber" -> "Număr contract"
+            "account" -> "Cont de facturare"
+            "pod" -> "Cod loc de consum (POD)"
+            "clc" -> "Cod loc de consum gaze (CLC)"
+            "placeCode" -> "Cod loc de consum"
+            "phoneNumber" -> "Număr de telefon"
+            else -> return field
+        }
+        return Word.app(key).written()
     }
 
     @Suppress("MaxLineLength")
