@@ -127,7 +127,7 @@ Poți scrie și pe e-mail, la [ar6development@gmail.com](mailto:ar6development@g
 
 ## Copiii
 
-Aplicația nu e făcută pentru copii și nu adună date de la nimeni, deci nici de la copii. Actele unui copil pe care le ții în dosar stau ca toate celelalte: doar la tine.
+Aplicația nu e făcută pentru copii, iar dezvoltatorul ei nu primește date de la nimeni, deci nici de la copii. Actele unui copil pe care le ții în dosar stau ca toate celelalte: doar la tine.
 
 ## Schimbările
 

@@ -127,7 +127,7 @@ You can also write by email, to [ar6development@gmail.com](mailto:ar6development
 
 ## Children
 
-The app isn’t made for children and collects no data from anyone, children included. A child’s documents you keep in the binder are kept like all the others: only with you.
+The app isn’t made for children, and its developer receives no data from anyone, children included. A child’s documents you keep in the binder are kept like all the others: only with you.
 
 ## Changes
 
