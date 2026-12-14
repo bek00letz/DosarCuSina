@@ -36,7 +36,6 @@ import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.catalog.SectionPocket
 import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
 import com.ar.dosarcusina.core.urgency.DateUrgency
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
@@ -76,6 +75,7 @@ import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.DSValueAction
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSDialog
@@ -506,7 +506,7 @@ private fun DocumentValuesCard(
         isPersonalDocument = true,
         isLockedCategory = locks.isLocked(document.templateKey),
     )
-    val today = DosarCalendar.today()
+    val today = LocalToday.current.day
     val deadlines = remember(snap, locks) { DosarSnapshotQueries.deadlines(snap, locks) }
     val expiry = remember(document.keptValues, fields) { AssetFacts.expiry(document.keptValues.value, fields) }
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {

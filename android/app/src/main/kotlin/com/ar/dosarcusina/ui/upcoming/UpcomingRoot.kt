@@ -20,7 +20,6 @@ import com.ar.dosarcusina.core.attention.CalmNote
 import com.ar.dosarcusina.core.deadlines.DeadlineChange
 import com.ar.dosarcusina.core.readiness.ReadinessRoute
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
 import com.ar.dosarcusina.store.schema.snoozedUntil
@@ -46,6 +45,7 @@ import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSTopBar
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSSheet
@@ -67,8 +67,8 @@ fun UpcomingRoot() {
     val unlockSession = LocalUnlockSession.current
     val (snap, locks) = rememberBinderView()
     val repairState by binder.repairs.state.collectAsState()
-    val today = remember { DosarCalendar.today() }
-    val zone = remember { DosarCalendar.zone() }
+    val today = LocalToday.current.day
+    val zone = LocalToday.current.zone
     val state = remember(snap, locks, repairState, today, zone) {
         UpcomingSnapshotBuilder.build(snap, locks, repairState, today, zone)
     }

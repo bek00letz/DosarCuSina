@@ -13,7 +13,6 @@ import com.ar.dosarcusina.app.sideeffects.OutsideSurface
 import com.ar.dosarcusina.core.attention.DueDate
 import com.ar.dosarcusina.core.deadlines.DeadlineChange
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.DueWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.ds.DS
@@ -26,6 +25,7 @@ import com.ar.dosarcusina.ui.ds.DSSwipeAction
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import java.time.Instant
 import java.time.ZoneId
@@ -94,7 +94,7 @@ internal fun UnsavedTapsSection(
     onOpenObligation: (UUID) -> Unit,
 ) {
     val graph = LocalAppGraph.current
-    val zone = DosarCalendar.zone()
+    val zone = LocalToday.current.zone
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
         DSSectionHeader(title = Word.app("Nu s-a salvat").written())
         DSCard {
