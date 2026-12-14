@@ -2,9 +2,10 @@ import Foundation
 import Testing
 @testable import DosarCuSina
 
-/// The privacy policy and help pages Settings › Despre opens, and App Store Connect links to,
-/// are pages the repository's `site/` folder really serves (`.github/workflows/pages.yml`
-/// publishes it at `PublicPages.site`), and every link inside the site leads to a page it has.
+/// The pages Settings › Despre opens, and the App Store links to, are the ones in the list both apps
+/// share (`shared/public-pages.json`), on atelierul.de. The old GitHub Pages addresses (`site/`,
+/// published by `.github/workflows/pages.yml`) each send a person on to the same page there, so
+/// versions already installed still land on the right one.
 @Suite("Public pages")
 struct PublicPagesTests {
     /// The repository, from this file: `ios/DosarCuSinaTests/PublicPagesTests.swift`.
@@ -14,78 +15,102 @@ struct PublicPagesTests {
 
     static var siteFolder: URL { repository.appending(path: "site", directoryHint: .isDirectory) }
 
-    /// The file the site serves at an address, or nil for an address outside the site.
-    static func file(servedAt url: URL) -> URL? {
-        guard url.scheme == PublicPages.site.scheme, url.host() == PublicPages.site.host() else { return nil }
-        let base = PublicPages.site.path()
-        let path = url.path()
-        guard path.hasPrefix(base) else { return nil }
-        var relative = String(path.dropFirst(base.count))
-        if relative.isEmpty || relative.hasSuffix("/") { relative += "index.html" }
-        return siteFolder.appending(path: relative)
+    /// Where `.github/workflows/pages.yml` publishes `site/`, the address versions before the move link to.
+    static let oldSite = URL(string: "https://bek00letz.github.io/DosarCuSina/")!
+
+    /// Each page the old site had, and the page of the shared list it now sends a person to.
+    static let moved: [(file: String, page: String, language: String)] = [
+        ("index.html", "home", "ro"),
+        ("404.html", "home", "ro"),
+        ("confidentialitate/index.html", "privacyPolicy", "ro"),
+        ("ajutor/index.html", "help", "ro"),
+        ("en/index.html", "home", "en"),
+        ("en/privacy/index.html", "privacyPolicy", "en"),
+        ("en/help/index.html", "help", "en"),
+    ]
+
+    /// The shared list both apps link from, `shared/public-pages.json`.
+    static func sharedList() throws -> [String: Any] {
+        let data = try Data(contentsOf: repository.appending(path: "shared/public-pages.json"))
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
-    /// The site's pages, as paths inside `site/`.
-    static func pages() throws -> [String] {
-        let base = siteFolder.standardizedFileURL.path()
-        let enumerator = try #require(FileManager.default.enumerator(at: siteFolder, includingPropertiesForKeys: nil))
-        var pages: [String] = []
-        while let url = enumerator.nextObject() as? URL {
-            guard url.pathExtension == "html" else { continue }
-            pages.append(String(url.standardizedFileURL.path().dropFirst(base.count)))
-        }
-        return pages.sorted()
+    static func shared(_ page: String, _ language: String = "ro") throws -> URL {
+        let entry = try #require(try sharedList()[page] as? [String: String], "public-pages.json has no \(page)")
+        return try #require(entry[language].flatMap(URL.init(string:)), "public-pages.json has no \(page).\(language)")
+    }
+
+    /// The app speaks Romanian, so it opens the Romanian pages; each links to its English version.
+    @Test func theAppOpensTheSharedListsRomanianPages() throws {
+        #expect(PublicPages.privacyPolicy == (try Self.shared("privacyPolicy")))
+        #expect(PublicPages.help == (try Self.shared("help")))
+        #expect(PublicPages.reportForm == (try Self.shared("reportProblem")))
+        #expect(PublicPages.supportEmail == (try Self.sharedList()["supportEmail"] as? String))
     }
 
     @Test(arguments: PublicPages.all)
-    func everyPageTheAppOpensIsOneTheSiteServes(_ url: URL) throws {
-        let file = try #require(Self.file(servedAt: url), "\(url) is outside \(PublicPages.site)")
-        #expect(FileManager.default.fileExists(atPath: file.path(percentEncoded: false)), "site/ has no page for \(url)")
+    func everyPageIsOnTheSiteOverHTTPS(_ url: URL) {
+        #expect(url.scheme == "https")
+        #expect(url.host() == "atelierul.de")
+        #expect(url.path().hasSuffix("/"), "the site's addresses end in a slash; without it, a redirect first")
     }
 
-    /// The app speaks Romanian, so the pages it opens are the Romanian ones; each links to its
-    /// English version.
-    @Test(arguments: PublicPages.all)
-    func thePagesTheAppOpensAreInRomanian(_ url: URL) throws {
-        let file = try #require(Self.file(servedAt: url))
-        let html = try String(contentsOf: file, encoding: .utf8)
-        #expect(html.contains(#"<html lang="ro">"#))
-        #expect(html.contains(#"hreflang="en""#))
+    /// A report carries the version and the phone, under the names the form reads, and nothing else.
+    @Test func aReportFillsInTheVersionAndThePhone() throws {
+        let build = BuildInfo(info: ["CFBundleShortVersionString": "1.0", "CFBundleVersion": "1186", "DosarCommit": "abc1234"])
+        let device = DeviceDescription(model: "iPhone17,3", system: "iOS 26.1")
+        let url = PublicPages.reportProblem(build: build, device: device)
+        let parts = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        let report = try #require(try Self.sharedList()["reportProblem"] as? [String: String])
+
+        #expect(url.absoluteString.hasPrefix(PublicPages.reportForm.absoluteString + "?"))
+        #expect(parts.queryItems == [
+            URLQueryItem(name: try #require(report["versionParameter"]), value: "1.0 (1186)"),
+            URLQueryItem(name: try #require(report["deviceParameter"]), value: "iPhone17,3 · iOS 26.1"),
+        ])
+    }
+
+    @Test func thePhoneIsDescribedByItsModelAndSystem() {
+        let device = DeviceDescription.current
+        #expect(!device.model.isEmpty)
+        #expect(device.system.hasPrefix("iOS "))
     }
 
     /// The help page, in both languages, offers the support address as a contact that needs no
     /// account, the same one `PublicPages` keeps.
     @Test func bothHelpPagesOfferTheSupportAddress() throws {
-        #expect(PublicPages.supportMail.scheme == "mailto")
-        for page in ["ajutor/index.html", "en/help/index.html"] {
-            let html = try String(contentsOf: Self.siteFolder.appending(path: page), encoding: .utf8)
-            #expect(html.contains(#"href="mailto:\#(PublicPages.supportEmail)""#), "\(page) links to the support address")
-            #expect(html.contains(">\(PublicPages.supportEmail)</a>"), "\(page) shows it")
+        for page in ["help.ro.md", "help.en.md"] {
+            let text = try String(contentsOf: Self.repository.appending(path: "docs/site/\(page)"), encoding: .utf8)
+            #expect(text.contains("mailto:\(PublicPages.supportEmail)"), "\(page) links to the support address")
         }
     }
 
-    @Test func theWorkflowPublishesTheFolderTheAppLinksInto() throws {
+    @Test func theWorkflowStillPublishesTheOldAddresses() throws {
         let workflow = try String(contentsOf: Self.repository.appending(path: ".github/workflows/pages.yml"), encoding: .utf8)
         #expect(workflow.contains("path: site\n"))
-        #expect(PublicPages.site.absoluteString == "https://bek00letz.github.io/DosarCuSina/")
     }
 
-    /// Every link, picture and stylesheet inside the site that points into it leads to a file
-    /// it has, so moving a page can't leave a link, the App Store's or the app's, behind.
-    @Test func everyLinkInsideTheSiteLeadsToAPageItHas() throws {
-        let pages = try Self.pages()
-        #expect(pages.contains("confidentialitate/index.html"))
-        #expect(pages.contains("en/privacy/index.html"))
-        for page in pages {
-            let html = try String(contentsOf: Self.siteFolder.appending(path: page), encoding: .utf8)
-            let served = try #require(URL(string: page, relativeTo: PublicPages.site))
-            for match in html.matches(of: /(?:href|src)="([^"]+)"/) {
-                let link = String(match.1)
-                guard !link.hasPrefix("#") else { continue }
-                let target = try #require(URL(string: link, relativeTo: served)?.absoluteURL, "\(page): \(link)")
-                guard let file = Self.file(servedAt: target) else { continue }
-                #expect(FileManager.default.fileExists(atPath: file.path(percentEncoded: false)), "\(page) links to \(link), which site/ doesn't have")
-            }
+    /// Every page the old site had sends a person on, at once and for search engines too, to the
+    /// page of the shared list it was, in its own language; and the folder holds nothing else.
+    @Test func everyOldAddressSendsAPersonOnToItsPage() throws {
+        let files = try FileManager.default.subpathsOfDirectory(atPath: Self.siteFolder.path(percentEncoded: false))
+            .filter { !$0.hasPrefix(".") && $0.contains(".") }
+        #expect(Set(files) == Set(Self.moved.map(\.file)), "site/ holds only the pages that moved")
+        for (file, page, language) in Self.moved {
+            let target = try Self.shared(page, language).absoluteString
+            let html = try String(contentsOf: Self.siteFolder.appending(path: file), encoding: .utf8)
+            #expect(html.contains(#"<html lang="\#(language)">"#), "\(file)")
+            #expect(html.contains(#"<link rel="canonical" href="\#(target)">"#), "\(file)")
+            #expect(html.contains(#"<meta http-equiv="refresh" content="0; url=\#(target)">"#), "\(file)")
+            #expect(html.contains(#"location.replace("\#(target)""#), "\(file)")
+            #expect(html.contains(#"<a href="\#(target)">"#), "\(file): a link for when neither runs")
+        }
+    }
+
+    /// The addresses App Store Connect and installed versions used are all among the moved pages.
+    @Test func theAddressesVersionsBeforeTheMoveOpenStillWork() {
+        for old in ["confidentialitate/", "ajutor/", "en/privacy/", "en/help/"] {
+            #expect(Self.moved.contains { $0.file == old + "index.html" }, "\(Self.oldSite)\(old)")
         }
     }
 }

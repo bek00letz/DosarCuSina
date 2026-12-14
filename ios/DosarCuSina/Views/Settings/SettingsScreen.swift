@@ -836,13 +836,18 @@ struct AboutSettings: View {
                     .dsFont(.footnote)
             }
             .padding(.vertical, DS.Space.xs)
-            // The pages App Store Connect links to too, from `PublicPages`.
+            // The pages App Store Connect links to too, from `PublicPages` (`shared/public-pages.json`).
             Link(destination: PublicPages.privacyPolicy) {
                 Text("Politica de confidențialitate", comment: "About: opens the privacy policy on the app's website.")
                     .frame(minHeight: DS.Control.minimumHitTarget)
             }
             Link(destination: PublicPages.help) {
                 Text("Ajutor", comment: "About: opens the help page on the app's website: common questions, asking for help, reporting a problem.")
+                    .frame(minHeight: DS.Control.minimumHitTarget)
+            }
+            // With this build's version and the phone's model filled in, so the report says which.
+            Link(destination: PublicPages.reportProblem()) {
+                Text("Raportează o problemă", comment: "About: opens the form on the app's website for reporting a problem, with the app's version and the phone's model already filled in.")
                     .frame(minHeight: DS.Control.minimumHitTarget)
             }
             // Only while a file shared from another app didn't arrive, or its page is open: fewer

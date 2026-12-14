@@ -31,6 +31,7 @@ import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
 import com.ar.dosarcusina.store.obligations.dueDay
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
+import com.ar.dosarcusina.store.sections.DocumentFiling
 import com.ar.dosarcusina.ui.add.DocumentFieldsAndAttachmentSection
 import com.ar.dosarcusina.ui.add.DocumentHolderSection
 import com.ar.dosarcusina.ui.add.DocumentTypeSection
@@ -307,7 +308,7 @@ private fun persistPersonalDocument(
     )
     val docName = binder.assets.documentName(draft.values) ?: Word.app("Document").written()
     val newParent = if (selectedHolder == null) PersonalDocumentDraft.buildNewParent(draft, snap) else null
-    val created = binder.assets.create(
+    val document = DocumentFiling.NewDocument(
         name = docName,
         template = template,
         values = draft.values,
@@ -316,20 +317,15 @@ private fun persistPersonalDocument(
         parent = selectedHolder,
         newParent = newParent,
     )
-    draft.pickedDocument?.let { picked ->
-        try {
-            val now = Instant.now()
-            binder.unit.perform(now = now) { step ->
-                PickedFileStorage.insertInStep(step, picked, now, assetPk = created.pk)
-            }
-        } finally {
-            picked.deleteTemp()
-        }
+    // The renewal's cycle as the form showed it: one closed meanwhile is never closed again.
+    val closing = replaceable?.takeIf { draft.closeExistingRenewal }?.renewalObligation?.let { shown ->
+        DocumentFiling.Closing(shown, shown.dueDay(DosarCalendar.zone()))
     }
-    if (replaceable != null && draft.closeExistingRenewal) {
-        // The renewal's cycle as the form showed it: one closed meanwhile is never closed again.
-        val shown = replaceable.renewalObligation
-        binder.obligations.complete(shown, cycle = shown.dueDay(DosarCalendar.zone()))
+    // The document, its picture and the old one's renewal: one save, all or nothing.
+    return try {
+        DocumentFiling(binder.unit, binder.assets, binder.obligations)
+            .file(document, draft.pickedDocument?.asPaper(), closing).id
+    } finally {
+        draft.pickedDocument?.deleteTemp()
     }
-    return created.id
 }

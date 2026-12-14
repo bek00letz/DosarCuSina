@@ -72,9 +72,9 @@ Prima versiune. Pune în dosar mașina, locuința, actele și animalele casei, �
 
 | Câmp | Valoare |
 | :--- | :--- |
-| Adresa de ajutor (Support URL) | https://bek00letz.github.io/DosarCuSina/ajutor/ |
-| Politica de confidențialitate (Privacy Policy URL) | https://bek00letz.github.io/DosarCuSina/confidentialitate/ |
-| Adresa de marketing (opțională) | https://bek00letz.github.io/DosarCuSina/ |
+| Adresa de ajutor (Support URL) | https://atelierul.de/apps/dosarcusina/ajutor/ |
+| Politica de confidențialitate (Privacy Policy URL) | https://atelierul.de/apps/dosarcusina/confidentialitate/ |
+| Adresa de marketing (opțională) | https://atelierul.de/apps/dosarcusina/ |
 | E-mail de contact | ar6development@gmail.com |
 | Drepturi (Copyright) | 2026 (numele proprietarului, cum apare în contul de dezvoltator) |
 | Categorie principală | Productivitate (Productivity) |

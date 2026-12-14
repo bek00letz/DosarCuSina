@@ -233,15 +233,13 @@ struct ReleaseReadinessTests {
         }
     }
 
-    /// iOS draws an app icon's corners itself (and so does the Home Screen for the site's touch
-    /// icon): the picture fills the whole square, and anything drawn along its edge (a rounded
+    /// iOS draws an app icon's corners itself: the picture fills the whole square, and anything drawn along its edge (a rounded
     /// square, an outline) shows as a second edge inside the system's. Along the outer band, where
     /// only the background lies, no pixel stands apart from its neighbour.
     @Test("The app icons are full-bleed: nothing is drawn along the edge the system rounds")
     func iconsAreFullBleed() throws {
         let set = Self.ios.appending(path: "DosarCuSina/Resources/Assets.xcassets/AppIcon.appiconset")
-        var pictures = try FileManager.default.contentsOfDirectory(at: set, includingPropertiesForKeys: nil).filter { $0.pathExtension == "png" }
-        pictures.append(Self.ios.deletingLastPathComponent().appending(path: "site/apple-touch-icon.png"))
+        let pictures = try FileManager.default.contentsOfDirectory(at: set, includingPropertiesForKeys: nil).filter { $0.pathExtension == "png" }
         for picture in pictures {
             let source = try #require(CGImageSourceCreateWithURL(picture as CFURL, nil))
             let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))

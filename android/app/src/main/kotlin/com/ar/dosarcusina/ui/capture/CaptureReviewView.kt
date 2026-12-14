@@ -59,11 +59,9 @@ import com.ar.dosarcusina.core.capture.ModelQuestions
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.readings.LowerReadingQuestion
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.wording.Word
-import com.ar.dosarcusina.ui.add.PickedFileStorage
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
@@ -72,6 +70,7 @@ import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.store.templates.byKey
+import com.ar.dosarcusina.ui.add.PickedFileStorage
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSAdaptiveStack
 import com.ar.dosarcusina.ui.ds.DSAnimatedVisibility
@@ -108,6 +107,7 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsAnimateContentSize
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
@@ -189,7 +189,7 @@ fun CaptureReviewView(
     val session = LocalUnlockSession.current
     val templatesByKey = remember(snap) { snap.all(Tables.templates).byKey() }
     val assets = remember(snap) { snap.all(Tables.assets) }
-    val today = remember { DosarCalendar.today() }
+    val today = LocalToday.current.day
     val plan = remember(review, snap, today) { filingPort.plan(review, snap, today) }
 
     var isPickingDestination by remember { mutableStateOf(false) }

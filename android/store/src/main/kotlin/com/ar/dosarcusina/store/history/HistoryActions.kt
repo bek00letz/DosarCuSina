@@ -15,7 +15,7 @@ import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.UndoReceipt
 import com.ar.dosarcusina.store.Undoable
 import com.ar.dosarcusina.store.UnitOfWork
-import com.ar.dosarcusina.store.view
+import com.ar.dosarcusina.store.documents.KeptPaper
 import com.ar.dosarcusina.store.examples.ExampleOwnership
 import com.ar.dosarcusina.store.providers.ProviderActions
 import com.ar.dosarcusina.store.readings.HeroMetric
@@ -25,6 +25,7 @@ import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.HistoryEntry
 import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.schema.Provider
+import com.ar.dosarcusina.store.view
 import java.time.Instant
 
 /**
@@ -121,9 +122,14 @@ class HistoryActions(
     /**
      * Files a visit from its form ([VisitDraft.filing]): its firm, found or made by the one rule
      * ([ProviderActions.findOrCreate], linked to the section) or the one chosen, and the visit, together, in
-     * one undoable step. A lower counter asks before anything is written ([lowerReading] answers it).
+     * one undoable step. A lower counter asks before anything is written ([lowerReading] answers it). The
+     * visit's [paper] (its invoice, the doctor's papers), when the person keeps one, is kept in that step.
      */
-    fun file(visit: VisitFiling, lowerReading: LowerReadingAnswer? = null): Undoable<HistoryEntry> {
+    fun file(
+        visit: VisitFiling,
+        lowerReading: LowerReadingAnswer? = null,
+        paper: KeptPaper? = null,
+    ): Undoable<HistoryEntry> {
         val view = snapshot()
         val section = current(view, visit.asset)
         // Every question first, before anything is written (`StepQuestion`).
@@ -140,6 +146,7 @@ class HistoryActions(
             }
             val record = visit.record(provider, wording)
             writeVisit(step, section, record, Written(visit.occurredAt, null, isExample, reading, lowerReading))
+                .also { entry -> paper?.keep(step, now(), asset = section.pk, historyEntry = entry.pk, isExample) }
         }
     }
 

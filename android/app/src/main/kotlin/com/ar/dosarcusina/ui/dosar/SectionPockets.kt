@@ -16,7 +16,6 @@ import com.ar.dosarcusina.archive.v3.FieldDefinition
 import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.catalog.SectionPocket
 import com.ar.dosarcusina.catalog.VisitKind
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.core.wording.DosarFormat
@@ -51,6 +50,7 @@ import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.locks.SectionRowGate
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
@@ -167,7 +167,7 @@ private fun PocketCard(
 private fun UpcomingPocketBody(asset: Asset, snap: BinderSnapshot, emptyText: String, onSeeAll: () -> Unit) {
     val router = LocalShellRouter.current
     val items = remember(snap, asset) { DosarSnapshotQueries.obligationsOf(snap, asset) }
-    val today = DosarCalendar.today()
+    val today = LocalToday.current.day
     if (items.isEmpty()) {
         PocketEmptyRow(emptyText)
         return
@@ -312,7 +312,9 @@ private fun PeoplePocketBody(
 @Composable
 private fun MoneyPocketBody(snap: BinderSnapshot, asset: Asset, emptyText: String) {
     val fields = remember(snap, asset) { DosarSnapshotQueries.categoryFields(snap, asset) }
-    val rows = remember(snap, asset, fields) { MoneyPocket.facts(snap, asset, fields, Instant.now()) }
+    // Read again when the day changes: what a year's money comes to counts from today.
+    val today = LocalToday.current
+    val rows = remember(snap, asset, fields, today) { MoneyPocket.facts(snap, asset, fields, Instant.now()) }
     if (rows.isEmpty()) {
         PocketEmptyRow(emptyText)
         return
@@ -379,8 +381,8 @@ fun ObligationPocketRow(
     today: com.ar.dosarcusina.core.values.CalendarDay,
     onClick: () -> Unit,
 ) {
-    val due = obligation.dueDay(DosarCalendar.zone())
-    val rule = obligation.urgencyRule(DosarCalendar.zone())
+    val due = obligation.dueDay(LocalToday.current.zone)
+    val rule = obligation.urgencyRule(LocalToday.current.zone)
     val isDone = obligation.status == ObligationStatus.DONE
     DSListRow(
         title = obligation.title,
@@ -399,7 +401,7 @@ fun ObligationPocketRow(
 fun AttachmentRow(attachment: Attachment, onClick: () -> Unit) {
     val kind = DocumentKind.stored(attachment.kindRaw)
     val title = attachment.title?.takeIf { it.isNotBlank() } ?: PocketWording.documentKindTitle(kind)
-    val today = DosarCalendar.today()
+    val today = LocalToday.current.day
     val subtitle = attachment.validUntil?.let { PocketWording.validity(it, today) }
         ?: attachment.documentDay?.let { PocketWording.dated(it) }
     DSListRow(
@@ -415,7 +417,7 @@ fun AttachmentRow(attachment: Attachment, onClick: () -> Unit) {
 fun HistoryPocketRow(snap: BinderSnapshot, entry: HistoryEntry, onClick: () -> Unit) {
     val cost = remember(snap, entry) { DosarSnapshotQueries.effectiveEntryCost(snap, entry) }
     val subtitle = DosarFormat.day(
-        com.ar.dosarcusina.core.values.CalendarDay.of(entry.occurredAt, DosarCalendar.zone()),
+        com.ar.dosarcusina.core.values.CalendarDay.of(entry.occurredAt, LocalToday.current.zone),
     )
     DSListRow(
         title = entry.title,

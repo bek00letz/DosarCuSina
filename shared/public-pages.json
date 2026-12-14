@@ -1,0 +1,22 @@
+{
+  "about": "The app's public pages on atelierul.de, the one list both apps link from: Settings › Despre on iOS (PublicPages.swift) and Android (PublicPages.kt), and the App Store and Play listings. Each app's tests check its own addresses against this file. The pages' text is in docs/site/. The old GitHub Pages addresses (site/) redirect here.",
+  "home": {
+    "ro": "https://atelierul.de/apps/dosarcusina/",
+    "en": "https://atelierul.de/en/apps/dosarcusina/"
+  },
+  "privacyPolicy": {
+    "ro": "https://atelierul.de/apps/dosarcusina/confidentialitate/",
+    "en": "https://atelierul.de/en/apps/dosarcusina/privacy/"
+  },
+  "help": {
+    "ro": "https://atelierul.de/apps/dosarcusina/ajutor/",
+    "en": "https://atelierul.de/en/apps/dosarcusina/help/"
+  },
+  "reportProblem": {
+    "ro": "https://atelierul.de/apps/dosarcusina/scrie/",
+    "en": "https://atelierul.de/en/apps/dosarcusina/write/",
+    "versionParameter": "v",
+    "deviceParameter": "d"
+  },
+  "supportEmail": "ar6development@gmail.com"
+}

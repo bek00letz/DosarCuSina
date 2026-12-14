@@ -1,5 +1,6 @@
-# Publishes site/ (the privacy policy and help pages the App Store links to) with GitHub
-# Pages, at https://bek00letz.github.io/DosarCuSina/.
+# Publishes site/ with GitHub Pages, at https://bek00letz.github.io/DosarCuSina/. The privacy
+# policy and help moved to atelierul.de (shared/public-pages.json, text in docs/site/); site/ now
+# only sends each old address on to its new page, for versions of the app already installed.
 #
 # Pages serves a branch only from its root or from docs/, which holds the project's own
 # documents, so the site has a folder of its own and is deployed by this workflow. The

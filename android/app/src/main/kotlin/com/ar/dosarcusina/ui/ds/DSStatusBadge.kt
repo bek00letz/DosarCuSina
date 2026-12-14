@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import com.ar.dosarcusina.core.urgency.AttentionUrgency
 import com.ar.dosarcusina.core.urgency.UrgencyTone
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.DurationWording
 import com.ar.dosarcusina.core.wording.WhenWording
 import com.ar.dosarcusina.core.wording.Word
@@ -64,7 +63,7 @@ fun DSDueBadge(
     urgency: AttentionUrgency,
     daysRemaining: Int,
     modifier: Modifier = Modifier,
-    today: CalendarDay = DosarCalendar.today(),
+    today: CalendarDay = LocalToday.current.day,
 ) {
     DSStatusBadge(DSStatus.of(urgency.tone), DSDueText.due(urgency, daysRemaining, today), modifier)
 }
@@ -75,7 +74,7 @@ fun DSExpiryBadge(
     urgency: AttentionUrgency,
     daysRemaining: Int,
     modifier: Modifier = Modifier,
-    today: CalendarDay = DosarCalendar.today(),
+    today: CalendarDay = LocalToday.current.day,
 ) {
     val status = if (urgency.tone == UrgencyTone.CALM) DSStatus.DONE else DSStatus.of(urgency.tone)
     DSStatusBadge(status, DSDueText.expiry(urgency, daysRemaining, today), modifier)

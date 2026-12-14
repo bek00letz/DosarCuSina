@@ -22,7 +22,6 @@ import com.ar.dosarcusina.core.deadlines.CompletionShape
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.readings.LowerReadingQuestion
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.core.wording.Word
@@ -70,6 +69,7 @@ import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.shell.showUndo
@@ -118,8 +118,8 @@ private fun LoadedCompletionSheet(
 ) {
     val binder = LocalOpenBinder.current
     val toastCenter = LocalToastCenter.current
-    val zone = remember { DosarCalendar.zone() }
-    val today = remember { DosarCalendar.today() }
+    val zone = LocalToday.current.zone
+    val today = LocalToday.current.day
     val asset = remember(snap, obligation.asset) { obligation.asset?.let { snap.row(Tables.assets, it) } }
     val kind = remember(snap, obligation) { DeadlineCategory.completionKind(snap, obligation) }
     val dueDay = remember(obligation, zone) { obligation.dueDay(zone) }
@@ -146,7 +146,7 @@ private fun LoadedCompletionSheet(
         } else {
             isSaving = true
             launchCompletion(
-                scope = scope, binder = binder, obligation = obligation, assetPk = asset?.pk,
+                scope = scope, binder = binder, obligation = obligation,
                 draft = draft, pickedPaper = pickedPaper,
                 keepAttachedPhoto = scannedPaper?.photoIsOnRequest() != true || keepsPaperPhoto,
                 cycle = cycle, lowerAnswer = lowerAnswer,
@@ -397,7 +397,6 @@ private fun launchCompletion(
     scope: kotlinx.coroutines.CoroutineScope,
     binder: OpenBinder,
     obligation: Obligation,
-    assetPk: Long?,
     draft: CompletionDraft,
     pickedPaper: PickedDocument?,
     keepAttachedPhoto: Boolean,
@@ -414,7 +413,7 @@ private fun launchCompletion(
     scope.launch {
         onFailure(null)
         val res = runCompletionSave(
-            binder, obligation, assetPk, draft, pickedPaper, keepAttachedPhoto, cycle, lowerAnswer, zone,
+            binder, obligation, draft, pickedPaper, keepAttachedPhoto, cycle, lowerAnswer, zone,
         )
         // Saved, the sheet goes and stays saving until then; refused, it can be tried again.
         if (res.isFailure) onSavingChange(false)
@@ -439,7 +438,6 @@ private fun launchCompletion(
 private suspend fun runCompletionSave(
     binder: OpenBinder,
     obligation: Obligation,
-    assetPk: Long?,
     draft: CompletionDraft,
     pickedPaper: PickedDocument?,
     keepAttachedPhoto: Boolean,
@@ -447,9 +445,11 @@ private suspend fun runCompletionSave(
     lowerAnswer: LowerReadingAnswer?,
     zone: ZoneId,
 ) = withContext(Dispatchers.IO) {
-    runCatching {
-        val cost = draft.costAmount?.takeIf { it.signum() > 0 }?.let { Money(it, draft.costCurrency) }
-        val undone = binder.obligations.complete(
+    try {
+        runCatching {
+            val cost = draft.costAmount?.takeIf { it.signum() > 0 }?.let { Money(it, draft.costCurrency) }
+            // The paper is kept in the completion's own step: both are saved or neither, one „Anulează”.
+            binder.obligations.complete(
             obligation = obligation,
             on = if (draft.shape.asksDate) draft.doneDay.noon(zone) else null,
             cost = if (draft.shape.cost != null) cost else null,
@@ -458,23 +458,11 @@ private suspend fun runCompletionSave(
             lowerReading = lowerAnswer,
             cycle = cycle,
             continuingOn = if (draft.shape.asksNewExpiry) draft.newEndDay else null,
+            paper = pickedPaper?.takeIf { keepAttachedPhoto }?.asPaper(),
         )
-        pickedPaper?.let { doc ->
-            try {
-                if (keepAttachedPhoto) {
-                    val now = Instant.now()
-                    binder.unit.perform(now = now) { step ->
-                        PickedFileStorage.insertInStep(
-                            step = step, picked = doc, now = now,
-                            assetPk = assetPk, historyEntryPk = undone.value.pk,
-                        )
-                    }
-                }
-            } finally {
-                doc.deleteTemp()
-            }
         }
-        undone
+    } finally {
+        pickedPaper?.deleteTemp()
     }
 }
 

@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.deadlines.defaultProfile
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.DueWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
@@ -46,6 +45,7 @@ import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.RepeatChoice
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
@@ -72,7 +72,7 @@ internal fun NewDeadlineSheet(onDismiss: () -> Unit) {
     val graph = LocalAppGraph.current
     val toastCenter = LocalToastCenter.current
     val (snap, _) = rememberBinderView()
-    val today = remember { DosarCalendar.today() }
+    val today = LocalToday.current.day
     val usualMinute = remember(graph) { UpcomingSnapshotBuilder.usualReminderMinute(graph.preferences) }
     val assets = remember(snap) { snap.all(Tables.assets).sortedBy { it.name } }
 

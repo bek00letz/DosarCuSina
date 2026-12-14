@@ -7590,6 +7590,9 @@
     "Raport ITP" : {
 
     },
+    "Raportează o problemă" : {
+      "comment" : "About: opens the form on the app's website for reporting a problem, with the app's version and the phone's model already filled in."
+    },
     "Raportul de la verificarea trecută" : {
 
     },

@@ -34,7 +34,6 @@ import com.ar.dosarcusina.catalog.SectionPocket
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.readings.LowerReadingQuestion
 import com.ar.dosarcusina.core.text.PaymentCardNumbers
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.wording.Word
@@ -84,11 +83,12 @@ import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.DSValueAction
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.SecretRevealOutcome
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
+import com.ar.dosarcusina.ui.locks.SecretReveal
 import com.ar.dosarcusina.ui.locks.SectionRowGate
-import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
@@ -120,15 +120,7 @@ fun KeyFactsRowsList(
                 isSet = !row.sealed.isNullOrEmpty(),
                 onOpen = {
                     val sealed = row.sealed ?: return@DSSecretValueRow SecretRevealOutcome.NotAuthenticated
-                    val result = session.confirmFresh(Word.app("Cod secret").written())
-                    if (result != UnlockResult.SUCCESS) {
-                        SecretRevealOutcome.NotAuthenticated
-                    } else {
-                        runCatching { binder.sealer.open(sealed) }.fold(
-                            onSuccess = { SecretRevealOutcome.Revealed(it) },
-                            onFailure = { SecretRevealOutcome.Failed(SaveFailureWording.message(it, formKept = false)) },
-                        )
-                    }
+                    SecretReveal(session, binder.sealer).open(sealed, Word.app("Cod secret").written())
                 },
                 modifier = Modifier.padding(horizontal = DSSpace.m, vertical = DSSpace.s),
             )
@@ -167,17 +159,7 @@ fun SecretFieldsCard(asset: Asset, fields: List<FieldDefinition>, onEdit: () -> 
                     onOpen = {
                         val sealed = raw?.takeIf { it.isNotEmpty() }
                             ?: return@DSSecretValueRow SecretRevealOutcome.NotAuthenticated
-                        val unlock = session.confirmFresh(field.label)
-                        if (unlock != UnlockResult.SUCCESS) {
-                            SecretRevealOutcome.NotAuthenticated
-                        } else {
-                            runCatching { binder.sealer.open(sealed) }.fold(
-                                onSuccess = { SecretRevealOutcome.Revealed(it) },
-                                onFailure = {
-                                    SecretRevealOutcome.Failed(SaveFailureWording.message(it, formKept = false))
-                                },
-                            )
-                        }
+                        SecretReveal(session, binder.sealer).open(sealed, field.label)
                     },
                     footnote = if (raw.isNullOrEmpty()) {
                         Word.app("Detaliile le completezi oricând din pagina secțiunii, cu Editează.").written()
@@ -742,7 +724,7 @@ fun PocketFullListSheet(
 @Composable
 private fun PocketUpcomingFullCard(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
     val router = LocalShellRouter.current
-    val today = DosarCalendar.today()
+    val today = LocalToday.current.day
     val items = DosarSnapshotQueries.obligationsOf(snap, asset)
     DSCard(padding = DSSpace.xs) {
         items.forEachIndexed { idx, ob ->

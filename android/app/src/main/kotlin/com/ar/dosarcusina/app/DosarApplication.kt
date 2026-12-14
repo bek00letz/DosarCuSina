@@ -9,6 +9,7 @@ import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.PhoneDatabases
 import com.ar.dosarcusina.app.graph.PhoneLog
 import com.ar.dosarcusina.app.locale.AppLocale
+import com.ar.dosarcusina.app.security.AndroidDeviceSecurity
 import com.ar.dosarcusina.app.security.AndroidLockPrompt
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.app.share.AndroidInboxNoticeCenter
@@ -48,7 +49,10 @@ class DosarApplication : Application() {
      * size) keeps it, and an open sheet with it. Its timing is its own ([UnlockSession.AWAY_GRACE_MILLIS]).
      */
     val unlockSession: UnlockSession by lazy {
-        UnlockSession(prompt = AndroidLockPrompt { promptActivity?.get() })
+        UnlockSession(
+            prompt = AndroidLockPrompt { promptActivity?.get() },
+            deviceSecurity = AndroidDeviceSecurity(this),
+        )
     }
 
     /** [activity] is the one on screen now: the lock asks on it. */

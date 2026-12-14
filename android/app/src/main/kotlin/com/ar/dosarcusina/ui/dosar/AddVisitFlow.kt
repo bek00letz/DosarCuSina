@@ -60,6 +60,7 @@ import com.ar.dosarcusina.ui.ds.DSReadingPrompt
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
@@ -120,7 +121,9 @@ internal fun AddVisitContent(
     val (snap, _) = rememberBinderView()
     val toasts = LocalToastCenter.current
     val scope = rememberCoroutineScope()
-    val initialDate = remember { DosarCalendar.today().noon(DosarCalendar.zone()) }
+    // The form starts on the day it opened, and keeps that day as the person's draft.
+    val opened = LocalToday.current
+    val initialDate = remember { opened.day.noon(opened.zone) }
     var draft by remember(asset.id) { mutableStateOf(VisitDraft(date = initialDate)) }
     var picked by remember(asset.id) { mutableStateOf<PickedDocument?>(null) }
     var scannedResult by remember(asset.id) { mutableStateOf<CaptureResult?>(null) }
@@ -440,20 +443,10 @@ private fun persistVisit(
         providerChoice, newProviderName, newProviderTaxId, form.shape.providerTrade,
     )
     val filing = draft.filing(asset, form, who)
-    val undoable = binder.history.file(filing, lowerReading = lowerReading)
-    picked?.let { doc ->
-        try {
-            if (keepAttachedPhoto) {
-                val now = Instant.now()
-                binder.unit.perform(now = now) { step ->
-                    PickedFileStorage.insertInStep(
-                        step, doc, now, assetPk = asset.pk, historyEntryPk = undoable.value.pk,
-                    )
-                }
-            }
-        } finally {
-            doc.deleteTemp()
-        }
+    // The invoice is kept in the visit's own step: both are saved or neither, one „Anulează”.
+    return try {
+        binder.history.file(filing, lowerReading, paper = picked?.takeIf { keepAttachedPhoto }?.asPaper()).receipt
+    } finally {
+        picked?.deleteTemp()
     }
-    return undoable.receipt
 }

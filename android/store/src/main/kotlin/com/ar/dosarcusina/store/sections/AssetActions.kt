@@ -18,10 +18,10 @@ import com.ar.dosarcusina.catalog.SubscriptionFields
 import com.ar.dosarcusina.catalog.drivingField
 import com.ar.dosarcusina.catalog.isWorthScheduling
 import com.ar.dosarcusina.catalog.recurrenceRule
+import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.readings.MeasurementKind
 import com.ar.dosarcusina.core.readings.ReadingSource
-import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
 import com.ar.dosarcusina.core.subscriptions.BillReminders
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
@@ -36,10 +36,10 @@ import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.UndoReceipt
 import com.ar.dosarcusina.store.Undoable
 import com.ar.dosarcusina.store.UnitOfWork
-import com.ar.dosarcusina.store.view
-import com.ar.dosarcusina.store.examples.ExampleOwnership
 import com.ar.dosarcusina.store.documents.AddedPages
 import com.ar.dosarcusina.store.documents.AttachmentActions
+import com.ar.dosarcusina.store.documents.KeptPaper
+import com.ar.dosarcusina.store.examples.ExampleOwnership
 import com.ar.dosarcusina.store.obligations.DeadlineMutations
 import com.ar.dosarcusina.store.obligations.DeadlineReminders
 import com.ar.dosarcusina.store.obligations.ObligationActions
@@ -62,6 +62,7 @@ import com.ar.dosarcusina.store.security.SecretFields
 import com.ar.dosarcusina.store.security.SecretSealer
 import com.ar.dosarcusina.store.templates.HouseholdDeadlines
 import com.ar.dosarcusina.store.templates.template
+import com.ar.dosarcusina.store.view
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import java.time.Instant
@@ -200,6 +201,7 @@ class AssetActions(
         parent: Asset? = null,
         newParent: NewParent? = null,
         isExample: Boolean = false,
+        paper: KeptPaper? = null,
     ): Asset {
         // Something of the person's never lands inside an example without asking.
         val view = snapshot()
@@ -212,7 +214,10 @@ class AssetActions(
                 val holderValues = requireNotNull(parentValues)
                 make(step, Making(it.name, it.template, holderValues, null, emptyList(), isExample), parent = null)
             }
-            make(step, made, holder?.pk ?: parent?.pk)
+            make(step, made, holder?.pk ?: parent?.pk).also { section ->
+                // The document's own picture or PDF, kept with it in the same step.
+                paper?.keep(step, now(), asset = section.pk, isExample = section.isExample)
+            }
         }
     }
 
