@@ -115,6 +115,30 @@ class LockCoverAndAuthenticatorTest {
     }
 
     @Test
+    fun `sending a locked category's document asks every time, an open one's never`() = runBlocking {
+        var calls = 0
+        var answer = UnlockResult.SUCCESS
+        val session = UnlockSession(
+            prompt = LockPrompt {
+                calls += 1
+                answer
+            },
+            monotonicClock = { 0L },
+        )
+        assertEquals(UnlockResult.SUCCESS, session.confirmSharing(fromLockedCategory = false, reason = "Trimite"))
+        assertEquals(0, calls, "An open category's document goes without asking")
+
+        session.unlock("Open")
+        calls = 0
+        assertEquals(UnlockResult.SUCCESS, session.confirmSharing(fromLockedCategory = true, reason = "Trimite"))
+        assertEquals(1, calls, "With the session open it still asks")
+
+        answer = UnlockResult.CANCELLED
+        assertEquals(UnlockResult.CANCELLED, session.confirmSharing(fromLockedCategory = true, reason = "Trimite"))
+        assertTrue(session.isUnlocked, "A refusal sends nothing and leaves the session as it was")
+    }
+
+    @Test
     fun `closing a locked deadline opens the session, and asks nothing once it is open`() = runBlocking {
         var calls = 0
         val session = UnlockSession(

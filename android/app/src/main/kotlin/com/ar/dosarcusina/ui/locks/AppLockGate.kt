@@ -65,10 +65,11 @@ class AppLockGate(
         val snap = currentSnapshot
         return when (lock) {
             RouteLock.Open, RouteLock.DrawnByItsScreen -> false
+            // A section that can't be found is locked while anything of the binder is (BinderLocks).
             is RouteLock.Section -> snap.all(Tables.assets).firstOrNull { it.id == lock.assetId }?.let { asset ->
                 val template = snap.all(Tables.templates).firstOrNull { it.key == asset.templateKey }
                 binder.locks.isSensitive(asset.templateKey, template)
-            } ?: false
+            } ?: binder.binderLocks(snap).anySectionLocked
             RouteLock.UnknownSection -> binder.binderLocks(snap).anySectionLocked
         }
     }

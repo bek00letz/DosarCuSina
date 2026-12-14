@@ -2,9 +2,6 @@ package com.ar.dosarcusina.store.repairs
 
 import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.catalog.SubscriptionFields
-import com.ar.dosarcusina.core.capture.CaptureAnalyzer
-import com.ar.dosarcusina.core.capture.CaptureDocumentKind
-import com.ar.dosarcusina.core.capture.CaptureFieldKeys
 import com.ar.dosarcusina.core.deadlines.HistoryKind
 import com.ar.dosarcusina.core.readings.Reading
 import com.ar.dosarcusina.core.values.CalendarDay
@@ -31,37 +28,50 @@ import java.time.ZoneId
 import java.util.UUID
 
 /**
- * Backfills missing invoice numbers (`HistoryEntry.reference`) on bill history entries whose
- * attached bill carries recognized text (`BillReader` / `CaptureAnalyzer`). Runs automatically.
+ * A bill's number kept in its note, as the iOS app's `BillNumbersStep`: before version 7, a bill filed from capture
+ * kept its invoice number only in its entry's note, written by the app as "Factura nr. EXM 0000001". The number moves
+ * to its own place (`HistoryEntry.reference`), where a bill is known by it (`PaperIdentity`), and the note the app
+ * wrote goes. The bill's page says the same as before, so it runs without asking. A note the person changed is left
+ * alone, and nothing is read again from the bill's papers.
  */
 object BillNumbersStep : DataRepairStep {
     override val id = DataRepairStepId.BILL_NUMBERS
     override val group = DataRepairGroup.BILL_NUMBERS
     override val runsByItself = true
 
-    override fun runByItself(step: Step, context: DataRepairContext): Int {
-        val bills = step.all(Tables.history).filter {
-            !it.isExample && it.kindRaw == HistoryKind.PAYMENT.raw && !it.isCompletion && it.reference.isNullOrBlank()
-        }
-        if (bills.isEmpty()) return 0
-        val analyzer = CaptureAnalyzer.standard()
-        var updated = 0
-        for (bill in bills) {
-            val papers = HistoryRecords.papers(step, bill)
-            val number = papers.firstNotNullOfOrNull { paper ->
-                val text = paper.extractedText?.takeIf { it.isNotBlank() } ?: return@firstNotNullOfOrNull null
-                analyzer.analyze(text, emptyList(), paper.createdAt, asKind = CaptureDocumentKind.UTILITY_INVOICE)
-                    .fields
-                    .firstOrNull { it.key == CaptureFieldKeys.INVOICE_NUMBER }
-                    ?.value?.text?.trim()?.takeIf { it.isNotEmpty() }
-            }
-            if (number != null) {
-                step.update(bill.copy(reference = number))
-                updated += 1
-            }
-        }
-        return updated
+    /** What earlier versions wrote before the number, in the source language they wrote it in. */
+    const val NOTE_PREFIX = "Factura nr. "
+
+    /** The number an earlier version wrote in a bill's note; null for any other note. */
+    fun number(note: String?): String? {
+        if (note == null || !note.startsWith(NOTE_PREFIX)) return null
+        val number = note.substring(NOTE_PREFIX.length).trim()
+        return number.takeIf { it.isNotEmpty() && it.codePoints().noneMatch(::isNewline) }
     }
+
+    override fun runByItself(step: Step, context: DataRepairContext): Int {
+        var changed = 0
+        for (entry in step.all(Tables.history).filter(::isBillWithoutNumber)) {
+            val number = number(entry.note) ?: continue
+            step.update(entry.copy(reference = number, note = null))
+            changed += 1
+        }
+        return changed
+    }
+
+    private fun isBillWithoutNumber(entry: HistoryEntry): Boolean =
+        entry.kindRaw == HistoryKind.PAYMENT.raw && !entry.isCompletion && entry.reference.isNullOrEmpty()
+
+    /** Swift's `Character.isNewline`: U+000A–U+000D, U+0085, U+2028 and U+2029. */
+    private fun isNewline(codePoint: Int): Boolean =
+        codePoint in LINE_FEED..CARRIAGE_RETURN || codePoint == NEXT_LINE || codePoint == LINE_SEPARATOR ||
+            codePoint == PARAGRAPH_SEPARATOR
+
+    private const val LINE_FEED = 0x0A
+    private const val CARRIAGE_RETURN = 0x0D
+    private const val NEXT_LINE = 0x85
+    private const val LINE_SEPARATOR = 0x2028
+    private const val PARAGRAPH_SEPARATOR = 0x2029
 }
 
 /**
@@ -172,7 +182,7 @@ object SameBillTwiceStep : DataRepairStep {
         val papers = (listOf(kept) + extra).flatMap { HistoryRecords.papers(step, it) }
         // What the papers made, read before anything moves.
         val join = Join(step, papers, subscription)
-        joinEntries(step, extra, kept)
+        joinReference(step, extra, kept)
         keepPapers(step, papers, kept)
         joinReadings(step, join, papers, subscription)
         joinDeadlines(step, join, papers)
@@ -248,24 +258,11 @@ object SameBillTwiceStep : DataRepairStep {
         }
     }
 
-    private fun joinEntries(step: Step, extra: List<HistoryEntry>, kept: HistoryEntry) {
-        for (entry in extra) {
-            val row = requireNotNull(step.row(Tables.history, kept.pk))
-            val cost = if (row.totalCostAmount == null) entry else row
-            step.update(
-                row.copy(
-                    reference = filled(row.reference) ?: filled(entry.reference) ?: row.reference,
-                    totalCostAmount = cost.totalCostAmount,
-                    totalCostCurrency = cost.totalCostCurrency,
-                    note = filled(row.note) ?: filled(entry.note) ?: row.note,
-                    obligation = row.obligation ?: entry.obligation,
-                ),
-            )
-            val firms = step.linked(Tables.entryProviders, entry.pk)
-            if (step.linked(Tables.entryProviders, kept.pk).isEmpty() && firms.isNotEmpty()) {
-                step.setLinked(Tables.entryProviders, kept.pk, firms)
-            }
-        }
+    /** The bill's number: the kept entry takes the first extra one's when it has none (iOS copies nothing else). */
+    private fun joinReference(step: Step, extra: List<HistoryEntry>, kept: HistoryEntry) {
+        val row = step.row(Tables.history, kept.pk) ?: return
+        val number = extra.firstNotNullOfOrNull { filled(it.reference) }
+        if (row.reference.isNullOrEmpty() && number != null) step.update(row.copy(reference = number))
     }
 }
 
