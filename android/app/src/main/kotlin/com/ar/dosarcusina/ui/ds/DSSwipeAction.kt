@@ -19,7 +19,9 @@ import androidx.compose.ui.semantics.semantics
 /**
  * A row with one action under a swipe from its trailing edge, as the iPhone app's `.swipeActions`
  * with one button: „Ascunde” takes a note away. The swipe goes all the way and acts; TalkBack offers
- * the same action by name, so it never needs the gesture.
+ * the same action by name, so it never needs the gesture. [content] puts the modifier it is given on
+ * the row TalkBack stops at (the clickable row itself), so the action is offered where TalkBack is:
+ * an action on the swipe's own node would sit on a node TalkBack never focuses.
  */
 @Composable
 fun DSSwipeAction(
@@ -27,20 +29,13 @@ fun DSSwipeAction(
     symbol: DSSymbol,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
+    content: @Composable (actionModifier: Modifier) -> Unit,
 ) {
     val colors = DS.colors
     val state = rememberSwipeToDismissBoxState()
     SwipeToDismissBox(
         state = state,
-        modifier = modifier.semantics {
-            customActions = listOf(
-                CustomAccessibilityAction(title) {
-                    onAction()
-                    true
-                },
-            )
-        },
+        modifier = modifier,
         enableDismissFromStartToEnd = false,
         enableDismissFromEndToStart = true,
         onDismiss = { value -> if (value == SwipeToDismissBoxValue.EndToStart) onAction() },
@@ -56,6 +51,14 @@ fun DSSwipeAction(
         },
     ) {
         // The row covers what is under it until it is swiped.
-        Box(Modifier.background(colors.surface)) { content() }
+        val action = Modifier.semantics {
+            customActions = listOf(
+                CustomAccessibilityAction(title) {
+                    onAction()
+                    true
+                },
+            )
+        }
+        Box(Modifier.background(colors.surface)) { content(action) }
     }
 }
