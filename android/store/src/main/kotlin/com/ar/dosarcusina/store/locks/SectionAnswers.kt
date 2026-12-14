@@ -23,14 +23,22 @@ fun CategoryLocks.isSensitive(section: Asset, among: Map<String, CategoryTemplat
 
 /**
  * Whether the deadline [deadline] is locked on this phone, read now: its section's answer. A
- * deadline of the whole household has no section, so no lock. What closing it asks, never a copy
- * kept from earlier.
+ * deadline of the whole household has no section, so no lock; one whose section can't be found is
+ * locked (locks fail closed; [BinderLocks.isLocked] narrows that to while anything of the binder is).
+ * What closing it asks, never a copy kept from earlier.
  */
 fun CategoryLocks.isSensitive(
     deadline: Obligation,
     sections: Map<Long, Asset>,
     among: Map<String, CategoryTemplate>,
-): Boolean = deadline.asset?.let(sections::get)?.let { isSensitive(it, among) } ?: false
+): Boolean {
+    val section = deadline.asset?.let(sections::get)
+    return when {
+        deadline.asset == null -> false
+        section == null -> true
+        else -> isSensitive(section, among)
+    }
+}
 
 /**
  * The lock a document's page is drawn behind: the pure part of the iOS app's `RouteLock`, which the

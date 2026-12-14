@@ -348,7 +348,7 @@ class OutsideActionEngine(
         val appLockOn = (preferences[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
         val locks = binder.binderLocks(snap)
         val asset = obligation.asset?.let { pk -> snap.all(Tables.assets).firstOrNull { it.pk == pk } }
-        val isSensitive = asset?.let { locks.isLocked(it.templateKey) } ?: false
+        val isSensitive = locks.isLocked(namesSection = obligation.asset != null, found = asset)
         // The lock's one rule: closing a locked one opens the app to unlock first; „Amână” goes through
         // where it is, even from the lock screen.
         if (action.change.asksToUnlock(inLockedCategory = OutsideAppLock.protects(appLockOn) || isSensitive)) {
