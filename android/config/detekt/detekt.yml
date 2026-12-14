@@ -69,6 +69,9 @@ dosar:
     # A pinned action's content keeps clear of its bar.
   DosarLockReadsOpenWhenMissing:
     excludes: ['**/src/test/**', '**/detekt-rules/**']
+  DosarTodayOutsideClock:
+    # Screens count from LocalToday; its provider reads the clock.
+    excludes: ['**/ui/ds/Today.kt', '**/src/test/**', '**/detekt-rules/**']
   DosarUnitOutsideActions:
     # Screens save through the store's actions. Those still writing themselves are listed here; the list only shrinks.
     includes: ['**/src/main/**/ui/**']
