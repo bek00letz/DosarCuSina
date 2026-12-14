@@ -149,8 +149,6 @@ internal class NumberedOrder private constructor(
     }
 
     /** A column's frame: where its numbers start and end across, its tallest row, and the next column. */
-    private data class Frame(val left: Double, val right: Double, val height: Double, val page: Int, val next: Double)
-
     private fun frame(column: List<Read>, anchor: LabelledLayout.Position<String>): Frame? {
         val spans = column.mapNotNull { numbers.span(it.position) }
         val left = spans.minOfOrNull { it.minX }
@@ -180,21 +178,11 @@ internal class NumberedOrder private constructor(
         val frame = frame(column, requireNotNull(after ?: before)) ?: return emptyList()
         val beforeBox = before?.let { text.boxes[it.line] }
         val afterBox = after?.let { text.boxes[it.line] }
-        // A row of the column: the smallest step between two of its numbers' rows.
-        val middles = column.mapNotNull { text.boxes[it.position.line]?.midY }.sorted()
-        val step = middles.zipWithNext { a, b -> b - a }.filter { it > frame.height / 2 }.minOrNull() ?: 0.0
-        val reachLost = (rowsLost + HALF) * step
-        val top = beforeBox?.midY ?: afterBox?.let { it.midY - reachLost }
-        val bottom = afterBox?.midY ?: beforeBox?.let { it.midY + reachLost }
-        val lines = if (top != null && bottom != null && top < bottom) {
-            text.boxes.indices.filter { index ->
-                val box = text.boxes[index]
-                box != null && text.pages[index] == frame.page && !isLabel(index) &&
-                    beforeBox?.isOnSameRow(box) != true && afterBox?.isOnSameRow(box) != true &&
-                    box.midY > top && box.midY < bottom && standsInValues(box, frame)
-            }
-        } else {
-            emptyList()
+        val (top, bottom) = reach(column, frame, beforeBox, afterBox, rowsLost) ?: return emptyList()
+        val lines = text.boxes.indices.filter { index ->
+            val box = text.boxes[index]
+            box != null && text.pages[index] == frame.page && !isLabel(index) &&
+                standsInBand(box, frame, top to bottom, listOfNotNull(beforeBox, afterBox))
         }
         return rows(lines)
             .map { row ->
@@ -204,10 +192,25 @@ internal class NumberedOrder private constructor(
             .filter { it.isNotEmpty() }
     }
 
-    /** Whether [box] starts among the column's values: past its numbers, near them, before the next column. */
-    private fun standsInValues(box: TextBox, frame: Frame): Boolean =
-        box.maxX > frame.right && box.minX >= frame.left - frame.height &&
-            box.minX - frame.right <= LabelledLayout.MAXIMUM_BESIDE_GAP * frame.height && box.minX < frame.next
+    /**
+     * How far up and down the lost values stand: between the rows of the numbers read before and after them, or,
+     * with one of those missing, as many of the column's rows as were lost (the smallest step between two of its
+     * numbers' rows), and half a row more. Null when the band is empty.
+     */
+    private fun reach(
+        column: List<Read>,
+        frame: Frame,
+        beforeBox: TextBox?,
+        afterBox: TextBox?,
+        rowsLost: Int,
+    ): Pair<Double, Double>? {
+        val middles = column.mapNotNull { text.boxes[it.position.line]?.midY }.sorted()
+        val step = middles.zipWithNext { a, b -> b - a }.filter { it > frame.height / 2 }.minOrNull() ?: 0.0
+        val reachLost = (rowsLost + HALF) * step
+        val top = beforeBox?.midY ?: afterBox?.let { it.midY - reachLost }
+        val bottom = afterBox?.midY ?: beforeBox?.let { it.midY + reachLost }
+        return if (top != null && bottom != null && top < bottom) top to bottom else null
+    }
 
     /** [lines] grouped into rows, top to bottom. */
     private fun rows(lines: List<Int>): List<List<Int>> {
@@ -262,3 +265,19 @@ internal class NumberedOrder private constructor(
             field.labels.firstNotNullOfOrNull { (it as? LabelWording.Numbered)?.number }
     }
 }
+
+/** Where a column's numbers stand on their page, and where the next column starts. */
+private data class Frame(val left: Double, val right: Double, val height: Double, val page: Int, val next: Double)
+
+/**
+ * Whether [box] stands in a lost value's band: between [band]'s top and bottom, off the rows of the numbers read
+ * around it ([numbers]), and among the column's values.
+ */
+private fun standsInBand(box: TextBox, frame: Frame, band: Pair<Double, Double>, numbers: List<TextBox>): Boolean =
+    box.midY > band.first && box.midY < band.second && numbers.none { it.isOnSameRow(box) } &&
+        standsInValues(box, frame)
+
+/** Whether [box] starts among the column's values: past its numbers, near them, before the next column. */
+private fun standsInValues(box: TextBox, frame: Frame): Boolean =
+    box.maxX > frame.right && box.minX >= frame.left - frame.height &&
+        box.minX - frame.right <= LabelledLayout.MAXIMUM_BESIDE_GAP * frame.height && box.minX < frame.next
