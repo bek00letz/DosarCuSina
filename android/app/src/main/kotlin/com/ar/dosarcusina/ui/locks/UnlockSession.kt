@@ -86,13 +86,8 @@ class UnlockSession(
 
     /** Asks the phone's lock, or answers yes at once on a phone without one: the one place every question goes. */
     private suspend fun ask(reason: String): UnlockResult {
-        refreshDeviceSecurity()
-        return if (locksApply) prompt.confirm(reason) else UnlockResult.SUCCESS
-    }
-
-    /** Reads again whether the phone has a screen lock. */
-    fun refreshDeviceSecurity() {
         locksApply = deviceSecurity.hasScreenLock()
+        return if (locksApply) prompt.confirm(reason) else UnlockResult.SUCCESS
     }
 
     var isAuthenticating: Boolean by mutableStateOf(false)
@@ -186,7 +181,7 @@ class UnlockSession(
     }
 
     fun onForegrounded() {
-        refreshDeviceSecurity()
+        locksApply = deviceSecurity.hasScreenLock()
         val awaySince = backgroundedAt ?: return
         backgroundedAt = null
         if (monotonicClock() - awaySince >= AWAY_GRACE_MILLIS) {
