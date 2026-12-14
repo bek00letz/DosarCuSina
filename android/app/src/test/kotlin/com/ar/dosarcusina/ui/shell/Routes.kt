@@ -21,6 +21,7 @@ internal object Routes {
         AppRoute.Search,
         AppRoute.Intake,
         AppRoute.Agenda,
+        AppRoute.Suggestions,
         AppRoute.Asset(asset),
         AppRoute.AddVisit(asset),
         AppRoute.Obligation(obligation),

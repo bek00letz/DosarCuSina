@@ -31,6 +31,7 @@ import com.ar.dosarcusina.ui.ds.DSToastCenter
 import com.ar.dosarcusina.ui.ds.DSToastHost
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.countText
+import com.ar.dosarcusina.ui.settings.DataRepairPrompt
 
 /** The shell's router, for a screen that opens or pushes a route; provided by [AppShell]. */
 val LocalShellRouter = staticCompositionLocalOf<ShellRouter> { error("No ShellRouter: screens draw inside AppShell") }
@@ -74,6 +75,11 @@ fun AppShell(
             }
         }
         ShellSheetHost(router.sheets)
+        DataRepairPrompt(
+            LocalOpenBinder.current.repairs,
+            router,
+            isAllowed = !router.sheets.isBusy && !navigator.isLocked,
+        )
     }
 }
 

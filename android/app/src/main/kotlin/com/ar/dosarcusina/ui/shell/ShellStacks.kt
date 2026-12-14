@@ -19,6 +19,7 @@ import com.ar.dosarcusina.ui.dosar.SectionScreen
 import com.ar.dosarcusina.ui.ds.DSMotion
 import com.ar.dosarcusina.ui.ds.LocalReduceMotion
 import com.ar.dosarcusina.ui.search.SearchScreen
+import com.ar.dosarcusina.ui.settings.SuggestionsScreen
 import com.ar.dosarcusina.ui.upcoming.ObligationScreen
 import com.ar.dosarcusina.ui.upcoming.ReadinessScreen
 import com.ar.dosarcusina.ui.upcoming.UpcomingRoot
@@ -89,6 +90,7 @@ fun RouteScreen(route: AppRoute) {
             is AppRoute.Provider -> ProviderScreen(providerId = route.id)
             is AppRoute.Document -> DocumentScreen(attachmentId = route.id)
             AppRoute.Agenda -> AgendaScreen()
+            AppRoute.Suggestions -> SuggestionsScreen()
             is AppRoute.Category -> CategoryScreen(templateKey = route.key)
             is AppRoute.AddVisit -> AddVisitFlow(assetId = route.assetId)
             is AppRoute.Readiness -> ReadinessScreen(route = route.route)
