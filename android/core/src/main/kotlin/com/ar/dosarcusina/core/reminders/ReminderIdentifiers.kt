@@ -2,6 +2,7 @@ package com.ar.dosarcusina.core.reminders
 
 import com.ar.dosarcusina.core.reminders.ReminderPlanner.IDENTIFIER_PREFIX
 import com.ar.dosarcusina.core.reminders.ReminderPlanner.LAPSE_SUFFIX
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.urgency.ReminderLead
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.TextRules
@@ -48,7 +49,9 @@ object ReminderIdentifiers {
 
 /** A UUID read as the iPhone reads one: 8-4-4-4-12 hexadecimal digits, in either case. */
 internal object Uuids {
-    private val SHAPE = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+    private val SHAPE = UnicodePattern.regex(
+        "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+    )
 
     fun parse(text: String): UUID? = if (SHAPE.matches(text)) UUID.fromString(text) else null
 }

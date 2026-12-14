@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.core.capture
 
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.RomanianText
 
 /** Whether a page may be an identity or other personal document, whatever kind the reading settled on. */
@@ -28,7 +29,7 @@ object IdentitySignals {
     }
 
     fun hasPersonalNumber(text: String): Boolean =
-        Regex("(?<!\\d)[1-9]\\d{12}(?!\\d)").containsMatchIn(text)
+        UnicodePattern.regex("(?<!\\d)[1-9]\\d{12}(?!\\d)").containsMatchIn(text)
 
     fun hasIdentityWords(text: String): Boolean {
         val folded = RomanianText.fold(text)
