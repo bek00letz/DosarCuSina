@@ -73,6 +73,7 @@ import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.DSValueAction
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
@@ -125,6 +126,7 @@ fun DocumentScreen(attachmentId: UUID) {
 private fun DocumentViewerContent(attachment: Attachment, snap: BinderSnapshot) {
     val binder = LocalOpenBinder.current
     val graph = LocalAppGraph.current
+    val unlockSession = LocalUnlockSession.current
     val router = LocalShellRouter.current
     val toasts = LocalToastCenter.current
     val context = LocalContext.current
@@ -157,7 +159,10 @@ private fun DocumentViewerContent(attachment: Attachment, snap: BinderSnapshot) 
         onNext = { if (pageIndex + 1 < totalPages) pageIndex += 1 },
         onShare = {
             scope.launch {
-                if (!DocumentSharer.share(context, binder, graph.places.share, attachment, snap, Word.app("Trimite").written())) {
+                val outcome = DocumentSharer.share(
+                    context, binder, unlockSession, graph.places.share, attachment, snap, Word.app("Trimite").written(),
+                )
+                if (outcome == DocumentSharer.Outcome.FAILED) {
                     errorMessage = Word.app("Încearcă din nou. Dacă nu merge, verifică dacă telefonul mai are spațiu liber.").written()
                 }
             }
