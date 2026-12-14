@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.catalog
 
 import com.ar.dosarcusina.core.attention.SectionNoun
+import com.ar.dosarcusina.core.text.UnicodePattern
 import java.time.Instant
 import java.util.UUID
 
@@ -28,7 +29,9 @@ sealed interface BinderBoxID {
         private const val AGENDA = "agenda"
         private const val SECTION_PREFIX = "asset:"
         private const val CATEGORY_PREFIX = "category:"
-        private val ID = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+        private val ID = UnicodePattern.regex(
+            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+        )
 
         /** The box a saved order names; none for anything else. */
         fun of(storageKey: String): BinderBoxID? = when {

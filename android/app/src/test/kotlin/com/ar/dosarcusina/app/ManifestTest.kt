@@ -21,6 +21,21 @@ class ManifestTest {
     }
 
     @Test
+    fun `turning the phone, dark mode or a new text size keep the app's activities and what they show`() {
+        val kept = setOf(
+            "orientation", "screenSize", "screenLayout", "smallestScreenSize", "density", "uiMode", "fontScale",
+            "keyboard", "keyboardHidden", "navigation", "touchscreen",
+        )
+        val activities = document.getElementsByTagName("activity")
+        val byName = (0 until activities.length).map { activities.item(it) as Element }
+            .associateBy { it.getAttribute("android:name") }
+        for (name in listOf(".MainActivity", ".share.ShareReceiveActivity")) {
+            val changes = byName.getValue(name).getAttribute("android:configChanges").split('|').toSet()
+            assertEquals(kept, changes, name)
+        }
+    }
+
+    @Test
     fun `backups go only to a new phone`() {
         assertEquals("@xml/data_extraction_rules", application.getAttribute("android:dataExtractionRules"))
         assertEquals("@xml/backup_rules", application.getAttribute("android:fullBackupContent"))

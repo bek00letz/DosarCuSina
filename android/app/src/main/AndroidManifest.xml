@@ -33,8 +33,12 @@
         android:theme="@style/Theme.Dosar"
         tools:targetApi="33">
 
+        <!-- Turning the phone, dark mode, the text size, folding, split screen or a keyboard keep the
+             activity and redraw it, so an open form, a sheet and the tab's place stay as they were
+             (iOS keeps them too). Only a new language makes it again, for AppLocale. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|fontScale|keyboard|keyboardHidden|navigation|touchscreen"
             android:exported="true"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
@@ -55,6 +59,7 @@
              was shared from. -->
         <activity
             android:name=".share.ShareReceiveActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|fontScale|keyboard|keyboardHidden|navigation|touchscreen"
             android:exported="true"
             android:excludeFromRecents="true"
             android:taskAffinity=""

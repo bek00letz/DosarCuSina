@@ -5,6 +5,11 @@
 # never its message: those names must stay readable in a release build.
 -keepnames class * extends java.lang.Throwable
 
+# ONNX Runtime, the text reader's engine, ships no rules of its own, and its native library finds its
+# Java classes by name and makes some through constructors no Java code calls (a result's tensor and
+# its shape): shrinking would take them out or rename them, and every photo would read as nothing.
+-keep class ai.onnxruntime.** { *; }
+
 # The catalogs, the words and the travel rules are read from the modules' resources by their full
 # path (/com/ar/dosarcusina/...), which shrinking leaves as they are; nothing here depends on a class
 # keeping its name or package.
