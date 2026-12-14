@@ -50,13 +50,19 @@ enum class LockCover {
     }
 
     companion object {
+        /**
+         * What covers the app. On a phone with no screen lock ([hasScreenLock] false) the locks don't lock, so
+         * nothing covers it: whoever holds the phone opens the app anyway, and its screenshots work.
+         */
         fun decide(
             appLockEnabled: Boolean,
             anySectionLocked: Boolean,
             isSessionUnlocked: Boolean,
             phase: Phase,
             isAuthenticating: Boolean,
+            hasScreenLock: Boolean,
         ): LockCover? = when {
+            !hasScreenLock -> null
             appLockEnabled && !isSessionUnlocked -> LOCK
             phase == Phase.ACTIVE -> null
             phase == Phase.INACTIVE && isAuthenticating -> null
@@ -87,7 +93,10 @@ data class WindowPrivacyPolicy(
             anySectionLocked: Boolean,
             isSessionUnlocked: Boolean,
             isScreenShowingLockedGate: Boolean,
+            hasScreenLock: Boolean,
         ): WindowPrivacyPolicy {
+            // No screen lock, no locks: recent apps show the app and screenshots work, as for a binder with none.
+            if (!hasScreenLock) return WindowPrivacyPolicy(recentsScreenshotEnabled = true, flagSecure = false)
             val currentlyLocked = (appLockEnabled && !isSessionUnlocked) || isScreenShowingLockedGate
             return if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
                 WindowPrivacyPolicy(
