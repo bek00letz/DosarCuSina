@@ -26,6 +26,8 @@ on:
       - '!marketing/header-art.swift'
       - '!marketing/app-store/ro.md'
       - '!marketing/app-store/nomination.md'
+      # Google Play's listing and answers are text; the App Store's screenshots aren't made from them.
+      - '!marketing/google-play/**'
       - .github/workflows/screenshots.yml
 
 permissions:
