@@ -200,6 +200,7 @@ private fun ReadyRoot(
         isSessionUnlocked = session.isUnlocked,
         phase = phase,
         isAuthenticating = session.isAuthenticating,
+        hasScreenLock = session.locksApply,
     )
     val privacyPolicy = WindowPrivacyPolicy.decide(
         sdkInt = Build.VERSION.SDK_INT,
@@ -207,6 +208,7 @@ private fun ReadyRoot(
         anySectionLocked = anySectionLocked,
         isSessionUnlocked = session.isUnlocked,
         isScreenShowingLockedGate = lockGate.isShowingLockedGate,
+        hasScreenLock = session.locksApply,
     )
     ApplyWindowPrivacy(activity = activity, policy = privacyPolicy, cover = cover)
 
