@@ -50,7 +50,6 @@ fun AppShell(
     lockGate: LockGate,
     modifier: Modifier = Modifier,
     inboxCount: Int = 0,
-    talkBackOn: Boolean = false,
 ) {
     val toasts = remember { DSToastCenter() }
     LaunchedEffect(navigator, router) {
@@ -70,7 +69,7 @@ fun AppShell(
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                 ShellTabs(router)
-                DSToastHost(toasts, talkBackOn = talkBackOn)
+                DSToastHost(toasts)
             }
         }
         ShellSheetHost(router.sheets)
