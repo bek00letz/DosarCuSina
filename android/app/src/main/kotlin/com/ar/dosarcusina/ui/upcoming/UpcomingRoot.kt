@@ -51,7 +51,6 @@ import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
-import com.ar.dosarcusina.ui.shell.SettingsSection
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -161,7 +160,7 @@ private const val UNSAVED_ROWS_OFFER_THEIR_ACTIONS = false
 private val CalmNote.route: AppRoute
     get() = when (this) {
         is CalmNote.MissingBill -> AppRoute.Asset(sectionId)
-        is CalmNote.Suggestions -> AppRoute.Settings(SettingsSection.REPAIRS)
+        is CalmNote.Suggestions -> AppRoute.Suggestions
     }
 
 /** Urmează with nothing in it: what to add for it to fill. */

@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.ar.dosarcusina.core.values.RomanianNumber
 import com.ar.dosarcusina.core.wording.Word
@@ -55,7 +56,10 @@ fun DSStarRating(
                     },
                     modifier = Modifier
                         .sizeIn(minWidth = DSControl.minimumHitTarget, minHeight = DSControl.minimumHitTarget)
-                        .semantics { contentDescription = buttonLabel },
+                        .semantics {
+                            contentDescription = buttonLabel
+                            selected = rating?.roundToInt() == value
+                        },
                 ) {
                     StarIcon(value, rating, colors, DSIconSize.large)
                 }

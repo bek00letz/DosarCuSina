@@ -81,4 +81,28 @@ struct DrivingLicenceTests {
         #expect(byKey[.personalNumber]?.value.text == "1900101990014")
         #expect(byKey[.licenceCategories]?.value.text == "A, B, C")
     }
+
+    @Test("A photographed card: numbers read without their dot or glued to their value are still labels")
+    func photographedCard() {
+        // As a real licence's photo was read (placeholder values): "1" and "9" lost their dots, 4d's
+        // value follows its dot with no space, and "7." was read as "1" over the signature.
+        let byKey = read([
+            Card.line("PERMIS DE CONDUCERE", 0.284, 0.000, 0.341, 0.063),
+            Card.line("ROMÂNIA", 0.794, 0.000, 0.154, 0.052),
+            Card.line("1 EXEMPLU", 0.298, 0.099, 0.128, 0.053),
+            Card.line("2. ION ANDREI", 0.295, 0.169, 0.137, 0.056),
+            Card.line("3. 01.01.1990 BUCUREȘTI", 0.299, 0.235, 0.379, 0.056),
+            Card.line("4a. 20.04.2018 4c. DRPCIV EXEMPLU", 0.296, 0.305, 0.419, 0.057),
+            Card.line("4b. 20.04.2028 4d.1900101990010", 0.297, 0.377, 0.433, 0.053),
+            Card.line("5. B00012345", 0.296, 0.449, 0.191, 0.052),
+            Card.line("1", 0.297, 0.526, 0.031, 0.042),
+            Card.line("9 AM B1 B C1 C BE C1E CE", 0.040, 0.826, 0.566, 0.070),
+        ])
+        #expect(byKey[.surname]?.value.text == "EXEMPLU")
+        #expect(byKey[.surname]?.needsCheck == false)
+        #expect(byKey[.expiryDate]?.value.day == CalendarDay(printedYear: 2028, month: 4, day: 20))
+        #expect(byKey[.personalNumber]?.value.text == "1900101990010")
+        #expect(byKey[.documentNumber]?.value.text == "B00012345")
+        #expect(byKey[.licenceCategories]?.value.text == "AM, B1, B, C1, C, BE, C1E, CE")
+    }
 }

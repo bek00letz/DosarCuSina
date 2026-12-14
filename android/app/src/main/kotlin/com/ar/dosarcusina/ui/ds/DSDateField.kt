@@ -5,9 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
@@ -156,28 +159,30 @@ private fun DatePickerSheetContent(
             }
         },
     )
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(bottom = DSSpace.m),
-        verticalArrangement = Arrangement.spacedBy(DSSpace.s),
-    ) {
-        DSText(title, DSTextStyle.HEADLINE, Modifier.padding(horizontal = DSSpace.m))
-        DatePicker(state = pickerState, title = null, showModeToggle = true)
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = DSSpace.m),
-            horizontalArrangement = Arrangement.spacedBy(DSSpace.s),
+    // The calendar scrolls and the buttons stay pinned under it, so a phone held sideways, a short
+    // window or a large text size never pushes „Salvează” out of the sheet.
+    DSPinnedActionScaffold(
+        action = {
+            DSPrimaryButton(
+                Word.app("Salvează").written(),
+                onClick = {
+                    val chosen = pickerState.selectedDateMillis?.let(::fromUtcMillis) ?: initialDay
+                    onConfirm(chosen)
+                },
+            )
+        },
+        secondary = { DSSecondaryButton(Word.app("Renunță").written(), onClick = onCancel) },
+    ) { clearOfBar ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(clearOfBar)
+                .dsReadableWidth(),
+            verticalArrangement = Arrangement.spacedBy(DSSpace.s),
         ) {
-            Box(Modifier.weight(1f)) {
-                DSSecondaryButton(Word.app("Renunță").written(), onClick = onCancel)
-            }
-            Box(Modifier.weight(1f)) {
-                DSPrimaryButton(
-                    Word.app("Salvează").written(),
-                    onClick = {
-                        val chosen = pickerState.selectedDateMillis?.let(::fromUtcMillis) ?: initialDay
-                        onConfirm(chosen)
-                    },
-                )
-            }
+            DSText(title, DSTextStyle.HEADLINE, Modifier.padding(horizontal = DSSpace.m))
+            DatePicker(state = pickerState, title = null, showModeToggle = true)
         }
     }
 }

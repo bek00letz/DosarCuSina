@@ -2,9 +2,7 @@
 
 package com.ar.dosarcusina.ui.dosar
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,8 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,6 +42,7 @@ import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSAddBox
 import com.ar.dosarcusina.ui.ds.DSBox
+import com.ar.dosarcusina.ui.ds.DSBoxMenuItem
 import com.ar.dosarcusina.ui.ds.DSBoxGrid
 import com.ar.dosarcusina.ui.ds.DSButtonRole
 import com.ar.dosarcusina.ui.ds.DSCard
@@ -304,12 +301,21 @@ private fun DosarGridContent(
     )
 }
 
+/**
+ * Dosar named what waits in the repair list on top of the boxes, corrections and suggestions alike. Switched off: as
+ * on the iPhone, a new correction is said once by the shell's prompt
+ * ([com.ar.dosarcusina.ui.settings.DataRepairPrompt]) and waits in Setări, and a suggestion waits as one calm note in
+ * Urmează › Din timp.
+ */
+private const val DOSAR_SHOWS_REPAIR_BANNERS = false
+
 @Composable
 private fun DosarRepairBanners(
     repairCount: Int,
     suggestionCount: Int,
     onOpenRepairs: () -> Unit,
 ) {
+    if (!DOSAR_SHOWS_REPAIR_BANNERS) return
     if (repairCount > 0) {
         DSNotice(
             kind = DSNoticeKind.WARNING,
@@ -385,7 +391,6 @@ private fun BoxGridRows(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Suppress("LongParameterList")
 @Composable
 private fun BinderBoxCell(
@@ -400,18 +405,18 @@ private fun BinderBoxCell(
 ) {
     val binder = LocalOpenBinder.current
     var photo by remember(box.photoDigest) { mutableStateOf<ImageBitmap?>(null) }
-    var menuOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(box.photoDigest) {
         photo = DocumentMedia.loadSectionPhoto(binder, box.photoDigest, BOX_PHOTO_SIDE)
     }
 
-    Box(
-        modifier = modifier.combinedClickable(
-            onClick = onClick,
-            onLongClick = { menuOpen = true },
-        ),
-    ) {
+    val menu = buildList {
+        if (canMoveBack) add(DSBoxMenuItem(Word.app("Mută mai în față").written(), onMoveBack))
+        if (canMoveForward) add(DSBoxMenuItem(Word.app("Mută mai în spate").written(), onMoveForward))
+        val offer = box.groupingOffer
+        if (offer != null && onRegroup != null) add(DSBoxMenuItem(BoxLineWording.groupingActionTitle(offer), onRegroup))
+    }
+    Box(modifier) {
         DSBox(
             title = box.title,
             symbol = box.symbol,
@@ -423,38 +428,8 @@ private fun BinderBoxCell(
             photo = photo,
             isExample = box.isExample,
             isLocked = box.isLocked,
+            menu = menu,
         )
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            if (canMoveBack) {
-                DropdownMenuItem(
-                    text = { DSText(Word.app("Mută mai în față").written(), DSTextStyle.BODY) },
-                    onClick = {
-                        menuOpen = false
-                        onMoveBack()
-                    },
-                )
-            }
-            if (canMoveForward) {
-                DropdownMenuItem(
-                    text = { DSText(Word.app("Mută mai în spate").written(), DSTextStyle.BODY) },
-                    onClick = {
-                        menuOpen = false
-                        onMoveForward()
-                    },
-                )
-            }
-            box.groupingOffer?.let { offer ->
-                if (onRegroup != null) {
-                    DropdownMenuItem(
-                        text = { DSText(BoxLineWording.groupingActionTitle(offer), DSTextStyle.BODY) },
-                        onClick = {
-                            menuOpen = false
-                            onRegroup()
-                        },
-                    )
-                }
-            }
-        }
     }
 }
 

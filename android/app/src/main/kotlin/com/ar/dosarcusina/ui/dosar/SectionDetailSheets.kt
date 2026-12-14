@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -250,8 +251,9 @@ fun AssetEditSheet(
             action = {
                 DSPrimaryButton(Word.app("Salvează").written(), onClick = { save() }, enabled = name.isNotBlank())
             },
-        ) {
+        ) { clearOfBar ->
             AssetEditFormBody(
+                clearOfBar = clearOfBar,
                 name, notes, asset.photoData != null, sections, valueMap, currentValues, errorMessage,
                 { name = it }, { notes = it },
                 { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
@@ -270,6 +272,7 @@ fun AssetEditSheet(
 @Suppress("LongParameterList", "MaxLineLength")
 @Composable
 private fun AssetEditFormBody(
+    clearOfBar: PaddingValues,
     name: String,
     notes: String,
     hasPhoto: Boolean,
@@ -286,6 +289,7 @@ private fun AssetEditFormBody(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .padding(clearOfBar)
             .dsReadableWidth()
             .padding(DSSpace.m),
         verticalArrangement = Arrangement.spacedBy(DSSpace.m),
@@ -481,8 +485,9 @@ fun MoveAssetSheet(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
                 },
             )
         },
-    ) {
+    ) { clearOfBar ->
         MoveAssetBody(
+            clearOfBar = clearOfBar,
             destinations = destinations,
             offersNewMember = offersNewMember,
             offersStandalone = offersStandalone,
@@ -523,6 +528,7 @@ private fun executeMove(
 @Suppress("LongParameterList")
 @Composable
 private fun MoveAssetBody(
+    clearOfBar: PaddingValues,
     destinations: List<Asset>,
     offersNewMember: Boolean,
     offersStandalone: Boolean,
@@ -535,7 +541,8 @@ private fun MoveAssetBody(
     onRenameToggle: (Boolean) -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).dsReadableWidth().padding(DSSpace.m),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(clearOfBar).dsReadableWidth().padding(DSSpace.m),
         verticalArrangement = Arrangement.spacedBy(DSSpace.m),
     ) {
         DSSheetTopBar(title = Word.app("Mută la…").written(), trailing = { DSCancelButton() })
@@ -621,8 +628,9 @@ fun KeyFactEditorSheet(asset: Asset, editingFactId: UUID?, onDismiss: () -> Unit
                 },
             )
         },
-    ) {
+    ) { clearOfBar ->
         KeyFactEditorBody(
+            clearOfBar = clearOfBar,
             label = label,
             value = value,
             isSecret = isSecret,
@@ -650,6 +658,7 @@ fun KeyFactEditorSheet(asset: Asset, editingFactId: UUID?, onDismiss: () -> Unit
 @Suppress("LongParameterList", "MaxLineLength")
 @Composable
 private fun KeyFactEditorBody(
+    clearOfBar: PaddingValues,
     label: String,
     value: String,
     isSecret: Boolean,
@@ -663,7 +672,8 @@ private fun KeyFactEditorBody(
     onDelete: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).dsReadableWidth().padding(DSSpace.m),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(clearOfBar).dsReadableWidth().padding(DSSpace.m),
         verticalArrangement = Arrangement.spacedBy(DSSpace.m),
     ) {
         DSSheetTopBar(title = Word.app("Date importante").written(), trailing = { DSCancelButton() })

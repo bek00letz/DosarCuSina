@@ -60,15 +60,33 @@ object CaptureFieldRules {
     }
 
     /**
-     * The fields a personal document of this kind carries that a reading of it lacks, in the order
-     * its templates list them: what a second look at its photo is for. Empty for any other kind,
-     * whose expected fields are what a model is asked, not what every one of its papers prints.
+     * The fields every document of [kind] prints that a reading lacks, as the iOS app's
+     * `CaptureDocumentKind.missingExpectedFields`: what a second look at its photo is for. A value only
+     * guessed at, one the review would ask to check ([CaptureField.needsCheck]: placed by the numbers'
+     * order, or failing its format), counts as missed too. Empty for a kind nothing says all of whose
+     * papers print a field (an invoice, a bank card).
      */
     fun missingExpectedFields(kind: CaptureDocumentKind, fields: List<CaptureField>): List<String> {
-        if (!kind.isIdentityDocument) return emptyList()
-        val read = fields.mapTo(HashSet()) { it.key }
-        return kind.profile.expectedKeys.filterNot { it in read }
+        val read = fields.filterNot { it.needsCheck }.mapTo(HashSet()) { it.key }
+        return alwaysPrintedKeys(kind).filterNot { it in read }
     }
+
+    /**
+     * The fields every document of [kind] prints, in its templates' order: those every one of its templates reads and
+     * marks as always printed ([IdentityTemplateField.alwaysPrinted]), as the iOS app's
+     * `IdentityTemplates.alwaysPrintedKeys`. Empty for a kind without templates.
+     */
+    fun alwaysPrintedKeys(kind: CaptureDocumentKind, catalog: CaptureCatalog = CaptureCatalog.builtIn): List<String> {
+        val templates = catalog.identityTemplates.filter { it.kind == kind }
+        if (templates.isEmpty()) return emptyList()
+        return templates.flatMap { template -> template.fields.flatMap(::keys) }.distinct().filter { key ->
+            templates.all { template -> template.fields.any { it.alwaysPrinted && key in keys(it) } }
+        }
+    }
+
+    /** The keys a template's field reads: a validity printed as one range gives its first day, then its last. */
+    private fun keys(field: IdentityTemplateField): List<String> =
+        (field.format as? IdentityFormat.DateRange)?.let { listOf(it.startKey, field.key) } ?: listOf(field.key)
 
     fun isComplete(
         kind: CaptureDocumentKind,

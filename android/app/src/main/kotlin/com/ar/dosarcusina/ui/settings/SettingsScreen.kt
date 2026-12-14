@@ -33,12 +33,12 @@ import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.store.templates.byKey
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSSpace
+import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.LockedWording
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
-import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import com.ar.dosarcusina.ui.shell.SettingsSection
@@ -55,7 +55,6 @@ import kotlinx.serialization.json.intOrNull
  */
 @Composable
 fun SettingsScreen(initialSection: SettingsSection?) {
-    val router = LocalShellRouter.current
     val pages = remember(initialSection) {
         mutableStateListOf<SettingsPage>().apply {
             SettingsPage.of(initialSection)?.let(::add)
@@ -63,17 +62,15 @@ fun SettingsScreen(initialSection: SettingsSection?) {
     }
     val currentPage = pages.lastOrNull()
 
-    fun navigateBack() {
-        if (pages.isNotEmpty()) pages.removeAt(pages.lastIndex) else router.pop()
-    }
-
-    BackHandler(enabled = pages.isNotEmpty(), onBack = ::navigateBack)
+    BackHandler(enabled = pages.isNotEmpty()) { pages.removeAt(pages.lastIndex) }
 
     Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {
-        DSTopBar(
-            title = currentPage?.title ?: Word.app("Setări").written(),
-            onBack = ::navigateBack,
-        )
+        // Setări is a sheet: its first page closes it („Închide”, as on the iPhone), a page inside goes back to it.
+        if (currentPage == null) {
+            DSSheetTopBar(title = Word.app("Setări").written(), cancelTitle = Word.app("Închide").written())
+        } else {
+            DSTopBar(title = currentPage.title, onBack = { pages.removeAt(pages.lastIndex) })
+        }
         if (currentPage == null) {
             SettingsHub(onOpenPage = { page -> pages.add(page) })
         } else {

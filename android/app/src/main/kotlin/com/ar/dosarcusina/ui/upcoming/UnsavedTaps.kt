@@ -105,7 +105,7 @@ internal fun UnsavedTapsSection(
                     title = Word.app("Ascunde").written(),
                     symbol = DSSymbol.HIDE,
                     onAction = { graph.outsideFailures.dismiss(id) },
-                ) {
+                ) { action ->
                     DSListRow(
                         title = UnsavedTapWording.title(
                             tap.failure.change,
@@ -114,7 +114,7 @@ internal fun UnsavedTapsSection(
                         subtitle = UnsavedTapWording.detail(tap.failure.surface, tap.failure.failedAt, today, zone),
                         symbol = DSSymbol.REFRESH,
                         showsChevron = true,
-                        modifier = Modifier.clickable(onClickLabel = UnsavedTapWording.openHint) {
+                        modifier = action.clickable(onClickLabel = UnsavedTapWording.openHint) {
                             onOpenObligation(id)
                         },
                     )

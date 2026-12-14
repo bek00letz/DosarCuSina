@@ -32,6 +32,24 @@ class DSRulesTest {
     }
 
     @Test
+    fun `a bar's title stays between its buttons while it fits or keeps a fair share, else goes under them`() {
+        // „Renunță” and „Salvează” at a large size on a narrow phone leave the title too little.
+        val room = TopBarLayout.titleRoom(width = 320, startWidth = 130, endWidth = 140, gap = 8)
+        assertEquals(34, room)
+        assertFalse(TopBarLayout.fitsBeside(room, needed = 90, width = 320))
+        // The same bar at the usual size, and a title that fits in what is left.
+        assertTrue(TopBarLayout.fitsBeside(TopBarLayout.titleRoom(320, 80, 90, 8), needed = 300, width = 320))
+        assertTrue(TopBarLayout.fitsBeside(room = 40, needed = 40, width = 320), "a short title that fits stays")
+        assertEquals(320, TopBarLayout.titleRoom(320, 0, 0, 8), "no buttons, no gaps")
+    }
+
+    @Test
+    fun `a toast stays twice as long while TalkBack reads the screen`() {
+        assertEquals(4_000L, staysFor(4_000L, talkBackOn = false, accessibility = null))
+        assertEquals(8_000L, staysFor(4_000L, talkBackOn = true, accessibility = null))
+    }
+
+    @Test
     fun `today is read again when the next day starts where the phone is`() {
         val bucharest = java.time.ZoneId.of("Europe/Bucharest")
         val evening = java.time.Instant.parse("2026-12-14T21:30:00Z") // 23:30 in Bucharest
