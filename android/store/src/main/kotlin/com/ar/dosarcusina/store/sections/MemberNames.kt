@@ -1,6 +1,6 @@
 package com.ar.dosarcusina.store.sections
 
-import com.ar.dosarcusina.core.text.RomanianText
+import com.ar.dosarcusina.core.values.RomanianText
 import java.util.UUID
 
 /**
