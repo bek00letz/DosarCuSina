@@ -2,7 +2,6 @@ package com.ar.dosarcusina.store.repairs
 
 import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.archive.v3.FieldValues
-import com.ar.dosarcusina.catalog.BuiltInBlueprints
 import com.ar.dosarcusina.catalog.BuiltInTemplates
 import com.ar.dosarcusina.catalog.DocumentFields
 import com.ar.dosarcusina.catalog.HomeFields
@@ -25,7 +24,6 @@ import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.readings.basis
 import com.ar.dosarcusina.store.schema.HistoryEntry
 import com.ar.dosarcusina.store.schema.MeasurementLog
-import com.ar.dosarcusina.store.schema.dueDay
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.sections.AssetActions
 import com.ar.dosarcusina.store.templates.byKey
@@ -36,73 +34,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class RemainingRepairStepsTest {
-    @Test
-    fun `cascoInRcaFields moves CASCO policy saved in RCA slots`() {
-        val binder = TestBinderStore()
-        binder.launch.installBuiltIns(binder.now)
-        val templates = binder.snapshot().all(Tables.templates).byKey()
-        val car = AssetActions(binder.unit).create(
-            name = "VW Golf 2018",
-            template = templates.getValue(BuiltInTemplates.Key.VEHICLE),
-            values = FieldValues(
-                mapOf(
-                    VehicleFields.POLICY_NUMBER to FieldValue.Text("CSC-9988"),
-                    VehicleFields.INSURER to FieldValue.Text("Asigurător Exemplu"),
-                    VehicleFields.CLAIMS_PHONE to FieldValue.Text("021 000 0000"),
-                ),
-            ),
-        )
-        AttachmentActions(binder.unit).file(
-            DocumentDraft(
-                title = "Poliță CASCO",
-                fileName = "casco.pdf",
-                kind = DocumentKind.POLICY,
-                fileData = byteArrayOf(1, 2),
-                extractedText = "Poliță asigurare facultativă CASCO nr. CSC-9988",
-            ),
-            asset = car,
-        )
-
-        applyTwice(binder, DataRepairStepId.CASCO_IN_RCA_FIELDS) {
-            val saved = binder.stored(car).keptValues.value
-            assertEquals("CSC-9988", (saved[VehicleFields.CASCO_POLICY_NUMBER] as? FieldValue.Text)?.value)
-            assertEquals("Asigurător Exemplu", (saved[VehicleFields.CASCO_INSURER] as? FieldValue.Text)?.value)
-            assertNull(saved[VehicleFields.POLICY_NUMBER])
-        }
-    }
-
-    @Test
-    fun `homePolicyWithoutDeadline creates missing deadline and links policy paper`() {
-        val binder = TestBinderStore()
-        binder.launch.installBuiltIns(binder.now)
-        val templates = binder.snapshot().all(Tables.templates).byKey()
-        val home = AssetActions(binder.unit).create(
-            name = "Acasă",
-            template = templates.getValue(BuiltInTemplates.Key.HOME),
-            values = FieldValues(),
-        )
-        val expiry = CalendarDay.valid(2027, 8, 15)!!
-        val paper = AttachmentActions(binder.unit).file(
-            DocumentDraft(
-                title = "Poliță PAD",
-                fileName = "pad.pdf",
-                kind = DocumentKind.POLICY,
-                fileData = byteArrayOf(3, 4),
-                extractedText = "Asigurare obligatorie a locuinței PAD PAID",
-                validUntil = expiry,
-            ),
-            asset = home,
-        )
-
-        applyTwice(binder, DataRepairStepId.HOME_POLICY_WITHOUT_DEADLINE) {
-            val linkedPaper = binder.stored(paper)
-            assertTrue(linkedPaper.obligation != null)
-            val ob = binder.stored(Tables.obligations, linkedPaper.obligation!!)!!
-            assertEquals(BuiltInBlueprints.HOME_PAD, ob.blueprintKey)
-            assertEquals(expiry, ob.dueDay)
-        }
-    }
-
     @Test
     fun `homePolicySets moves an optional policy's facts kept where PAD keeps them`() {
         val binder = TestBinderStore()

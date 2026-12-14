@@ -1,14 +1,14 @@
 package com.ar.dosarcusina.store.repairs
 
 import com.ar.dosarcusina.archive.v3.FieldValue
+import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.archive.v3.ObligationBlueprint
 import com.ar.dosarcusina.catalog.BlueprintFactRole
 import com.ar.dosarcusina.catalog.BlueprintFacts
 import com.ar.dosarcusina.catalog.BuiltInBlueprints
-import com.ar.dosarcusina.catalog.BuiltInTemplates
 import com.ar.dosarcusina.catalog.Role
-import com.ar.dosarcusina.catalog.VehicleFields
 import com.ar.dosarcusina.catalog.factFields
+import com.ar.dosarcusina.catalog.isWorthScheduling
 import com.ar.dosarcusina.core.capture.CaptureAnalyzer
 import com.ar.dosarcusina.core.capture.CaptureDocumentKind
 import com.ar.dosarcusina.core.capture.CaptureFieldKeys
@@ -16,6 +16,7 @@ import com.ar.dosarcusina.core.capture.InsuranceCover
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.core.values.RomanianText
+import com.ar.dosarcusina.core.values.StoredDay
 import com.ar.dosarcusina.store.BinderView
 import com.ar.dosarcusina.store.Step
 import com.ar.dosarcusina.store.Tables
@@ -25,117 +26,135 @@ import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.Attachment
 import com.ar.dosarcusina.store.schema.keptBlueprints
 import com.ar.dosarcusina.store.schema.keptValues
-import com.ar.dosarcusina.store.schema.validUntil
 import com.ar.dosarcusina.store.schema.withKeptValues
 import com.ar.dosarcusina.store.templates.behavior
 import java.time.Instant
 
 /**
- * CASCO policy values saved into a vehicle's RCA fields by mistake.
- * Moves RCA fields (`policyNumber`, `insurer`, `claimsPhone`) to CASCO fields when a CASCO policy
- * paper or CASCO deadline says the stored policy number belongs to CASCO and CASCO fields are empty.
+ * A car whose RCA fields hold a CASCO policy's facts, as the iOS app's `CascoInRCAFieldsStep`: a CASCO policy filed
+ * on the car (its text names CASCO and not RCA: a page that also names RCA could be either) carries the number its
+ * RCA field shows. Earlier versions could file a CASCO read as an RCA into RCA's fields. The repair moves every fact
+ * the RCA deadline keeps (`BlueprintFacts`: the insurer, the number, the claims phone) to the field CASCO keeps for
+ * it, filling only what CASCO lacks; one CASCO doesn't keep (who RCA insures) stays. Any category whose deadlines name
+ * those facts is read; nothing is guessed from its deadlines alone.
  */
 object CascoInRcaFieldsStep : DataRepairStep {
     override val id = DataRepairStepId.CASCO_IN_RCA_FIELDS
     override val group = DataRepairGroup.CASCO_IN_RCA
 
-    private val fieldMoves = listOf(
-        VehicleFields.POLICY_NUMBER to VehicleFields.CASCO_POLICY_NUMBER,
-        VehicleFields.INSURER to VehicleFields.CASCO_INSURER,
-        VehicleFields.CLAIMS_PHONE to VehicleFields.CASCO_CLAIMS_PHONE,
-    )
+    private class Candidate(val asset: Asset, val number: String, val rca: BlueprintFacts, val casco: BlueprintFacts) {
+        val key: String get() = "${RepairReading.key(asset.id)}:$number"
+    }
 
     override fun findings(scan: DataRepairScan): List<DataRepairFinding> =
-        scan.view.all(Tables.assets)
-            .filter { !it.isExample && it.templateKey == BuiltInTemplates.Key.VEHICLE }
-            .mapNotNull { asset ->
-                val number = misplacedPolicyNumber(scan.view, asset) ?: return@mapNotNull null
-                DataRepairFinding(
-                    DataRepairFinding.id(id, RepairReading.key(asset.id)),
-                    id,
-                    DataRepairSubject.CascoInRca(asset.id, number, asset.name),
-                )
-            }
+        candidates(scan.view).map { candidate ->
+            DataRepairFinding(
+                DataRepairFinding.id(id, RepairReading.key(candidate.asset.id), candidate.number),
+                id,
+                DataRepairSubject.CascoInRca(candidate.asset.id, candidate.number, candidate.asset.name),
+            )
+        }
 
     override fun apply(findings: List<DataRepairFinding>, step: Step, context: DataRepairContext) {
-        val approved = findings.mapNotNull { (it.subject as? DataRepairSubject.CascoInRca)?.assetId }.toSet()
+        val approved = findings.mapNotNull { finding ->
+            (finding.subject as? DataRepairSubject.CascoInRca)
+                ?.let { "${RepairReading.key(it.assetId)}:${it.policyNumber}" }
+        }.toSet()
         if (approved.isEmpty()) return
-        val byId = step.all(Tables.assets).associateBy { it.id }
-        for (assetId in approved) {
-            moveAssetFields(step, byId[assetId])
+        for (candidate in candidates(step).filter { it.key in approved }) {
+            val values = movingFacts(candidate.asset.keptValues.value, candidate.rca, candidate.casco)
+            step.update(candidate.asset.withKeptValues(candidate.asset.keptValues.replacingValue(values)))
         }
     }
 
-    private fun moveAssetFields(step: Step, asset: Asset?) {
-        asset ?: return
-        misplacedPolicyNumber(step, asset) ?: return
-        var values = asset.keptValues.value
-        for ((fromKey, toKey) in fieldMoves) {
-            val value = values[fromKey] ?: continue
-            values = values.with(toKey, value).with(fromKey, null)
+    private fun candidates(view: BinderView): List<Candidate> {
+        val categories = RepairReading.categories(view)
+        return view.all(Tables.assets).sortedBy { it.createdAt }.mapNotNull { asset ->
+            val blueprints = categories[asset.templateKey]?.keptBlueprints?.items.orEmpty()
+            val rca = blueprints.firstOrNull { it.key == BuiltInBlueprints.VEHICLE_RCA }?.factFields
+            val casco = blueprints.firstOrNull { it.key == BuiltInBlueprints.VEHICLE_CASCO }?.factFields
+            if (asset.isExample || rca == null || casco == null) null else candidate(view, asset, rca, casco)
         }
-        step.update(asset.withKeptValues(asset.keptValues.replacingValue(values)))
     }
 
-    private fun misplacedPolicyNumber(view: BinderView, vehicle: Asset): String? {
-        val values = vehicle.keptValues.value
-        val rcaNumber = (values[VehicleFields.POLICY_NUMBER] as? FieldValue.Text)?.value
-            ?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val cascoNumber = (values[VehicleFields.CASCO_POLICY_NUMBER] as? FieldValue.Text)?.value
-            ?.trim()?.takeIf { it.isNotEmpty() }
-        if (cascoNumber != null) return null
-
-        val obligations = view.pointingAt(Tables.obligations, "asset", vehicle.pk)
-            .mapNotNull { view.row(Tables.obligations, it) }
-            .filter { ObligationStatus.stored(it.statusRaw) == ObligationStatus.ACTIVE }
-        val hasRcaDeadline = obligations.any { it.blueprintKey == BuiltInBlueprints.VEHICLE_RCA }
-        val hasCascoDeadline = obligations.any { it.blueprintKey == BuiltInBlueprints.VEHICLE_CASCO }
-        if (hasRcaDeadline && !hasCascoDeadline) return null
-
-        val policies = view.pointingAt(Tables.attachments, "asset", vehicle.pk)
-            .mapNotNull { view.row(Tables.attachments, it) }
-            .filter { !it.isArchived && it.kindRaw == DocumentKind.POLICY.raw }
-
-        val targetCompact = RomanianText.compact(rcaNumber)
-        val hasCascoPaper = policies.any { paper ->
-            val text = paper.extractedText ?: return@any false
-            val cover = InsuranceCover.read(text, listOf(InsuranceCover.RCA, InsuranceCover.CASCO))
-            cover == InsuranceCover.CASCO &&
-                (targetCompact.isEmpty() || targetCompact in RomanianText.compact(text) || hasCascoDeadline)
-        }
-        return if (hasCascoPaper || (hasCascoDeadline && !hasRcaDeadline)) rcaNumber else null
+    private fun candidate(view: BinderView, asset: Asset, rca: BlueprintFacts, casco: BlueprintFacts): Candidate? {
+        val field = rca.field(BlueprintFactRole.POLICY_NUMBER) ?: return null
+        val number = (asset.keptValues.value[field] as? FieldValue.Text)?.value ?: return null
+        val wanted = RomanianText.compact(number)
+        val filedAsCasco = wanted.length >= MIN_NUMBER_LENGTH &&
+            view.pointingAt(Tables.attachments, "asset", asset.pk)
+                .mapNotNull { view.row(Tables.attachments, it) }
+                .any { paper -> paper.kindRaw == DocumentKind.POLICY.raw && isCascoOnly(paper.extractedText, wanted) }
+        return if (filedAsCasco) Candidate(asset, number, rca, casco) else null
     }
+
+    /** Whether [text] is a CASCO policy's, and only CASCO's, that carries [wanted]. */
+    private fun isCascoOnly(text: String?, wanted: String): Boolean =
+        text != null && InsuranceCover.read(text, listOf(InsuranceCover.CASCO)) != null &&
+            InsuranceCover.read(text, listOf(InsuranceCover.RCA)) == null &&
+            wanted in RomanianText.compact(text)
+
+    /** Moves each fact [from] keeps that [to] keeps too: filling only what [to] lacks, and clearing [from]'s. */
+    private fun movingFacts(values: FieldValues, from: BlueprintFacts, to: BlueprintFacts): FieldValues {
+        var moved = values
+        for (role in BlueprintFactRole.entries) {
+            val source = from.field(role)
+            val value = source?.let { moved[it] }
+            val target = to.field(role)
+            if (source != null && value != null && target != null) {
+                if (moved[target] == null) moved = moved.with(target, value)
+                moved = moved.with(source, null)
+            }
+        }
+        return moved
+    }
+
+    /** The shortest number a paper is searched for, so a stray few digits say nothing. */
+    private const val MIN_NUMBER_LENGTH = 4
 }
 
 /**
- * A home insurance policy paper kept in a home without an active deadline for its cover (PAD or
- * facultative home insurance). Creates the missing deadline and links the policy attachment.
+ * A home policy filed without a deadline, as the iOS app's `HomePolicyWithoutDeadlineStep`: earlier versions made one
+ * only for a PAD, so a home's optional policy was kept with no reminder. The policy's own text says when it ends (a
+ * paper without text, or a car's policy filed under the home, says nothing); the repair adds its deadline on that day,
+ * while it is still worth scheduling ([isWorthScheduling]), files the policy with it and keeps that day as the
+ * policy's end. One per home and cover, from its newest paper; none for a cover whose deadline runs (active or
+ * paused).
  */
 object HomePolicyWithoutDeadlineStep : DataRepairStep {
     override val id = DataRepairStepId.HOME_POLICY_WITHOUT_DEADLINE
     override val group = DataRepairGroup.POLICIES_WITHOUT_DEADLINE
 
-    private data class Candidate(
+    private class Candidate(
         val asset: Asset,
         val attachment: Attachment,
         val blueprint: ObligationBlueprint,
         val day: CalendarDay,
-        val paperTitle: String,
-    )
+    ) {
+        val key: String get() = "${RepairReading.key(attachment.id)}:${blueprint.key}"
+    }
+
+    /** What reading a home's papers needs once. */
+    private class Reading(val view: BinderView, val now: Instant, val today: CalendarDay) {
+        val analyzer: CaptureAnalyzer = CaptureAnalyzer.standard()
+
+        /** The day the policy's [text] says it ends. */
+        fun end(text: String): CalendarDay? =
+            analyzer.analyze(text, emptyList(), now, asKind = CaptureDocumentKind.INSURANCE_POLICY)
+                .fields.firstOrNull { it.key == CaptureFieldKeys.EXPIRY_DATE }?.value?.day
+    }
 
     override fun findings(scan: DataRepairScan): List<DataRepairFinding> =
-        findCandidates(scan.view, scan.context).map { candidate ->
-            val assetKey = RepairReading.key(candidate.asset.id)
-            val attachmentKey = RepairReading.key(candidate.attachment.id)
+        candidates(scan.view, scan.context).map { candidate ->
             DataRepairFinding(
-                DataRepairFinding.id(id, assetKey, attachmentKey),
+                DataRepairFinding.id(id, RepairReading.key(candidate.attachment.id), candidate.blueprint.key),
                 id,
                 DataRepairSubject.HomePolicyDeadline(
                     assetId = candidate.asset.id,
                     attachmentId = candidate.attachment.id,
                     blueprintKey = candidate.blueprint.key,
                     day = candidate.day,
-                    paper = candidate.paperTitle,
+                    paper = displayTitle(candidate.attachment),
                     section = candidate.asset.name,
                     blueprintTitle = candidate.blueprint.title,
                 ),
@@ -143,86 +162,95 @@ object HomePolicyWithoutDeadlineStep : DataRepairStep {
         }
 
     override fun apply(findings: List<DataRepairFinding>, step: Step, context: DataRepairContext) {
-        val approved = findings.mapNotNull { it.subject as? DataRepairSubject.HomePolicyDeadline }
+        val approved = findings.mapNotNull { finding ->
+            (finding.subject as? DataRepairSubject.HomePolicyDeadline)
+                ?.let { "${RepairReading.key(it.attachmentId)}:${it.blueprintKey}" }
+        }.toSet()
         if (approved.isEmpty()) return
-        val current = findCandidates(step, context).associateBy { it.asset.id to it.attachment.id }
         val today = CalendarDay.of(context.now, context.zone)
-        for (subject in approved) {
-            applyCandidate(step, current[subject.assetId to subject.attachmentId], today, context)
+        for (candidate in candidates(step, context).filter { it.key in approved }) {
+            val created = DeadlineMutations.makeObligation(
+                step = step,
+                blueprint = candidate.blueprint,
+                asset = candidate.asset,
+                firstDue = candidate.day,
+                today = today,
+                now = context.now,
+                builtIns = context.builtIns,
+            )
+            step.row(Tables.attachments, candidate.attachment.pk)?.let { paper ->
+                step.update(paper.copy(obligation = created.pk, validUntilISO = StoredDay.text(candidate.day)))
+            }
         }
     }
 
-    private fun applyCandidate(step: Step, candidate: Candidate?, today: CalendarDay, context: DataRepairContext) {
-        candidate ?: return
-        val created = DeadlineMutations.makeObligation(
-            step = step,
-            blueprint = candidate.blueprint,
-            asset = candidate.asset,
-            firstDue = candidate.day,
-            today = today,
-            now = context.now,
-            builtIns = context.builtIns,
-        )
-        val freshAttachment = step.row(Tables.attachments, candidate.attachment.pk) ?: return
-        step.update(freshAttachment.copy(obligation = created.pk))
-    }
-
-    private fun findCandidates(view: BinderView, context: DataRepairContext): List<Candidate> {
+    private fun candidates(view: BinderView, context: DataRepairContext): List<Candidate> {
         val categories = RepairReading.categories(view)
-        val builtInHome = context.builtIns.definition(BuiltInTemplates.Key.HOME)
-        val homes = view.all(Tables.assets).filter { !it.isExample && it.templateKey == BuiltInTemplates.Key.HOME }
-        val analyzer = CaptureAnalyzer.standard()
-        return homes.mapNotNull { home ->
-            val blueprints = (categories[home.templateKey]?.keptBlueprints?.items
-                ?: builtInHome?.blueprints).orEmpty().associateBy { it.key }
-            candidateForHome(view, home, blueprints, analyzer)
+        val reading = Reading(view, context.now, CalendarDay.of(context.now, context.zone))
+        return view.all(Tables.assets).sortedBy { it.createdAt }.flatMap { asset ->
+            val template = categories[asset.templateKey]
+            if (asset.isExample || template?.behavior?.role != Role.HOME) {
+                emptyList()
+            } else {
+                homeCandidates(reading, asset, template.keptBlueprints.items)
+            }
         }
     }
 
-    private fun candidateForHome(
-        view: BinderView,
-        home: Asset,
-        blueprints: Map<String, ObligationBlueprint>,
-        analyzer: CaptureAnalyzer,
-    ): Candidate? {
-        val activeKeys = view.pointingAt(Tables.obligations, "asset", home.pk)
+    private fun homeCandidates(reading: Reading, asset: Asset, blueprints: List<ObligationBlueprint>): List<Candidate> {
+        val view = reading.view
+        val running = view.pointingAt(Tables.obligations, "asset", asset.pk)
             .mapNotNull { view.row(Tables.obligations, it) }
-            .filter { ObligationStatus.stored(it.statusRaw) == ObligationStatus.ACTIVE }
+            .filter { ObligationStatus.stored(it.statusRaw) in setOf(ObligationStatus.ACTIVE, ObligationStatus.PAUSED) }
             .mapNotNull { it.blueprintKey }
-            .toSet()
-
-        val policies = view.pointingAt(Tables.attachments, "asset", home.pk)
+            .toMutableSet()
+        val found = ArrayList<Candidate>()
+        val papers = view.pointingAt(Tables.attachments, "asset", asset.pk)
             .mapNotNull { view.row(Tables.attachments, it) }
-            .filter { !it.isArchived && it.obligation == null && it.kindRaw == DocumentKind.POLICY.raw }
             .sortedByDescending { it.createdAt }
+        for (paper in papers) {
+            candidate(reading, asset, paper, blueprints, running)?.let { candidate ->
+                found += candidate
+                // One per home and cover.
+                running += candidate.blueprint.key
+            }
+        }
+        return found
+    }
 
-        return policies.firstNotNullOfOrNull { paper ->
-            val text = paper.extractedText
-            val cover = text?.let { InsuranceCover.read(it, listOf(InsuranceCover.PAD, InsuranceCover.HOME)) }
-                ?: InsuranceCover.HOME
-            val blueprintKey = if (cover == InsuranceCover.PAD) {
-                BuiltInBlueprints.HOME_PAD
-            } else {
-                BuiltInBlueprints.HOME_INSURANCE
-            }
-            val blueprint = blueprints[blueprintKey]?.takeUnless { blueprintKey in activeKeys }
-            val day = paper.validUntil ?: readExpiry(analyzer, text, paper.createdAt)
-            if (blueprint != null && day != null) {
-                val paperTitle = paper.title?.takeIf { it.isNotBlank() } ?: paper.fileName
-                Candidate(home, paper, blueprint, day, paperTitle)
-            } else {
-                null
-            }
+    private fun candidate(
+        reading: Reading,
+        asset: Asset,
+        paper: Attachment,
+        blueprints: List<ObligationBlueprint>,
+        taken: Set<String>,
+    ): Candidate? {
+        val text = homePolicyText(paper) ?: return null
+        val key = if (InsuranceCover.read(text, listOf(InsuranceCover.PAD)) != null) {
+            BuiltInBlueprints.HOME_PAD
+        } else {
+            BuiltInBlueprints.HOME_INSURANCE
+        }
+        val blueprint = blueprints.firstOrNull { it.key == key }?.takeIf { key !in taken } ?: return null
+        val values = asset.keptValues.value
+        return reading.end(text)
+            ?.takeIf { blueprint.isWorthScheduling(it, reading.today, values) }
+            ?.let { Candidate(asset, paper, blueprint, it) }
+    }
+
+    /** The text of a home's policy filed on its own: none for a car's policy filed under the home. */
+    private fun homePolicyText(paper: Attachment): String? {
+        val text = paper.extractedText
+        val isLoose = paper.kindRaw == DocumentKind.POLICY.raw && paper.obligation == null &&
+            !paper.isArchived && !paper.isExample
+        return text?.takeIf {
+            isLoose && InsuranceCover.read(it, listOf(InsuranceCover.RCA, InsuranceCover.CASCO)) == null
         }
     }
 
-    private fun readExpiry(analyzer: CaptureAnalyzer, text: String?, referenceAt: Instant): CalendarDay? {
-        if (text.isNullOrBlank()) return null
-        val analysis = analyzer.analyze(
-            text, emptyList(), referenceAt, asKind = CaptureDocumentKind.INSURANCE_POLICY,
-        )
-        return analysis.fields.firstOrNull { it.key == CaptureFieldKeys.EXPIRY_DATE }?.value?.day
-    }
+    /** The title the person gave the paper, else its file name (the iOS app's `displayTitle`). */
+    private fun displayTitle(paper: Attachment): String =
+        paper.title?.takeIf { it.isNotBlank() } ?: paper.fileName
 }
 
 /**
