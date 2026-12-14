@@ -437,7 +437,7 @@ class CaptureReview private constructor(
                 .map { it.key }.toSet() + BuiltInTemplates.Key.MEMBER
             val holders = assets.filter { it.templateKey in holderKeys }
             val holderName = CaptureMapping.holderName(values)
-            val matchedHolder = CaptureMapping.matchingMember(holderName, holders)
+            val matchedHolder = CaptureMapping.matchingMember(values[CaptureFieldKeys.SURNAME]?.text, holderName, holders)
             val docName = CaptureMapping.sectionName(kind, values, holderName, title)
             return SuggestedDestination(
                 destination = Destination.NewSection(BuiltInTemplates.Key.DOCUMENTS, docName),

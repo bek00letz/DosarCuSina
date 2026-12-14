@@ -2,7 +2,6 @@ package com.ar.dosarcusina.ui.upcoming
 
 import com.ar.dosarcusina.catalog.BuiltInBlueprints
 import com.ar.dosarcusina.catalog.DeadlineFacts
-import com.ar.dosarcusina.catalog.MemberFields
 import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.core.deadlines.CompletionShape
 import com.ar.dosarcusina.core.values.CalendarDay
@@ -32,6 +31,8 @@ import com.ar.dosarcusina.store.schema.keptBlueprints
 import com.ar.dosarcusina.store.schema.keptSections
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.schema.validUntil
+import com.ar.dosarcusina.store.sections.BonusMalusClass
+import com.ar.dosarcusina.store.sections.Policyholders
 import com.ar.dosarcusina.store.templates.keys
 import com.ar.dosarcusina.store.templates.plays
 import java.time.ZoneId
@@ -78,7 +79,6 @@ data class DeadlinePageFacts(
         /** Reads all facts for [obligation] from [view] in [zone]. */
         fun of(view: BinderView, obligation: Obligation, zone: ZoneId = DosarCalendar.zone()): DeadlinePageFacts {
             val asset = obligation.asset?.let { view.row(Tables.assets, it) }
-            val templates = view.all(Tables.templates)
             val blueprints = DeadlineCategory.blueprints(view, obligation)
             val values = asset?.keptValues?.value
             val facts = if (values != null) {
@@ -87,7 +87,7 @@ data class DeadlinePageFacts(
                 DeadlineFacts(policyNumber = obligation.reference?.takeIf { it.isNotBlank() })
             }
             val bonusMalus = facts.policyholder?.let { holderName ->
-                PolicyholderLookup.bonusMalus(view, templates, holderName)
+                PolicyholderLookup.bonusMalus(view, holderName)
             }
             val policyRows = buildPolicyRows(facts, bonusMalus)
             val attachments = collectDocuments(view, obligation, asset)
@@ -158,27 +158,9 @@ data class DeadlinePageFacts(
  * Looks up a policyholder's bonus-malus class from the household's member sections.
  */
 object PolicyholderLookup {
-    /** Returns the formatted bonus-malus label for [holderName], or null if unavailable. */
-    fun bonusMalus(
-        view: BinderView,
-        templates: List<CategoryTemplate>,
-        holderName: String,
-    ): String? {
-        val target = holderName.trim()
-        if (target.isEmpty()) return null
-        val templatesByKey = templates.associateBy { it.key }
-        val holder = view.all(Tables.assets).firstOrNull { asset ->
-            !asset.isExample &&
-                templatesByKey.plays(Role.HOLDER, asset.templateKey) &&
-                asset.name.trim().equals(target, ignoreCase = true)
-        } ?: return null
-        val storedKey = holder.keptValues.value[MemberFields.BONUS_MALUS]?.textValue ?: return null
-        val template = templates.firstOrNull { it.key == holder.templateKey } ?: return storedKey
-        val field = template.keptSections.items
-            .flatMap { it.fields }
-            .firstOrNull { it.key == MemberFields.BONUS_MALUS }
-        return field?.options?.firstOrNull { it.key == storedKey }?.label ?: storedKey
-    }
+    /** The class of the person [holderName] is ([Policyholders.person], the one rule), as printed („B6”). */
+    fun bonusMalus(view: BinderView, holderName: String): String? =
+        BonusMalusClass.label(Policyholders.bonusMalus(holderName, Policyholders.people(view)))
 }
 
 /**
