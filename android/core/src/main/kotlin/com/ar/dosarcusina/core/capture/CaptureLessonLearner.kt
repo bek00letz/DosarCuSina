@@ -2,6 +2,7 @@ package com.ar.dosarcusina.core.capture
 
 import com.ar.dosarcusina.core.search.SearchPrivacy
 import com.ar.dosarcusina.core.text.PaymentCardNumbers
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.NumberKind
 import com.ar.dosarcusina.core.values.ProviderTaxID
@@ -192,7 +193,7 @@ object CaptureLessonLearner {
                 lexicon.holderAddressLabels + lexicon.policyholderNeighbourLabels,
         )
         val upperTokens = block.sorted()
-            .flatMap { text.original[it].split(Regex("[^\\p{L}]+")) }
+            .flatMap { text.original[it].split(UnicodePattern.regex("[^\\p{L}]+")) }
             .filter { it.isNotEmpty() && it.first().isUpperCase() }
         return words(upperTokens).filterTo(mutableSetOf()) { it !in known }
     }

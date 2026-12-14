@@ -30,4 +30,12 @@ class UnicodePatternTest {
         assertTrue(UnicodePattern.compile("^ș$", caseInsensitive = true).matcher("Ș").find())
         assertTrue(UnicodePattern.compile("^ă$", caseInsensitive = true).matcher("Ă").find())
     }
+
+    @Test
+    fun `Kotlin's Regex from the one compiler reads the same`() {
+        assertTrue(UnicodePattern.regex("^\\d+$").matches("١٢"))
+        assertTrue(UnicodePattern.regex("\\bțară\\b").containsMatchIn("o țară"))
+        assertTrue(UnicodePattern.regex("^ș$", caseInsensitive = true).matches("Ș"))
+        assertTrue(UnicodePattern.regex("^\\s$").matches("\u00A0"))
+    }
 }

@@ -2,6 +2,7 @@ package com.ar.dosarcusina.store.repairs
 
 import com.ar.dosarcusina.catalog.CategorySwitches
 import com.ar.dosarcusina.catalog.VisitKind
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.RomanianText
 import com.ar.dosarcusina.store.Step
 import com.ar.dosarcusina.store.Tables
@@ -66,7 +67,7 @@ object ServiceNotesStep : DataRepairStep {
      * a number grouped any way is the same digits): every so many kilometres, engine hours or months,
      * in each of the plural forms the catalog gave it. Data to recognise, never words shown.
      */
-    private val earlierNotes = Regex(
+    private val earlierNotes = UnicodePattern.regex(
         "^(?:LA(?:[0-9]+(?:DE)?KM|UNKILOMETRU|[0-9]+(?:DE)?OREDEMOTOR|OORADEMOTOR)SAUODATAPEANCEVINEINTAI" +
             "|ODATA(?:LA[0-9]+(?:DE)?LUNI|PELUNA))$",
     )
