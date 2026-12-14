@@ -60,6 +60,7 @@ import com.ar.dosarcusina.ui.ds.DSReadingPrompt
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
@@ -120,7 +121,9 @@ internal fun AddVisitContent(
     val (snap, _) = rememberBinderView()
     val toasts = LocalToastCenter.current
     val scope = rememberCoroutineScope()
-    val initialDate = remember { DosarCalendar.today().noon(DosarCalendar.zone()) }
+    // The form starts on the day it opened, and keeps that day as the person's draft.
+    val opened = LocalToday.current
+    val initialDate = remember { opened.day.noon(opened.zone) }
     var draft by remember(asset.id) { mutableStateOf(VisitDraft(date = initialDate)) }
     var picked by remember(asset.id) { mutableStateOf<PickedDocument?>(null) }
     var scannedResult by remember(asset.id) { mutableStateOf<CaptureResult?>(null) }

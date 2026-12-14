@@ -25,7 +25,6 @@ import com.ar.dosarcusina.catalog.SubscriptionFields
 import com.ar.dosarcusina.core.subscriptions.SubscriptionGroup
 import com.ar.dosarcusina.core.subscriptions.SubscriptionMath
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.MoneyTotals
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
@@ -56,6 +55,7 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSTopBar
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.AppLockGate
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
@@ -253,7 +253,7 @@ private fun WarrantySections(snap: BinderSnapshot, template: CategoryTemplate, a
         )
         return
     }
-    val today = DosarCalendar.today()
+    val today = LocalToday.current.day
     val fields = remember(snap, assets.firstOrNull()) {
         assets.firstOrNull()?.let { DosarSnapshotQueries.categoryFields(snap, it) }.orEmpty()
     }
