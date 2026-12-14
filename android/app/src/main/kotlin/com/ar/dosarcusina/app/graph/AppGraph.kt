@@ -6,9 +6,6 @@ import com.ar.dosarcusina.app.phone.PhoneRecentSearches
 import com.ar.dosarcusina.app.phone.PhoneTrips
 import com.ar.dosarcusina.app.share.InboxNoticeCenter
 import com.ar.dosarcusina.app.share.ShareInbox
-import com.ar.dosarcusina.ui.capture.InboxPreviewing
-import com.ar.dosarcusina.ui.capture.IntakeInbox
-import com.ar.dosarcusina.ui.shell.InboxLanding
 import com.ar.dosarcusina.app.sideeffects.InMemoryNotificationClient
 import com.ar.dosarcusina.app.sideeffects.MidnightAlarm
 import com.ar.dosarcusina.app.sideeffects.NotificationClient
@@ -34,6 +31,10 @@ import com.ar.dosarcusina.store.repairs.DataRepairCenter
 import com.ar.dosarcusina.store.repairs.DataRepairLedger
 import com.ar.dosarcusina.store.repairs.DataRepairs
 import com.ar.dosarcusina.store.security.SecretSealer
+import com.ar.dosarcusina.ui.capture.InboxPreviewing
+import com.ar.dosarcusina.ui.capture.IntakeInbox
+import com.ar.dosarcusina.ui.settings.BackupOperations
+import com.ar.dosarcusina.ui.shell.InboxLanding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -220,6 +221,8 @@ class AppGraph(
         places.share.deleteRecursively()
         // What a share ended mid-copy left behind (the system stopped it, the phone restarted).
         log.attempt(INBOX_STAGING) { inbox.removeAbandonedStaging(clock()) }
+        // Copies of the whole binder made for saving or sending that no choice came back for.
+        log.attempt(BACKUP_EXPORTS) { BackupOperations.removeLeftoverExports(places.backups, clock()) }
         preferences.load()
         return try {
             val store = BinderStore.open(places.binder, databases)
@@ -257,5 +260,6 @@ class AppGraph(
     private companion object {
         const val OPENING = "Opening the binder"
         const val INBOX_STAGING = "Removing abandoned share staging"
+        const val BACKUP_EXPORTS = "Removing leftover backup exports"
     }
 }

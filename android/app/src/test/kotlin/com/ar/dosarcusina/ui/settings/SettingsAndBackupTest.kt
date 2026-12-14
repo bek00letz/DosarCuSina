@@ -53,6 +53,22 @@ class SettingsAndBackupTest {
     }
 
     @Test
+    fun `a copy made for saving stays an hour for the person's choice, then goes at launch`(@TempDir dir: File) {
+        val now = Instant.parse("2026-12-14T10:00:00Z")
+        fun export(name: String, minutesAgo: Long) = File(dir, name).apply {
+            writeText("x")
+            setLastModified(now.minusSeconds(minutesAgo * 60).toEpochMilli())
+        }
+        val waiting = export("export-a.dosar", minutesAgo = 59)
+        val left = export("export-b.dosar", minutesAgo = 61)
+        val staged = export("import-c.dosar", minutesAgo = 600)
+        BackupOperations.removeLeftoverExports(dir, now)
+        assertTrue(waiting.exists(), "a choice may still come back for it")
+        assertFalse(left.exists())
+        assertTrue(staged.exists(), "only copies made to leave the phone")
+    }
+
+    @Test
     fun `a firm learned of in a category that isn't there stays protected, and still counts`() {
         val (_, binder) = openBinder()
         binder.unit.perform { step ->
