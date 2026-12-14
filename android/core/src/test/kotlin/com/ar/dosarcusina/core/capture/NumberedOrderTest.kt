@@ -176,6 +176,38 @@ class NumberedOrderTest {
         assertTrue(surname?.needsCheck == true)
     }
 
+    @Test
+    fun `a photographed card - numbers read without their dot or glued to their value are still labels`() {
+        // As a real licence's photo was read (placeholder values): „1” and „9” lost their dots, 4d's value
+        // follows its dot with no space, and „7.” was read as „1” over the signature.
+        fun at(text: String, x: Double, y: Double, width: Double, height: Double) =
+            RecognizedLine(text, TextBox(x, y, width, height))
+        val lines = listOf(
+            at("PERMIS DE CONDUCERE", 0.284, 0.000, 0.341, 0.063),
+            at("ROMÂNIA", 0.794, 0.000, 0.154, 0.052),
+            at("1 POPESCU", 0.298, 0.099, 0.128, 0.053),
+            at("2. ION", 0.295, 0.169, 0.137, 0.056),
+            at("3. 01.01.1980 BUCUREȘTI", 0.299, 0.235, 0.379, 0.056),
+            at("4a. 15.03.2020 4c. SRPCIV BUCUREȘTI", 0.296, 0.305, 0.419, 0.057),
+            at("4b. 14.03.2030 4d.1800101990006", 0.297, 0.377, 0.433, 0.053),
+            at("5. P123456RO", 0.296, 0.449, 0.191, 0.052),
+            at("1", 0.297, 0.526, 0.031, 0.042),
+            at("9 AM B1 B C1 C BE C1E CE", 0.040, 0.826, 0.566, 0.070),
+        )
+        val fields = read(lines)
+        assertEquals(CaptureValue.Text("POPESCU"), fields[CaptureFieldKeys.SURNAME]?.value)
+        assertEquals(IdentityDocumentReader.LABELLED, fields[CaptureFieldKeys.SURNAME]?.confidence)
+        assertEquals(CaptureValue.Day(CalendarDay(2030, 3, 14)), fields[CaptureFieldKeys.EXPIRY_DATE]?.value)
+        assertEquals("1800101990006", fields[CaptureFieldKeys.PERSONAL_NUMBER]?.value?.text)
+        assertEquals("P123456RO", fields[CaptureFieldKeys.DOCUMENT_NUMBER]?.value?.text)
+        assertEquals(
+            CaptureValue.Text("AM, B1, B, C1, C, BE, C1E, CE"),
+            fields[CaptureFieldKeys.LICENCE_CATEGORIES]?.value,
+        )
+        // A date at the start of a line is never a number („12.04.1987” isn't field 1).
+        assertNull(read(listOf(at("12.04.1987", 0.3, 0.1, 0.2, 0.05)))[CaptureFieldKeys.SURNAME])
+    }
+
     private companion object {
         const val HEIGHT = 0.045
     }
