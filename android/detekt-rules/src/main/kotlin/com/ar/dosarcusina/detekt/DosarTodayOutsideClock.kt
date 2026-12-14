@@ -12,7 +12,7 @@ import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtValueArgumentList
 
 /**
- * A screen counts from `LocalToday` (ui/ds/DSToday.kt), never from a day it reads itself: a
+ * A screen counts from `LocalToday` (ui/ds/Today.kt), never from a day it reads itself: a
  * composable that reads `DosarCalendar.today()` or `zone()` as it draws keeps that day after
  * midnight, a move to another time zone or the clock being set, because nothing tells it to draw
  * again (and inside `remember` it never reads it again at all). What a tap does reads the clock as
