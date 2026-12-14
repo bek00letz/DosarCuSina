@@ -34,7 +34,7 @@ It's free, with no account, no ads, no in-app purchases and no data collected.
 
 ## Supplemental materials (up to 5 URLs)
 
-1. Help: https://bek00letz.github.io/DosarCuSina/ajutor/ (English: https://bek00letz.github.io/DosarCuSina/en/help/)
-2. Privacy policy: https://bek00letz.github.io/DosarCuSina/confidentialitate/ (English: https://bek00letz.github.io/DosarCuSina/en/privacy/)
+1. Help: https://atelierul.de/apps/dosarcusina/ajutor/ (English: https://atelierul.de/en/apps/dosarcusina/help/)
+2. Privacy policy: https://atelierul.de/apps/dosarcusina/confidentialitate/ (English: https://atelierul.de/en/apps/dosarcusina/privacy/)
 3. Source and screenshots: https://github.com/bek00letz/DosarCuSina
 4. [A public TestFlight link, if there is one by then]
