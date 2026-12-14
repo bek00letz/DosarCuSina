@@ -26,7 +26,7 @@ Nu se poate recupera: nici aplicația, nici altcineva nu o știe. Dacă mai ai t
 
 ### Nu primesc amintiri.
 
-Uită-te în <span class="path">Setări › Notificări</span>, în aplicație. Dacă scrie „Oprite din Configurări”, pornește-le din setările telefonului: pe iPhone, la Notificări › Dosar cu Șină; pe Android, la Aplicații › Dosar cu Șină › Notificări.
+Uită-te în <span class="path">Setări › Notificări</span>, în aplicație. Dacă scrie „Oprite din Configurări” sau, pe Android, „Oprite din setările telefonului”, pornește-le din setările telefonului: pe iPhone, la Notificări › Dosar cu Șină; pe Android, la Aplicații › Dosar cu Șină › Notificări.
 
 ### Am nevoie de o cheie AI?
 

@@ -26,7 +26,7 @@ It can’t be recovered: neither the app nor anyone else knows it. If you still 
 
 ### I don’t get reminders.
 
-Look in the app’s <span class="path">Setări › Notificări</span>. If it says “Oprite din Configurări” (off in the phone’s settings), turn them on in the phone’s settings: on iPhone, under Notifications › Dosar cu Șină; on Android, under Apps › Dosar cu Șină › Notifications.
+Look in the app’s <span class="path">Setări › Notificări</span>. If it says “Oprite din Configurări” or, on Android, “Oprite din setările telefonului” (off in the phone’s settings), turn them on in the phone’s settings: on iPhone, under Notifications › Dosar cu Șină; on Android, under Apps › Dosar cu Șină › Notifications.
 
 ### Do I need an AI key?
 
