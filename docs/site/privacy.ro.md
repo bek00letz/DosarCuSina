@@ -71,7 +71,7 @@ O copie de siguranță e un fișier pe care îl faci tu, când vrei, și îl pui
 
 Cu „Trimite” pleacă doar paginile actului, fără ce a citit aplicația de pe ele. Numele fișierelor nu conțin numele tău sau numere. Ajung doar unde alegi tu.
 
-Pe iPhone, paginile pleacă fără locație sau date despre cameră. Pe Android, paginile pregătite de aplicație pleacă tot fără ele, dar un PDF sau o singură poză adăugată așa cum era pleacă ca fișierul care e, cu ce date are deja în el.
+Pozele și paginile pleacă fără locație, date despre cameră sau alte date ale pozei, iar un PDF fără datele lui, cum sunt titlul, autorul și datele când a fost făcut. Paginile unui PDF pleacă așa cum sunt, deci o poză din interiorul lui păstrează ce are deja în ea.
 
 ## Protecții
 

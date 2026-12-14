@@ -71,7 +71,7 @@ Before “Înlocuiește tot” (replace everything) puts a backup in place of th
 
 “Trimite” (send) sends only the document’s pages, without what the app read off them. File names never contain your name or any number. They go only where you choose.
 
-On iPhone, pages are sent without location or camera details. On Android, pages the app prepared are sent without them too, but a PDF, or a single photo added as it was, goes as the file it is, with whatever details it already holds.
+Photos and pages are sent without location, camera or other photo details, and a PDF without its own details, such as its title, author and dates. A PDF’s pages go as they are, so a picture inside one keeps what it already holds.
 
 ## Locks
 
