@@ -54,6 +54,7 @@ class DosarRulesTest {
             "DosarPinnedContentUnderBar" to 2,
             "DosarLockReadsOpenWhenMissing" to 2,
             "DosarTodayOutsideClock" to 4,
+            "DosarUnitOutsideActions" to 2,
         )
 
         @JvmStatic

@@ -443,20 +443,10 @@ private fun persistVisit(
         providerChoice, newProviderName, newProviderTaxId, form.shape.providerTrade,
     )
     val filing = draft.filing(asset, form, who)
-    val undoable = binder.history.file(filing, lowerReading = lowerReading)
-    picked?.let { doc ->
-        try {
-            if (keepAttachedPhoto) {
-                val now = Instant.now()
-                binder.unit.perform(now = now) { step ->
-                    PickedFileStorage.insertInStep(
-                        step, doc, now, assetPk = asset.pk, historyEntryPk = undoable.value.pk,
-                    )
-                }
-            }
-        } finally {
-            doc.deleteTemp()
-        }
+    // The invoice is kept in the visit's own step: both are saved or neither, one „Anulează”.
+    return try {
+        binder.history.file(filing, lowerReading, paper = picked?.takeIf { keepAttachedPhoto }?.asPaper()).receipt
+    } finally {
+        picked?.deleteTemp()
     }
-    return undoable.receipt
 }

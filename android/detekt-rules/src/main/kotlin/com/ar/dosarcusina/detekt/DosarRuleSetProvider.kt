@@ -27,6 +27,7 @@ class DosarRuleSetProvider : RuleSetProvider {
             ::DosarPinnedContentUnderBar,
             ::DosarLockReadsOpenWhenMissing,
             ::DosarTodayOutsideClock,
+            ::DosarUnitOutsideActions,
         ),
     )
 
