@@ -11,7 +11,11 @@
 #                           grows), and Animal Sniffer holding the pure Kotlin modules to
 #                           Android 11's API (animalsnifferMain, self-tested by
 #                           :core:animalsnifferSelfTest)
-# Reproduce either with the same Gradle command from android/ (see README).
+#   android-launch          opens the debug and the release app on an emulator, on
+#                           Android 11 and a recent Android, and fails if it stops as
+#                           it opens (scripts/android-launch-check.sh)
+# Reproduce the first two with the same Gradle command from android/ (see README); the
+# launch check with the script, against a running emulator or phone.
 name: Android
 
 on:
@@ -120,4 +124,76 @@ jobs:
         with:
           name: android-lint-reports
           path: android/**/build/reports/
+          if-no-files-found: ignore
+
+  # Opens the app on an Android emulator, the debug build and the release build as Google
+  # Play gets it (shrunk, signed here with the debug key), on the oldest Android the app
+  # runs on and a recent one: the unit tests run on the JVM and can't see a crash as the
+  # app opens (a pattern flag Android refuses, a class shrinking took out, a missing native
+  # library). scripts/android-launch-check.sh says what it checks; a failed run keeps the
+  # emulator's log as android-launch-logs-<level>.
+  android-launch:
+    name: android-launch (API ${{ matrix.api-level }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api-level: 30
+            target: default
+          - api-level: 35
+            target: google_apis
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Build the debug and release apps
+        run: ./gradlew --stacktrace assembleDebug assembleRelease
+
+      # The release build comes out unsigned; the debug key is enough to install it.
+      - name: Sign the release app with the debug key
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          "$apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android \
+            --out app/build/outputs/apk/release/app-release.apk \
+            app/build/outputs/apk/release/app-release-unsigned.apk
+
+      # The emulator needs the processor's virtualisation, which the runner keeps for root.
+      - name: Let the emulator use the processor's virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Open the app on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          LAUNCH_LOGS: ${{ github.workspace }}/android-launch-logs
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          disable-animations: true
+          working-directory: android
+          script: ../scripts/android-launch-check.sh app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk
+
+      - name: Keep the emulator's log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-launch-logs-${{ matrix.api-level }}
+          path: android-launch-logs/
           if-no-files-found: ignore
