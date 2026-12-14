@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.deadlines.CompletionShape
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.core.wording.DayCount
 import com.ar.dosarcusina.core.wording.DosarFormat
@@ -55,6 +54,7 @@ import com.ar.dosarcusina.ui.ds.DSToastCenter
 import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.DSValidation
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.ShellRouter
@@ -79,7 +79,7 @@ fun SnoozeSheet(
     onSnoozeDays: (Int) -> Unit,
     onClearSnooze: (() -> Unit)? = null,
 ) {
-    val today = remember { DosarCalendar.today() }
+    val today = LocalToday.current.day
     val tomorrow = remember(today) { today.addingDays(1) }
     var customDay by remember(currentSnoozedUntil) { mutableStateOf(currentSnoozedUntil ?: tomorrow) }
 

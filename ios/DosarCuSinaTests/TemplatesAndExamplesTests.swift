@@ -129,9 +129,14 @@ final class FakeAuthenticator: BiometricAuthenticating, @unchecked Sendable {
     private var _prompts = 0
     var prompts: Int { lock.withLock { _prompts } }
 
+    /// The phone has a passcode; a test turns it off to see the locks open.
+    var hasPhoneLock = true
+
     init(_ outcome: Outcome) { self.outcome = outcome }
 
     func biometryType() -> LABiometryType { .faceID }
+
+    func phoneHasLock() -> Bool { hasPhoneLock }
 
     func evaluate(localizedReason: String) async throws -> Bool {
         lock.withLock { _prompts += 1 }

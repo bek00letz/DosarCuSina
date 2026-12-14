@@ -44,7 +44,8 @@ class ManifestTest {
     @Test
     fun `manifest declares exact permissions and optional camera feature`() {
         val permissions = document.getElementsByTagName("uses-permission")
-        val asked = (0 until permissions.length).map { permissions.item(it) as Element }
+        val (removed, asked) = (0 until permissions.length).map { permissions.item(it) as Element }
+            .partition { it.getAttribute("tools:node") == "remove" }
         assertEquals(
             listOf(
                 "android.permission.INTERNET",
@@ -59,6 +60,11 @@ class ManifestTest {
             asked.map { it.getAttribute("android:name") },
         )
         assertTrue(asked.all { it.getAttribute("tools:node").isEmpty() })
+        // What a library adds that the app never uses is taken out of the merged manifest.
+        assertEquals(
+            listOf("android.permission.ACCESS_NETWORK_STATE"),
+            removed.map { it.getAttribute("android:name") },
+        )
 
         val features = document.getElementsByTagName("uses-feature")
         val featureElements = (0 until features.length).map { features.item(it) as Element }

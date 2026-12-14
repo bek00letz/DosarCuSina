@@ -38,6 +38,7 @@ import com.ar.dosarcusina.ui.ds.DSDelayedProgress
 import com.ar.dosarcusina.ui.ds.DSErrorState
 import com.ar.dosarcusina.ui.ds.DSSecondaryButton
 import com.ar.dosarcusina.ui.ds.DSSpace
+import com.ar.dosarcusina.ui.ds.ProvideToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.AppLockGate
 import com.ar.dosarcusina.ui.locks.ApplyWindowPrivacy
@@ -199,6 +200,7 @@ private fun ReadyRoot(
         isSessionUnlocked = session.isUnlocked,
         phase = phase,
         isAuthenticating = session.isAuthenticating,
+        hasScreenLock = session.locksApply,
     )
     val privacyPolicy = WindowPrivacyPolicy.decide(
         sdkInt = Build.VERSION.SDK_INT,
@@ -206,6 +208,7 @@ private fun ReadyRoot(
         anySectionLocked = anySectionLocked,
         isSessionUnlocked = session.isUnlocked,
         isScreenShowingLockedGate = lockGate.isShowingLockedGate,
+        hasScreenLock = session.locksApply,
     )
     ApplyWindowPrivacy(activity = activity, policy = privacyPolicy, cover = cover)
 
@@ -219,29 +222,33 @@ private fun ReadyRoot(
     // Opening the app with something new from another app lands on De verificat, once.
     LandOnInbox(graph, navigator, isBusy = { showOnboarding || router.sheets.isBusy })
 
-    CompositionLocalProvider(LocalOpenBinder provides binder) {
-        // Notification permission, asked after its explanation by any screen that saves a reminder.
-        ProvideReminderPermission(graph, binder) {
-            Box(Modifier.fillMaxSize()) {
-                // The app stays composed under the lock (iOS draws the lock in a window above it): an open
-                // sheet keeps its words, and a photo, file or contact being picked still arrives.
-                CompositionLocalProvider(LocalAppCovered provides (cover != null)) {
-                    Box(Modifier.fillMaxSize().hiddenWhileCovered(cover != null)) {
-                        AppContent(router, navigator, lockGate, intake.count, showOnboarding, graph)
-                    }
-                }
+    // One today for every screen, read again at midnight and when the clock or the time zone changes.
+    ProvideToday {
+        CompositionLocalProvider(LocalOpenBinder provides binder) {
+            // Notification permission, asked after its explanation by any screen that saves a reminder.
+            ProvideReminderPermission(graph, binder) {
                 Box(Modifier.fillMaxSize()) {
-                    if (cover == LockCover.LOCK) {
-                        LockWindow {
-                            LockedGateView(
-                                title = Word.app("Dosar cu Șină e blocat").written(),
-                                message = Word.app("Deschide cu %@.", Word.text(LockedWording.deviceUnlock)).written(),
-                                reason = Word.app("Deschide Dosar cu Șină.").written(),
-                                session = session,
-                            )
+                    // The app stays composed under the lock (iOS draws the lock in a window above it): an open
+                    // sheet keeps its words, and a photo, file or contact being picked still arrives.
+                    CompositionLocalProvider(LocalAppCovered provides (cover != null)) {
+                        Box(Modifier.fillMaxSize().hiddenWhileCovered(cover != null)) {
+                            AppContent(router, navigator, lockGate, intake.count, showOnboarding, graph)
                         }
                     }
-                    PrivacyCoverOverlay(visible = cover == LockCover.PRIVACY)
+                    Box(Modifier.fillMaxSize()) {
+                        if (cover == LockCover.LOCK) {
+                            LockWindow {
+                                LockedGateView(
+                                    title = Word.app("Dosar cu Șină e blocat").written(),
+                                    message = Word.app("Deschide cu %@.", Word.text(LockedWording.deviceUnlock))
+                                        .written(),
+                                    reason = Word.app("Deschide Dosar cu Șină.").written(),
+                                    session = session,
+                                )
+                            }
+                        }
+                        PrivacyCoverOverlay(visible = cover == LockCover.PRIVACY)
+                    }
                 }
             }
         }

@@ -309,6 +309,7 @@ fun ProtectionSettingsSection() {
     val unlockName = LockedWording.deviceUnlock
 
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.l)) {
+        if (!unlockSession.locksApply) NoScreenLockNotice()
         if (waiting) {
             LocksNotReadSection(unlockName, controller::keepLocksAsTheyAre)
         }
@@ -511,4 +512,3 @@ private fun springForwardNote(minuteOfDay: Int): String? =
             Word.text(DosarFormat.time(skipped.remindsAt)),
         ).written()
     }
-

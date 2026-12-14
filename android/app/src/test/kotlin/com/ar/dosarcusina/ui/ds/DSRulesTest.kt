@@ -50,6 +50,16 @@ class DSRulesTest {
     }
 
     @Test
+    fun `today is read again when the next day starts where the phone is`() {
+        val bucharest = java.time.ZoneId.of("Europe/Bucharest")
+        val evening = java.time.Instant.parse("2026-12-14T21:30:00Z") // 23:30 in Bucharest
+        assertEquals(java.time.Duration.ofMinutes(30), Today.untilNextDay(evening, bucharest))
+        assertEquals(CalendarDay(2026, 12, 14), Today.now(evening, bucharest).day)
+        val tokyo = java.time.ZoneId.of("Asia/Tokyo")
+        assertEquals(CalendarDay(2026, 12, 15), Today.now(evening, tokyo).day, "a new time zone, a new day")
+    }
+
+    @Test
     fun `the grid gives two boxes a row on a phone, square boxes on a tablet, one at the largest text`() {
         assertEquals(DSBoxGrid.Plan(2, squares = false), DSBoxGrid.plan(390.dp, 800.dp, fontScale = 1f))
         assertEquals(DSBoxGrid.Plan(3, squares = true), DSBoxGrid.plan(800.dp, 1200.dp, fontScale = 1f))

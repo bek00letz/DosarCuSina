@@ -205,6 +205,9 @@ struct LockSettings: View {
         if waiting {
             LocksNotReadNotice(biometryName: vault.biometryName, isConfirming: isConfirming, keep: keepLocksAsTheyAre)
         }
+        if !vault.phoneHasLock {
+            NoPhoneLockNotice()
+        }
         Section {
             Toggle(isOn: Binding(get: { preferences.appLockEnabled }, set: setAppLock)) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -317,6 +320,29 @@ private struct LocksNotReadNotice: View {
                 .frame(minHeight: DS.Control.minimumHitTarget)
             }
             .disabled(isConfirming)
+        }
+    }
+}
+
+/// Says plainly that the locks are the phone's own: on a phone with no passcode nothing asks and
+/// every section opens, until a passcode is set (`BiometricVaultManager.phoneHasLock`).
+private struct NoPhoneLockNotice: View {
+    var body: some View {
+        Section {
+            HStack(alignment: .firstTextBaseline, spacing: DS.Space.s) {
+                Image(systemName: "lock.open.fill")
+                    .foregroundStyle(DS.Palette.secondaryLabel)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: DS.Space.xxs) {
+                    Text("Telefonul nu are cod", comment: "Settings notice: the phone has no passcode, so the locks below don't lock.")
+                        .dsFont(.body)
+                    Text("Protecțiile de aici folosesc codul telefonului. Până pui unul în Configurări, totul se deschide fără să întreb.", comment: "Settings notice: the locks are the phone's own; with no passcode everything opens without asking, until one is set in the iPhone's Settings.")
+                        .dsFont(.footnote)
+                        .foregroundStyle(DS.Palette.secondaryLabel)
+                }
+            }
+            .padding(.vertical, DS.Space.xxs)
+            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -810,13 +836,18 @@ struct AboutSettings: View {
                     .dsFont(.footnote)
             }
             .padding(.vertical, DS.Space.xs)
-            // The pages App Store Connect links to too, from `PublicPages`.
+            // The pages App Store Connect links to too, from `PublicPages` (`shared/public-pages.json`).
             Link(destination: PublicPages.privacyPolicy) {
                 Text("Politica de confidențialitate", comment: "About: opens the privacy policy on the app's website.")
                     .frame(minHeight: DS.Control.minimumHitTarget)
             }
             Link(destination: PublicPages.help) {
                 Text("Ajutor", comment: "About: opens the help page on the app's website: common questions, asking for help, reporting a problem.")
+                    .frame(minHeight: DS.Control.minimumHitTarget)
+            }
+            // With this build's version and the phone's model filled in, so the report says which.
+            Link(destination: PublicPages.reportProblem()) {
+                Text("Raportează o problemă", comment: "About: opens the form on the app's website for reporting a problem, with the app's version and the phone's model already filled in.")
                     .frame(minHeight: DS.Control.minimumHitTarget)
             }
             // Only while a file shared from another app didn't arrive, or its page is open: fewer

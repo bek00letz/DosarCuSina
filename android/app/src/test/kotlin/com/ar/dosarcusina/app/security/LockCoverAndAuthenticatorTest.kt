@@ -165,6 +165,7 @@ class LockCoverAndAuthenticatorTest {
                 isSessionUnlocked = false,
                 phase = LockCover.Phase.ACTIVE,
                 isAuthenticating = false,
+                hasScreenLock = true,
             ),
         )
         assertNull(
@@ -174,6 +175,7 @@ class LockCoverAndAuthenticatorTest {
                 isSessionUnlocked = true,
                 phase = LockCover.Phase.INACTIVE,
                 isAuthenticating = true,
+                hasScreenLock = true,
             ),
         )
         assertEquals(
@@ -184,6 +186,7 @@ class LockCoverAndAuthenticatorTest {
                 isSessionUnlocked = true,
                 phase = LockCover.Phase.BACKGROUND,
                 isAuthenticating = false,
+                hasScreenLock = true,
             ),
         )
         assertNull(
@@ -193,6 +196,7 @@ class LockCoverAndAuthenticatorTest {
                 isSessionUnlocked = false,
                 phase = LockCover.Phase.BACKGROUND,
                 isAuthenticating = false,
+                hasScreenLock = true,
             ),
         )
     }
@@ -205,6 +209,7 @@ class LockCoverAndAuthenticatorTest {
             anySectionLocked = true,
             isSessionUnlocked = true,
             isScreenShowingLockedGate = false,
+            hasScreenLock = true,
         )
         assertFalse(unlockedWithLockedCategory.recentsScreenshotEnabled)
         assertFalse(unlockedWithLockedCategory.flagSecure)
@@ -215,6 +220,7 @@ class LockCoverAndAuthenticatorTest {
             anySectionLocked = true,
             isSessionUnlocked = false,
             isScreenShowingLockedGate = true,
+            hasScreenLock = true,
         )
         assertFalse(lockedGateVisible.recentsScreenshotEnabled)
         assertTrue(lockedGateVisible.flagSecure)
@@ -225,6 +231,7 @@ class LockCoverAndAuthenticatorTest {
             anySectionLocked = false,
             isSessionUnlocked = false,
             isScreenShowingLockedGate = false,
+            hasScreenLock = true,
         )
         assertTrue(noLocks.recentsScreenshotEnabled)
         assertFalse(noLocks.flagSecure)

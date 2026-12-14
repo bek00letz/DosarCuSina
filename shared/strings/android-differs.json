@@ -120,6 +120,18 @@
       "key": "Oprite din Configurări",
       "android": "Oprite din setările telefonului",
       "why": "Android's settings app isn't called „Configurări” as on the iPhone, and its name, „Setări”, is also the app's own tab: „setările telefonului” says which (the owner's choice, 14 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Telefonul nu are cod",
+      "android": "Telefonul nu are blocarea ecranului",
+      "why": "Android calls the phone's PIN, pattern or password its screen lock."
+    },
+    {
+      "book": "app",
+      "key": "Protecțiile de aici folosesc codul telefonului. Până pui unul în Configurări, totul se deschide fără să întreb.",
+      "android": "Protecțiile de aici folosesc blocarea ecranului. Până o pornești din setările telefonului, totul se deschide fără să întreb.",
+      "why": "Android calls it the screen lock, set in the phone's settings, which the button under the note opens."
     }
   ]
 }
