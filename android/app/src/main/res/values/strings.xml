@@ -1248,7 +1248,8 @@
     <string name="app_deschide_actul_protejat_f78382">Deschide actul protejat.</string>
     <string name="app_deschide_ca_sa_verifici_si_sa_fde6a9">Deschide ca să verifici și să salvezi.</string>
     <string name="app_deschide_ce_ai_trimis_80fbab">Deschide ce ai trimis</string>
-    <string name="app_deschide_configurari_b2d586">Deschide Configurări</string>
+    <!-- iOS: Deschide Configurări · Android says it differently: Android's settings app isn't called „Configurări” as on the iPhone, and its name, „Setări”, is also the app's own tab: „setările telefonului” says which (the owner's choice, 14 December 2026). -->
+    <string name="app_deschide_configurari_b2d586">Deschide setările telefonului</string>
     <!-- iOS: Deschide cu %@ -->
     <string name="app_deschide_cu_x_7ea04c">Deschide cu %1$s</string>
     <!-- iOS: Deschide cu %@ ca să verific ce e pregătit. -->
@@ -1514,7 +1515,8 @@
     <!-- iOS: Fără cont, fără reclame, fără urmărire. Copia de siguranță o faci tu, când vrei. Internetul îl folosesc doar dacă pui cheia ta de la un serviciu AI (%@). Atunci actele citite cu el ajung la acel serviciu. -->
     <string name="app_fara_cont_fara_reclame_fara_b2ccc2">Fără cont, fără reclame, fără urmărire. Copia de siguranță o faci tu, când vrei. Internetul îl folosesc doar dacă pui cheia ta de la un serviciu AI (%1$s). Atunci actele citite cu el ajung la acel serviciu.</string>
     <string name="app_fara_contor_de_obicei_o_data_pe_0cad5e">Fără contor, de obicei o dată pe an: un pian, o centrală.</string>
-    <string name="app_fara_ele_nu_iti_pot_aminti_de_200e45">Fără ele nu îți pot aminti de ITP, RCA sau acte. Le pornești din Configurări, la Notificări.</string>
+    <!-- iOS: Fără ele nu îți pot aminti de ITP, RCA sau acte. Le pornești din Configurări, la Notificări. · Android says it differently: Android's settings app isn't called „Configurări” as on the iPhone, and its name, „Setări”, is also the app's own tab: „setările telefonului” says which (the owner's choice, 14 December 2026). -->
+    <string name="app_fara_ele_nu_iti_pot_aminti_de_200e45">Fără ele nu îți pot aminti de ITP, RCA sau acte. Le pornești din setările telefonului, la Notificări.</string>
     <string name="app_fara_itp_valabil_inmatricularea_b23275">Fără ITP valabil, înmatricularea se suspendă.</string>
     <string name="app_fara_nota_35ab2e">Fără notă</string>
     <string name="app_fara_o_data_nu_am_cand_sa_ti_880ab3">Fără o dată nu am când să-ți amintesc. O poți adăuga oricând.</string>
@@ -2185,7 +2187,8 @@
     <string name="app_obligatoriu_si_cerut_la_trecerea_d541e6">Obligatoriu și cerut la trecerea graniței.</string>
     <string name="app_oprita_5739db">Oprită</string>
     <string name="app_oprita_citesc_pe_telefon_5984a3">Oprită, citesc pe telefon</string>
-    <string name="app_oprite_din_configurari_c7de20">Oprite din Configurări</string>
+    <!-- iOS: Oprite din Configurări · Android says it differently: Android's settings app isn't called „Configurări” as on the iPhone, and its name, „Setări”, is also the app's own tab: „setările telefonului” says which (the owner's choice, 14 December 2026). -->
+    <string name="app_oprite_din_configurari_c7de20">Oprite din setările telefonului</string>
     <string name="app_oprite_pe_acest_telefon_3981e9">Oprite pe acest telefon</string>
     <string name="app_oprite_pe_acest_telefon_8f9d0b">Oprite pe acest telefon. Termenele rămân în Urmează.</string>
     <string name="app_optional_b11098">Opțional</string>
@@ -3190,11 +3193,11 @@
         <item quantity="few">Deschide Dosar cu Șină o dată, apoi trimite-le din nou.</item>
         <item quantity="other">Deschide Dosar cu Șină o dată, apoi trimite-le din nou.</item>
     </plurals>
-    <!-- iOS: Fă loc din Configurări › General › Spațiu iPhone, apoi trimite cele %lld fișiere din nou. · Android says it differently: Android storage settings live under Configurări › Stocare rather than iPhone storage. -->
+    <!-- iOS: Fă loc din Configurări › General › Spațiu iPhone, apoi trimite cele %lld fișiere din nou. · Android says it differently: Android has no iPhone storage page; space is made in the phone's settings, at Stocare. Android's settings app isn't called „Configurări” as on the iPhone, and its name, „Setări”, is also the app's own tab: „setările telefonului” says which (the owner's choice, 14 December 2026). -->
     <plurals name="shared_fa_loc_din_configurari_general_dfdc69">
-        <item quantity="one">Fă loc din Configurări › Stocare, apoi trimite-l din nou.</item>
-        <item quantity="few">Fă loc din Configurări › Stocare, apoi trimite-le din nou.</item>
-        <item quantity="other">Fă loc din Configurări › Stocare, apoi trimite-le din nou.</item>
+        <item quantity="one">Fă loc din setările telefonului, la Stocare, apoi trimite-l din nou.</item>
+        <item quantity="few">Fă loc din setările telefonului, la Stocare, apoi trimite-le din nou.</item>
+        <item quantity="other">Fă loc din setările telefonului, la Stocare, apoi trimite-le din nou.</item>
     </plurals>
     <!-- iOS: în %@ -->
     <string name="shared_in_x_f3965b">în %1$s</string>
