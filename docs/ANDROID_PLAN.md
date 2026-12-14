@@ -82,8 +82,37 @@ Recurrence, reminder profiles and urgency, the attention list behind Urmează, b
   - Android 13+ may show its permission question twice; one ask counts as decided.
 - **The whole-app lock** protects reminders and the widget only as the iPhone's does: a reminder names its deadline and closes in place unless its category is locked (decision 2026-12-11; the earlier behaviour kept off behind `OutsideAppLock.PROTECTS_OUTSIDE`).
 
-### Phase 7: finish and release
-An accessibility and "every size" pass, the break-it and framework reviews that iOS had, the Play listing in Romanian, the Data safety answers, the public pages in `site/` updated for Android in both languages, then Play's testing tracks before release.
+### Phase 7: finish and release — done in code
+An accessibility and "every size" pass, the break-it and framework reviews that iOS had, the Play listing in Romanian, the Data safety answers, the public pages updated for Android in both languages, then Play's testing tracks before release.
+
+**Done in code** on 15 December 2026, in pull requests `#189` to `#221` (`claude/android-*`). What is left is the owner's: Play's closed test, then production.
+- **The owner's Pixel test:**
+  - it opens on a phone, reading text as the iPhone does (`#189`);
+  - the release build keeps the text reader's engine whole (`#197`), and leaves out pdfbox's cipher tables (`#203`);
+  - the phone's settings are named as Android names them (`#208`);
+  - Setări closes from its first page (`#211`);
+  - every repair finding and step matches the iPhone's (`#209`, `#212`), and a suggestion waits in Urmează (`#210`).
+- **Reading:** a second look at a personal document that misses fields (`#192`), a numbered layout read by its printed order (`#193`).
+- **Reviews (break-it and framework):** fixed in:
+  - `#194`: small bugs;
+  - `#198`: accessibility and large text;
+  - `#199`: locks hold for a missing section, and sending a locked document asks first;
+  - `#200`: turning the phone keeps what was open;
+  - `#201`: a backup is never left empty;
+  - `#202`: every screen follows midnight and the clock;
+  - `#204` and `#205`: a paper is saved with its record in one step, and screens save through the store;
+  - `#206`: one rule for which person a name is.
+- **Privacy:**
+  - shared files carry only their pages, pictures without their details and PDFs without their metadata, as on the iPhone (`#220`);
+  - the AI keys stay out of a transfer to a new phone;
+  - no network-state permission.
+- **Locks:** on a phone with no screen lock, the app's locks don't lock, with a note in Setări saying why (`#216`, decision 2026-12-14).
+- **Play:**
+  - the listing, the Data safety answers and the public pages (`#195`, `#217`, `#219`);
+  - Despre opens the pages from `shared/public-pages.json`, with „Raportează o problemă” (`#221`);
+  - every pull request opens the app on an emulator at API 30 and 35 (`#196`);
+  - version 1.0 (code 1), signed with the upload key when it is set on the machine that builds (`#214`, README).
+- **Size:** about 25 MB a phone downloads and 45 MB installed, with the stock text reader (decision 2026-12-14).
 
 ## Parity, screen by screen
 
