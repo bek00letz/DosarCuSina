@@ -299,12 +299,21 @@ private fun DosarGridContent(
     )
 }
 
+/**
+ * Dosar named what waits in the repair list on top of the boxes, corrections and suggestions alike. Switched off: as
+ * on the iPhone, a new correction is said once by the shell's prompt
+ * ([com.ar.dosarcusina.ui.settings.DataRepairPrompt]) and waits in Setări, and a suggestion waits as one calm note in
+ * Urmează › Din timp.
+ */
+private const val DOSAR_SHOWS_REPAIR_BANNERS = false
+
 @Composable
 private fun DosarRepairBanners(
     repairCount: Int,
     suggestionCount: Int,
     onOpenRepairs: () -> Unit,
 ) {
+    if (!DOSAR_SHOWS_REPAIR_BANNERS) return
     if (repairCount > 0) {
         DSNotice(
             kind = DSNoticeKind.WARNING,
