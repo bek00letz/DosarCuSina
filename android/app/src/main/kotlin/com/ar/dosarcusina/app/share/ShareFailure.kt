@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.app.share
 
+import com.ar.dosarcusina.core.text.UnicodePattern
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.net.ConnectException
@@ -190,7 +191,7 @@ internal enum class Errno(val code: Int) {
         fun of(error: Throwable): Errno? {
             if (error !is IOException && error.javaClass.name != ERRNO_EXCEPTION) return null
             val words = error.message ?: return null
-            return entries.firstOrNull { Regex("\\b${it.name}\\b").containsMatchIn(words) }
+            return entries.firstOrNull { UnicodePattern.regex("\\b${it.name}\\b").containsMatchIn(words) }
         }
 
         private const val ERRNO_EXCEPTION = "android.system.ErrnoException"

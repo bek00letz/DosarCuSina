@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.core.values
 
+import com.ar.dosarcusina.core.text.UnicodePattern
 import java.text.Normalizer
 import java.util.Locale
 import java.util.regex.Pattern
@@ -18,14 +19,20 @@ object RomanianText {
     private const val IDEOGRAPHIC_SPACE = 0x3000
 
     /**
+     * ș and ț with a cedilla (ş, ţ, as older fonts and Turkish write them) as the Romanian letters
+     * with a comma below: the one rule for the two look-alikes, in the fold, the standard order and
+     * the alphabet the phone's text reader writes in.
+     */
+    fun commaBelow(text: String): String =
+        text.replace('ş', 'ș').replace('ţ', 'ț').replace('Ş', 'Ș').replace('Ţ', 'Ț')
+
+    /**
      * Text without case, diacritics or wide forms: ș and ț with a cedilla as with a comma below,
      * a typographic minus as `-`, no-break spaces as spaces. Spacing and punctuation are kept, so
      * a folded line still lines up with what was read.
      */
     fun fold(text: String): String {
-        val commas = text
-            .replace("ş", "ș").replace("ţ", "ț").replace("Ş", "Ș").replace("Ţ", "Ț")
-            .replace("\u2212", "-")
+        val commas = commaBelow(text).replace("\u2212", "-")
         return caseFolded(withoutMarksAndWidth(commas))
             .lowercase()
             .replace('\u00A0', ' ')
@@ -122,7 +129,7 @@ object RomanianText {
         private val pattern: Pattern? = words(phrase).map(Pattern::quote).takeIf { it.isNotEmpty() }?.let { parts ->
             val mode = match ?: WordMatch.natural(fold(phrase))
             val ending = if (mode == WordMatch.WORD) NOT_AFTER_LETTER else ""
-            Pattern.compile(NOT_BEFORE_LETTER + parts.joinToString(BETWEEN_WORDS) + ending)
+            UnicodePattern.compile(NOT_BEFORE_LETTER + parts.joinToString(BETWEEN_WORDS) + ending)
         }
 
         /** Whether the keyword is in [folded], which is already folded ([fold]). */

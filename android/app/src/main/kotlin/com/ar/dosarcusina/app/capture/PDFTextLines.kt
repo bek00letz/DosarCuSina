@@ -5,6 +5,7 @@ import android.os.Build
 import com.ar.dosarcusina.core.capture.RecognizedLine
 import com.ar.dosarcusina.core.capture.TextBox
 import com.ar.dosarcusina.core.capture.TextLayout
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
@@ -262,7 +263,7 @@ object PDFTextLines {
         }
     }
 
-    private val WHITESPACE_RUN = Regex("\\s+")
+    private val WHITESPACE_RUN = UnicodePattern.regex("\\s+")
 }
 
 /**
@@ -271,10 +272,11 @@ object PDFTextLines {
  */
 @Suppress("MagicNumber", "TooManyFunctions", "NestedBlockDepth", "CyclomaticComplexMethod")
 internal object LightweightPdfParser {
-    private val OBJ_DEF_REGEX = Regex("(\\d+)\\s+(\\d+)\\s+obj\\b(.*?)\\bendobj", setOf(RegexOption.DOT_MATCHES_ALL))
-    private val REF_REGEX = Regex("(\\d+)\\s+(\\d+)\\s+R")
-    private val PAGE_TYPE_REGEX = Regex("/Type\\s*/Page\\b(?!s)")
-    private val ARRAY_NUM_REGEX = Regex("-?\\d+(?:\\.\\d+)?")
+    private val OBJ_DEF_REGEX = UnicodePattern.regex("(?s)(\\d+)\\s+(\\d+)\\s+obj\\b(.*?)\\bendobj")
+    private val REF_REGEX = UnicodePattern.regex("(\\d+)\\s+(\\d+)\\s+R")
+    private val PAGE_TYPE_REGEX = UnicodePattern.regex("/Type\\s*/Page\\b(?!s)")
+    private val SPACED_INTEGER = UnicodePattern.regex("\\s+(-?\\d+)")
+    private val ARRAY_NUM_REGEX = UnicodePattern.regex("-?\\d+(?:\\.\\d+)?")
 
     data class ParsedPage(
         val objNum: Int,
@@ -538,7 +540,7 @@ internal object LightweightPdfParser {
     private fun parseIntField(dict: String, key: String): Int? {
         val idx = dict.indexOf(key)
         if (idx < 0) return null
-        return Regex("\\s+(-?\\d+)").find(dict.substring(idx + key.length))?.groupValues?.get(1)?.toIntOrNull()
+        return SPACED_INTEGER.find(dict.substring(idx + key.length))?.groupValues?.get(1)?.toIntOrNull()
     }
 
     fun tokenizeContentStream(content: String): List<String> {

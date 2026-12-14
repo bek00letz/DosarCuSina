@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.core.values
 
+import com.ar.dosarcusina.core.text.UnicodePattern
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
@@ -47,7 +48,7 @@ internal object MomentReader {
 
     /** Groups 1 to 6 are the date and time's numbers, then the fraction, `Z`, and the offset's sign and parts. */
     private val STAMP: Pattern =
-        Pattern.compile("$DIGITS-$DIGITS-${DIGITS}T$DIGITS:$DIGITS:$DIGITS(?:\\.([0-9]+))?$ZONE$OFFSET")
+        UnicodePattern.compile("$DIGITS-$DIGITS-${DIGITS}T$DIGITS:$DIGITS:$DIGITS(?:\\.([0-9]+))?$ZONE$OFFSET")
     private const val NUMBERS = 6
     private const val FRACTION = 7
     private const val UTC_LETTER = 8

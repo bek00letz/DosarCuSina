@@ -54,6 +54,7 @@ These checks run on GitHub for every pull request and every push to `main`. You'
 - **`release-build`**: builds the app in the Release configuration, the one TestFlight gets. It usually fails when development-only code (inside `#if DEBUG`) is needed by code outside it.
 - **`android-build-and-test`**: builds the Android app (debug, and the release build unsigned) and runs every Android module's tests. Reproduce it from `android/` with `./gradlew assembleDebug assembleRelease test`; a failed run keeps the reports.
 - **`android-lint`**: Android Lint and detekt on the Android code, with warnings as errors. Reproduce it from `android/` with `./gradlew lint detekt`; each finding names the file, the line and the rule.
+- **`android-launch`**: opens the debug and release apps on an emulator (Android 11 and a recent Android) and fails if the app stops as it opens. The run keeps the emulator's log; reproduce with `scripts/android-launch-check.sh` and an emulator or phone connected.
 
 If a check fails for a reason that has nothing to do with your change, say so in the pull request rather than changing unrelated code.
 

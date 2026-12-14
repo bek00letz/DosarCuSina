@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Checks the App Store listings in marketing/app-store/*.md against App Store Connect's limits.
+"""Checks the store listings (marketing/app-store/*.md, marketing/google-play/*.md) against the stores' limits.
 
 Usage: python3 marketing/check-listing.py
 
 A field is a "## Title (limit)" heading followed by a ```text block: its text must fit the
-limit (App Store Connect counts characters). Keywords are comma-separated with no space after
+limit (App Store Connect and Play Console count characters). Keywords are comma-separated with no space after
 a comma, and no field has an exclamation mark (docs/COPY_GUIDE.md).
 """
 import pathlib
 import re
 import sys
 
-FOLDER = pathlib.Path(__file__).resolve().parent / "app-store"
+FOLDERS = [pathlib.Path(__file__).resolve().parent / name for name in ("app-store", "google-play")]
 FIELD = re.compile(r"^## ([^\n]+?) \((\d+)\)\n(?:.*?\n)??```text\n(.*?)\n```", re.S | re.M)
 
 
@@ -31,7 +31,7 @@ def problems(path):
 
 
 def main():
-    found = [line for path in sorted(FOLDER.glob("*.md")) for line in problems(path)]
+    found = [line for folder in FOLDERS for path in sorted(folder.glob("*.md")) for line in problems(path)]
     for line in found:
         print(line, file=sys.stderr)
     return 1 if found else 0

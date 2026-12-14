@@ -205,7 +205,7 @@ sealed interface LabelWording {
 
     val pattern: String
         get() = when (this) {
-            is Words -> "(?<![a-z])${Regex.escape(words)}(?![a-z])"
+            is Words -> "(?<![a-z])${translations(words)}(?![a-z])"
             is Numbered -> {
                 val digits = number.takeWhile { it.isDigit() }
                 val letter = number.drop(digits.length)
@@ -218,6 +218,17 @@ sealed interface LabelWording {
             }
         }
 }
+
+/**
+ * A caption printed in several languages, apart by slashes („Valabilitate/Validité/Validity”), reads as
+ * one whatever became of its slashes: a photo's reader often drops them, or the spaces around them, and
+ * the translations then run together („ValabilitateValiditeValidity”). Every slash in a wording is such a
+ * separator, printed or not, so no caption of any template reads as its field's value.
+ */
+private fun translations(words: String): String =
+    words.split('/').joinToString(TRANSLATION_SEPARATOR) { Regex.escape(it.trim()) }
+
+private const val TRANSLATION_SEPARATOR = "\\s*/?\\s*"
 
 sealed interface IdentityFormat {
     data object Name : IdentityFormat

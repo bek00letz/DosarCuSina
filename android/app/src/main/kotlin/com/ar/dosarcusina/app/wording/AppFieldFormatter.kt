@@ -5,6 +5,7 @@ import com.ar.dosarcusina.archive.v3.FieldDefinition
 import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.core.text.IBAN
 import com.ar.dosarcusina.core.text.SealedText
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.MeasurementUnit
@@ -39,8 +40,8 @@ sealed interface FieldValidation {
  * (ios/DosarCuSina/Models/Fields/FieldFormatting.swift).
  */
 object AppFieldFormatter {
-    private val EMAIL_REGEX = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$")
-    private val URL_HOST_REGEX = Regex("^https?://[^/]+\\.[^/]+", RegexOption.IGNORE_CASE)
+    private val EMAIL_REGEX = UnicodePattern.regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$")
+    private val URL_HOST_REGEX = UnicodePattern.regex("^https?://[^/]+\\.[^/]+", caseInsensitive = true)
     private const val VIN_LENGTH = 17
     private const val MICROCHIP_LENGTH = 15
     private val PHONE_DIGIT_RANGE = 7..15
