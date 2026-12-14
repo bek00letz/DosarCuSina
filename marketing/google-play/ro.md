@@ -1,6 +1,6 @@
 # Google Play: textul în română
 
-The Android app's listing in the app's language, ready to paste into Play Console (Romanian, the default language). Every limit is Play Console's; the count beside each field is checked by `marketing/check-listing.py`. The words follow [docs/COPY_GUIDE.md](../../docs/COPY_GUIDE.md): the app speaks as „eu”, to „tu”, in sentence case, with no exclamation marks. It says only what the Android app does: no iCloud (the binder stays on the phone, with backups the person makes), no Siri or system search, and „deblocarea telefonului” (fingerprint, face or PIN) where the iPhone says Face ID. [data-safety.md](data-safety.md) holds the Data safety answers.
+The Android app's listing in the app's language, ready to paste into Play Console (Romanian, the default language). Every limit is Play Console's; the count beside each field is checked by `marketing/check-listing.py`. The words follow [docs/COPY_GUIDE.md](../../docs/COPY_GUIDE.md): the app speaks as „eu”, to „tu”, in sentence case, with no exclamation marks. It says only what the Android app does: no iCloud (the binder stays on the phone, with backups the person makes), no Siri or system search, and „deblocarea telefonului” (fingerprint, face or PIN) where the iPhone says Face ID. The full description is the App Store's, with what differs on Android: no iCloud, iPad, Siri or the iPhone's search, and the phone's own unlock for Face ID. [data-safety.md](data-safety.md) holds the Data safety answers.
 
 ## Numele aplicației (30)
 
@@ -17,12 +17,12 @@ Actele și termenele casei, cu amintiri la timp. Fără cont și fără internet
 ## Descriere completă (4000)
 
 ```text
-Dosarul cu șină de pe telefon: actele, termenele și facturile casei, cu amintiri la timp.
+Cutia cu acte din dulap, acum pe telefon, într-un Dosar cu Șină: actele, termenele și facturile casei, cu amintiri la timp.
 
-ITP-ul și RCA-ul mașinii, pașaportul, revizia centralei, polița PAD, vaccinul pisicii, garanția mașinii de spălat. Toate au o dată, și toate vin când nu te aștepți. Le pui o dată în dosar și îți amintesc de fiecare cât de devreme trebuie, nu mai devreme.
+ITP-ul și RCA-ul mașinii, pașaportul, revizia centralei, polița PAD, vaccinul pisicii, garanția mașinii de spălat sau orice alte hârtii importante. Toate au o dată, și toate vin când nu te aștepți. Le pui ușor în dosar și îți amintesc de fiecare cât de devreme trebuie.
 
 FOTOGRAFIEZI, EU CITESC
-Faci o poză talonului, poliței sau facturii, sau o trimiți din Gmail ori WhatsApp cu „Distribuie”. Citesc pe telefon datele, sumele și numerele și îți arăt unde îl pun, înainte să salvez. Merge și cu PDF-uri. Citirea se face pe telefon, fără internet.
+Faci o poză talonului, poliței sau facturii, sau o trimiți din Gmail ori WhatsApp cu „Distribuie”. Citesc pe telefon datele, sumele și numerele și îți arăt unde le pun, înainte să salvez. Merge și cu PDF-uri. Dacă am greșit ceva, poți oricând să corectezi de mână.
 
 URMEAZĂ: DOAR CE CONTEAZĂ
 O listă scurtă cu ce urmează, oricât de multe ai în dosar. Când ai rezolvat, apeși „Am rezolvat” și trec la data următoare. ITP-ul ia data din raportul nou, polița din polița nouă.
@@ -34,7 +34,7 @@ PLECI DIN ȚARĂ?
 Îți spun ce acte îți trebuie pentru călătorie, pentru fiecare om și pentru mașină: buletinul sau pașaportul, cât mai e valabil, ce lipsește. La fel când vinzi mașina sau ai o daună.
 
 AL TĂU, PE TELEFONUL TĂU
-Nu ai nevoie de cont. Nu sunt reclame, nu urmăresc nimic din ce faci. Merge fără internet, iar ce pui în dosar stă pe telefonul tău. Actele și sănătatea pot sta în spatele deblocării telefonului: amprenta, fața sau codul PIN. Faci o copie de siguranță cu parolă oricând vrei și o păstrezi unde vrei; o pui înapoi pe un telefon nou, Android sau iPhone.
+Nu ai nevoie de cont. Nu sunt reclame, nu urmăresc nimic din ce faci. Merge fără internet, iar ce pui în dosar stă doar pe telefonul tău. Actele și sănătatea pot sta în spatele deblocării telefonului: amprenta, fața sau codul PIN. Faci o copie de siguranță cu parolă oricând vrei, o păstrezi unde vrei (pe telefon, pe calculator sau în Google Drive) și o pui înapoi pe un telefon nou, Android sau iPhone.
 
 ȘI MAI MULTE
 • Caută în tot dosarul.
@@ -43,9 +43,9 @@ Nu ai nevoie de cont. Nu sunt reclame, nu urmăresc nimic din ce faci. Merge fă
 • Kilometrajul, indexul contoarelor și facturile, cu istoricul lor.
 • Oamenii și firmele care au grijă de casă, cu telefonul la îndemână.
 
-Opțional, dacă vrei, poți adăuga cheia ta de la un serviciu de AI (Google Gemini, OpenAI, Claude sau unul compatibil) ca să citesc mai bine documentele grele. Atunci pagina aleasă pleacă de pe telefon direct la serviciul ales de tine, cu cheia ta. Fără cheie, totul merge la fel: citirea pe telefon, amintirile, widgetul, copiile de siguranță.
+Opțional, dacă vrei, poți adăuga cheia ta de la un serviciu de AI (Google Gemini, OpenAI, Claude sau unul compatibil) ca să citesc mai bine documentele grele. Atunci pagina aleasă pleacă de pe telefon direct la serviciul ales de tine. Fără cheie, totul merge la fel: citirea pe telefon, amintirile, widgetul, copiile de siguranță.
 
-E gratuită, fără abonament și fără nimic de cumpărat în aplicație. Codul aplicației e public, pe GitHub.
+E gratuită, fără reclame, abonament și fără nimic de cumpărat în aplicație.
 ```
 
 ## Ce e nou (500)
@@ -58,8 +58,8 @@ Prima versiune pentru Android. Pune în dosar mașina, locuința, actele și ani
 
 | Câmp | Valoare |
 | :--- | :--- |
-| Site | https://bek00letz.github.io/DosarCuSina/ |
-| Politica de confidențialitate | https://bek00letz.github.io/DosarCuSina/confidentialitate/ |
+| Site | https://atelierul.de/apps/dosarcusina/ |
+| Politica de confidențialitate | https://atelierul.de/apps/dosarcusina/confidentialitate/ |
 | E-mail de contact (obligatoriu pe Play) | ar6development@gmail.com |
 | Categorie | Productivitate |
 | Etichete | Organizare, Productivitate (alegerea proprietarului, din lista Play) |
