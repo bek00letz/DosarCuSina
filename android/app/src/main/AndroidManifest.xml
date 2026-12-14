@@ -15,6 +15,11 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Locks: the fingerprint or face, else the phone's own screen lock. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Never asked: CameraX's video library (androidx.media3) adds it, and nothing in the app reads
+         the network's state (an AI provider out of reach is told by its request failing). -->
+    <uses-permission
+        android:name="android.permission.ACCESS_NETWORK_STATE"
+        tools:node="remove" />
 
     <!-- Backups: never Android's automatic cloud backup (25 MB per app would bring a
          binder back without its documents); phone-to-phone transfer brings it all.
