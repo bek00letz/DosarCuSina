@@ -49,6 +49,9 @@ sealed interface AppRoute {
     /** A box that groups a category (Acte, Garanții, Abonamente), by its template key. */
     data class Category(val key: String) : AppRoute
 
+    /** Urmează's page of suggestions for the binder (`SuggestionsScreen`), opened from its calm note in Din timp. */
+    data object Suggestions : AppRoute
+
     /** Settings, at one of its places or its first page. */
     data class Settings(val section: SettingsSection? = null) : AppRoute
 
@@ -58,7 +61,7 @@ sealed interface AppRoute {
     /** The lock the route's screen opens behind ([RouteLock]), declared for every route. */
     val lock: RouteLock
         get() = when (this) {
-            Home, Upcoming, Search, Intake, Agenda, is Settings -> RouteLock.Open
+            Home, Upcoming, Search, Intake, Agenda, Suggestions, is Settings -> RouteLock.Open
             is Asset -> RouteLock.Section(id)
             is AddVisit -> RouteLock.Section(assetId)
             is Obligation, is Completion, is HistoryEntry, is Document, is Provider, is Category, is Readiness ->

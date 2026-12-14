@@ -5,6 +5,7 @@ import com.ar.dosarcusina.core.text.CardNumberRuns
 import com.ar.dosarcusina.core.text.PaymentCardNetwork
 import com.ar.dosarcusina.core.text.PaymentCardNumbers
 import com.ar.dosarcusina.core.text.TextPattern
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.RomanianText
 import com.ar.dosarcusina.core.values.TextRules
@@ -62,8 +63,11 @@ object IdentityDocumentReader {
     const val REGIONAL = 0.55
     const val FAILED_FORMAT = 0.45
 
-    /** A value read in its unread number's place in the printed order ([NumberedOrder]). */
-    const val IN_NUMBERED_PLACE = 0.7
+    /**
+     * A value placed by the order of the numbers read around it, not beside its own ([NumberedOrder]):
+     * below [CaptureField.CHECK_THRESHOLD], so the review asks for a look; iOS `byOrder`.
+     */
+    const val BY_ORDER = 0.55
     private const val CNP_CONFIDENCE = 0.97
 
     private val networkWords: List<Pair<String, List<String>>> = listOf(
@@ -92,20 +96,11 @@ object IdentityDocumentReader {
         }
 
         val numbered = NumberedOrder.of(template, text)
+        fun placed(field: IdentityTemplateField): NumberedOrder.Placed? =
+            NumberedOrder.numberOf(field)?.let { number -> numbered?.placed(number, layout::isLabelLine) }
         for (field in template.fields) {
-            if (!readSingleField(field, layout, ::win, ::add)) {
-                val region = field.region
-                val fromRegion = region?.let { inRegion(it, text, field.format, win(field.key)) }
-                val placed = numbered?.let { inNumberedPlace(it, field, layout, win(field.key)) }
-                if (placed != null) {
-                    add(field.key, placed.first.value, IN_NUMBERED_PLACE, placed.second, placed.first.tier)
-                } else if (fromRegion != null) {
-                    add(field.key, fromRegion.first, REGIONAL, fromRegion.second, CaptureTier.HEURISTIC)
-                } else if (field.searchesEverywhere) {
-                    anywhere(text, field.format, win(field.key))?.let { found ->
-                        add(field.key, found.value, found.confidence, found.source, found.tier)
-                    }
-                }
+            if (!readSingleField(field, layout, ::win, ::add) { placed(field) }) {
+                readAwayFromLabel(field, text, placed(field), win(field.key), ::add)
             }
         }
         crossCheckPersonalNumber(fields)
@@ -121,24 +116,28 @@ object IdentityDocumentReader {
     }
 
     /**
-     * [field]'s value read from its place in the printed order when its own number went unread: one
-     * line, passing the field's format; null for a value printed across a range or in parts, and for
-     * a field searched for everywhere whose value is found more surely there (a CNP by its check).
+     * [field]'s value when its label gave none: where the numbers' order puts it ([placed]), else in
+     * its usual region, else anywhere when its format can't be mistaken.
      */
-    private fun inNumberedPlace(
-        order: NumberedOrder,
+    private fun readAwayFromLabel(
         field: IdentityTemplateField,
-        layout: LabelledLayout<Any?>,
+        text: CaptureText,
+        placed: NumberedOrder.Placed?,
         window: DateWindow,
-    ): Pair<Parsed, String>? {
-        if (field.format is IdentityFormat.DateRange || field.format is IdentityFormat.Composite) return null
-        val number = NumberedOrder.numberOf(field) ?: return null
-        val line = order.lineOf(number, layout::isLabelLine) ?: return null
-        val raw = layout.text.original[line]
-        val parsed = parse(raw, field.format, window)?.takeIf { it.passed } ?: return null
-        val surer = field.searchesEverywhere &&
-            (anywhere(layout.text, field.format, window)?.confidence ?: 0.0) > IN_NUMBERED_PLACE
-        return if (surer) null else parsed to raw
+        add: (String, CaptureValue, Double, String?, CaptureTier) -> Unit,
+    ) {
+        val byOrder = placed?.let { at -> parse(at.value, field.format, window)?.let { it to at } }
+        val fromRegion = field.region?.let { inRegion(it, text, field.format, window) }
+        if (byOrder != null) {
+            val (parsed, at) = byOrder
+            add(field.key, parsed.value, if (parsed.passed) BY_ORDER else FAILED_FORMAT, at.source, parsed.tier)
+        } else if (fromRegion != null) {
+            add(field.key, fromRegion.first, REGIONAL, fromRegion.second, CaptureTier.HEURISTIC)
+        } else if (field.searchesEverywhere) {
+            anywhere(text, field.format, window)?.let { found ->
+                add(field.key, found.value, found.confidence, found.source, found.tier)
+            }
+        }
     }
 
     private fun readSingleField(
@@ -146,13 +145,19 @@ object IdentityDocumentReader {
         layout: LabelledLayout<Any?>,
         win: (String) -> DateWindow,
         add: (String, CaptureValue, Double, String?, CaptureTier) -> Unit,
+        placed: () -> NumberedOrder.Placed?,
     ): Boolean {
         val labelKey: Any = field.key
         return when (val fmt = field.format) {
             is IdentityFormat.DateRange -> {
-                dateRange(layout.found(labelKey), win(fmt.startKey), win(field.key))?.let { (s, e, src) ->
-                    add(field.key, CaptureValue.Day(e), LABELLED, src, CaptureTier.HEURISTIC)
-                    add(fmt.startKey, CaptureValue.Day(s), LABELLED, src, CaptureTier.HEURISTIC)
+                // At its label, else where the numbers' order puts it; nothing else is tried.
+                val found = layout.found(labelKey)?.let { Triple(it.folded, it.label.line, it.source) to LABELLED }
+                    ?: placed()?.let { Triple(RomanianText.fold(it.value), it.lines.first(), it.source) to BY_ORDER }
+                val range = found?.let { dateRange(it.first, win(fmt.startKey), win(field.key)) }
+                if (found != null && range != null) {
+                    val (s, e, src) = range
+                    add(field.key, CaptureValue.Day(e), found.second, src, CaptureTier.HEURISTIC)
+                    add(fmt.startKey, CaptureValue.Day(s), found.second, src, CaptureTier.HEURISTIC)
                 }
                 true
             }
@@ -288,7 +293,7 @@ object IdentityDocumentReader {
     }
 
     private fun parseCategories(value: String): Parsed? {
-        val tokens = value.uppercase().split(Regex("[^A-Z0-9]+")).filter { it.isNotEmpty() }
+        val tokens = value.uppercase().split(UnicodePattern.regex("[^A-Z0-9]+")).filter { it.isNotEmpty() }
         val allowed = CaptureCatalog.builtIn.drivingCategories
         return if (tokens.isNotEmpty() && tokens.all { it in allowed }) {
             Parsed(CaptureValue.Text(tokens.joinToString(", ")), true)
@@ -349,16 +354,17 @@ object IdentityDocumentReader {
         return days.filter { it in window }.maxOrNull() ?: days.maxOrNull()
     }
 
+    /** Two days on [at]'s text (folded, its line, its source), the start before the end. */
     private fun dateRange(
-        found: LabelledLayout.Found<Any?>?,
+        at: Triple<String, Int, String>,
         start: DateWindow,
         end: DateWindow,
     ): Triple<CalendarDay, CalendarDay, String>? {
-        if (found == null) return null
-        val starts = RomanianFieldExtractor.dates(found.folded, found.label.line, start)
-        val ends = RomanianFieldExtractor.dates(found.folded, found.label.line, end)
+        val (folded, line, source) = at
+        val starts = RomanianFieldExtractor.dates(folded, line, start)
+        val ends = RomanianFieldExtractor.dates(folded, line, end)
         return if (starts.size == 2 && ends.size == 2 && starts[0].day < ends[1].day) {
-            Triple(starts[0].day, ends[1].day, found.source)
+            Triple(starts[0].day, ends[1].day, source)
         } else {
             null
         }

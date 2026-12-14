@@ -23,6 +23,9 @@ class DosarRuleSetProvider : RuleSetProvider {
             ::DosarBareProgress,
             ::DosarSideEffectOutsideCoordinator,
             ::DosarPatternFlagAndroidRefuses,
+            ::DosarPatternOutsideUnicodePattern,
+            ::DosarPinnedContentUnderBar,
+            ::DosarLockReadsOpenWhenMissing,
             ::DosarUnitOutsideActions,
         ),
     )

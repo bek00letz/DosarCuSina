@@ -17,8 +17,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,13 +41,16 @@ import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.AppLockGate
 import com.ar.dosarcusina.ui.locks.ApplyWindowPrivacy
+import com.ar.dosarcusina.ui.locks.LocalAppCovered
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.LockCover
+import com.ar.dosarcusina.ui.locks.LockWindow
 import com.ar.dosarcusina.ui.locks.LockedGateView
 import com.ar.dosarcusina.ui.locks.LockedWording
 import com.ar.dosarcusina.ui.locks.PrivacyCoverOverlay
 import com.ar.dosarcusina.ui.locks.UnlockSession
 import com.ar.dosarcusina.ui.locks.WindowPrivacyPolicy
+import com.ar.dosarcusina.ui.locks.hiddenWhileCovered
 import com.ar.dosarcusina.ui.onboarding.OnboardingFlow
 import com.ar.dosarcusina.ui.upcoming.ProvideReminderPermission
 import kotlinx.coroutines.Dispatchers
@@ -220,28 +223,53 @@ private fun ReadyRoot(
         // Notification permission, asked after its explanation by any screen that saves a reminder.
         ProvideReminderPermission(graph, binder) {
             Box(Modifier.fillMaxSize()) {
-                when {
-                    cover == LockCover.LOCK -> LockedGateView(
-                        title = Word.app("Dosar cu Șină e blocat").written(),
-                        message = Word.app("Deschide cu %@.", Word.text(LockedWording.deviceUnlock)).written(),
-                        reason = Word.app("Deschide Dosar cu Șină.").written(),
-                        session = session,
-                    )
-                    showOnboarding -> OnboardingFlow(
-                        onFinish = {
-                            graph.preferences[PREF_ONBOARDING_DONE] = JsonPrimitive(true)
-                        },
-                    )
-                    else -> AppShell(
-                        router = router,
-                        navigator = navigator,
-                        lockGate = lockGate,
-                        inboxCount = intake.count,
-                    )
+                // The app stays composed under the lock (iOS draws the lock in a window above it): an open
+                // sheet keeps its words, and a photo, file or contact being picked still arrives.
+                CompositionLocalProvider(LocalAppCovered provides (cover != null)) {
+                    Box(Modifier.fillMaxSize().hiddenWhileCovered(cover != null)) {
+                        AppContent(router, navigator, lockGate, intake.count, showOnboarding, graph)
+                    }
                 }
-                PrivacyCoverOverlay(visible = cover == LockCover.PRIVACY)
+                Box(Modifier.fillMaxSize()) {
+                    if (cover == LockCover.LOCK) {
+                        LockWindow {
+                            LockedGateView(
+                                title = Word.app("Dosar cu Șină e blocat").written(),
+                                message = Word.app("Deschide cu %@.", Word.text(LockedWording.deviceUnlock)).written(),
+                                reason = Word.app("Deschide Dosar cu Șină.").written(),
+                                session = session,
+                            )
+                        }
+                    }
+                    PrivacyCoverOverlay(visible = cover == LockCover.PRIVACY)
+                }
             }
         }
+    }
+}
+
+/** What the app shows when nothing covers it: the first run's steps, else the shell. */
+@Composable
+private fun AppContent(
+    router: ShellRouter,
+    navigator: AppNavigator,
+    lockGate: AppLockGate,
+    inboxCount: Int,
+    showOnboarding: Boolean,
+    graph: AppGraph,
+) {
+    when {
+        showOnboarding -> OnboardingFlow(
+            onFinish = {
+                graph.preferences[PREF_ONBOARDING_DONE] = JsonPrimitive(true)
+            },
+        )
+        else -> AppShell(
+            router = router,
+            navigator = navigator,
+            lockGate = lockGate,
+            inboxCount = inboxCount,
+        )
     }
 }
 

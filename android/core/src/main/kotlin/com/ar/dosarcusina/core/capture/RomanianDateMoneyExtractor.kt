@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.core.capture
 
 import com.ar.dosarcusina.core.text.TextPattern
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.values.NumberKind
@@ -273,7 +274,7 @@ internal object RomanianDateMoneyExtractor {
 
     fun standsAlone(match: AmountMatch, line: String): Boolean {
         val before = line.substring(0, match.range.first)
-            .replace(Regex("(?<!\\p{L})(?:lei|ron|eur|euro|usd)(?!\\p{L})", RegexOption.IGNORE_CASE), "")
+            .replace(UnicodePattern.regex("(?<!\\p{L})(?:lei|ron|eur|euro|usd)(?!\\p{L})", caseInsensitive = true), "")
         return before.none { it.isLetter() }
     }
 

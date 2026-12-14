@@ -105,6 +105,26 @@ class BinderLocksTest {
     }
 
     @Test
+    fun whatNamesASectionThatCantBeFoundIsLockedWhileAnythingIs() {
+        val locks = rules()
+        val rows = builtIns()
+        val car = Asset(pk = 1, name = "VW Golf 2018", templateKey = VEHICLE)
+        everyLockOff(locks, rows)
+        val open = BinderLocks.of(rows, listOf(VEHICLE), locks)
+        assertFalse(open.isLocked(namesSection = false, found = null), "One of the whole household's is open")
+        assertFalse(open.isLocked(namesSection = true, found = car), "Its section's own answer")
+        assertFalse(open.isLocked(namesSection = true, found = null), "Nothing locked: nothing to keep closed")
+
+        val withPapers = BinderLocks.of(rows, listOf(VEHICLE, missing), locks)
+        assertTrue(withPapers.isLocked(namesSection = true, found = null), "Gone or not here yet: locked")
+        assertFalse(withPapers.isLocked(namesSection = false, found = null))
+
+        val sections = mapOf(car.pk to car)
+        val elsewhere = Obligation(pk = 3, title = "ITP", asset = 9)
+        assertTrue(locks.isSensitive(elsewhere, sections, rows.associateBy { it.key }), "Locks fail closed")
+    }
+
+    @Test
     fun aDocumentOpensBehindEverySectionItBelongsTo() {
         val locks = rules()
         val templates = builtIns().associateBy { it.key }

@@ -50,6 +50,9 @@ class DosarRulesTest {
             "DosarBareProgress" to 1,
             "DosarSideEffectOutsideCoordinator" to 5,
             "DosarPatternFlagAndroidRefuses" to 3,
+            "DosarPatternOutsideUnicodePattern" to 5,
+            "DosarPinnedContentUnderBar" to 2,
+            "DosarLockReadsOpenWhenMissing" to 2,
             "DosarUnitOutsideActions" to 2,
         )
 

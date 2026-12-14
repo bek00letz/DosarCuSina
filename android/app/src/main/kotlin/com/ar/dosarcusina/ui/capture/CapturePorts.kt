@@ -11,8 +11,6 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 import com.ar.dosarcusina.app.ai.CloudCaptureExtractor
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.archive.v3.FieldDefinition
@@ -60,15 +60,16 @@ import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.schema.keptBlueprints
 import com.ar.dosarcusina.store.schema.keptSections
 import com.ar.dosarcusina.store.schema.keptValues
+import com.ar.dosarcusina.store.sections.MemberNames
 import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.store.templates.byKey
 import com.ar.dosarcusina.ui.add.PickedDocument
 import com.ar.dosarcusina.ui.add.PickedFileStorage
 import com.ar.dosarcusina.ui.ds.DSEmptyState
+import com.ar.dosarcusina.ui.ds.DSSecondaryButton
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
-import com.ar.dosarcusina.ui.ds.DSSecondaryButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -513,7 +514,7 @@ class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilin
         val holder = CaptureMapping.holderName(values) ?: return null
         val holderKey = behaviors.entries.firstOrNull { it.value.role == Role.HOLDER }?.key ?: return null
         val members = candidates.filter { behaviors[it.templateKey]?.role == Role.HOLDER }.map { it.id to it.name }
-        val matched = CaptureMapping.matchingMember(
+        val matched = MemberNames.matching(
             holderSurname = values[CaptureFieldKeys.SURNAME]?.text,
             holderName = holder,
             among = members,
