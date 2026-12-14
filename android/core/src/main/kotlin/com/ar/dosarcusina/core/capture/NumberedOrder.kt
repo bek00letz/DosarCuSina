@@ -1,154 +1,260 @@
 package com.ar.dosarcusina.core.capture
 
+import kotlin.math.abs
+import kotlin.math.max
+
 /**
- * The field numbers a template prints its values under („1.”, „4a.”), in their printed order, as
- * found on a page: a driving licence's 1 to 9, a green card's.
+ * Documents whose fields are numbered in a fixed order (an EU driving licence: 1, 2, 3, 4a, 4b, 4c,
+ * 4d, 5, …) print each value beside its number, so where a number wasn't read, the order still says
+ * where its value stands: between the rows of the numbers before and after it, to the right of the
+ * numbers' column. Read from the template itself (its numbered labels, the ones whose values aren't
+ * read included), for every template that numbers its labels; iOS `LabelledLayout.placedByOrder`.
  *
- * The text finder can lose a short number standing alone (a licence's small „1.”) while it reads the
- * value beside it. Such a field is read from its place in the order: among the rows between the
- * nearest numbers found before and after it, in the column their values start in, the first one
- * after the number before it, or, when the number before it is lost too, the last one before the
- * number after it. A lost number with lost numbers on both sides is left unread: rows a number
- * doesn't print (a photo's, a signature's) or a value on two lines would shift it. Only with
- * positions.
+ * - Its neighbours are the nearest numbers before and after it in the order that were read in one
+ *   column (numbers printed one under the other; a licence's 4c and 8 stand in a second column).
+ *   Each column of read numbers is tried, the one with the most numbers first, until one places a
+ *   value.
+ * - The numbers lost between them are those of the order that weren't read anywhere: the asked one,
+ *   and each one the template always prints a value for (a number that may print nothing, such as a
+ *   licence's 6 for the photo, isn't counted).
+ * - Its lines are those between the two neighbours' rows (not on either row, never a label's line),
+ *   starting where the numbers' column ends, within [LabelledLayout.MAXIMUM_BESIDE_GAP] line heights
+ *   of it and before the next column of numbers read to its right; a word on such a line that stands
+ *   over the numbers' column (a misread number) is left out. When the first numbers are lost the band
+ *   reaches up from the next one read, and when the last are lost down from the one before, by as
+ *   many rows as numbers were lost and half a row more, a row being the smallest step between two
+ *   rows of the column's numbers. Without positions (pasted text) the lines are counted instead: the
+ *   lines between, or as many lines as numbers were lost.
+ * - With one number lost, every row of the band is its value, top to bottom. With several, each takes
+ *   its row in order only when the band holds exactly one row for each; otherwise which is which
+ *   can't be told and nothing is placed.
  */
 internal class NumberedOrder private constructor(
     private val text: CaptureText,
     private val order: List<String>,
+    private val printed: Set<String>,
 ) {
+    /** A value placed by the numbers' order: the lines it was read from, its text and theirs. */
+    data class Placed(val lines: List<Int>, val value: String, val source: String)
+
+    private data class Read(val index: Int, val position: LabelledLayout.Position<String>)
+
     private val numbers = LabelledLayout(text, order.map { it to listOf<LabelWording>(LabelWording.Numbered(it)) })
-    private val found: Map<String, LabelledLayout.Position<String>> =
-        order.mapNotNull { key -> numbers.positions.firstOrNull { it.key == key }?.let { key to it } }.toMap()
 
-    /** How far apart two numbered rows printed one after the other stand, down the page. */
-    private val pitch: Double? = order.zipWithNext()
-        .mapNotNull { (a, b) -> step(rowOf(a), rowOf(b)) }
-        .sorted()
-        .let { steps -> steps.getOrNull(steps.size / 2) }
-
-    private fun rowOf(number: String): TextBox? = found[number]?.let { text.boxes[it.line] }
-
-    private fun step(upper: TextBox?, lower: TextBox?): Double? {
-        if (upper == null || lower == null || upper.isOnSameRow(lower)) return null
-        return (lower.minY - upper.minY).takeIf { it > 0.0 }
-    }
-
-    /** The numbers found nearest [at] in the order: after it, and before it on a row above that one. */
-    private data class Neighbours(val before: Int?, val after: Int?)
-
-    private fun neighbours(at: Int): Neighbours {
-        val after = (at + 1 until order.size).firstOrNull { order[it] in found }
-        val below = after?.let { rowOf(order[it]) }
-        val before = (at - 1 downTo 0).firstOrNull { index ->
-            val box = rowOf(order[index])
-            box != null && (below == null || step(box, below) != null)
-        }
-        return Neighbours(before, after)
+    /** Where each number of the order was read, the first place it was. */
+    private val read: List<Read> = order.indices.mapNotNull { index ->
+        numbers.positions.firstOrNull { it.key == order[index] }?.let { Read(index, it) }
     }
 
     /**
-     * The line holding the value of the field numbered [lost], whose own number went unread; null when
-     * its number was read, neither number next to it in the order was, or no row stands in its place.
+     * The value of the field numbered [asked], whose own number wasn't read; null when it was, when
+     * fewer than two numbers were read in a column, or when nothing stands where its value would.
      * [isLabel] says which lines hold a label of the template's, never a value.
      */
-    fun lineOf(lost: String, isLabel: (Int) -> Boolean): Int? {
-        val at = order.indexOf(lost)
-        val spot = if (at >= 0 && lost !in found && text.hasPositions) spot(at) else null
-        val rows = spot?.let { rowsIn(it.place, it.column, it.height, it.page, isLabel) }.orEmpty()
-        return if (spot?.followsFound == true) rows.firstOrNull() else rows.lastOrNull()
-    }
-
-    /**
-     * Where the value of the lost number at [at] stands: down the page between the numbers found next
-     * to it, across from where their values start; and whether it follows a found number (so its
-     * value is the first row there) or only precedes one (the last). Null when neither is found.
-     */
-    private data class Spot(
-        val place: ClosedFloatingPointRange<Double>,
-        val column: Double,
-        val height: Double,
-        val page: Int,
-        val followsFound: Boolean,
-    )
-
-    private fun spot(at: Int): Spot? {
-        val (before, after) = neighbours(at)
-        val followsFound = before == at - 1
-        val beside = followsFound || after == at + 1
-        val anchor = (after ?: before)?.takeIf { beside }?.let { found[order[it]] }
-        val anchorBox = anchor?.let { text.boxes[it.line] } ?: return null
-        val column = numbers.span(anchor)?.maxX
-        val lostAround = (((before ?: -1) + 1) until (after ?: order.size)).count { order[it] !in found }
-        val above = before?.let { rowOf(order[it]) }
-        val below = after?.let { rowOf(order[it]) }
-        val place = place(above, below, lostAround, anchorBox.height)
-        return if (column != null && place != null) {
-            Spot(place, column, anchorBox.height, text.pages[anchor.line], followsFound)
+    fun placed(asked: String, isLabel: (Int) -> Boolean): Placed? {
+        val at = order.indexOf(asked)
+        val lost = order.indices.toSet() - read.map { it.index }.toSet()
+        return if (at in lost) {
+            columns().firstNotNullOfOrNull { place(at, it, lost, isLabel) }
         } else {
             null
         }
     }
 
-    /** The first line of each row of values standing in [place], in the numbers' value [column], top first. */
-    private fun rowsIn(
-        place: ClosedFloatingPointRange<Double>,
-        column: Double,
-        height: Double,
-        page: Int,
-        isLabel: (Int) -> Boolean,
-    ): List<Int> {
-        val lines = text.boxes.indices.filter { idx ->
-            val box = text.boxes[idx]
-            val holdsValue = text.pages[idx] == page && !isLabel(idx) && numbers.positions.none { it.line == idx }
-            box != null && holdsValue && box.midY in place && standsInColumn(box, column, height)
+    /**
+     * The numbers read, grouped into columns: on one page, their labels starting within a line's
+     * height of each other (every number one column without positions). The column with the most
+     * numbers first, then the leftmost.
+     */
+    private fun columns(): List<List<Read>> {
+        val columns = mutableListOf<MutableList<Read>>()
+        for (entry in read) {
+            val joins = columns.firstOrNull { column -> sameColumn(column.first(), entry) }
+            if (joins != null) joins.add(entry) else columns.add(mutableListOf(entry))
         }
-        return TextLayout.rows(lines.map { RecognizedLine(it.toString(), text.boxes[it]) })
-            .map { row -> row.first().text.toInt() }
+        val leftmost = compareByDescending<List<Read>> { it.size }
+            .thenBy { numbers.span(it.first().position)?.minX ?: 0.0 }
+        return columns.filter { it.size >= 2 }.sortedWith(leftmost)
+    }
+
+    private fun sameColumn(first: Read, entry: Read): Boolean {
+        val label = numbers.span(entry.position)
+        val other = numbers.span(first.position)
+        val samePage = text.pages[first.position.line] == text.pages[entry.position.line]
+        return samePage && if (label == null || other == null) {
+            label == null && other == null
+        } else {
+            abs(label.minX - other.minX) <= max(label.height, other.height)
+        }
+    }
+
+    /** The value of the order's [asked] number placed in one [column] of numbers read, or null. */
+    private fun place(asked: Int, column: List<Read>, lost: Set<Int>, isLabel: (Int) -> Boolean): Placed? {
+        val before = column.lastOrNull { it.index < asked }
+        val after = column.firstOrNull { it.index > asked }
+        val gap = ((before?.index ?: -1) + 1) until (after?.index ?: order.size)
+        val lostHere = gap.filter { it in lost && (it == asked || order[it] in printed) }
+        val rows = if (before != null || after != null) {
+            band(before?.position, after?.position, column, lostHere.size, isLabel)
+        } else {
+            emptyList()
+        }
+        val chosen = when {
+            lostHere.size == 1 -> rows
+            rows.size == lostHere.size -> listOf(rows[lostHere.indexOf(asked)])
+            else -> emptyList()
+        }
+        val pieces = chosen.flatten()
+        return pieces.takeIf { it.isNotEmpty() }?.let { found ->
+            Placed(
+                lines = found.map { it.first },
+                value = found.joinToString(" ") { it.second },
+                source = found.joinToString(" ") { text.original[it.first] },
+            )
+        }
     }
 
     /**
-     * Down the page, where the rows of [count] lost numbers stand: between the rows of the numbers
-     * found before ([above]) and after ([below]) them, or, with one side missing, as many rows'
-     * [pitch] past the other.
+     * The rows between two numbers' rows, top to bottom, each row's lines left to right with the part
+     * of each that stands right of the numbers' column.
      */
-    private fun place(
-        above: TextBox?,
-        below: TextBox?,
-        count: Int,
-        height: Double,
-    ): ClosedFloatingPointRange<Double>? {
-        val step = pitch ?: (PITCH_IN_HEIGHTS * height)
-        val reach = step * (count + HALF)
-        val top = above?.maxY ?: below?.let { it.minY - reach } ?: return null
-        val bottom = below?.minY ?: above?.let { it.maxY + reach } ?: return null
-        return if (top < bottom) top..bottom else null
+    private fun band(
+        before: LabelledLayout.Position<String>?,
+        after: LabelledLayout.Position<String>?,
+        column: List<Read>,
+        rowsLost: Int,
+        isLabel: (Int) -> Boolean,
+    ): List<List<Pair<Int, String>>> {
+        val anchor = requireNotNull(after ?: before)
+        return if (text.boxes[anchor.line] == null) {
+            counted(before, after, anchor, rowsLost, isLabel)
+        } else {
+            placedRows(before, after, column, rowsLost, isLabel)
+        }
     }
 
-    /** Whether [box] starts where the numbered rows' values start, just past their numbers' [column]. */
-    private fun standsInColumn(box: TextBox, column: Double, height: Double): Boolean =
-        box.minX >= column - QUARTER * height && box.minX - column <= VALUE_REACH * height &&
-            box.height <= HEIGHT_RATIO * height && height <= HEIGHT_RATIO * box.height
+    /** Without positions: the lines between, or as many as were lost next to the one read. */
+    private fun counted(
+        before: LabelledLayout.Position<String>?,
+        after: LabelledLayout.Position<String>?,
+        anchor: LabelledLayout.Position<String>,
+        rowsLost: Int,
+        isLabel: (Int) -> Boolean,
+    ): List<List<Pair<Int, String>>> {
+        val from = before?.let { it.line + 1 } ?: max(0, anchor.line - rowsLost)
+        val to = after?.line ?: minOf(text.original.size, anchor.line + 1 + rowsLost)
+        return (from until to)
+            .filter { !isLabel(it) && text.boxes[it] == null }
+            .map { listOf(it to text.original[it]) }
+    }
+
+    /** A column's frame: where its numbers start and end across, its tallest row, and the next column. */
+    private data class Frame(val left: Double, val right: Double, val height: Double, val page: Int, val next: Double)
+
+    private fun frame(column: List<Read>, anchor: LabelledLayout.Position<String>): Frame? {
+        val spans = column.mapNotNull { numbers.span(it.position) }
+        val left = spans.minOfOrNull { it.minX }
+        val right = spans.maxOfOrNull { it.maxX }
+        val height = column.mapNotNull { text.boxes[it.position.line]?.height }.maxOrNull()
+        val page = text.pages[anchor.line]
+        return if (left != null && right != null && height != null) {
+            // The next column of numbers to the right, where this column's values end.
+            val next = read
+                .filter { entry -> text.pages[entry.position.line] == page && column.none { it.index == entry.index } }
+                .mapNotNull { numbers.span(it.position)?.minX }
+                .filter { it > right }
+                .minOrNull() ?: Double.POSITIVE_INFINITY
+            Frame(left, right, height, page, next)
+        } else {
+            null
+        }
+    }
+
+    private fun placedRows(
+        before: LabelledLayout.Position<String>?,
+        after: LabelledLayout.Position<String>?,
+        column: List<Read>,
+        rowsLost: Int,
+        isLabel: (Int) -> Boolean,
+    ): List<List<Pair<Int, String>>> {
+        val frame = frame(column, requireNotNull(after ?: before)) ?: return emptyList()
+        val beforeBox = before?.let { text.boxes[it.line] }
+        val afterBox = after?.let { text.boxes[it.line] }
+        // A row of the column: the smallest step between two of its numbers' rows.
+        val middles = column.mapNotNull { text.boxes[it.position.line]?.midY }.sorted()
+        val step = middles.zipWithNext { a, b -> b - a }.filter { it > frame.height / 2 }.minOrNull() ?: 0.0
+        val reachLost = (rowsLost + HALF) * step
+        val top = beforeBox?.midY ?: afterBox?.let { it.midY - reachLost }
+        val bottom = afterBox?.midY ?: beforeBox?.let { it.midY + reachLost }
+        val lines = if (top != null && bottom != null && top < bottom) {
+            text.boxes.indices.filter { index ->
+                val box = text.boxes[index]
+                box != null && text.pages[index] == frame.page && !isLabel(index) &&
+                    beforeBox?.isOnSameRow(box) != true && afterBox?.isOnSameRow(box) != true &&
+                    box.midY > top && box.midY < bottom && standsInValues(box, frame)
+            }
+        } else {
+            emptyList()
+        }
+        return rows(lines)
+            .map { row ->
+                row.sortedBy { text.boxes[it]?.minX ?: 0.0 }
+                    .mapNotNull { line -> rightOf(frame.right, line)?.let { line to it } }
+            }
+            .filter { it.isNotEmpty() }
+    }
+
+    /** Whether [box] starts among the column's values: past its numbers, near them, before the next column. */
+    private fun standsInValues(box: TextBox, frame: Frame): Boolean =
+        box.maxX > frame.right && box.minX >= frame.left - frame.height &&
+            box.minX - frame.right <= LabelledLayout.MAXIMUM_BESIDE_GAP * frame.height && box.minX < frame.next
+
+    /** [lines] grouped into rows, top to bottom. */
+    private fun rows(lines: List<Int>): List<List<Int>> {
+        val rows = mutableListOf<MutableList<Int>>()
+        for (line in lines.sortedBy { text.boxes[it]?.midY ?: 0.0 }) {
+            val box = text.boxes[line] ?: continue
+            val last = rows.lastOrNull()
+            val firstBox = last?.first()?.let { text.boxes[it] }
+            if (last != null && firstBox != null && box.isOnSameRow(firstBox)) {
+                last.add(line)
+            } else {
+                rows.add(mutableListOf(line))
+            }
+        }
+        return rows
+    }
+
+    /** The words of [line] that stand right of [x], by where each falls in the line's box. */
+    private fun rightOf(x: Double, line: Int): String? {
+        val original = text.original[line]
+        val box = text.boxes[line]
+        if (box == null || box.minX >= x) return original
+        var offset = 0
+        val kept = mutableListOf<String>()
+        for (word in original.split(" ")) {
+            val start = offset
+            offset += word.length + 1
+            if (word.isNotEmpty() && box.slice(start, start + word.length, original.length).midX >= x) kept += word
+        }
+        return kept.joinToString(" ").takeIf { joined -> joined.any { it.isLetterOrDigit() } }
+    }
 
     companion object {
-        /** How far past the numbers a value may start, in line heights. */
-        private const val VALUE_REACH = 2.0
-        private const val QUARTER = 0.25
         private const val HALF = 0.5
-        private const val HEIGHT_RATIO = 1.5
-
-        /** Two numbered rows' distance when no two found numbers tell it, in line heights. */
-        private const val PITCH_IN_HEIGHTS = 1.5
 
         /**
-         * The numbers [template] prints, its fields' and its other labels', in their printed order
-         * (by number, then letter), found on [text]; null when it prints none.
+         * The numbers [template] prints, its fields' and its other labels', in their printed order (by
+         * number, then letter), found on [text]; null when it prints none. A field's number counts as
+         * lost only when the field is always printed.
          */
         fun of(template: IdentityTemplate, text: CaptureText): NumberedOrder? {
             val order = (template.fields.flatMap { it.labels } + template.otherLabels)
                 .mapNotNull { (it as? LabelWording.Numbered)?.number }
                 .distinct()
                 .sortedWith(compareBy({ it.takeWhile(Char::isDigit).toInt() }, { it.dropWhile(Char::isDigit) }))
-            return if (order.isEmpty()) null else NumberedOrder(text, order)
+            val printed = template.fields.filter { it.alwaysPrinted }.mapNotNull(::numberOf).toSet()
+            return if (order.isEmpty()) null else NumberedOrder(text, order, printed)
         }
 
         /** The number [field] is printed under, or null when its labels are words. */

@@ -281,6 +281,8 @@ data class IdentityTemplateField(
     val format: IdentityFormat,
     val region: TextBox?,
     val searchesEverywhere: Boolean,
+    /** Every document of its kind prints it (a licence's 4d may not): what a lost number is counted by. */
+    val alwaysPrinted: Boolean = true,
 )
 
 data class IdentityTemplate(
