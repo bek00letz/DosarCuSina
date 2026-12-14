@@ -8,6 +8,11 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ## 2026-12-14
 
+### On a phone with no screen lock, the app's locks don't lock (owner)
+- **Decided (owner):** the app's locks (the whole app, a category) are the phone's screen lock, never a lock of their own. On a phone with no PIN, pattern or password, everything opens without asking, nothing covers the app, and the person's choices stay, applying again by themselves once a screen lock is set. Settings says the locks need the phone's screen lock. Android first (`UnlockSession`, `DeviceSecurity`); the iPhone's passcode follows separately. Sealed codes never depend on the screen lock.
+- **Why:** the data is protected against the outside, not against whoever uses the phone: it's a lock to keep things private, not a vault to hide them from the people at home. Before this, a phone without a lock could never open a locked section.
+- **Alternative not taken:** a PIN of the app's own.
+
 ### Google Play's Data safety form lists photos and files as optional collection (owner)
 - **Decided (owner):** the form answers Photos and Files and docs: collected, optional, for app functionality, not shared ([marketing/google-play/data-safety.md](../marketing/google-play/data-safety.md)). The privacy pages say why. This replaces the earlier plan to answer „no data collected” on Play (2026-11, the Android app's first decision).
 - **Why:** Play calls any data that leaves the phone collected, whoever receives it, and a page the person sends to their own AI provider leaves the phone. We still receive nothing.
