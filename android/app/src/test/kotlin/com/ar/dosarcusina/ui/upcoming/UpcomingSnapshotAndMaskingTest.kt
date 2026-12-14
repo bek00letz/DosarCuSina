@@ -26,8 +26,6 @@ import com.ar.dosarcusina.store.UnitOfWork
 import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.locks.CategoryLocks
 import com.ar.dosarcusina.store.locks.SectionLocks
-import com.ar.dosarcusina.store.templates.TemplateStore
-import kotlinx.coroutines.runBlocking
 import com.ar.dosarcusina.store.repairs.DataRepairCenter
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.Attachment
@@ -36,6 +34,9 @@ import com.ar.dosarcusina.store.schema.HistoryEntry
 import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.schema.withDefinition
 import com.ar.dosarcusina.store.schema.withKeptValues
+import com.ar.dosarcusina.store.sections.BonusMalusClass
+import com.ar.dosarcusina.store.templates.TemplateStore
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -150,7 +151,7 @@ class UpcomingSnapshotAndMaskingTest {
             val member = step.insert(
                 Asset(name = "Ana Popescu", templateKey = BuiltInTemplates.Key.MEMBER).withKeptValues(
                     KeptObject.made(
-                        FieldValues(mapOf(MemberFields.BONUS_MALUS to FieldValue.Text("b8"))), FieldValues.codec,
+                        FieldValues(mapOf(MemberFields.BONUS_MALUS to FieldValue.Text(BonusMalusClass.storedKey("B8")))), FieldValues.codec,
                     ),
                 ),
             )
@@ -242,7 +243,7 @@ class UpcomingSnapshotAndMaskingTest {
         val rcaFacts = DeadlinePageFacts.of(snap, snap.all(Tables.obligations).first { it.id == rcaId }, zone)
         assertTrue(rcaFacts.isInsurance)
         assertTrue(rcaFacts.policyRows.any { row -> row.label == "Asigurător" && row.value == "Allianz Țiriac" })
-        assertTrue(rcaFacts.policyRows.any { row -> row.label == "Clasă bonus-malus" && row.value.isNotBlank() })
+        assertTrue(rcaFacts.policyRows.any { row -> row.label == "Clasă bonus-malus" && row.value == "B8" })
 
         val reqs = ObligationRequirements.list(snap, snap.all(Tables.obligations).first { it.id == itpId })
         assertTrue(reqs.first { item -> item.title.contains("talonul") }.inBinder)
