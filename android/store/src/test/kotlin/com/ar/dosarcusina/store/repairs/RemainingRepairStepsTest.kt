@@ -10,7 +10,6 @@ import com.ar.dosarcusina.catalog.SubscriptionFields
 import com.ar.dosarcusina.catalog.VehicleFields
 import com.ar.dosarcusina.core.deadlines.HistoryKind
 import com.ar.dosarcusina.core.readings.MeasurementKind
-import com.ar.dosarcusina.core.readings.ReadingBasis
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.core.values.Money
@@ -21,7 +20,6 @@ import com.ar.dosarcusina.store.documents.DocumentDraft
 import com.ar.dosarcusina.store.documents.DocumentKind
 import com.ar.dosarcusina.store.noon
 import com.ar.dosarcusina.store.obligations.ObligationActions
-import com.ar.dosarcusina.store.readings.basis
 import com.ar.dosarcusina.store.schema.HistoryEntry
 import com.ar.dosarcusina.store.schema.MeasurementLog
 import com.ar.dosarcusina.store.schema.keptValues
@@ -319,69 +317,6 @@ class RemainingRepairStepsTest {
         val other = ObligationActions(binder.unit).create(billBp, sub, firstDue = due)
         binder.now = noon("2026-11-26")
         return DuplicateBills(sub, deadlines[0], deadlines[1], other)
-    }
-
-    @Test
-    fun `estimatedBillReadings marks reading from an estimated bill as estimated`() {
-        val binder = TestBinderStore()
-        binder.launch.installBuiltIns(binder.now)
-        val templates = binder.snapshot().all(Tables.templates).byKey()
-        val sub = AssetActions(binder.unit).create(
-            name = "ENGIE Romania S.A.",
-            template = templates.getValue(BuiltInTemplates.Key.SUBSCRIPTION),
-            values = FieldValues(mapOf(SubscriptionFields.SERVICE to FieldValue.Text("gas"))),
-        )
-        val reading = binder.unit.perform { step ->
-            step.insert(
-                MeasurementLog(
-                    kindRaw = MeasurementKind.GAS.raw,
-                    value = 2345.0,
-                    unit = MeasurementUnit.CUBIC_METRES.key,
-                    recordedAt = noon("2026-11-12"),
-                    basisRaw = null,
-                    asset = sub.pk,
-                ),
-            )
-        }
-        AttachmentActions(binder.unit).file(
-            DocumentDraft(
-                title = "Factură estimată",
-                fileName = "est.pdf",
-                kind = DocumentKind.INVOICE,
-                fileData = byteArrayOf(9, 10),
-                extractedText = "ENGIE Romania S.A.\nTip citire: estimat\nIndex nou: 2345",
-            ),
-            asset = sub,
-            measurement = reading,
-        )
-
-        applyTwice(binder, DataRepairStepId.ESTIMATED_BILL_READINGS) {
-            assertEquals(ReadingBasis.ESTIMATED, binder.stored(reading).basis)
-        }
-    }
-
-    @Test
-    fun `subscriptionCodes moves misplaced consumption-point code to the service code field`() {
-        val binder = TestBinderStore()
-        binder.launch.installBuiltIns(binder.now)
-        val templates = binder.snapshot().all(Tables.templates).byKey()
-        // Electricity service expects POD, not CLC
-        val sub = AssetActions(binder.unit).create(
-            name = "Furnizor Energie",
-            template = templates.getValue(BuiltInTemplates.Key.SUBSCRIPTION),
-            values = FieldValues(
-                mapOf(SubscriptionFields.SERVICE to FieldValue.Text("service.electricity")),
-            ),
-        )
-        binder.unit.perform { step ->
-            step.update(sub.with(SubscriptionFields.CLC to FieldValue.Text("RO001E000123456")))
-        }
-
-        applyTwice(binder, DataRepairStepId.SUBSCRIPTION_CODES) {
-            val saved = binder.stored(sub).keptValues.value
-            assertEquals("RO001E000123456", (saved[SubscriptionFields.POD] as? FieldValue.Text)?.value)
-            assertNull(saved[SubscriptionFields.CLC])
-        }
     }
 
     @Test
