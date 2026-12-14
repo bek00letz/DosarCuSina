@@ -60,3 +60,7 @@ dosar:
     active: true
     # The one place that asks for Unicode's reading, only where the platform accepts the flag.
     excludes: ['**/core/text/UnicodePattern.kt']
+  DosarPatternOutsideUnicodePattern:
+    active: true
+    # The one compiler; the tests and the build-only rules aren't the app's reading.
+    excludes: ['**/core/text/UnicodePattern.kt', '**/src/test/**', '**/detekt-rules/**']

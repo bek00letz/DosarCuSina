@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.core.wording
 
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.RomanianNumber
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -20,7 +21,7 @@ object RomanianWords {
     private const val RESOURCE = "/com/ar/dosarcusina/core/wording/words.json"
 
     /** `%1$s`, `%2$,d`: the only specifiers the generated words carry. */
-    private val SPECIFIER = Regex("%(\\d+)\\$(,?)([sd])")
+    private val SPECIFIER = UnicodePattern.regex("%(\\d+)\\$(,?)([sd])")
 
     private val books: Map<WordBook, Map<String, Entry>> by lazy { read() }
 

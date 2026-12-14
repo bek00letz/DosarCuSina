@@ -11,6 +11,7 @@ import com.ar.dosarcusina.core.capture.InsuranceCover
 import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
 import com.ar.dosarcusina.core.subscriptions.ServiceKind
 import com.ar.dosarcusina.core.subscriptions.SubscriptionCode
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.DosarLocale
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.core.values.RomanianNumber
@@ -243,7 +244,7 @@ object CaptureMapping {
 
     fun nameWords(name: String): List<String> =
         RomanianText.fold(name)
-            .split(Regex("[^a-z]+"))
+            .split(UnicodePattern.regex("[^a-z]+"))
             .filter { it.isNotEmpty() }
 
     fun matchingMember(

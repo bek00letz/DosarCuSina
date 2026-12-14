@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.core.values
 
+import com.ar.dosarcusina.core.text.UnicodePattern
 import java.text.Normalizer
 import java.util.Locale
 import java.util.regex.Pattern
@@ -122,7 +123,7 @@ object RomanianText {
         private val pattern: Pattern? = words(phrase).map(Pattern::quote).takeIf { it.isNotEmpty() }?.let { parts ->
             val mode = match ?: WordMatch.natural(fold(phrase))
             val ending = if (mode == WordMatch.WORD) NOT_AFTER_LETTER else ""
-            Pattern.compile(NOT_BEFORE_LETTER + parts.joinToString(BETWEEN_WORDS) + ending)
+            UnicodePattern.compile(NOT_BEFORE_LETTER + parts.joinToString(BETWEEN_WORDS) + ending)
         }
 
         /** Whether the keyword is in [folded], which is already folded ([fold]). */
