@@ -25,6 +25,7 @@ import com.ar.dosarcusina.ui.ds.DSMoreActionsToolbar
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSTopBar
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.LockedGateView
@@ -50,8 +51,9 @@ fun ReadinessScreen(route: ReadinessRoute) {
     val unlockSession = LocalUnlockSession.current
     val (snapshot, binderLocks) = rememberBinderView()
     val engine = remember { ReadinessBinderMapper.engine() }
-    val readinessAssets = remember(snapshot, binderLocks) {
-        ReadinessBinderMapper.map(snapshot, binderLocks)
+    val zone = LocalToday.current.zone
+    val readinessAssets = remember(snapshot, binderLocks, zone) {
+        ReadinessBinderMapper.map(snapshot, binderLocks, zone = zone)
     }
     val holderTemplateKey = remember(snapshot) {
         snapshot.all(Tables.templates).byKey().key(Role.HOLDER)

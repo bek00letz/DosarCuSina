@@ -9,7 +9,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
@@ -28,6 +27,7 @@ import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSValidation
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.locks.SectionRowGate
 
 @Composable
@@ -145,7 +145,7 @@ internal fun DocumentFieldsAndAttachmentSection(
     onPickFile: () -> Unit,
     onRemoveFile: () -> Unit,
 ) {
-    val today = DosarCalendar.today()
+    val today = LocalToday.current.day
     val visibleFields = PersonalDocumentDraft.visibleFields(template, draft.values)
     val blueprints = template.keptBlueprints.items
     if (visibleFields.isNotEmpty()) {

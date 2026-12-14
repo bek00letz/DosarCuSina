@@ -28,7 +28,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.ar.dosarcusina.core.urgency.UrgencyRule
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.shell.DSSheet
@@ -59,7 +58,7 @@ fun DSDateField(
         else -> validator?.invoke(day) ?: DSValidation.Valid
     }
     var isPicking by remember { mutableStateOf(false) }
-    val today = remember { DosarCalendar.today() }
+    val today = LocalToday.current.day
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(DSSpace.xxs)) {
         DSText(title, DSTextStyle.SUBHEADLINE, color = DS.colors.secondaryLabel)
         DateRowContent(

@@ -14,7 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
@@ -42,6 +41,7 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
@@ -88,8 +88,8 @@ private fun LoadedHistoryNoteSheet(
     val binder = LocalOpenBinder.current
     val toastCenter = LocalToastCenter.current
     val sheet = LocalScreenSheet.current
-    val zone = remember { DosarCalendar.zone() }
-    val today = remember { DosarCalendar.today() }
+    val zone = LocalToday.current.zone
+    val today = LocalToday.current.day
     val isEditing = entry != null
     val initialNote = remember(entry) { entry?.note.orEmpty() }
 
