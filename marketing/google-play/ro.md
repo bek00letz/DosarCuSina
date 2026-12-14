@@ -58,8 +58,8 @@ Prima versiune pentru Android. Pune în dosar mașina, locuința, actele și ani
 
 | Câmp | Valoare |
 | :--- | :--- |
-| Site | https://bek00letz.github.io/DosarCuSina/ |
-| Politica de confidențialitate | https://bek00letz.github.io/DosarCuSina/confidentialitate/ |
+| Site | https://atelierul.de/apps/dosarcusina/ |
+| Politica de confidențialitate | https://atelierul.de/apps/dosarcusina/confidentialitate/ |
 | E-mail de contact (obligatoriu pe Play) | ar6development@gmail.com |
 | Categorie | Productivitate |
 | Etichete | Organizare, Productivitate (alegerea proprietarului, din lista Play) |
