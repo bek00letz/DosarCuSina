@@ -78,6 +78,16 @@ class OnnxPaddleRecognizerTest {
     }
 
     @Test
+    fun `the reader writes ș and ț with a comma below whichever look-alike the model picks`() {
+        val dict = OnnxPaddleRecognizer.parseDictionary(listOf("ş", "Ş", "ţ", "Ţ", "ș", "a"))
+        assertEquals(listOf("ș", "Ș", "ț", "Ț", "ș", "a"), dict)
+        fun oneHot(idx: Int): FloatArray = FloatArray(dict.size + 2) { if (it == idx) 10f else -10f }
+        // Ş, ţ and a as the model reads them, the cedillas picked: the reader writes the commas.
+        val decoded = OnnxPaddleRecognizer.ctcDecode(arrayOf(oneHot(2), oneHot(3), oneHot(6)), dict)
+        assertEquals("Șța", decoded.text)
+    }
+
+    @Test
     fun `CTC decoder preserves repeated characters across blank and handles space token`() {
         val dict = listOf("a", "b", "l", "e", "i")
         // Sequence: [l, l, blank, l, e, i, space(6), 1-like]

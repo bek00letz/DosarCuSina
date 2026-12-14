@@ -19,14 +19,20 @@ object RomanianText {
     private const val IDEOGRAPHIC_SPACE = 0x3000
 
     /**
+     * ș and ț with a cedilla (ş, ţ, as older fonts and Turkish write them) as the Romanian letters
+     * with a comma below: the one rule for the two look-alikes, in the fold, the standard order and
+     * the alphabet the phone's text reader writes in.
+     */
+    fun commaBelow(text: String): String =
+        text.replace('ş', 'ș').replace('ţ', 'ț').replace('Ş', 'Ș').replace('Ţ', 'Ț')
+
+    /**
      * Text without case, diacritics or wide forms: ș and ț with a cedilla as with a comma below,
      * a typographic minus as `-`, no-break spaces as spaces. Spacing and punctuation are kept, so
      * a folded line still lines up with what was read.
      */
     fun fold(text: String): String {
-        val commas = text
-            .replace("ş", "ș").replace("ţ", "ț").replace("Ş", "Ș").replace("Ţ", "Ț")
-            .replace("\u2212", "-")
+        val commas = commaBelow(text).replace("\u2212", "-")
         return caseFolded(withoutMarksAndWidth(commas))
             .lowercase()
             .replace('\u00A0', ' ')
