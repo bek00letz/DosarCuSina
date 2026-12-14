@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.core.wording.formattedCompact
@@ -58,6 +57,7 @@ import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSToggleField
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.LockedRow
 import com.ar.dosarcusina.ui.locks.LockedWording
@@ -345,7 +345,7 @@ private fun ProviderJobsCard(jobs: List<HistoryEntry>, snap: BinderSnapshot) {
             jobs.forEachIndexed { idx, entry ->
                 if (idx > 0) DSRowSeparator()
                 val asset = entry.asset?.let { snap.row(Tables.assets, it) }
-                val day = DosarFormat.day(CalendarDay.of(entry.occurredAt, DosarCalendar.zone()))
+                val day = DosarFormat.day(CalendarDay.of(entry.occurredAt, LocalToday.current.zone))
                 if (asset != null) {
                     SectionRowGate(
                         asset = asset,

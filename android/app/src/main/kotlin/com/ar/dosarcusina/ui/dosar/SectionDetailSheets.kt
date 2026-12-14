@@ -34,7 +34,6 @@ import com.ar.dosarcusina.catalog.SectionPocket
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.readings.LowerReadingQuestion
 import com.ar.dosarcusina.core.text.PaymentCardNumbers
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.wording.Word
@@ -84,6 +83,7 @@ import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.DSValueAction
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.SecretRevealOutcome
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
@@ -724,7 +724,7 @@ fun PocketFullListSheet(
 @Composable
 private fun PocketUpcomingFullCard(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
     val router = LocalShellRouter.current
-    val today = DosarCalendar.today()
+    val today = LocalToday.current.day
     val items = DosarSnapshotQueries.obligationsOf(snap, asset)
     DSCard(padding = DSSpace.xs) {
         items.forEachIndexed { idx, ob ->
