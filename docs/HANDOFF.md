@@ -111,6 +111,13 @@ Newest first. Copy this template:
 - **Decisions:** entries added to or questioned in DECISIONS.md, or "none".
 ```
 
+### 2026-12-14 — owner (with Claude) — `claude/site-docs-for-atelierul`
+- **Did:** added `docs/site/`: the privacy policy and help page as Markdown, the files atelierul.de now reads (hourly) for this app's pages. Copied unchanged from the site, so connecting it changes nothing there. `docs/site/README.md` says how to write them.
+- **Tests:** none in the app (no code changed); the site's own tests check these files convert to the same pages.
+- **Left open:** `site/` (GitHub Pages) is still the copy the app's Settings › Despre and App Store Connect link to (`PublicPages.swift`), written by hand. Two published copies of the policy until the owner picks one.
+- **Next:** decide whether the app and App Store Connect move to atelierul.de, with `site/` then pointing there.
+- **Decisions:** none.
+
 ### 2026-12-11 — owner (with Claude) — `ag/android-p6-outside`
 - **Did:** took over the Android port from Antigravity.
   - Reviewed, fixed and merged PR `#186` (Phase 4 Wave B) and PR `#187` (Phase 5 capture, with `claude/android-p5-blockers`).

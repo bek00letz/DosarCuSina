@@ -16,7 +16,6 @@ import com.ar.dosarcusina.core.readiness.ReadinessAsset
 import com.ar.dosarcusina.core.readiness.ReadinessEngine
 import com.ar.dosarcusina.core.readiness.ReadinessPolicy
 import com.ar.dosarcusina.core.readiness.ReadinessScenario
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.ds.Clipboard
 import com.ar.dosarcusina.ui.ds.DS
@@ -32,6 +31,7 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSValueAction
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import java.util.UUID
 
@@ -42,7 +42,7 @@ fun SaleChecklistSection(
     assets: List<ReadinessAsset>,
     engine: ReadinessEngine,
 ) {
-    val today = remember { DosarCalendar.today() }
+    val today = LocalToday.current.day
     val checklist = remember(assetId, assets, today) {
         engine.checklist(ReadinessScenario.Sale(assetId), assets, today)
     }
@@ -81,7 +81,7 @@ fun ClaimChecklistSection(
     assets: List<ReadinessAsset>,
     engine: ReadinessEngine,
 ) {
-    val today = remember { DosarCalendar.today() }
+    val today = LocalToday.current.day
     var chosenPolicy by remember { mutableStateOf<String?>(null) }
     var ticked by remember { mutableStateOf(emptySet<String>()) }
     var pendingAction by remember { mutableStateOf<ReadinessAction?>(null) }

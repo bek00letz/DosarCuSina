@@ -19,7 +19,6 @@ import com.ar.dosarcusina.core.deadlines.CompletionShape
 import com.ar.dosarcusina.core.urgency.Consequence
 import com.ar.dosarcusina.core.urgency.UrgencyRule
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.ObligationKind
 import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.core.wording.DosarFormat
@@ -61,6 +60,7 @@ import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.DSValueAction
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.RepeatWording
 import com.ar.dosarcusina.ui.locks.SectionRowGate
 import com.ar.dosarcusina.ui.shell.AppRoute
@@ -112,8 +112,8 @@ private fun ObligationDetailContent(snap: BinderSnapshot, obligation: Obligation
     val sheets = LocalShellSheets.current
     val toastCenter = LocalToastCenter.current
     val context = LocalContext.current
-    val zone = remember { DosarCalendar.zone() }
-    val today = remember { DosarCalendar.today() }
+    val zone = LocalToday.current.zone
+    val today = LocalToday.current.day
     val usualMinute = remember(graph) { UpcomingSnapshotBuilder.usualReminderMinute(graph.preferences) }
 
     val kind = remember(snap, obligation) { DeadlineCategory.completionKind(snap, obligation) }
@@ -247,7 +247,7 @@ private fun ObligationHeaderCard(
     today: CalendarDay,
     shape: CompletionShape,
 ) {
-    val rule = obligation.urgencyRule(DosarCalendar.zone())
+    val rule = obligation.urgencyRule(LocalToday.current.zone)
     val travelLines = DueWording.travelLines(dueDay, rule, today)
     val snoozedUntil = obligation.snoozedUntil?.takeIf { it > today }
     DSCard {

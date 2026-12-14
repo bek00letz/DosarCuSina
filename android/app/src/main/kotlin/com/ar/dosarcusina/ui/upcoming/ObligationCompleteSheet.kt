@@ -22,7 +22,6 @@ import com.ar.dosarcusina.core.deadlines.CompletionShape
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.readings.LowerReadingQuestion
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.core.wording.Word
@@ -70,6 +69,7 @@ import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.shell.showUndo
@@ -118,8 +118,8 @@ private fun LoadedCompletionSheet(
 ) {
     val binder = LocalOpenBinder.current
     val toastCenter = LocalToastCenter.current
-    val zone = remember { DosarCalendar.zone() }
-    val today = remember { DosarCalendar.today() }
+    val zone = LocalToday.current.zone
+    val today = LocalToday.current.day
     val asset = remember(snap, obligation.asset) { obligation.asset?.let { snap.row(Tables.assets, it) } }
     val kind = remember(snap, obligation) { DeadlineCategory.completionKind(snap, obligation) }
     val dueDay = remember(obligation, zone) { obligation.dueDay(zone) }
