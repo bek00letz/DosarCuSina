@@ -7513,6 +7513,9 @@
     "Protecție" : {
       "comment" : "Settings page: Face ID for the app and for categories, and the iPhone's search."
     },
+    "Protecțiile de aici folosesc codul telefonului. Până pui unul în Configurări, totul se deschide fără să întreb." : {
+      "comment" : "Settings notice: the locks are the phone's own; with no passcode everything opens without asking, until one is set in the iPhone's Settings."
+    },
     "Protejat cu Face ID" : {
       "comment" : "VoiceOver: the section is locked."
     },
@@ -8525,6 +8528,9 @@
     },
     "Telefon, internet, gaze și curent: facturile și contractele lor." : {
       "comment" : "Category summary"
+    },
+    "Telefonul nu are cod" : {
+      "comment" : "Settings notice: the phone has no passcode, so the locks below don't lock."
     },
     "Telefonul nu mai are spațiu liber. Eliberează puțin spațiu, apoi încearcă din nou." : {
       "comment" : "Save failed because the phone is full.\nThe database can't be opened because the phone is full."
