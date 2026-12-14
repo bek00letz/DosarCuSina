@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 11. The same rules as data_extraction_rules.xml: everything goes only in a
-     transfer to a new phone, never to the cloud, except the ledger of this phone's alarms. -->
+     transfer to a new phone, never to the cloud, except the ledger of this phone's alarms and the
+     AI providers' keys, which only this phone's Keystore opens. -->
 <full-backup-content>
     <include domain="root" path="." requireFlags="deviceToDeviceTransfer" />
     <include domain="device_root" path="." requireFlags="deviceToDeviceTransfer" />
     <exclude domain="root" path="files/reminders/scheduled.json" />
+    <exclude domain="root" path="shared_prefs/dosar_ai_keys_encrypted.xml" />
 </full-backup-content>
