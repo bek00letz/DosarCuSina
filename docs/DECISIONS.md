@@ -6,6 +6,15 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ---
 
+## 2026-12-14
+
+### The privacy policy and help move to atelierul.de, one policy for both phones (owner)
+- **Decided (owner):** the iPhone and Android apps link to the privacy policy, help and a form for reporting a problem on atelierul.de; App Store Connect and Play Console get the same policy address. *Why:* one site for the owner's public projects, with a form that needs no account, where GitHub Issues needs one.
+- **Decided:** one policy and one help page cover both apps, saying where they differ. Their text is Markdown in `docs/site/`, which the site reads from `main`, so a policy change still lands in the same pull request as the behaviour it describes, and every version stays public in the repository's history.
+- **Decided:** the addresses are kept once, in `shared/public-pages.json`; each app keeps a copy of its own, and a test in each checks the copy against the file. *Alternative:* bundle the file and read it at run time; not done, since the addresses change rarely and a test catches drift just as surely.
+- **Decided:** *Raportează o problemă* in Settings › Despre opens the form with the version and the phone's model (`v`, `d`), never anything from the binder.
+- **Decided:** the earlier GitHub Pages addresses in `site/` now only redirect, page for page, so versions already installed land on the new pages; the earlier pages are kept, not published, in `docs/legacy-site/` until the new ones have proven themselves. This replaces "The privacy policy and help pages: GitHub Pages from `site/`" below.
+
 ## 2026-12-11
 
 ### The Android app does what the iPhone app does, wherever Android can (owner)
