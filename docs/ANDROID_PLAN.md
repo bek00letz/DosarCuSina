@@ -97,7 +97,7 @@ An accessibility and "every size" pass, the break-it and framework reviews that 
 | Visit form, deadline form, *Adaugă o secțiune* | The same, from the same kinds and the same words | Same |
 | Urmează, Caută | The same | Same |
 | Settings and its pages | The same, except iCloud (see question 2) | Mostly |
-| Backups (`.dosar`), with password | The same format, the same screens; long backups keep going in a foreground notification | Same |
+| Backups (`.dosar`), with password | The same format, the same screens | Same |
 | Capture: camera scan, photos, files, typing | The same four ways in; the text reader differs (question 1) | Mostly |
 | The optional AI key (Gemini, OpenAI, Claude, compatible) | The same, the key kept in Android's Keystore on this phone only | Same |
 | Apple's on-device model (tier 3) | None on the Pixel 6a (question 1) | Differs |
