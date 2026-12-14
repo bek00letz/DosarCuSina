@@ -26,6 +26,7 @@ class ShellRoutingTest {
             AppRoute.Search to plan(AppTab.SEARCH),
             AppRoute.Intake to plan(AppTab.ADD),
             AppRoute.Agenda to plan(AppTab.DOSAR, AppRoute.Agenda),
+            AppRoute.Suggestions to plan(AppTab.UPCOMING, AppRoute.Suggestions),
             asset to plan(AppTab.DOSAR, asset),
             AppRoute.AddVisit(Routes.asset) to plan(AppTab.DOSAR, asset, sheet = ShellSheet.AddVisit(Routes.asset)),
             obligation to plan(AppTab.UPCOMING, obligation),
@@ -53,7 +54,10 @@ class ShellRoutingTest {
     fun `a section's routes open behind its lock, a record's draw their own`() {
         assertEquals(RouteLock.Section(Routes.asset), asset.lock)
         assertEquals(RouteLock.Section(Routes.asset), AppRoute.AddVisit(Routes.asset).lock)
-        listOf(AppRoute.Home, AppRoute.Upcoming, AppRoute.Search, AppRoute.Intake, AppRoute.Agenda, AppRoute.Settings())
+        listOf(
+            AppRoute.Home, AppRoute.Upcoming, AppRoute.Search, AppRoute.Intake, AppRoute.Agenda, AppRoute.Suggestions,
+            AppRoute.Settings(),
+        )
             .forEach { assertEquals(RouteLock.Open, it.lock, "$it") }
         listOf(obligation, completion, entry, document, provider, category, sale())
             .forEach { assertEquals(RouteLock.DrawnByItsScreen, it.lock, "$it") }

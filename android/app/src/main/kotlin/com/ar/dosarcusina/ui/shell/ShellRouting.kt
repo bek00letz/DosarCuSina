@@ -109,6 +109,7 @@ object ShellRouting {
         is AppRoute.HistoryEntry, is AppRoute.Document, is AppRoute.Category ->
             ShellRoutePlan(AppTab.DOSAR, listOf(route))
         AppRoute.Agenda -> ShellRoutePlan(AppTab.DOSAR, listOf(AppRoute.Agenda))
+        AppRoute.Suggestions -> ShellRoutePlan(AppTab.UPCOMING, listOf(AppRoute.Suggestions))
         is AppRoute.Provider -> ShellRoutePlan(AppTab.DOSAR, listOf(AppRoute.Agenda, route))
         is AppRoute.Settings -> ShellRoutePlan(AppTab.DOSAR, emptyList(), ShellSheet.Settings(route.section))
         is AppRoute.Readiness -> readiness(route)

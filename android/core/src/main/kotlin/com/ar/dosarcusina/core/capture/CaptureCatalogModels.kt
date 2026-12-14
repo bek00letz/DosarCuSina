@@ -209,11 +209,15 @@ sealed interface LabelWording {
             is Numbered -> {
                 val digits = number.takeWhile { it.isDigit() }
                 val letter = number.drop(digits.length)
+                // „1.” needs its dot, or a word after it („9 AM B1”, the dot unread), so a date at the
+                // start of a line („12.04.1987”) is never a label; „4a” may drop its dot, and its value
+                // may follow it with no space („4d.1800101990006”). Lettered fields share rows
+                // („4a. 20.04.2018  4c. SRPCIV”): mid-line, after a space and with their dot.
                 if (letter.isEmpty()) {
-                    "^\\s*$digits\\.(?!\\d)"
+                    "^\\s*$digits(?:\\.(?!\\d)|\\s+(?=[a-z]))"
                 } else {
                     val suffix = "\\s?${Regex.escape(letter)}"
-                    "(?:^\\s*$digits$suffix\\.?|(?<=\\s)$digits$suffix\\.)(?![a-z0-9])"
+                    "(?:^\\s*$digits$suffix\\.?|(?<=\\s)$digits$suffix\\.)(?![a-z])"
                 }
             }
         }
@@ -292,6 +296,8 @@ data class IdentityTemplateField(
     val format: IdentityFormat,
     val region: TextBox?,
     val searchesEverywhere: Boolean,
+    /** Every document of its kind prints it (a licence's 4d may not): what a lost number is counted by. */
+    val alwaysPrinted: Boolean = true,
 )
 
 data class IdentityTemplate(

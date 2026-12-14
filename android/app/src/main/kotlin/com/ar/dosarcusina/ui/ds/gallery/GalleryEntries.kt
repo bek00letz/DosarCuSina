@@ -123,12 +123,13 @@ private fun Rows() {
 @Composable
 private fun SwipeAction() {
     DSCard {
-        DSSwipeAction(GallerySamples.HIDE, DSSymbol.HIDE, onAction = {}) {
+        DSSwipeAction(GallerySamples.HIDE, DSSymbol.HIDE, onAction = {}) { action ->
             DSListRow(
                 GallerySamples.CAR,
                 subtitle = GallerySamples.STATUS_LINE,
                 symbol = DSSymbol.REFRESH,
                 showsChevron = true,
+                modifier = action,
             )
         }
     }

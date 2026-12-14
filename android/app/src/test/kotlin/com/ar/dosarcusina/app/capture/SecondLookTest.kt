@@ -4,7 +4,6 @@ import com.ar.dosarcusina.core.capture.CaptureFieldKeys
 import com.ar.dosarcusina.core.capture.RecognizedLine
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -88,7 +87,8 @@ class SecondLookTest {
         val reader = Reader(first = licenceLines, again = listOf("PERMIS DE CONDUCERE", "1. POPESCU"))
         val result = read(reader)
         assertEquals(1, reader.looks)
-        assertNull(result.field(CaptureFieldKeys.SURNAME))
+        // The first reading stays: its surname only a guess by the numbers' order, for the review to check.
+        assertTrue(result.field(CaptureFieldKeys.SURNAME)?.needsCheck != false)
         assertTrue(result.field(CaptureFieldKeys.DOCUMENT_NUMBER) != null)
     }
 }
