@@ -52,4 +52,23 @@ class CaptionTranslationsTest {
         }
         assertTrue(!Regex(pattern).containsMatchIn("cnp/pinul"))
     }
+
+    @Test
+    fun `a caption read with a few letters wrong is still a caption, and no value comes near one`() {
+        val misread = listOf(
+            line("Emisd de/Dalveo perilssued by", 0.33, 0.78, 0.24),
+            line("VolabilitatefValidile/Validity", 0.62, 0.78, 0.26),
+            line("SPCLEP Sector 1", 0.33, 0.83, 0.18),
+            line("15.03.20-15.03.30", 0.62, 0.83, 0.20),
+        )
+        val fields = IdentityDocumentReader.read(CaptureText(listOf(misread)), card, today).associateBy { it.key }
+        assertEquals(CaptureValue.Text("SPCLEP Sector 1"), fields[CaptureFieldKeys.ISSUER]?.value)
+
+        val values = listOf("Mun.București Sec.1 Str.Exemplu nr.1", "SPCLEP Sector 1", "POPESCU ION")
+        val layout = LabelledLayout(
+            CaptureText(listOf(values.mapIndexed { i, v -> line(v, 0.1, 0.1 + i * 0.1, 0.5) })),
+            card.fields.map { (it.key as Any?) to it.labels } + listOf(null to card.otherLabels),
+        )
+        assertTrue(values.indices.none(layout::isLabelLine))
+    }
 }

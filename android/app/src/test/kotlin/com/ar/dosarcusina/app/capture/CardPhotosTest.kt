@@ -80,6 +80,7 @@ class CardPhotosTest {
             assertEquals("ION", small.text(CaptureFieldKeys.GIVEN_NAMES), smallText)
             assertEquals("ROU", small.text(CaptureFieldKeys.NATIONALITY), smallText)
             assertEquals("2030-01-01", small.text(CaptureFieldKeys.EXPIRY_DATE), smallText)
+            assertEquals("SPCLEP Sector 1", small.text(CaptureFieldKeys.ISSUER), smallText)
 
             val (held, heldText) = read("card-held-at-an-angle")
             for (line in listOf("Str.Exemplu nr.1", "SPCLEP Sector 1", "01.01.2030")) {
