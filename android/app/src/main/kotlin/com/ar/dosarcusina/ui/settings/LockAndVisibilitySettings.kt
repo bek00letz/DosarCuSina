@@ -2,9 +2,7 @@ package com.ar.dosarcusina.ui.settings
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -310,21 +308,8 @@ fun ProtectionSettingsSection() {
     }
     val unlockName = LockedWording.deviceUnlock
 
-    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.l)) {
-        // The locks are the phone's screen lock: without one nothing locks until it is set (UnlockSession).
-        if (!unlockSession.locksApply) {
-            DSNotice(
-                kind = DSNoticeKind.INFO,
-                title = Word.app("Telefonul nu are cod").written(),
-                message = Word.app(
-                    "Protecțiile de aici folosesc codul telefonului. Până pui unul în Configurări, totul se deschide " +
-                        "fără să întreb.",
-                ).written(),
-                actionTitle = Word.app("Deschide Configurări").written(),
-                onAction = { openScreenLockSettings(context) },
-            )
-        }
+        if (!unlockSession.locksApply) NoScreenLockNotice()
         if (waiting) {
             LocksNotReadSection(unlockName, controller::keepLocksAsTheyAre)
         }
@@ -527,15 +512,3 @@ private fun springForwardNote(minuteOfDay: Int): String? =
             Word.text(DosarFormat.time(skipped.remindsAt)),
         ).written()
     }
-
-
-
-/** The phone's security settings, where a screen lock is set; the settings' first page where a phone has none. */
-private fun openScreenLockSettings(context: Context) {
-    val opened = runCatching {
-        context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }.isSuccess
-    if (!opened) {
-        runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
-}
