@@ -2,6 +2,7 @@ package com.ar.dosarcusina.app.capture
 
 import android.os.Build
 import com.ar.dosarcusina.core.capture.RecognizedLine
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.tom_roush.pdfbox.contentstream.PDFStreamEngine
 import com.tom_roush.pdfbox.contentstream.operator.Operator
 import com.tom_roush.pdfbox.cos.COSBase
@@ -84,8 +85,10 @@ internal data class PdfAffine(
 @Suppress("MagicNumber", "TooManyFunctions")
 object PDFPagePictures {
     const val DEEPEST_FORM = 4
-    private val REF_REGEX = Regex("(\\d+)\\s+(\\d+)\\s+R")
-    private val NUM_REGEX = Regex("-?\\d+(?:\\.\\d+)?")
+    private val REF_REGEX = UnicodePattern.regex("(\\d+)\\s+(\\d+)\\s+R")
+    private val NUM_REGEX = UnicodePattern.regex("-?\\d+(?:\\.\\d+)?")
+    private val IMAGE_SUBTYPE = UnicodePattern.regex("/Subtype\\s*/Image\\b")
+    private val FORM_SUBTYPE = UnicodePattern.regex("/Subtype\\s*/Form\\b")
 
     fun shares(data: ByteArray, maxPages: Int): List<Double> {
         if (data.isEmpty() || maxPages <= 0) return emptyList()
@@ -238,12 +241,12 @@ object PDFPagePictures {
             depth: Int,
         ) {
             when {
-                "/Subtype /Image" in obj.dict || Regex("/Subtype\\s*/Image\\b").containsMatchIn(obj.dict) -> {
+                "/Subtype /Image" in obj.dict || IMAGE_SUBTYPE.containsMatchIn(obj.dict) -> {
                     val covered = current.transformUnitSquare().intersection(crop)
                     if (covered != null) area += covered.width * covered.height
                 }
                 depth < DEEPEST_FORM &&
-                    ("/Subtype /Form" in obj.dict || Regex("/Subtype\\s*/Form\\b").containsMatchIn(obj.dict)) -> {
+                    ("/Subtype /Form" in obj.dict || FORM_SUBTYPE.containsMatchIn(obj.dict)) -> {
                     val savedTransform = current
                     val savedStack = stack.toList()
                     val formMatrix = parseFormMatrix(obj.dict)
@@ -290,7 +293,7 @@ object PDFPagePictures {
             objects[m.groupValues[1].toIntOrNull()]?.dict ?: return emptyMap()
         }
         val result = linkedMapOf<String, Int>()
-        val entryRegex = Regex("/([A-Za-z0-9._+-]+)\\s+(\\d+)\\s+\\d+\\s+R")
+        val entryRegex = UnicodePattern.regex("/([A-Za-z0-9._+-]+)\\s+(\\d+)\\s+\\d+\\s+R")
         for (m in entryRegex.findAll(xoText)) {
             val num = m.groupValues[2].toIntOrNull() ?: continue
             result[m.groupValues[1]] = num

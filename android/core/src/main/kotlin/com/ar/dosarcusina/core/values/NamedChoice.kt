@@ -1,5 +1,7 @@
 package com.ar.dosarcusina.core.values
 
+import com.ar.dosarcusina.core.text.UnicodePattern
+
 /**
  * An option of a choice, as the iOS app's `ChoiceOption` names it: its stored [key], its [label] and
  * other ways it is written ([aliases]: older text, what people type). A category's field options
@@ -21,7 +23,7 @@ interface NamedChoice {
     companion object {
         /** Folded, whitespace collapsed, signs kept ("A+" and "A-" stay apart). */
         fun fold(text: String): String =
-            RomanianText.fold(text).split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+            RomanianText.fold(text).split(UnicodePattern.regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
     }
 }
 

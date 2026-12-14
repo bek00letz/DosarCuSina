@@ -4,6 +4,7 @@ import com.ar.dosarcusina.catalog.Catalog
 import com.ar.dosarcusina.core.deadlines.HistoryKind
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.readings.ReadingSource
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.values.ObligationStatus
@@ -373,7 +374,7 @@ class HistoryActions(
             text.split(NEWLINES).map { it.trim() }.firstOrNull { it.isNotEmpty() }
 
         /** The characters that end a line. */
-        private val NEWLINES = Regex("[\\n\\r\\u000B\\u000C\\u0085\\u2028\\u2029]")
+        private val NEWLINES = UnicodePattern.regex("[\\n\\r\\u000B\\u000C\\u0085\\u2028\\u2029]")
 
         /** A record a paper logged that filing it again may take over, as stored now: never a completion. */
         private fun replaceable(view: BinderView, entry: HistoryEntry?): HistoryEntry? =

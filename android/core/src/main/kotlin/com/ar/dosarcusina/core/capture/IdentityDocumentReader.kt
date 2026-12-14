@@ -5,6 +5,7 @@ import com.ar.dosarcusina.core.text.CardNumberRuns
 import com.ar.dosarcusina.core.text.PaymentCardNetwork
 import com.ar.dosarcusina.core.text.PaymentCardNumbers
 import com.ar.dosarcusina.core.text.TextPattern
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.RomanianText
 import com.ar.dosarcusina.core.values.TextRules
@@ -288,7 +289,7 @@ object IdentityDocumentReader {
     }
 
     private fun parseCategories(value: String): Parsed? {
-        val tokens = value.uppercase().split(Regex("[^A-Z0-9]+")).filter { it.isNotEmpty() }
+        val tokens = value.uppercase().split(UnicodePattern.regex("[^A-Z0-9]+")).filter { it.isNotEmpty() }
         val allowed = CaptureCatalog.builtIn.drivingCategories
         return if (tokens.isNotEmpty() && tokens.all { it in allowed }) {
             Parsed(CaptureValue.Text(tokens.joinToString(", ")), true)

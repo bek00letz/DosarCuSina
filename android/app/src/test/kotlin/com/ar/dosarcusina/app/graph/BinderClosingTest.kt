@@ -10,11 +10,14 @@ import com.ar.dosarcusina.core.values.ObligationKind
 import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.templates.byKey
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -118,6 +121,29 @@ class BinderClosingTest {
             appScope.cancel()
             assertTrue(lines.isEmpty(), "Nothing failed: $lines")
         }
+
+    @Test
+    fun `a screen's save on a binder that was set aside stops quietly, its screen going on`() = runBlocking {
+        val graph = graph()
+        val appScope = CoroutineScope(SupervisorJob())
+        graph.start(appScope).join()
+        val old = checkNotNull(graph.ready())
+        val vehicle = old.snapshot.value.all(Tables.templates).byKey().getValue(BuiltInTemplates.Key.VEHICLE)
+        assertInstanceOf(BinderState.Ready::class.java, graph.resetBinder())
+
+        // A screen's scope, as Compose's: a plain job whose failures would reach the app's handler.
+        val failures = ArrayList<Throwable>()
+        val screen = CoroutineScope(Job() + CoroutineExceptionHandler { _, error -> failures += error })
+        val save = screen.launch(Dispatchers.IO) { old.assets.create("VW Golf 2018", vehicle, FieldValues()) }
+        save.join()
+
+        assertTrue(save.isCancelled, "The save on the old binder ended as cancelled")
+        assertTrue(failures.isEmpty(), "Nothing reached the app's handler: $failures")
+        assertTrue(screen.isActive, "The screen's scope goes on")
+        screen.cancel()
+        graph.ready()?.close()
+        appScope.cancel()
+    }
 
     private companion object {
         val NOW: Instant = Instant.parse("2026-11-26T09:00:00Z")

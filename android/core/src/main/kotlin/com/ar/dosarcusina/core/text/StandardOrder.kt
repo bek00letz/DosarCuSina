@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.core.text
 
+import com.ar.dosarcusina.core.values.RomanianText
 import java.text.Collator
 import java.util.Locale
 
@@ -32,8 +33,8 @@ object StandardOrder : Comparator<String> {
     private class Part(val kind: Kind, val text: String)
 
     override fun compare(a: String, b: String): Int {
-        val left = commas(a)
-        val right = commas(b)
+        val left = RomanianText.commaBelow(a)
+        val right = RomanianText.commaBelow(b)
         val byParts = compareParts(parts(left), parts(right))
         if (byParts != 0) return byParts
         val byCase = withCase.get().compare(left, right)
@@ -61,10 +62,6 @@ object StandardOrder : Comparator<String> {
         val right = b.trimStart('0')
         return if (left.length != right.length) left.length.compareTo(right.length) else left.compareTo(right)
     }
-
-    /** ş and ţ with a cedilla as the letters with a comma below, as the app's fold reads them. */
-    private fun commas(text: String): String =
-        text.replace('ş', 'ș').replace('ţ', 'ț').replace('Ş', 'Ș').replace('Ţ', 'Ț')
 
     /** Runs of letters (with their marks) and runs of ASCII digits, and every other character on its own. */
     private fun parts(text: String): List<Part> {
