@@ -406,6 +406,6 @@ Types:
 | How the app writes | [docs/COPY_GUIDE.md](docs/COPY_GUIDE.md) |
 | A word Android must say differently from iOS (Android's words are otherwise generated from the String Catalogs by [scripts/android-words.py](scripts/android-words.py), never written by hand) | [shared/strings/android-differs.json](shared/strings/android-differs.json), with why |
 | The `.dosar` format | [shared/schemas/dosar-v3.md](shared/schemas/dosar-v3.md) and its fixtures |
-| What the app does with data (a new permission, something new that leaves the phone, a new way to get help) | The public pages in [site/](site/), both languages, with a new date (`PublicPages` holds their addresses) |
+| What the app does with data (a new permission, something new that leaves the phone, a new way to get help), on either phone | The privacy policy and help in [docs/site/](docs/site/), both languages, with a new `updated` date; atelierul.de shows them. Their addresses are in [shared/public-pages.json](shared/public-pages.json), which both apps' links are checked against |
 | How to report a security problem | [SECURITY.md](SECURITY.md) |
 | Security findings, crash traces | Never in the repository. Collaborators: private vulnerability reporting. Owner: `private/` on their own machine. |

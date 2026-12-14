@@ -1943,6 +1943,7 @@
    "raport": {"name": "app_raport_9fd84e", "args": [], "text": "raport"},
    "Raport": {"name": "app_raport_cdcbb5", "args": [], "text": "Raport"},
    "Raport ITP": {"name": "app_raport_itp_7fb6a6", "args": [], "text": "Raport ITP"},
+   "Raportează o problemă": {"name": "app_raporteaza_o_problema_f7e9c8", "args": [], "text": "Raportează o problemă"},
    "Raportul de la verificarea trecută": {"name": "app_raportul_de_la_verificarea_238a6d", "args": [], "text": "Raportul de la verificarea trecută"},
    "raportul ITP": {"name": "app_raportul_itp_32ce64", "args": [], "text": "raportul ITP"},
    "Raportul ITP": {"name": "app_raportul_itp_c2e7e1", "args": [], "text": "Raportul ITP"},

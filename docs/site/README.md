@@ -29,8 +29,15 @@ A terms page would be `terms.ro.md` and `terms.en.md`, once it's ticked as publi
 If a file breaks one of these rules, the site keeps the version it has and the project's
 screen in WordPress says which file and what to fix.
 
-## And `site/`
+## One text for both phones
 
-`site/` is the earlier copy of these pages, published with GitHub Pages
-(`.github/workflows/pages.yml`), which the app's Settings › Despre and App Store Connect still
-link to (`PublicPages.swift`). It's written by hand and doesn't follow these files.
+The policy and help cover the iPhone and the Android app. Where they differ, the text says so,
+with **Pe iPhone** / **Pe Android**. A change in what either app does with data changes these
+files in the same pull request.
+
+## The addresses, and `site/`
+
+The pages' addresses, and the form's, are kept in
+[shared/public-pages.json](../../shared/public-pages.json), which both apps' links are checked
+against. `site/` now only sends the earlier GitHub Pages addresses on to these pages; the earlier
+pages are kept in [docs/legacy-site/](../legacy-site/) until the move has proven itself.
