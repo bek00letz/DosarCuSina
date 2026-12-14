@@ -12,6 +12,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.util.concurrent.locks.ReentrantLock
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.concurrent.withLock as locked
 
 /**
@@ -143,8 +144,14 @@ class BinderStore private constructor(
  * A unit or a read started on a store that has closed ([BinderStore.close]): the binder it was
  * meant for is gone (set aside for an empty one), so nothing of it is read or written. The iOS app's
  * `BinderReopened`.
+ *
+ * It is a cancellation: work on a binder that is gone has nothing left to do, so a coroutine that
+ * meets it (a screen's read or save still running after „Pornește cu un dosar gol”) ends as
+ * cancelled, the screen's scope and the app going on, wherever it was started and whoever started
+ * it, never a crash a screen had to remember to catch. Code that isn't a coroutine still sees it
+ * thrown, as before (it is still an [IllegalStateException]).
  */
-class BinderClosed : IllegalStateException("The binder was closed before this step")
+class BinderClosed : CancellationException("The binder was closed before this step")
 
 /**
  * Room's builder for the database in a file: where the JVM and the phone differ. Room's JVM builder

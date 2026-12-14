@@ -23,6 +23,7 @@ class DosarRuleSetProvider : RuleSetProvider {
             ::DosarBareProgress,
             ::DosarSideEffectOutsideCoordinator,
             ::DosarPatternFlagAndroidRefuses,
+            ::DosarPatternOutsideUnicodePattern,
         ),
     )
 

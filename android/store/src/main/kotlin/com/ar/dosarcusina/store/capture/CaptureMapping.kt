@@ -24,6 +24,7 @@ import com.ar.dosarcusina.core.readiness.Citizenship
 import com.ar.dosarcusina.core.readiness.TravelData
 import com.ar.dosarcusina.core.subscriptions.ServiceKind
 import com.ar.dosarcusina.core.text.PaymentCardNumbers
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.NumberKind
 import com.ar.dosarcusina.core.values.RomanianNumber
 import com.ar.dosarcusina.core.values.RomanianText
@@ -323,7 +324,7 @@ object CaptureMapping {
     }
 
     fun titleCased(text: String): String =
-        text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ") { word ->
+        text.trim().split(UnicodePattern.regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ") { word ->
             word.lowercase().replaceFirstChar { it.titlecase() }
         }
 

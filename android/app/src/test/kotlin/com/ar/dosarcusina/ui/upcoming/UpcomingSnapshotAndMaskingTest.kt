@@ -151,7 +151,8 @@ class UpcomingSnapshotAndMaskingTest {
             val member = step.insert(
                 Asset(name = "Ana Popescu", templateKey = BuiltInTemplates.Key.MEMBER).withKeptValues(
                     KeptObject.made(
-                        FieldValues(mapOf(MemberFields.BONUS_MALUS to FieldValue.Text(BonusMalusClass.storedKey("B8")))), FieldValues.codec,
+                        FieldValues(mapOf(MemberFields.BONUS_MALUS to FieldValue.Text(BonusMalusClass.storedKey("B8")))),
+                        FieldValues.codec,
                     ),
                 ),
             )

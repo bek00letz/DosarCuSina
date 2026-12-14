@@ -14,7 +14,6 @@ import com.ar.dosarcusina.core.subscriptions.SubscriptionCode
 import com.ar.dosarcusina.core.values.DosarLocale
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.core.values.RomanianNumber
-import com.ar.dosarcusina.core.values.RomanianText
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.UnitWording
 import com.ar.dosarcusina.core.wording.Word

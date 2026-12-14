@@ -7,6 +7,7 @@ import android.content.res.AssetManager
 import com.ar.dosarcusina.core.capture.RecognizedLine
 import com.ar.dosarcusina.core.capture.TextBox
 import com.ar.dosarcusina.core.capture.TextLayout
+import com.ar.dosarcusina.core.values.RomanianText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -357,7 +358,12 @@ class OnnxPaddleRecognizer(
             return OnnxPaddleRecognizer(detBytes, recBytes, dict, barcodeDetector)
         }
 
+        /**
+         * The reader's alphabet, one entry per line. Its ş and ţ with a cedilla read as ș and ț with a
+         * comma below ([RomanianText.commaBelow]): the model holds both and picks between two
+         * look-alikes, so a Romanian word would come out spelled either way.
+         */
         fun parseDictionary(lines: List<String>): List<String> =
-            lines.map { it.trimEnd('\r', '\n') }.filter { it.isNotEmpty() }
+            lines.map { RomanianText.commaBelow(it.trimEnd('\r', '\n')) }.filter { it.isNotEmpty() }
     }
 }
