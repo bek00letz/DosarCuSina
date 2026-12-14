@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
+import com.ar.dosarcusina.app.capture.PDFTextLines
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.phone.ShareFileProvider
 import com.ar.dosarcusina.archive.v3.Digests
@@ -51,10 +52,6 @@ private const val SAMPLE_STEP = 2
 private const val SHORT_ID_LENGTH = 8
 private const val SHARE_ROOT = "share"
 private const val PHOTO_MAX_SIDE = 1600
-private const val PDF_MIME = "application/pdf"
-private const val JPEG_MIME = "image/jpeg"
-private const val PNG_MIME = "image/png"
-private const val DEFAULT_IMAGE_EXT = "jpg"
 private const val TEL_SCHEME = "tel:"
 private const val SMS_SCHEME = "smsto:"
 
@@ -301,6 +298,11 @@ object DocumentSharer {
         true
     }
 
+    /**
+     * Writes [attachment]'s files for one share through [DocumentShareFiles], the one way they are
+     * written: every picture drawn afresh as PNG, a PDF without its own details, each sent with the
+     * type its bytes are. Null when nothing can be sent.
+     */
     private fun prepareShareFiles(
         context: Context,
         binder: OpenBinder,
@@ -308,44 +310,32 @@ object DocumentSharer {
         attachment: Attachment,
         snap: BinderSnapshot,
     ): Pair<List<Uri>, String>? {
-        shareFolder.mkdirs()
+        PDFTextLines.initIfNeeded(context)
         val baseName = neutralName(snap, attachment).replace(UnicodePattern.regex("[^\\p{L}\\p{N}._-]+"), "_")
-        val pages = DosarSnapshotQueries.pagesOf(snap, attachment)
-        val tag = UUID.randomUUID().toString().take(SHORT_ID_LENGTH)
-        return when {
-            DocumentPageFacts.isPdf(attachment) && attachment.fileData != null -> {
-                val fileName = "$baseName-$tag.pdf"
-                copyDigest(binder, attachment.fileData!!, File(shareFolder, fileName))
-                listOf(ShareFileProvider.uriFor(context, SHARE_ROOT, fileName)) to PDF_MIME
-            }
-            pages.isNotEmpty() -> {
-                val framing = attachment.keptFraming?.value
-                val uris = pages.mapIndexedNotNull { idx, page ->
-                    val digest = page.imageData ?: return@mapIndexedNotNull null
-                    val raw = binder.store.files.file(digest).open().use { BitmapFactory.decodeStream(it) }
-                        ?: return@mapIndexedNotNull null
-                    val framed = DocumentMedia.applyFraming(raw, framing?.pages?.getOrNull(idx))
-                    val fileName = "$baseName-${idx + 1}-$tag.png"
-                    File(shareFolder, fileName).outputStream().use {
-                        framed.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it)
-                    }
-                    ShareFileProvider.uriFor(context, SHARE_ROOT, fileName)
-                }
-                uris.takeIf { it.isNotEmpty() }?.to(PNG_MIME)
-            }
-            attachment.fileData != null -> {
-                val ext = attachment.fileName.substringAfterLast('.', DEFAULT_IMAGE_EXT)
-                val fileName = "$baseName-$tag.$ext"
-                copyDigest(binder, attachment.fileData!!, File(shareFolder, fileName))
-                listOf(ShareFileProvider.uriFor(context, SHARE_ROOT, fileName)) to JPEG_MIME
-            }
-            else -> null
-        }
+        val planned = DocumentShareFiles.plan(
+            attachment = attachment,
+            pages = DosarSnapshotQueries.pagesOf(snap, attachment),
+            framing = attachment.keptFraming?.value,
+            baseName = baseName,
+            tag = UUID.randomUUID().toString().take(SHORT_ID_LENGTH),
+        )
+        val written = DocumentShareFiles.write(
+            planned = planned,
+            folder = shareFolder,
+            draw = { picture -> drawPicture(binder, picture) },
+            read = { digest -> binder.store.files.file(digest).open().use { it.readBytes() } },
+        ) ?: return null
+        return written.files.map { ShareFileProvider.uriFor(context, SHARE_ROOT, it.name) } to written.mime
     }
 
-    private fun copyDigest(binder: OpenBinder, digest: String, target: File) {
-        binder.store.files.file(digest).open().use { input ->
-            target.outputStream().use { out -> input.copyTo(out) }
+    /** A page drawn as it is shown (cut out, turned) and written as PNG: the picture alone, no details. */
+    private fun drawPicture(binder: OpenBinder, picture: DocumentShareFiles.Source.Picture): ByteArray? {
+        val raw = binder.store.files.file(picture.digest).open().use { BitmapFactory.decodeStream(it) }
+            ?: return null
+        val framed = DocumentMedia.applyFraming(raw, picture.framing)
+        return ByteArrayOutputStream().use { out ->
+            framed.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, out)
+            out.toByteArray()
         }
     }
 
