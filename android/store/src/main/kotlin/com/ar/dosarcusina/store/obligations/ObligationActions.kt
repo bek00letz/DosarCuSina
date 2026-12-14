@@ -1,19 +1,19 @@
 package com.ar.dosarcusina.store.obligations
 
-import com.ar.dosarcusina.core.deadlines.defaultProfile
-import com.ar.dosarcusina.core.values.ObligationKind
 import com.ar.dosarcusina.archive.v3.ObligationBlueprint
 import com.ar.dosarcusina.archive.v3.RecurrenceRule
 import com.ar.dosarcusina.archive.v3.ReminderProfile
 import com.ar.dosarcusina.catalog.Catalog
 import com.ar.dosarcusina.catalog.RecurrenceEngine
 import com.ar.dosarcusina.core.deadlines.HistoryKind
+import com.ar.dosarcusina.core.deadlines.defaultProfile
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.reminders.ReminderClock
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.KeptObject
 import com.ar.dosarcusina.core.values.Money
+import com.ar.dosarcusina.core.values.ObligationKind
 import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.core.values.StoredDay
 import com.ar.dosarcusina.core.values.ThreeWay
@@ -23,7 +23,7 @@ import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.UndoReceipt
 import com.ar.dosarcusina.store.Undoable
 import com.ar.dosarcusina.store.UnitOfWork
-import com.ar.dosarcusina.store.view
+import com.ar.dosarcusina.store.documents.KeptPaper
 import com.ar.dosarcusina.store.examples.ExampleOwnership
 import com.ar.dosarcusina.store.history.HistoryActions
 import com.ar.dosarcusina.store.history.LineItemDraft
@@ -37,6 +37,7 @@ import com.ar.dosarcusina.store.schema.keptReminders
 import com.ar.dosarcusina.store.schema.reminders
 import com.ar.dosarcusina.store.schema.withKeptRecurrence
 import com.ar.dosarcusina.store.schema.withKeptReminders
+import com.ar.dosarcusina.store.view
 import java.time.Instant
 import java.time.ZoneId
 
@@ -111,6 +112,8 @@ class ObligationActions(
      * - [items] are the parts and jobs it lists (a service's oil and filters), written as every record's are
      *   ([HistoryActions.recordCompletion]): each worked out from the section's category, labour kept as the
      *   work's cost.
+     * - A [paper] (the receipt or the new document the person added) is kept in the same step as the
+     *   record's paper, so both are saved or neither, and the receipt takes both back.
      */
     @Suppress("LongParameterList") // What „Am rezolvat” asks, as the iOS action takes it.
     fun complete(
@@ -125,6 +128,7 @@ class ObligationActions(
         cycle: CalendarDay? = null,
         continuingOn: CalendarDay? = null,
         items: List<LineItemDraft> = emptyList(),
+        paper: KeptPaper? = null,
     ): Undoable<HistoryEntry> {
         val zone = zone()
         val view = snapshot()
@@ -165,6 +169,7 @@ class ObligationActions(
             }
             step.update(moved.copy(snoozedUntilISO = null))
             if (day != null) entry = HistoryActions.closed(step, entry, day)
+            paper?.keep(step, now(), asset = row.asset, historyEntry = entry.pk, isExample = row.isExample)
             entry
         }
     }

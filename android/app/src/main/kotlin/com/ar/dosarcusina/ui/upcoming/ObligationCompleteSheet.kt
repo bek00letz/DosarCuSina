@@ -447,9 +447,11 @@ private suspend fun runCompletionSave(
     lowerAnswer: LowerReadingAnswer?,
     zone: ZoneId,
 ) = withContext(Dispatchers.IO) {
-    runCatching {
-        val cost = draft.costAmount?.takeIf { it.signum() > 0 }?.let { Money(it, draft.costCurrency) }
-        val undone = binder.obligations.complete(
+    try {
+        runCatching {
+            val cost = draft.costAmount?.takeIf { it.signum() > 0 }?.let { Money(it, draft.costCurrency) }
+            // The paper is kept in the completion's own step: both are saved or neither, one „Anulează”.
+            binder.obligations.complete(
             obligation = obligation,
             on = if (draft.shape.asksDate) draft.doneDay.noon(zone) else null,
             cost = if (draft.shape.cost != null) cost else null,
@@ -458,23 +460,11 @@ private suspend fun runCompletionSave(
             lowerReading = lowerAnswer,
             cycle = cycle,
             continuingOn = if (draft.shape.asksNewExpiry) draft.newEndDay else null,
+            paper = pickedPaper?.takeIf { keepAttachedPhoto }?.asPaper(),
         )
-        pickedPaper?.let { doc ->
-            try {
-                if (keepAttachedPhoto) {
-                    val now = Instant.now()
-                    binder.unit.perform(now = now) { step ->
-                        PickedFileStorage.insertInStep(
-                            step = step, picked = doc, now = now,
-                            assetPk = assetPk, historyEntryPk = undone.value.pk,
-                        )
-                    }
-                }
-            } finally {
-                doc.deleteTemp()
-            }
         }
-        undone
+    } finally {
+        pickedPaper?.deleteTemp()
     }
 }
 

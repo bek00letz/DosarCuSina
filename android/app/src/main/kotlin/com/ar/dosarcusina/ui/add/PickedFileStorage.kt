@@ -9,6 +9,7 @@ import com.ar.dosarcusina.archive.v3.StoredFile
 import com.ar.dosarcusina.core.values.MachineText
 import com.ar.dosarcusina.store.Step
 import com.ar.dosarcusina.store.Undoable
+import com.ar.dosarcusina.store.documents.KeptPaper
 import com.ar.dosarcusina.store.schema.Attachment
 import java.io.File
 import java.io.IOException
@@ -30,6 +31,9 @@ data class PickedDocument(
     fun deleteTemp() {
         tempFile.delete()
     }
+
+    /** It as the paper an action keeps in its own step, with the record it belongs to. */
+    fun asPaper(): KeptPaper = KeptPaper(this, displayName, contentType)
 }
 
 /**
@@ -94,26 +98,7 @@ object PickedFileStorage {
         historyEntryPk: Long? = null,
         kindRaw: String = KIND_OTHER,
         isExample: Boolean = false,
-    ): Attachment {
-        val digest = step.keep(picked)
-        val title = picked.displayName.substringBeforeLast('.').ifBlank { picked.displayName }
-        return step.insert(
-            Attachment(
-                title = title,
-                fileName = picked.displayName,
-                kindRaw = kindRaw,
-                contentType = picked.contentType,
-                fileData = digest,
-                byteCount = picked.size,
-                sha256 = digest,
-                createdAt = now,
-                updatedAt = now,
-                isExample = isExample,
-                asset = assetPk,
-                historyEntry = historyEntryPk,
-            ),
-        )
-    }
+    ): Attachment = picked.asPaper().keep(step, now, assetPk, historyEntryPk, isExample, kindRaw)
 
     /**
      * Stores a picked [uri] directly into [binder] as an undoable [Attachment] with no parent (for Adaugă's

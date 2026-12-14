@@ -60,3 +60,14 @@ dosar:
     active: true
     # The one place that asks for Unicode's reading, only where the platform accepts the flag.
     excludes: ['**/core/text/UnicodePattern.kt']
+  DosarUnitOutsideActions:
+    active: true
+    # Screens save through the store's actions. Those still writing themselves are listed here; the list only shrinks.
+    includes: ['**/ui/**']
+    excludes:
+      - '**/ui/add/AddRoot.kt'
+      - '**/ui/add/CustomCategoryForm.kt'
+      - '**/ui/add/PickedFileStorage.kt'
+      - '**/ui/capture/CapturePorts.kt'
+      - '**/ui/dosar/DosarFileUtils.kt'
+      - '**/ui/settings/IssuerLessonsScreen.kt'
