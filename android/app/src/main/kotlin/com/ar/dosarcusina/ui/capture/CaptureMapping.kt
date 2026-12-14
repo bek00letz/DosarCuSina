@@ -11,16 +11,13 @@ import com.ar.dosarcusina.core.capture.InsuranceCover
 import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
 import com.ar.dosarcusina.core.subscriptions.ServiceKind
 import com.ar.dosarcusina.core.subscriptions.SubscriptionCode
-import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.DosarLocale
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.core.values.RomanianNumber
-import com.ar.dosarcusina.core.values.RomanianText
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.UnitWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.core.wording.formattedCompact
-import java.util.UUID
 
 /**
  * Maps capture kinds, fields, and values to binder labels and display text,
@@ -240,33 +237,6 @@ object CaptureMapping {
             startsWord = ch == '-' || ch == '\'' || ch == '’'
         }
         return sb.toString()
-    }
-
-    fun nameWords(name: String): List<String> =
-        RomanianText.fold(name)
-            .split(UnicodePattern.regex("[^a-z]+"))
-            .filter { it.isNotEmpty() }
-
-    fun matchingMember(
-        holderSurname: String?,
-        holderName: String,
-        among: List<Pair<UUID, String>>,
-    ): UUID? {
-        val holder = nameWords(holderName)
-        if (holder.isEmpty()) return null
-        val holderSorted = holder.sorted()
-        val exact = among.firstOrNull { nameWords(it.second).sorted() == holderSorted }
-        if (exact != null) return exact.first
-
-        val holderSet = holder.toSet()
-        val surnameWords = holderSurname?.let(::nameWords)?.toSet().orEmpty()
-        val partial = among.filter { (_, memberName) ->
-            val words = nameWords(memberName).toSet()
-            words.size >= 2 &&
-                holderSet.containsAll(words) &&
-                (surnameWords.isEmpty() || words.any { it in surnameWords })
-        }
-        return if (partial.size == 1) partial.first().first else null
     }
 
     fun unitLabel(unit: MeasurementUnit?): String = unit?.let(UnitWording::label).orEmpty()

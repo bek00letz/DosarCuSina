@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.store.locks
 
 import androidx.room3.withReadTransaction
+import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.BinderDatabase
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import kotlin.coroutines.cancellation.CancellationException
@@ -33,6 +34,21 @@ class BinderLocks private constructor(
      * [CategoryLocks.isSensitive]. While the binder couldn't be read, every category is.
      */
     fun isLocked(key: String): Boolean = unread || key in lockedKeys
+
+    /**
+     * Whether something that may name a section (a deadline, a record in Istoric, a route) is locked
+     * on this phone: open when it names none ([namesSection] false: one of the whole household's),
+     * its section's lock when the section was [found], and, when it names a section that can't be
+     * found (another phone deleted it, or it hasn't arrived yet), locked while anything of the binder
+     * is, as locks fail closed. The one answer for whatever names a section; never read a section
+     * that can't be found as open. The iOS app's `RouteLock.unknownSection` and
+     * `Obligation.isSensitive(in:)`.
+     */
+    fun isLocked(namesSection: Boolean, found: Asset?): Boolean = when {
+        !namesSection -> false
+        found != null -> isLocked(found.templateKey)
+        else -> anySectionLocked
+    }
 
     override fun equals(other: Any?): Boolean =
         other is BinderLocks && other.lockedKeys == lockedKeys && other.unread == unread

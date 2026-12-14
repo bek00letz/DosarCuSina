@@ -268,7 +268,6 @@ private fun MemberHeroDetails(
     val values = asset.keptValues.value
     val templates = remember(snap) { DosarSnapshotQueries.templatesByKey(snap) }
     val docs = remember(snap, asset, templates) { SectionPapers.personal(snap, asset, templates) }
-    val docTemplateLocked = docs.firstOrNull()?.let { locks.isLocked(it.templateKey) } ?: false
     val today = DosarCalendar.today()
 
     fields.firstOrNull { it.key == MemberFields.BONUS_MALUS }?.let { field ->
@@ -282,10 +281,11 @@ private fun MemberHeroDetails(
         }
     }
     if (docs.isNotEmpty()) {
-        if (docTemplateLocked) {
+        val next = DocumentPageFacts.nextToExpire(snap, docs, templates)
+        // The lock of the document it names, as the iPhone's hero: never another document's.
+        if (next != null && locks.isLocked(next.first.templateKey)) {
             DSText(LockedWording.nextDocumentLabel, DSTextStyle.SUBHEADLINE, color = DS.colors.secondaryLabel)
         } else {
-            val next = DocumentPageFacts.nextToExpire(snap, docs, templates)
             if (next != null) {
                 val (doc, day) = next
                 DSText(

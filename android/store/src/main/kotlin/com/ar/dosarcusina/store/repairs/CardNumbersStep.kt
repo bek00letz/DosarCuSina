@@ -13,6 +13,7 @@ import com.ar.dosarcusina.store.schema.MeasurementLog
 import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.schema.Provider
 import com.ar.dosarcusina.store.schema.ServiceItem
+import java.util.Locale
 
 /**
  * Before the unit of work kept card numbers out of every record's words ([FreeText]), a card number
@@ -51,7 +52,7 @@ object CardNumbersStep : DataRepairStep {
             val (name, section) = names(record, view)
             val shown = PaymentCardNumbers.redact(name)
             DataRepairSubject.CardNumbers(
-                record = RecordKey(list.table.type, list.table.keyOf(record)),
+                record = RecordKey(list.table.type, recordKey(list, record)),
                 name = shown,
                 section = section?.let { PaymentCardNumbers.redact(it) }?.takeIf { it != shown },
             )
@@ -59,8 +60,17 @@ object CardNumbersStep : DataRepairStep {
 
     /** Masks the record of [list] with [key] as it is now; one that holds no number any more stays. */
     private fun <R : Any> mask(list: FreeText.Lists<R>, key: String, step: Step) {
-        val record = step.find(list.table, key) ?: return
+        val record = step.all(list.table).firstOrNull { recordKey(list, it) == key } ?: return
         step.update(FreeText.masked(record, list, step))
+    }
+
+    /**
+     * A record's key as the iOS app's `RecordRef` names it in a finding: an id in capitals ([RepairReading.key]), a
+     * category by its own key.
+     */
+    private fun <R : Any> recordKey(list: FreeText.Lists<R>, record: R): String = when (record) {
+        is CategoryTemplate -> list.table.keyOf(record)
+        else -> list.table.keyOf(record).uppercase(Locale.ROOT)
     }
 
     /** What the list calls a record, and the section it belongs to. */
