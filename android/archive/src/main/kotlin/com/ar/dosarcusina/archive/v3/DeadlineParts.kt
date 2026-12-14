@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.archive.v3
 
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.urgency.Consequence
 import com.ar.dosarcusina.core.values.JsonCodec
 import com.ar.dosarcusina.core.values.MachineText
@@ -277,7 +278,9 @@ data class PageFraming(
 
 /** Identifiers as the archive writes them: UUIDs, read in any case and written in lowercase. */
 object Ids {
-    private val SHAPE = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+    private val SHAPE = UnicodePattern.regex(
+        "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+    )
 
     /** The UUID [text] is, in the one form Swift's `UUID(uuidString:)` takes; null otherwise. */
     fun parse(text: String): java.util.UUID? = if (SHAPE.matches(text)) java.util.UUID.fromString(text) else null

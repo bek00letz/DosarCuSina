@@ -23,6 +23,7 @@ import com.ar.dosarcusina.archive.v3.DocumentFraming
 import com.ar.dosarcusina.archive.v3.PageFraming
 import com.ar.dosarcusina.archive.v3.StoredFile
 import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
@@ -308,7 +309,7 @@ object DocumentSharer {
         snap: BinderSnapshot,
     ): Pair<List<Uri>, String>? {
         shareFolder.mkdirs()
-        val baseName = neutralName(snap, attachment).replace(Regex("[^\\p{L}\\p{N}._-]+"), "_")
+        val baseName = neutralName(snap, attachment).replace(UnicodePattern.regex("[^\\p{L}\\p{N}._-]+"), "_")
         val pages = DosarSnapshotQueries.pagesOf(snap, attachment)
         val tag = UUID.randomUUID().toString().take(SHORT_ID_LENGTH)
         return when {

@@ -42,8 +42,9 @@ dosar:
     active: true
   DosarSheetOutsideRouter:
     active: true
-    # The router's own sheets and dialogs (DSSheet, DSDialog and the shell's sheet).
-    excludes: ['**/ui/shell/ScreenSheets.kt']
+    # The router's own sheets and dialogs (DSSheet, DSDialog and the shell's sheet), and the app
+    # lock's window, which is above them all and no sheet.
+    excludes: ['**/ui/shell/ScreenSheets.kt', '**/ui/locks/LockWindow.kt']
   DosarAnimationOutsideMotion:
     active: true
     # The design system's motion, the one place an animation's spec is made.
@@ -60,6 +61,9 @@ dosar:
     active: true
     # The one place that asks for Unicode's reading, only where the platform accepts the flag.
     excludes: ['**/core/text/UnicodePattern.kt']
-  DosarLockReadsOpenWhenMissing:
+  DosarPatternOutsideUnicodePattern:
     active: true
+    # The one compiler; the tests and the build-only rules aren't the app's reading.
+    excludes: ['**/core/text/UnicodePattern.kt', '**/src/test/**', '**/detekt-rules/**']
+  DosarLockReadsOpenWhenMissing:
     excludes: ['**/src/test/**', '**/detekt-rules/**']
