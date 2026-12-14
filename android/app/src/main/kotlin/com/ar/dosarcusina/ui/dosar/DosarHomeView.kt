@@ -64,9 +64,10 @@ import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSToast
 import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSTopBar
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsAtLeastSquare
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
-import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.shell.AddSectionRequest
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSDialog
@@ -133,7 +134,8 @@ fun DosarHomeView() {
                 },
             )
         } else {
-            val grid = BinderBoxBuilder.build(snap, binderLocks, savedOrder, DS.colors)
+            val today = LocalToday.current
+            val grid = BinderBoxBuilder.build(snap, binderLocks, savedOrder, DS.colors, today.day, today.zone)
             DosarGridContent(
                 grid = grid,
                 repairCount = repairState.pending.size,

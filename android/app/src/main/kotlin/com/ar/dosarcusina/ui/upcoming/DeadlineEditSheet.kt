@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.v3.ReminderProfile
 import com.ar.dosarcusina.core.deadlines.defaultProfile
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.RecurrenceInterval
 import com.ar.dosarcusina.core.wording.DayCount
 import com.ar.dosarcusina.core.wording.DosarFormat
@@ -59,6 +58,7 @@ import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.RepeatChoice
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
@@ -93,7 +93,7 @@ private fun LoadedDeadlineEditSheet(
     val binder = LocalOpenBinder.current
     val graph = LocalAppGraph.current
     val toastCenter = LocalToastCenter.current
-    val zone = remember { DosarCalendar.zone() }
+    val zone = LocalToday.current.zone
     val usualMinute = remember(graph) { UpcomingSnapshotBuilder.usualReminderMinute(graph.preferences) }
 
     // What the sheet opened with, kept as long as it is up, like the draft: a save elsewhere meanwhile

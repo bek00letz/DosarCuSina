@@ -24,7 +24,6 @@ import com.ar.dosarcusina.archive.v3.ObligationBlueprint
 import com.ar.dosarcusina.catalog.RecurrenceEngine
 import com.ar.dosarcusina.core.reminders.ReminderClock
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
@@ -50,6 +49,7 @@ import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
@@ -116,7 +116,7 @@ internal fun DeadlineFormContent(
     val binder = LocalOpenBinder.current
     val (snap, _) = rememberBinderView()
     val scope = rememberCoroutineScope()
-    val today = DosarCalendar.today()
+    val today = LocalToday.current.day
     val values = asset.keptValues.value
     val available = remember(asset.pk, template, snap) { DeadlineDraft.availableBlueprints(snap, asset, template) }
     var draft by remember(asset.id) { mutableStateOf(DeadlineDraft.initial(available, values, today)) }

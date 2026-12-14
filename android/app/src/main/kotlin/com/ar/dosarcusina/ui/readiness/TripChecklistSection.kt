@@ -27,7 +27,6 @@ import com.ar.dosarcusina.core.readiness.TripPlan
 import com.ar.dosarcusina.core.readiness.TripRegion
 import com.ar.dosarcusina.core.readiness.TripTraveller
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.ds.DS
@@ -52,6 +51,7 @@ import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.shell.AddSectionRequest
 import com.ar.dosarcusina.ui.shell.DSDialog
@@ -137,7 +137,7 @@ fun TripChecklistSection(
 ) {
     val graph = LocalAppGraph.current
     val router = LocalShellRouter.current
-    val today = remember { DosarCalendar.today() }
+    val today = LocalToday.current.day
     val state = remember(holderID) { TripStateHolder(graph, holderID, assets, engine, today) }
 
     val toolbarActions = remember(state.editing, state.shown, state.relevant.size) {

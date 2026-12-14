@@ -16,7 +16,6 @@ import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.catalog.PlannedObligation
 import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.core.readings.LowerReadingQuestion
-import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
@@ -35,6 +34,7 @@ import com.ar.dosarcusina.ui.ds.DSExamplePrompt
 import com.ar.dosarcusina.ui.ds.DSReadingPrompt
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSTopBar
+import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.shell.AddSectionRequest
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
@@ -55,7 +55,7 @@ import java.util.UUID
 @Composable
 fun AddSectionFlow(request: AddSectionRequest, onAdded: (assetId: UUID, isTopLevel: Boolean) -> Unit) {
     val (snap, _) = rememberBinderView()
-    val today = DosarCalendar.today()
+    val today = LocalToday.current.day
     val templates = remember(snap) { AddSectionDraft.sortedTemplates(snap) }
     val templatesByKey = remember(templates) { templates.associateBy { it.key } }
     val fixedParent = remember(request.parentId, snap) {
@@ -95,7 +95,7 @@ private fun AddSectionFlowBody(
     val binder = LocalOpenBinder.current
     val sheet = LocalScreenSheet.current
     val scope = rememberCoroutineScope()
-    val today = DosarCalendar.today()
+    val today = LocalToday.current.day
     val offers = remember(templates) { AddSectionDraft.offers(templates) }
     var creatingCustom by remember { mutableStateOf(false) }
     var revealAttempt by remember { mutableIntStateOf(0) }
@@ -193,7 +193,7 @@ private fun AddSectionScaffold(
     onSave: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val today = DosarCalendar.today()
+    val today = LocalToday.current.day
     Scaffold(
         topBar = {
             AddSectionTopBar(selectedTemplate, lockedToCategory, onBackToCategories)
