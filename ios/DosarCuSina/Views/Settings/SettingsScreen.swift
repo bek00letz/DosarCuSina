@@ -205,6 +205,9 @@ struct LockSettings: View {
         if waiting {
             LocksNotReadNotice(biometryName: vault.biometryName, isConfirming: isConfirming, keep: keepLocksAsTheyAre)
         }
+        if !vault.phoneHasLock {
+            NoPhoneLockNotice()
+        }
         Section {
             Toggle(isOn: Binding(get: { preferences.appLockEnabled }, set: setAppLock)) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -317,6 +320,29 @@ private struct LocksNotReadNotice: View {
                 .frame(minHeight: DS.Control.minimumHitTarget)
             }
             .disabled(isConfirming)
+        }
+    }
+}
+
+/// Says plainly that the locks are the phone's own: on a phone with no passcode nothing asks and
+/// every section opens, until a passcode is set (`BiometricVaultManager.phoneHasLock`).
+private struct NoPhoneLockNotice: View {
+    var body: some View {
+        Section {
+            HStack(alignment: .firstTextBaseline, spacing: DS.Space.s) {
+                Image(systemName: "lock.open.fill")
+                    .foregroundStyle(DS.Palette.secondaryLabel)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: DS.Space.xxs) {
+                    Text("Telefonul nu are cod", comment: "Settings notice: the phone has no passcode, so the locks below don't lock.")
+                        .dsFont(.body)
+                    Text("Protecțiile de aici folosesc codul telefonului. Până pui unul în Configurări, totul se deschide fără să întreb.", comment: "Settings notice: the locks are the phone's own; with no passcode everything opens without asking, until one is set in the iPhone's Settings.")
+                        .dsFont(.footnote)
+                        .foregroundStyle(DS.Palette.secondaryLabel)
+                }
+            }
+            .padding(.vertical, DS.Space.xxs)
+            .accessibilityElement(children: .combine)
         }
     }
 }

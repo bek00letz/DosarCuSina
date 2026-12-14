@@ -46,8 +46,12 @@ enum LockCover: Equatable {
         anySectionLocked: @autoclosure () -> Bool,
         isSessionUnlocked: Bool,
         phase: Phase,
-        isAuthenticating: Bool
+        isAuthenticating: Bool,
+        phoneHasLock: Bool = true
     ) -> LockCover? {
+        // With no passcode on the phone the locks don't lock, so nothing covers the app either:
+        // whoever holds the phone opens it anyway (`BiometricVaultManager.phoneHasLock`).
+        guard phoneHasLock else { return nil }
         if appLockEnabled, !isSessionUnlocked { return .lock }
         switch phase {
         case .active: return nil

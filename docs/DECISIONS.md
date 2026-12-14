@@ -15,6 +15,11 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 - **Decided:** *Raportează o problemă* in Settings › Despre opens the form with the version and the phone's model (`v`, `d`), never anything from the binder.
 - **Decided:** the earlier GitHub Pages addresses in `site/` now only redirect, page for page, so versions already installed land on the new pages; the earlier pages are kept, not published, in `docs/legacy-site/` until the new ones have proven themselves. This replaces "The privacy policy and help pages: GitHub Pages from `site/`" below.
 
+### With no screen lock on the phone, the app's locks don't lock (owner)
+- **Decided (owner):** the locks (a category's, the whole app's, showing a code, a backup, sending a locked document, turning a lock off) are the phone's own unlock, never a second lock of the app's. On a phone with no passcode, PIN, pattern or password there is nothing to unlock with, so nothing asks and everything opens. The person's choices stay, and lock again as soon as the phone has a screen lock. Settings says so where the locks are set. Both apps, one rule (`BiometricVaultManager.phoneHasLock` on the iPhone).
+- **Why:** the locks keep the binder private from outsiders, not from the phone's owner. Before, the unlock simply failed, and a locked category (Acte and Sănătate start locked) could never be opened on such a phone.
+- **Alternative not taken:** keeping locked sections closed until a screen lock is set.
+
 ## 2026-12-11
 
 ### The Android app does what the iPhone app does, wherever Android can (owner)
