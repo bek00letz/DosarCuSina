@@ -106,11 +106,12 @@ fun ProviderEditSheet(
                     enabled = name.isNotBlank(),
                 )
             },
-        ) {
+        ) { clearOfBar ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
+                    .padding(clearOfBar)
                     .dsReadableWidth()
                     .padding(DSSpace.m),
                 verticalArrangement = Arrangement.spacedBy(DSSpace.m),

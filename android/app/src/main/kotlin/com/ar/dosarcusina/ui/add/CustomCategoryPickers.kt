@@ -2,7 +2,6 @@ package com.ar.dosarcusina.ui.add
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role as SemanticsRole
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.ar.dosarcusina.catalog.BoxGrouping
 import com.ar.dosarcusina.catalog.CategorySwitches
@@ -92,6 +94,13 @@ internal fun CategoryAppearanceSection(
     }
 }
 
+/**
+ * What TalkBack says for a symbol: its name, as the iPhone's form says it (VoiceOver reads the
+ * symbol's own name, „car”, „pawprint”): `CustomCategoryWording.spokenName(ofSymbol:)`.
+ */
+internal fun spokenName(symbol: DSSymbol): String =
+    symbol.systemName.replace(".fill", "").replace(".", " ")
+
 @Composable
 private fun SymbolCell(
     symbol: DSSymbol,
@@ -107,7 +116,8 @@ private fun SymbolCell(
             .clip(shape)
             .background(if (selected) tintColor.copy(alpha = TINT_ALPHA_FILL) else colors.surfaceRaised)
             .then(if (selected) Modifier.border(SELECTED_RING_WIDTH, tintColor, shape) else Modifier)
-            .clickable(role = SemanticsRole.RadioButton, onClick = onClick),
+            .selectable(selected = selected, role = SemanticsRole.RadioButton, onClick = onClick)
+            .semantics { contentDescription = spokenName(symbol) },
         contentAlignment = Alignment.Center,
     ) {
         DSIcon(symbol = symbol, tint = if (selected) tintColor else colors.secondaryLabel)
@@ -126,7 +136,7 @@ private fun TintSwatchCell(
             .size(SWATCH_TARGET_SIZE)
             .clip(CircleShape)
             .then(if (selected) Modifier.border(SELECTED_RING_WIDTH, colors.label, CircleShape) else Modifier)
-            .clickable(role = SemanticsRole.RadioButton, onClick = onClick),
+            .selectable(selected = selected, role = SemanticsRole.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(

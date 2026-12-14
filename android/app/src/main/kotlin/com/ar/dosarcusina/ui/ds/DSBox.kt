@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,9 +15,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,9 +34,11 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -41,7 +49,9 @@ import com.ar.dosarcusina.core.wording.Word
 /**
  * A big box on the Dosar grid, as the iPhone app's `DSBox`: a photo or the category's symbol, the
  * name in large type and one status line ([DSStatusLine]). The whole box is the target; TalkBack
- * reads its name, then its line, its lock and whether it is an example.
+ * reads its name, then its line, its lock and whether it is an example. Its [menu] (the iPhone's
+ * context menu: moving the box, grouping its sections) opens on a long press, and TalkBack and
+ * Switch Access offer the same items by name as the box's actions.
  */
 @Composable
 fun DSBox(
@@ -55,9 +65,11 @@ fun DSBox(
     photo: ImageBitmap? = null,
     isExample: Boolean = false,
     isLocked: Boolean = false,
+    menu: List<DSBoxMenuItem> = emptyList(),
 ) {
     val colors = DS.colors
     val interaction = remember { MutableInteractionSource() }
+    var menuOpen by remember { mutableStateOf(false) }
     val spoken = listOfNotNull(
         title,
         statusText,
@@ -71,11 +83,24 @@ fun DSBox(
             .clip(DSShapes.card)
             .background(colors.surface)
             .dsHairlineBorder(DSShapes.card)
-            .clickable(interactionSource = interaction, indication = ripple(), onClick = onClick)
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = ripple(),
+                onLongClick = if (menu.isEmpty()) null else ({ menuOpen = true }),
+                onClick = onClick,
+            )
             .dsPressable(interaction)
             .clearAndSetSemantics {
                 contentDescription = spoken
                 role = Role.Button
+                if (menu.isNotEmpty()) {
+                    customActions = menu.map { item ->
+                        CustomAccessibilityAction(item.title) {
+                            item.onClick()
+                            true
+                        }
+                    }
+                }
             }
             .padding(DSSpace.m),
         verticalArrangement = Arrangement.spacedBy(DSSpace.s),
@@ -90,8 +115,28 @@ fun DSBox(
         }
         DSText(title, DSTextStyle.SECTION_TITLE, fontWeight = FontWeight.Bold, maxLines = BOX_TITLE_LINES)
         DSStatusLine(statusText, tone)
+        BoxMenu(menu, expanded = menuOpen, onClose = { menuOpen = false })
     }
 }
+
+/** A box's long-press menu: each item closes it and does what it says. */
+@Composable
+private fun BoxMenu(menu: List<DSBoxMenuItem>, expanded: Boolean, onClose: () -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onClose) {
+        menu.forEach { item ->
+            DropdownMenuItem(
+                text = { DSText(item.title, DSTextStyle.BODY) },
+                onClick = {
+                    onClose()
+                    item.onClick()
+                },
+            )
+        }
+    }
+}
+
+/** One item of a box's long-press menu: its words and what it does. */
+data class DSBoxMenuItem(val title: String, val onClick: () -> Unit)
 
 /** A box's artwork: the section's photo, or its category's symbol on a soft tint, with concentric corners. */
 @Composable

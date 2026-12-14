@@ -1,12 +1,14 @@
 package com.ar.dosarcusina.ui.ds
 
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -24,6 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.AccessibilityManager as ComposeAccessibilityManager
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -41,18 +46,21 @@ import kotlin.math.roundToInt
 /**
  * Draws [center]'s toast floating at the bottom of [BoxScope], [bottomInset] above the edge (the
  * navigation bar), arriving with the emphasized spring (a fade with "remove animations"). It goes
- * by itself after its time (twice as long with TalkBack on), on a swipe down, or when its button
- * is used; TalkBack reads it as it arrives.
+ * by itself after its time ([staysFor]: longer with TalkBack on or the phone's „Time to take action”),
+ * on a swipe down, or when its button is used; TalkBack reads it as it arrives.
  */
 @Composable
-fun BoxScope.DSToastHost(center: DSToastCenter, modifier: Modifier = Modifier, talkBackOn: Boolean = false) {
+fun BoxScope.DSToastHost(center: DSToastCenter, modifier: Modifier = Modifier) {
     val toast = center.toast
     val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val accessibility = LocalAccessibilityManager.current
     LaunchedEffect(toast?.id) {
         val shown = toast ?: return@LaunchedEffect
         val feedback = if (shown.tone == DSToastTone.FAILURE) HapticFeedbackType.Reject else HapticFeedbackType.Confirm
         haptics.performHapticFeedback(feedback)
-        delay(if (talkBackOn) shown.durationMillis * 2 else shown.durationMillis)
+        val talkBackOn = context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+        delay(staysFor(shown.durationMillis, talkBackOn, accessibility))
         center.dismiss(shown.id)
     }
     // The last toast stays drawn while it leaves.
@@ -66,6 +74,22 @@ fun BoxScope.DSToastHost(center: DSToastCenter, modifier: Modifier = Modifier, t
     ) {
         last.toast?.let { ToastBar(it, center) }
     }
+}
+
+/**
+ * How long a toast stays: twice its time while TalkBack reads the screen, so „Anulează” can be
+ * reached, and never less than the phone asks for things to act on (its „Time to take action”),
+ * as the iPhone's toast stays longer with VoiceOver.
+ */
+internal fun staysFor(durationMillis: Long, talkBackOn: Boolean, accessibility: ComposeAccessibilityManager?): Long {
+    val read = if (talkBackOn) durationMillis * 2 else durationMillis
+    val asked = accessibility?.calculateRecommendedTimeoutMillis(
+        read,
+        containsIcons = true,
+        containsText = true,
+        containsControls = true,
+    ) ?: read
+    return maxOf(read, asked)
 }
 
 /** The toast drawn last, kept while it animates away. */
@@ -136,9 +160,13 @@ private fun ToastWords(toast: DSToast) {
     }
 }
 
+/**
+ * The toast's buttons, at the end: in one row while they fit, else one under the other, so a large
+ * text size never pushes one off the screen.
+ */
 @Composable
 private fun ToastButtons(toast: DSToast, center: DSToastCenter) {
-    Row {
+    FlowRow(horizontalArrangement = Arrangement.End) {
         toast.offer?.let { offer -> ToastButton(offer.title) { center.take(toast) } }
         if (toast.offersUndo) ToastButton(Word.app("Anulează").written()) { center.takeBack(toast) }
     }

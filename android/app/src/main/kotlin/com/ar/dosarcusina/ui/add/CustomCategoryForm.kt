@@ -216,7 +216,11 @@ private fun CustomCategoryBody(
                         validation = if (draft.name.isBlank()) DSValidation.requiredMissing else DSValidation.Valid,
                         placeholder = Word.app("Nume, număr, piesă, meseriaș…").written(),
                     )
-                    CategoryAppearanceSection(draft, showsTintPicker = existing == null, onDraftChange = onDraftChange)
+                    CategoryAppearanceSection(
+                        draft,
+                        showsTintPicker = OFFERS_A_TINT && existing == null,
+                        onDraftChange = onDraftChange,
+                    )
                     CategorySwitchesSection(draft, onDraftChange)
                     CategoryCustomFieldsSection(draft, onDraftChange)
                 }
@@ -388,3 +392,10 @@ private fun persistCustomCategory(
     }
     return existing.key
 }
+
+/**
+ * Whether a new category of one's own offers a colour. The iPhone's form has none: every category of
+ * one's own is the catalog's grey ([TemplateStore.DEFAULT_TINT]), and Android does what the iPhone
+ * does. The picker this switch drew first is kept off as the way back.
+ */
+private const val OFFERS_A_TINT = false
