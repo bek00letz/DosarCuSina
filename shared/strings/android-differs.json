@@ -102,6 +102,18 @@
       "key": "Ca să te anunț, pornește-le din Setări › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează.",
       "android": "Ca să te anunț, pornește-le din Setări › Aplicații › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează.",
       "why": "Android's settings keep an app's notifications under Aplicații; the iPhone lists the app at the top level of Settings."
+    },
+    {
+      "book": "app",
+      "key": "Telefonul nu are cod",
+      "android": "Telefonul nu are blocarea ecranului",
+      "why": "Android calls the phone's PIN, pattern or password its screen lock."
+    },
+    {
+      "book": "app",
+      "key": "Protecțiile de aici folosesc codul telefonului. Până pui unul în Configurări, totul se deschide fără să întreb.",
+      "android": "Protecțiile de aici folosesc blocarea ecranului. Până o pornești din setările telefonului, totul se deschide fără să întreb.",
+      "why": "Android calls it the screen lock, set in the phone's settings, which the button under the note opens."
     }
   ]
 }

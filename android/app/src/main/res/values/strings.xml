@@ -2460,7 +2460,8 @@
     <string name="app_programarile_dureaza_pentru_e96d0b">Programările durează. Pentru pașaport, multe țări cer 6 luni de valabilitate.</string>
     <string name="app_protectia_a_ramas_pornita_ca_s_o_6bb707">Protecția a rămas pornită. Ca s-o oprești, confirmă că ești tu.</string>
     <string name="app_protectie_c2b28c">Protecție</string>
-    <string name="app_protectiile_de_aici_folosesc_1e7db8">Protecțiile de aici folosesc codul telefonului. Până pui unul în Configurări, totul se deschide fără să întreb.</string>
+    <!-- iOS: Protecțiile de aici folosesc codul telefonului. Până pui unul în Configurări, totul se deschide fără să întreb. · Android says it differently: Android calls it the screen lock, set in the phone's settings, which the button under the note opens. -->
+    <string name="app_protectiile_de_aici_folosesc_1e7db8">Protecțiile de aici folosesc blocarea ecranului. Până o pornești din setările telefonului, totul se deschide fără să întreb.</string>
     <!-- iOS: Protejat cu Face ID · Android says it differently: Android unlocks with the fingerprint, the face or the phone's PIN, and has no Face ID: „deblocarea telefonului” covers all three (the owner's choice, 26 November 2026). -->
     <string name="app_protejat_cu_face_id_3cff11">Protejat cu deblocarea telefonului</string>
     <string name="app_pui_inapoi_copia_bd748e">Pui înapoi copia?</string>
@@ -2820,7 +2821,8 @@
     <string name="app_telefon_mobil_26be31">Telefon mobil</string>
     <string name="app_telefon_pentru_daune_66bcc4">Telefon pentru daune</string>
     <string name="app_telefon_internet_gaze_si_curent_bbf899">Telefon, internet, gaze și curent: facturile și contractele lor.</string>
-    <string name="app_telefonul_nu_are_cod_5b9162">Telefonul nu are cod</string>
+    <!-- iOS: Telefonul nu are cod · Android says it differently: Android calls the phone's PIN, pattern or password its screen lock. -->
+    <string name="app_telefonul_nu_are_cod_5b9162">Telefonul nu are blocarea ecranului</string>
     <string name="app_telefonul_nu_mai_are_spatiu_0910ef">Telefonul nu mai are spațiu liber. Eliberează puțin spațiu, apoi încearcă din nou.</string>
     <string name="app_termen_3dfce7">Termen</string>
     <string name="app_termen_protejat_27817f">Termen protejat</string>
