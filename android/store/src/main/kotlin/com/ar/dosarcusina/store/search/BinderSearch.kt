@@ -150,7 +150,8 @@ class BinderSearch(
     private fun template(key: String): CategoryTemplate? = links.templates[key]
 
     /** Whether what names the section [pk] (none for the whole household's) is locked: [BinderLocks.isLocked]. */
-    private fun isLocked(pk: Long?, section: Asset?): Boolean = locks.isLocked(namesSection = pk != null, found = section)
+    private fun isLocked(pk: Long?, section: Asset?): Boolean =
+        locks.isLocked(namesSection = pk != null, found = section)
 
     private fun isLocked(section: Asset): Boolean = locks.isLocked(section.templateKey)
 
