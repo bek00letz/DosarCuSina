@@ -509,11 +509,12 @@ private fun RenameDocumentSheet(initialTitle: String, onSave: (String) -> Unit) 
         action = {
             DSPrimaryButton(Word.app("Salvează").written(), enabled = title.isNotBlank(), onClick = { onSave(title) })
         },
-    ) {
+    ) { clearOfBar ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+            .padding(clearOfBar)
                 .dsReadableWidth()
                 .padding(DSSpace.m),
             verticalArrangement = Arrangement.spacedBy(DSSpace.m),

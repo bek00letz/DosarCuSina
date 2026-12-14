@@ -15,11 +15,13 @@ enum LabelWording: Hashable, Sendable {
         case .numbered(let number):
             let digits = number.prefix { $0.isNumber }
             let letter = number.dropFirst(digits.count)
-            // "1." needs its dot, so a date at the start of a line isn't a label; "4a" may drop it.
-            guard !letter.isEmpty else { return #"^\s*"# + digits + #"\.(?!\d)"# }
+            // "1." needs its dot, or a word after it ("9 AM B1", the dot unread), so a date at the start
+            // of a line ("12.04.1987") is never a label; "4a" may drop its dot, and its value may follow
+            // it with no space ("4d.1800101990006").
+            guard !letter.isEmpty else { return #"^\s*"# + digits + #"(?:\.(?!\d)|\s+(?=[a-z]))"# }
             let suffix = #"\s?"# + NSRegularExpression.escapedPattern(for: String(letter))
             // Lettered fields share rows ("4a. 20.04.2018  4c. SRPCIV"): mid-line, after a space and with their dot.
-            return #"(?:^\s*"# + digits + suffix + #"\.?|(?<=\s)"# + digits + suffix + #"\.)(?![a-z0-9])"#
+            return #"(?:^\s*"# + digits + suffix + #"\.?|(?<=\s)"# + digits + suffix + #"\.)(?![a-z])"#
         }
     }
 

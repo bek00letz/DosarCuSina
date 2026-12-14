@@ -2,10 +2,13 @@ package com.ar.dosarcusina.store.repairs
 
 import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.archive.v3.ObligationBlueprint
+import com.ar.dosarcusina.catalog.BlueprintFactRole
+import com.ar.dosarcusina.catalog.BlueprintFacts
 import com.ar.dosarcusina.catalog.BuiltInBlueprints
 import com.ar.dosarcusina.catalog.BuiltInTemplates
-import com.ar.dosarcusina.catalog.HomeFields
+import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.catalog.VehicleFields
+import com.ar.dosarcusina.catalog.factFields
 import com.ar.dosarcusina.core.capture.CaptureAnalyzer
 import com.ar.dosarcusina.core.capture.CaptureDocumentKind
 import com.ar.dosarcusina.core.capture.CaptureFieldKeys
@@ -24,6 +27,7 @@ import com.ar.dosarcusina.store.schema.keptBlueprints
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.schema.validUntil
 import com.ar.dosarcusina.store.schema.withKeptValues
+import com.ar.dosarcusina.store.templates.behavior
 import java.time.Instant
 
 /**
@@ -222,103 +226,135 @@ object HomePolicyWithoutDeadlineStep : DataRepairStep {
 }
 
 /**
- * PAD and facultative home insurance fields swapped between the two sets on a home.
+ * A home's policy facts an earlier version kept where PAD keeps them while they belong to the optional policy, as the
+ * iOS app's `HomePolicySetsStep`. A policy filed on the home that carries the number says which (its deadline, else its
+ * text: PAD by name, any other home policy is the optional one); with no such paper, the home's running deadlines say
+ * it when only one of the two runs. When it is the optional policy the repair moves the facts there, filling only what
+ * the optional policy lacks; when it can't be told, the finding asks the owner to check. A home whose facts are PAD's,
+ * or that already keeps the two apart, isn't listed.
  */
 object HomePolicySetsStep : DataRepairStep {
     override val id = DataRepairStepId.HOME_POLICY_SETS
     override val group = DataRepairGroup.HOME_POLICIES
 
-    enum class Cover {
-        PAD_IN_OPTIONAL,
-        HOME_IN_PAD,
-    }
+    /** Which policy a home's kept facts are. */
+    enum class Cover { PAD, OPTIONAL, UNKNOWN }
 
-    private val padKeys = listOf(
-        HomeFields.POLICY_NUMBER,
-        HomeFields.INSURER,
-        HomeFields.CLAIMS_PHONE,
-        HomeFields.INSURED_SUM,
-    )
-
-    private val optionalKeys = listOf(
-        HomeFields.OPTIONAL_POLICY_NUMBER,
-        HomeFields.OPTIONAL_INSURER,
-        HomeFields.OPTIONAL_CLAIMS_PHONE,
-        HomeFields.OPTIONAL_INSURED_SUM,
+    private class Candidate(
+        val asset: Asset,
+        /** What names the facts in the list: the policy number, else the insurer, else the phone. */
+        val label: String,
+        val cover: Cover,
+        val pad: BlueprintFacts,
+        val optional: BlueprintFacts,
     )
 
     override fun findings(scan: DataRepairScan): List<DataRepairFinding> =
-        scan.view.all(Tables.assets)
-            .filter { !it.isExample && it.templateKey == BuiltInTemplates.Key.HOME }
-            .mapNotNull { home ->
-                val detected = detect(scan.view, home) ?: return@mapNotNull null
-                DataRepairFinding(
-                    DataRepairFinding.id(id, RepairReading.key(home.id)),
-                    id,
-                    DataRepairSubject.HomePolicySet(home.id, detected.first, home.name, detected.second),
-                )
-            }
+        candidates(scan.view).map { candidate ->
+            DataRepairFinding(
+                DataRepairFinding.id(id, RepairReading.key(candidate.asset.id), candidate.label),
+                id,
+                DataRepairSubject.HomePolicySet(
+                    candidate.asset.id, candidate.label, candidate.asset.name, candidate.cover,
+                ),
+            )
+        }
 
     override fun apply(findings: List<DataRepairFinding>, step: Step, context: DataRepairContext) {
-        val approved = findings.mapNotNull { it.subject as? DataRepairSubject.HomePolicySet }
-            .associateBy { it.assetId }
+        val approved = findings.mapNotNull { finding ->
+            (finding.subject as? DataRepairSubject.HomePolicySet)?.let { it.assetId to it.policyNumber }
+        }.toSet()
         if (approved.isEmpty()) return
-        val assetsById = step.all(Tables.assets).associateBy { it.id }
-        for ((assetId, subject) in approved) {
-            applySwap(step, assetsById[assetId], subject)
+        for (candidate in candidates(step).filter { it.asset.id to it.label in approved }) {
+            var values = candidate.asset.keptValues.value
+            for (role in BlueprintFactRole.entries) {
+                val from = candidate.pad.field(role)
+                val value = from?.let { values[it] }
+                if (from != null && value != null) {
+                    val to = candidate.optional.field(role)
+                    if (to != null && values[to] == null) values = values.with(to, value)
+                    values = values.with(from, null)
+                }
+            }
+            step.update(candidate.asset.withKeptValues(candidate.asset.keptValues.replacingValue(values)))
         }
     }
 
-    private fun applySwap(step: Step, home: Asset?, subject: DataRepairSubject.HomePolicySet) {
-        home ?: return
-        val detected = detect(step, home) ?: return
-        if (detected.second != subject.cover) return
-        val moves = when (subject.cover) {
-            Cover.PAD_IN_OPTIONAL -> optionalKeys.zip(padKeys)
-            Cover.HOME_IN_PAD -> padKeys.zip(optionalKeys)
+    private fun candidates(view: BinderView): List<Candidate> {
+        val categories = RepairReading.categories(view)
+        return view.all(Tables.assets).sortedBy { it.createdAt }.mapNotNull { asset ->
+            val template = categories[asset.templateKey]
+            if (asset.isExample || template?.behavior?.role != Role.HOME) return@mapNotNull null
+            val blueprints = template.keptBlueprints.items
+            val pad = blueprints.firstOrNull { it.key == BuiltInBlueprints.HOME_PAD }?.factFields
+            val optional = blueprints.firstOrNull { it.key == BuiltInBlueprints.HOME_INSURANCE }?.factFields
+            if (pad == null || optional == null || pad == optional) return@mapNotNull null
+            candidate(view, asset, pad, optional)
         }
-        var values = home.keptValues.value
-        for ((from, to) in moves) {
-            val value = values[from] ?: continue
-            values = values.with(to, value).with(from, null)
-        }
-        step.update(home.withKeptValues(home.keptValues.replacingValue(values)))
     }
 
-    private fun detect(view: BinderView, home: Asset): Pair<String, Cover>? {
-        val values = home.keptValues.value
-        val padNumber = (values[HomeFields.POLICY_NUMBER] as? FieldValue.Text)?.value
-            ?.trim()?.takeIf { it.isNotEmpty() }
-        val optNumber = (values[HomeFields.OPTIONAL_POLICY_NUMBER] as? FieldValue.Text)?.value
-            ?.trim()?.takeIf { it.isNotEmpty() }
-        val padInsurer = (values[HomeFields.INSURER] as? FieldValue.Text)?.value.orEmpty()
-        val optInsurer = (values[HomeFields.OPTIONAL_INSURER] as? FieldValue.Text)?.value.orEmpty()
+    private fun candidate(
+        view: BinderView,
+        asset: Asset,
+        pad: BlueprintFacts,
+        optional: BlueprintFacts,
+    ): Candidate? {
+        val values = asset.keptValues.value
+        fun text(facts: BlueprintFacts, role: BlueprintFactRole): String? =
+            facts.field(role)?.let { (values[it] as? FieldValue.Text)?.value }?.takeIf { it.isNotEmpty() }
+        val first = BlueprintFactRole.entries.firstNotNullOfOrNull { text(pad, it) }
+        // Nothing kept, or the two already apart: nothing to tell.
+        if (first == null || BlueprintFactRole.entries.any { text(optional, it) != null }) return null
+        val number = text(pad, BlueprintFactRole.POLICY_NUMBER)
+        val cover = cover(view, asset, number)
+        return if (cover == Cover.PAD) null else Candidate(asset, number ?: first, cover, pad, optional)
+    }
 
-        val policies = view.pointingAt(Tables.attachments, "asset", home.pk)
+    /** Which policy the home's kept facts are: from the papers carrying its number, else from the running deadlines. */
+    private fun cover(view: BinderView, asset: Asset, number: String?): Cover {
+        val wanted = number?.let(RomanianText::compact).orEmpty()
+        val papers = view.pointingAt(Tables.attachments, "asset", asset.pk)
             .mapNotNull { view.row(Tables.attachments, it) }
-            .filter { !it.isArchived && it.kindRaw == DocumentKind.POLICY.raw }
-
-        val padInOptional = optNumber != null && padNumber == null &&
-            (isPaidText(optInsurer) || paperMatchesCover(policies, InsuranceCover.PAD, optNumber))
-        val homeInPad = padNumber != null && optNumber == null &&
-            !isPaidText(padInsurer) && paperMatchesCover(policies, InsuranceCover.HOME, padNumber)
-
+            .filter { paper ->
+                paper.kindRaw == DocumentKind.POLICY.raw && !paper.isArchived && wanted.length >= MIN_NUMBER_LENGTH &&
+                    paper.extractedText?.let { wanted in RomanianText.compact(it) } == true
+            }
+        val fromPapers = papers.mapNotNull { paperCover(view, it) }.toSet()
         return when {
-            padInOptional -> optNumber to Cover.PAD_IN_OPTIONAL
-            homeInPad -> padNumber to Cover.HOME_IN_PAD
-            else -> null
+            fromPapers.size == 1 -> fromPapers.single()
+            fromPapers.size > 1 -> Cover.UNKNOWN
+            else -> runningCover(view, asset)
         }
     }
 
-    private fun isPaidText(insurer: String): Boolean =
-        RomanianText.fold(insurer) in setOf("paid", "pad")
+    private fun paperCover(view: BinderView, paper: Attachment): Cover? =
+        when (paper.obligation?.let { view.row(Tables.obligations, it) }?.blueprintKey) {
+            BuiltInBlueprints.HOME_PAD -> Cover.PAD
+            BuiltInBlueprints.HOME_INSURANCE -> Cover.OPTIONAL
+            else -> paper.extractedText?.let(::textCover)
+        }
 
-    private fun paperMatchesCover(policies: List<Attachment>, coverKey: String, policyNumber: String): Boolean {
-        val compactNumber = RomanianText.compact(policyNumber)
-        return policies.any { paper ->
-            val text = paper.extractedText ?: return@any false
-            val cover = InsuranceCover.read(text, listOf(InsuranceCover.PAD, InsuranceCover.HOME))
-            cover == coverKey && compactNumber in RomanianText.compact(text)
+    private fun textCover(text: String): Cover? = when {
+        // A car's policy filed under the home says nothing about the home's.
+        InsuranceCover.read(text, listOf(InsuranceCover.RCA, InsuranceCover.CASCO)) != null -> null
+        InsuranceCover.read(text, listOf(InsuranceCover.PAD)) != null -> Cover.PAD
+        else -> Cover.OPTIONAL
+    }
+
+    private fun runningCover(view: BinderView, asset: Asset): Cover {
+        val running = view.pointingAt(Tables.obligations, "asset", asset.pk)
+            .mapNotNull { view.row(Tables.obligations, it) }
+            .filter { ObligationStatus.stored(it.statusRaw) in setOf(ObligationStatus.ACTIVE, ObligationStatus.PAUSED) }
+            .mapNotNull { it.blueprintKey }.toSet()
+        val pad = BuiltInBlueprints.HOME_PAD in running
+        val optional = BuiltInBlueprints.HOME_INSURANCE in running
+        return when {
+            pad && !optional -> Cover.PAD
+            optional && !pad -> Cover.OPTIONAL
+            else -> Cover.UNKNOWN
         }
     }
+
+    /** The shortest number a paper is searched for, so a stray few digits say nothing. */
+    private const val MIN_NUMBER_LENGTH = 4
 }

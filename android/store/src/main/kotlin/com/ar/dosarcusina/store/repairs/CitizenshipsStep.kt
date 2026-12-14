@@ -17,8 +17,10 @@ import com.ar.dosarcusina.store.schema.withKeptValues
 import com.ar.dosarcusina.store.templates.behavior
 
 /**
- * People whose personal documents print a citizenship that isn't saved on their member record yet
- * (`MemberFields.CITIZENSHIP`). Reads nationalities via [Citizenship] and keeps missing ones.
+ * A citizenship one of a person's own personal documents prints that their kept list leaves out, as the iOS app's
+ * `CitizenshipsStep`: an earlier version kept only the first. A person with no citizenship kept is read from their
+ * documents already, so they are never a finding; a citizenship the person took away is never offered again once its
+ * finding is left as it is (remembered by its id).
  */
 object CitizenshipsStep : DataRepairStep {
     override val id = DataRepairStepId.CITIZENSHIPS
@@ -31,7 +33,7 @@ object CitizenshipsStep : DataRepairStep {
     override fun findings(scan: DataRepairScan): List<DataRepairFinding> =
         findCandidates(scan.view).map { candidate ->
             DataRepairFinding(
-                DataRepairFinding.id(id, RepairReading.key(candidate.person.id)),
+                DataRepairFinding.id(id, RepairReading.key(candidate.person.id), candidate.add.joinToString(",")),
                 id,
                 DataRepairSubject.Citizenships(candidate.person.id, candidate.add, candidate.person.name),
             )
@@ -46,11 +48,14 @@ object CitizenshipsStep : DataRepairStep {
         }
     }
 
-    private fun applyCandidate(step: Step, candidate: Candidate?, add: List<String>) {
+    private fun applyCandidate(step: Step, candidate: Candidate?, approved: List<String>) {
         candidate ?: return
+        // Checked again: only what is still missing, and only what was approved.
+        val adding = candidate.add.filter { it in approved }
+        if (adding.isEmpty()) return
         val personReadiness = readinessValues(candidate.person.keptValues.value)
         val kept = citizenship.kept(personReadiness)
-        val updated = citizenship.keeping(kept + add, personReadiness) ?: return
+        val updated = citizenship.keeping(kept + adding, personReadiness) ?: return
         val choices = (updated[MemberFields.CITIZENSHIP] as? ReadinessValue.Choices)?.keys ?: return
         val newValues = candidate.person.keptValues.value.with(MemberFields.CITIZENSHIP, FieldValue.Choices(choices))
         step.update(candidate.person.withKeptValues(candidate.person.keptValues.replacingValue(newValues)))
@@ -69,6 +74,7 @@ object CitizenshipsStep : DataRepairStep {
             if (docs.isEmpty()) return@mapNotNull null
             val personValues = readinessValues(person.keptValues.value)
             val kept = citizenship.kept(personValues)
+            if (kept.isEmpty()) return@mapNotNull null
             val printed = citizenship.read(docs.map { readinessValues(it.keptValues.value) })
             val missing = citizenship.ordered(printed.filter { it !in kept })
             if (missing.isEmpty()) null else Candidate(person, missing)
