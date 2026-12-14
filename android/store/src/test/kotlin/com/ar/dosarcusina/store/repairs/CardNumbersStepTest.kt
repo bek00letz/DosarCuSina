@@ -55,8 +55,8 @@ class CardNumbersStepTest {
         }
 
         val found = repairs(binder).detect().filter { it.step == DataRepairStepId.CARD_NUMBERS }
-        val boatKey = RecordKey("Asset", binder.stored(Tables.assets, boat)!!.id.toString())
-        val visitKey = RecordKey("HistoryEntry", binder.stored(Tables.history, visit)!!.id.toString())
+        val boatKey = RecordKey("Asset", RepairReading.key(binder.stored(Tables.assets, boat)!!.id))
+        val visitKey = RecordKey("HistoryEntry", RepairReading.key(binder.stored(Tables.history, visit)!!.id))
         assertEquals(
             setOf(
                 DataRepairSubject.CardNumbers(boatKey, "Barca de pe lac", null),
