@@ -146,7 +146,7 @@ private fun LoadedCompletionSheet(
         } else {
             isSaving = true
             launchCompletion(
-                scope = scope, binder = binder, obligation = obligation, assetPk = asset?.pk,
+                scope = scope, binder = binder, obligation = obligation,
                 draft = draft, pickedPaper = pickedPaper,
                 keepAttachedPhoto = scannedPaper?.photoIsOnRequest() != true || keepsPaperPhoto,
                 cycle = cycle, lowerAnswer = lowerAnswer,
@@ -397,7 +397,6 @@ private fun launchCompletion(
     scope: kotlinx.coroutines.CoroutineScope,
     binder: OpenBinder,
     obligation: Obligation,
-    assetPk: Long?,
     draft: CompletionDraft,
     pickedPaper: PickedDocument?,
     keepAttachedPhoto: Boolean,
@@ -414,7 +413,7 @@ private fun launchCompletion(
     scope.launch {
         onFailure(null)
         val res = runCompletionSave(
-            binder, obligation, assetPk, draft, pickedPaper, keepAttachedPhoto, cycle, lowerAnswer, zone,
+            binder, obligation, draft, pickedPaper, keepAttachedPhoto, cycle, lowerAnswer, zone,
         )
         // Saved, the sheet goes and stays saving until then; refused, it can be tried again.
         if (res.isFailure) onSavingChange(false)
@@ -439,7 +438,6 @@ private fun launchCompletion(
 private suspend fun runCompletionSave(
     binder: OpenBinder,
     obligation: Obligation,
-    assetPk: Long?,
     draft: CompletionDraft,
     pickedPaper: PickedDocument?,
     keepAttachedPhoto: Boolean,

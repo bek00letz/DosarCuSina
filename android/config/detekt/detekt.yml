@@ -63,7 +63,7 @@ dosar:
   DosarUnitOutsideActions:
     active: true
     # Screens save through the store's actions. Those still writing themselves are listed here; the list only shrinks.
-    includes: ['**/ui/**']
+    includes: ['**/src/main/**/ui/**']
     excludes:
       - '**/ui/add/AddRoot.kt'
       - '**/ui/add/CustomCategoryForm.kt'
