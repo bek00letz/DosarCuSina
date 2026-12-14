@@ -2,6 +2,7 @@ package com.ar.dosarcusina.app
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -44,7 +45,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        handleIntent(intent)
+        // The link the app was opened with is followed once: an activity made again after its
+        // process was let go comes back where it was, never to the link a second time.
+        if (savedInstanceState == null) handleIntent(intent)
         (application as DosarApplication).asksOn(this)
         val session = if (SESSION_PER_ACTIVITY) activitySession else unlockSession
         setContent {
@@ -57,6 +60,13 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    // The activity keeps itself through a turn, dark mode or a new text size (the manifest's
+    // configChanges); the bars' icons follow dark mode again here, as they did when it was made again.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        enableEdgeToEdge()
     }
 
     override fun onStart() {

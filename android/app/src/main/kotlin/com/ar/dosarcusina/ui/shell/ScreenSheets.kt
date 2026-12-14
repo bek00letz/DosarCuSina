@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.ui.shell
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -18,11 +19,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSButtonRole
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.locks.LocalAppCovered
+import com.ar.dosarcusina.ui.locks.hiddenWhileCovered
 import java.util.UUID
 
 // A screen's own sheets and dialogs, presented so the router knows they are up (ShellSheets,
@@ -119,7 +123,8 @@ fun DSDialog(
     dismissTitle: String = Word.app("Renunță").written(),
     role: DSButtonRole = DSButtonRole.NORMAL,
 ) {
-    if (!visible) return
+    // A question isn't asked under the app lock; it comes back with the app (LockWindow).
+    if (!visible || LocalAppCovered.current) return
     val sheets = LocalShellSheets.current
     val id = remember { UUID.randomUUID().toString() }
     val dismiss by rememberUpdatedState(onDismissRequest)
@@ -185,8 +190,12 @@ internal fun RoutedBottomSheet(
         }
     }
     SideEffect { handle.close = onPersonCloses }
+    val covered = LocalAppCovered.current
     ModalBottomSheet(onDismissRequest = onPersonCloses, sheetState = state, containerColor = DS.colors.background) {
         LaunchedEffect(Unit) { onAppeared() }
-        CompositionLocalProvider(LocalScreenSheet provides handle, content = content)
+        // Under the app lock the sheet stays, with what was typed in it, out of sight (LockWindow).
+        Box(Modifier.hiddenWhileCovered(covered)) {
+            CompositionLocalProvider(LocalScreenSheet provides handle, content = content)
+        }
     }
 }
