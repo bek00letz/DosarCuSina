@@ -41,6 +41,19 @@ fun interface LockPrompt {
 }
 
 /**
+ * Whether the phone has a screen lock of its own (a PIN, pattern or password): the app's locks are the phone's
+ * lock, never a second one, so without it they don't lock (docs/DECISIONS.md, 2026-12-14).
+ */
+fun interface DeviceSecurity {
+    fun hasScreenLock(): Boolean
+
+    companion object {
+        /** A phone with a screen lock: the locks ask as chosen. */
+        val Locked: DeviceSecurity = DeviceSecurity { true }
+    }
+}
+
+/**
  * The one unlock session for the app lock and category locks, matching the iOS app's
  * `BiometricVaultManager` timing rules: tracks time away using [monotonicClock] (never wall-clock
  * time, so changing the clock can't stretch a session) and closes after [AWAY_GRACE_MILLIS] away.
@@ -49,15 +62,38 @@ fun interface LockPrompt {
 class UnlockSession(
     private val prompt: LockPrompt = LockPrompt.Direct,
     private val monotonicClock: () -> Long = SystemClock::elapsedRealtime,
+    private val deviceSecurity: DeviceSecurity = DeviceSecurity.Locked,
 ) {
     private val mutex = Mutex()
     private var backgroundedAt: Long? = null
     private val lowering = object : LockLowering.Confirmation() {
-        override suspend fun confirmed(reason: String): Boolean = prompt.confirm(reason) == UnlockResult.SUCCESS
+        override suspend fun confirmed(reason: String): Boolean = ask(reason) == UnlockResult.SUCCESS
     }
 
-    var isUnlocked: Boolean by mutableStateOf(false)
+    /** Whether the session was opened with the phone's lock. */
+    private var isOpen: Boolean by mutableStateOf(false)
+
+    /**
+     * Whether the phone has a screen lock, read again whenever the app comes to the front and before every
+     * question. Without one, the locks don't lock: the person's choices stay, and apply again by themselves once a
+     * screen lock is set.
+     */
+    var locksApply: Boolean by mutableStateOf(deviceSecurity.hasScreenLock())
         private set
+
+    /** Whether locked parts show: the session is open, or the phone has no screen lock to ask with. */
+    val isUnlocked: Boolean get() = isOpen || !locksApply
+
+    /** Asks the phone's lock, or answers yes at once on a phone without one: the one place every question goes. */
+    private suspend fun ask(reason: String): UnlockResult {
+        refreshDeviceSecurity()
+        return if (locksApply) prompt.confirm(reason) else UnlockResult.SUCCESS
+    }
+
+    /** Reads again whether the phone has a screen lock. */
+    fun refreshDeviceSecurity() {
+        locksApply = deviceSecurity.hasScreenLock()
+    }
 
     var isAuthenticating: Boolean by mutableStateOf(false)
         private set
@@ -66,8 +102,9 @@ class UnlockSession(
     suspend fun unlock(reason: String): UnlockResult = mutex.withLock {
         isAuthenticating = true
         try {
-            val result = prompt.confirm(reason)
-            if (result == UnlockResult.SUCCESS) isUnlocked = true
+            val result = ask(reason)
+            // Only the phone's lock opens the session: a yes without one keeps nothing open once a lock is set.
+            if (result == UnlockResult.SUCCESS && locksApply) isOpen = true
             result
         } finally {
             isAuthenticating = false
@@ -83,7 +120,7 @@ class UnlockSession(
     suspend fun confirmFresh(reason: String): UnlockResult = mutex.withLock {
         isAuthenticating = true
         try {
-            prompt.confirm(reason)
+            ask(reason)
         } finally {
             isAuthenticating = false
         }
@@ -129,7 +166,7 @@ class UnlockSession(
         if (isUnlocked) return@withLock UnlockResult.SUCCESS
         isAuthenticating = true
         try {
-            prompt.confirm(reason)
+            ask(reason)
         } finally {
             isAuthenticating = false
         }
@@ -137,20 +174,21 @@ class UnlockSession(
 
     /** Notes when the app leaves the foreground; closes the session if away beyond [AWAY_GRACE_MILLIS]. */
     fun onBackgrounded() {
-        if (isUnlocked && backgroundedAt == null) backgroundedAt = monotonicClock()
+        if (isOpen && backgroundedAt == null) backgroundedAt = monotonicClock()
     }
 
     fun onForegrounded() {
+        refreshDeviceSecurity()
         val awaySince = backgroundedAt ?: return
         backgroundedAt = null
         if (monotonicClock() - awaySince >= AWAY_GRACE_MILLIS) {
-            isUnlocked = false
+            isOpen = false
         }
     }
 
     fun lockNow() {
         backgroundedAt = null
-        isUnlocked = false
+        isOpen = false
     }
 
     companion object {

@@ -77,6 +77,8 @@ class AndroidKeystoreCipher(private val alias: String = KEY_ALIAS) : KeyCipher {
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(KEY_BITS)
             .setRandomizedEncryptionRequired(true)
+            // Never `setUserAuthenticationRequired` or `setUnlockedDeviceRequired`: a phone with no screen lock
+            // keeps its sealed codes and its AI keys (the app's locks are the phone's, DECISIONS 2026-12-14).
             .build()
         generator.init(spec)
         return generator.generateKey()
