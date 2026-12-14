@@ -19,11 +19,27 @@ android {
         minSdk = libs.versions.android.min.sdk.get().toInt()
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1"
+        // The iPhone app's version (MARKETING_VERSION).
+        versionName = "1.0"
+    }
+
+    // The upload key is read only from outside the repository: ~/.gradle/gradle.properties or the
+    // environment (README, "Signing a release"). Without it the release build stays unsigned, as on GitHub.
+    val upload = UploadKey.read { name -> providers.gradleProperty(name).orNull ?: System.getenv(name) }
+    if (upload != null) {
+        signingConfigs {
+            create("upload") {
+                storeFile = file(upload.storeFile)
+                storePassword = upload.storePassword
+                keyAlias = upload.keyAlias
+                keyPassword = upload.keyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
+            if (upload != null) signingConfig = signingConfigs.getByName("upload")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -142,3 +158,20 @@ configurations
             }
         }
     }
+
+/** The upload key's four settings, all present or none used. */
+data class UploadKey(val storeFile: String, val storePassword: String, val keyAlias: String, val keyPassword: String) {
+    companion object {
+        fun read(value: (String) -> String?): UploadKey? {
+            val values = listOf(
+                "DOSAR_UPLOAD_STORE_FILE",
+                "DOSAR_UPLOAD_STORE_PASSWORD",
+                "DOSAR_UPLOAD_KEY_ALIAS",
+                "DOSAR_UPLOAD_KEY_PASSWORD",
+            ).map { value(it)?.takeIf(String::isNotBlank) }
+            if (values.any { it == null }) return null
+            val (file, storePassword, alias, keyPassword) = values.map { it!! }
+            return UploadKey(file, storePassword, alias, keyPassword)
+        }
+    }
+}
