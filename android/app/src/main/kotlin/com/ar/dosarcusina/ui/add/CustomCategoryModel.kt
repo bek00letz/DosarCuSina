@@ -5,15 +5,11 @@ import com.ar.dosarcusina.archive.v3.FieldSection
 import com.ar.dosarcusina.catalog.BoxGrouping
 import com.ar.dosarcusina.catalog.CategorySwitches
 import com.ar.dosarcusina.catalog.Role
-import com.ar.dosarcusina.core.values.KeptList
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.schema.CategoryTemplate
-import com.ar.dosarcusina.store.schema.keptBehavior
-import com.ar.dosarcusina.store.schema.keptBlueprints
-import com.ar.dosarcusina.store.schema.keptComponents
 import com.ar.dosarcusina.store.schema.keptSections
-import com.ar.dosarcusina.store.schema.withDefinition
+import com.ar.dosarcusina.store.templates.OwnFields
 import com.ar.dosarcusina.store.templates.TemplateStore
 import com.ar.dosarcusina.store.templates.switches
 import com.ar.dosarcusina.ui.ds.DSSymbol
@@ -98,7 +94,7 @@ data class CustomCategoryDraft(
         val defs = customFields.mapNotNull { it.toDefinition() }
         if (defs.isEmpty()) return null
         return FieldSection(
-            key = CUSTOM_SECTION_KEY,
+            key = OwnFields.SECTION_KEY,
             title = Word.app("Date importante").written(),
             fields = defs,
         )
@@ -107,7 +103,6 @@ data class CustomCategoryDraft(
     fun hasChangesFrom(baseline: CustomCategoryDraft): Boolean = this != baseline
 
     companion object {
-        private const val CUSTOM_SECTION_KEY = "custom.facts"
         const val MIN_EVERY = 1
         const val MAX_MONTHS = 120
         const val MAX_KM = 500_000
@@ -155,7 +150,7 @@ data class CustomCategoryDraft(
             if (template == null) return CustomCategoryDraft()
             val sw = template.switches
             val extraFields = template.keptSections.items
-                .firstOrNull { it.key == CUSTOM_SECTION_KEY }
+                .firstOrNull { it.key == OwnFields.SECTION_KEY }
                 ?.fields
                 .orEmpty()
                 .map { def ->
@@ -178,17 +173,6 @@ data class CustomCategoryDraft(
                 grouping = sw.grouping,
                 isSensitive = locks.isLocked(template.key),
                 customFields = extraFields,
-            )
-        }
-
-        fun mergeExtraSection(template: CategoryTemplate, extra: FieldSection?): CategoryTemplate {
-            val base = template.keptSections.items.filterNot { it.key == CUSTOM_SECTION_KEY }
-            val next = if (extra == null) base else base + extra
-            return template.withDefinition(
-                sections = KeptList.made(next, FieldSection.codec, FieldSection::key),
-                blueprints = template.keptBlueprints,
-                components = template.keptComponents,
-                behavior = template.keptBehavior,
             )
         }
     }

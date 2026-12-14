@@ -14,6 +14,7 @@ import com.ar.dosarcusina.catalog.CategoryParts
 import com.ar.dosarcusina.catalog.CategorySwitches
 import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.catalog.SectionPocket
+import com.ar.dosarcusina.core.values.KeptList
 import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.store.BinderView
 import com.ar.dosarcusina.store.ChangeOrigin
@@ -28,7 +29,12 @@ import com.ar.dosarcusina.store.obligations.status
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.schema.StoredMoment
+import com.ar.dosarcusina.store.schema.keptBehavior
+import com.ar.dosarcusina.store.schema.keptBlueprints
+import com.ar.dosarcusina.store.schema.keptComponents
 import com.ar.dosarcusina.store.schema.keptRecurrence
+import com.ar.dosarcusina.store.schema.keptSections
+import com.ar.dosarcusina.store.schema.withDefinition
 import kotlinx.coroutines.runBlocking
 import java.time.Instant
 import java.util.UUID
@@ -193,10 +199,13 @@ class TemplateStore(
         switches: CategorySwitches,
         tint: String = DEFAULT_TINT,
         isSensitive: Boolean = false,
+        ownFields: OwnFields? = null,
     ): CategoryTemplate = unit.perform { step ->
         val made = make(step, newKey(), name, symbol, tint, switches.parts(catalog.ownCategories), isSensitive)
-        val grouped = made.takeIf { it.grouping != switches.grouping }?.choosingGrouping(switches.grouping)
-        grouped?.also(step::update) ?: made
+        val grouped = made.takeIf { it.grouping != switches.grouping }?.choosingGrouping(switches.grouping) ?: made
+        val finished = ownFields?.let { grouped.withOwnFields(it) } ?: grouped
+        if (finished != made) step.update(finished)
+        finished
     }
 
     /**
@@ -248,13 +257,15 @@ class TemplateStore(
         switches: CategorySwitches,
         changingDeadlines: Boolean,
         order: BoxOrder? = null,
+        ownFields: OwnFields? = null,
     ): UndoReceipt = unit.performUndoable { step ->
         val row = fresh(step, template)
         if (row.isBuiltIn) throw TemplateStoreError.BuiltInBehaviourIsFixed()
         val effects = if (changingDeadlines) effects(switches, row, step) else SwitchEffects()
         val members = members(step, row.key)
         val parts = switches.applied(row.parts, catalog.ownCategories)
-        val edited = boxes(switches.grouping, row.withParts(parts).copy(name = name, symbol = symbol))
+        val switched = boxes(switches.grouping, row.withParts(parts).copy(name = name, symbol = symbol))
+        val edited = ownFields?.let { switched.withOwnFields(it) } ?: switched
         step.update(edited)
         standOnTheirOwnWhereNoLongerBelonging(step, edited)
         val rules = serviceRules(parts)
@@ -417,3 +428,29 @@ class TemplateStore(
         const val DEFAULT_TINT = "gray"
     }
 }
+
+/**
+ * The fields a category of one's own asks beside what its switches give (the form's „Date importante”),
+ * kept as one section of its definition and replaced as a whole: none takes the section away. Saved
+ * with the category, in the same step ([TemplateStore.createCustom], [TemplateStore.editCustom]); null
+ * there leaves them as they are.
+ */
+data class OwnFields(val section: FieldSection?) {
+    companion object {
+        /** The key of the section that holds them. */
+        const val SECTION_KEY: String = "custom.facts"
+    }
+}
+
+/** This category with [fields] as its own fields' section, every other section as it was. */
+fun CategoryTemplate.withOwnFields(fields: OwnFields): CategoryTemplate {
+    val others = keptSections.items.filterNot { it.key == OwnFields.SECTION_KEY }
+    val sections = if (fields.section == null) others else others + fields.section.copy(key = OwnFields.SECTION_KEY)
+    return withDefinition(
+        sections = KeptList.made(sections, FieldSection.codec, FieldSection::key),
+        blueprints = keptBlueprints,
+        components = keptComponents,
+        behavior = keptBehavior,
+    )
+}
+

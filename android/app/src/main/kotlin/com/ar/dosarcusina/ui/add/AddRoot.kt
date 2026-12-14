@@ -78,11 +78,10 @@ import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellSheets
 import com.ar.dosarcusina.ui.shell.ShellSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import java.io.File
-import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Root screen of the Adaugă tab: lets the user attach photos/PDFs into [binder.store.files],
@@ -137,11 +136,13 @@ fun AddRoot() {
     fun removeLegacy(attachment: Attachment) {
         val toast = legacyInbox.dismissalToast(attachment) { doomed ->
             scope.launch(Dispatchers.IO) {
-                runCatching {
-                    binder.unit.perform(now = Instant.now()) { step ->
-                        step.row(Tables.attachments, doomed.pk)?.let { step.delete(it) }
+                // Gone already (deleted on another screen meanwhile) is what was asked; anything else is said.
+                runCatching { binder.attachments.delete(doomed) }
+                    .onFailure { err ->
+                        if (err !is NoSuchElementException) {
+                            errorMessage = SaveFailureWording.message(err, formKept = false)
+                        }
                     }
-                }
             }
         }
         toasts?.show(toast)

@@ -6,7 +6,9 @@ import com.ar.dosarcusina.catalog.CategorySwitches
 import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.schema.CategoryTemplate
+import com.ar.dosarcusina.store.templates.OwnFields
 import com.ar.dosarcusina.store.templates.choosingGrouping
+import com.ar.dosarcusina.store.templates.withOwnFields
 import com.ar.dosarcusina.store.templates.withParts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -77,7 +79,7 @@ class CustomCategoryFormTest {
         val draft = CustomCategoryDraft(name = "Barcă")
             .addCustomField()
             .let { d -> d.updateCustomField(d.customFields.first().id) { it.copy(label = "Matrikel") } }
-        val stored = CustomCategoryDraft.mergeExtraSection(base, draft.buildExtraSection())
+        val stored = base.withOwnFields(OwnFields(draft.buildExtraSection()))
         val locks = BinderLocks.unreadable
 
         val restored = CustomCategoryDraft.from(stored, locks)

@@ -419,7 +419,7 @@ private fun DocumentPictureSection(
                         DSSecondaryButton(
                             title = Word.app("Rotește").written(),
                             onClick = {
-                                runCatching { AttachmentOps.turnPage(binder, attachment, selectedPage) }
+                                runCatching { binder.attachments.turnPage(attachment, selectedPage) }
                                     .onSuccess { receipt ->
                                         toasts?.showUndo(Word.app("Rotește").written(), receipt)
                                     }

@@ -65,9 +65,5 @@ dosar:
     # Screens save through the store's actions. Those still writing themselves are listed here; the list only shrinks.
     includes: ['**/ui/**']
     excludes:
-      - '**/ui/add/AddRoot.kt'
-      - '**/ui/add/CustomCategoryForm.kt'
       - '**/ui/add/PickedFileStorage.kt'
       - '**/ui/capture/CapturePorts.kt'
-      - '**/ui/dosar/DosarFileUtils.kt'
-      - '**/ui/settings/IssuerLessonsScreen.kt'

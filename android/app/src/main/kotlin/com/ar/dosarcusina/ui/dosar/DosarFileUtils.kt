@@ -19,17 +19,14 @@ import androidx.core.net.toUri
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.phone.ShareFileProvider
 import com.ar.dosarcusina.archive.v3.Digests
-import com.ar.dosarcusina.archive.v3.DocumentFraming
 import com.ar.dosarcusina.archive.v3.PageFraming
 import com.ar.dosarcusina.archive.v3.StoredFile
 import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
-import com.ar.dosarcusina.store.UndoReceipt
 import com.ar.dosarcusina.store.schema.Attachment
 import com.ar.dosarcusina.store.schema.keptFraming
 import com.ar.dosarcusina.store.schema.keptValues
-import com.ar.dosarcusina.store.schema.withKeptFraming
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -52,49 +49,6 @@ private const val PNG_MIME = "image/png"
 private const val DEFAULT_IMAGE_EXT = "jpg"
 private const val TEL_SCHEME = "tel:"
 private const val SMS_SCHEME = "smsto:"
-
-/** Attachment mutations performed safely through [OpenBinder.unit]. */
-object AttachmentOps {
-    fun setArchived(binder: OpenBinder, attachment: Attachment, isArchived: Boolean): UndoReceipt =
-        binder.unit.performUndoable { step ->
-            val current = step.row(Tables.attachments, attachment.pk)
-                ?: throw NoSuchElementException("The document isn't in the binder")
-            step.update(current.copy(isArchived = isArchived))
-        }.receipt
-
-    fun rename(binder: OpenBinder, attachment: Attachment, newTitle: String?): UndoReceipt {
-        val cleaned = newTitle?.trim()?.takeIf { it.isNotEmpty() }
-        return binder.unit.performUndoable { step ->
-            val current = step.row(Tables.attachments, attachment.pk)
-                ?: throw NoSuchElementException("The document isn't in the binder")
-            step.update(current.copy(title = cleaned))
-        }.receipt
-    }
-
-    fun delete(binder: OpenBinder, attachment: Attachment): UndoReceipt =
-        binder.unit.performUndoable { step ->
-            val current = step.row(Tables.attachments, attachment.pk)
-                ?: throw NoSuchElementException("The document isn't in the binder")
-            step.delete(current)
-        }.receipt
-
-    fun turnPage(binder: OpenBinder, attachment: Attachment, pageIndex: Int, turns: Int = 1): UndoReceipt =
-        binder.unit.performUndoable { step ->
-            val current = step.row(Tables.attachments, attachment.pk)
-                ?: throw NoSuchElementException("The document isn't in the binder")
-            val kept = current.keptFraming
-            val framing = kept?.value ?: DocumentFraming()
-            val pages = framing.pages.toMutableList()
-            while (pages.size <= pageIndex) pages.add(PageFraming())
-            val old = pages[pageIndex]
-            val nextTurns = Math.floorMod(old.quarterTurns + turns, FULL_ROTATION_TURNS)
-            pages[pageIndex] = old.copy(quarterTurns = nextTurns, choiceQuarterTurns = nextTurns)
-            val updated = framing.copy(pages = pages)
-            val newKept = kept?.replacingValue(updated)
-                ?: com.ar.dosarcusina.core.values.KeptObject.made(updated, DocumentFraming.codec)
-            step.update(current.withKeptFraming(newKept))
-        }.receipt
-}
 
 /** Safe off-thread bitmap loading, framing crop/rotation, and PDF page rendering. */
 object DocumentMedia {
