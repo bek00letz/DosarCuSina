@@ -115,16 +115,22 @@ fun DSBox(
         }
         DSText(title, DSTextStyle.SECTION_TITLE, fontWeight = FontWeight.Bold, maxLines = BOX_TITLE_LINES)
         DSStatusLine(statusText, tone)
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            menu.forEach { item ->
-                DropdownMenuItem(
-                    text = { DSText(item.title, DSTextStyle.BODY) },
-                    onClick = {
-                        menuOpen = false
-                        item.onClick()
-                    },
-                )
-            }
+        BoxMenu(menu, expanded = menuOpen, onClose = { menuOpen = false })
+    }
+}
+
+/** A box's long-press menu: each item closes it and does what it says. */
+@Composable
+private fun BoxMenu(menu: List<DSBoxMenuItem>, expanded: Boolean, onClose: () -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onClose) {
+        menu.forEach { item ->
+            DropdownMenuItem(
+                text = { DSText(item.title, DSTextStyle.BODY) },
+                onClick = {
+                    onClose()
+                    item.onClick()
+                },
+            )
         }
     }
 }
