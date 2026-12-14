@@ -15,7 +15,7 @@ import kotlin.math.hypot
 
 /**
  * An identity card photographed as people photograph one, read from the photo to its fields
- * with the real reader: on a phone's screen, small on a dark table, held in a hand at an angle.
+ * with the real reader: on a phone's screen (dark and light), small on a dark table, held in a hand at an angle.
  * Each photo is a committed picture (`ocr-pages/cards`), so every machine reads the same pixels;
  * a driving licence is photographed on a dark table and on a phone's screen.
  *
@@ -30,6 +30,8 @@ class CardPhotosTest {
     /** Where the card's corners are in each photo, as it was drawn. */
     private val corners = mapOf(
         "card-on-phone-screen" to listOf(257.8 to 620.1, 866.0 to 598.9, 879.4 to 982.5, 271.2 to 1003.8),
+        // The same card on a screen in light mode: a white card on a light screen.
+        "card-on-light-phone-screen" to listOf(257.8 to 620.1, 866.0 to 598.9, 879.4 to 982.5, 271.2 to 1003.8),
         "card-small-on-dark-table" to listOf(606.7 to 401.6, 1014.0 to 430.1, 996.0 to 687.0, 588.8 to 658.5),
         "card-held-at-an-angle" to listOf(422.4 to 395.4, 1097.7 to 312.5, 1150.1 to 738.6, 474.7 to 821.5),
     )
@@ -65,11 +67,13 @@ class CardPhotosTest {
                 return output.result to output.source.pages.flatten().joinToString("\n") { it.text }
             }
 
-            val (screen, screenText) = read("card-on-phone-screen")
-            assertFalse("9:41" in screenText, "The phone's own screen was read:\n$screenText")
-            assertEquals("ROU", screen.text(CaptureFieldKeys.NATIONALITY))
-            assertEquals("SPCLEP Sector 1", screen.text(CaptureFieldKeys.ISSUER))
-            assertEquals("2020-03-15", screen.text(CaptureFieldKeys.ISSUE_DATE))
+            for (name in listOf("card-on-phone-screen", "card-on-light-phone-screen")) {
+                val (screen, screenText) = read(name)
+                assertFalse("9:41" in screenText, "$name: the phone's own screen was read:\n$screenText")
+                assertEquals("ROU", screen.text(CaptureFieldKeys.NATIONALITY), "$name:\n$screenText")
+                assertEquals("SPCLEP Sector 1", screen.text(CaptureFieldKeys.ISSUER), "$name:\n$screenText")
+                assertEquals("2020-03-15", screen.text(CaptureFieldKeys.ISSUE_DATE), "$name:\n$screenText")
+            }
 
             val (small, smallText) = read("card-small-on-dark-table")
             assertEquals("POPESCU", small.text(CaptureFieldKeys.SURNAME), smallText)
