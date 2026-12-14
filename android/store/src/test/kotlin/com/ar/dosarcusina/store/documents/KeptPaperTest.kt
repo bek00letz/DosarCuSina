@@ -64,7 +64,8 @@ class KeptPaperTest {
     @Test
     fun `a visit keeps its invoice in its own step`() {
         val history = HistoryActions(binder.unit, testHistoryWording, now = { today })
-        val visit = VisitFiling(car, HistoryKind.REPAIR, EntryTitle.Names(listOf("Plăcuțe frână")), today, emptyList())
+        val title = EntryTitle.Names(listOf("Plăcuțe frână"))
+        val visit = VisitFiling(car, HistoryKind.REPAIR, title, today, emptyList())
         val filed = history.file(visit, paper = paper)
         assertEquals(filed.value.pk, papers().single().historyEntry)
 
