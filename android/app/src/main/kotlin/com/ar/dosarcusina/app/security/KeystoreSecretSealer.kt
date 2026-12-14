@@ -11,8 +11,9 @@ import java.util.Base64
 
 /**
  * [SecretSealer] backed by a [KeyCipher] (hardware-backed Android Keystore AES-256-GCM on device,
- * ephemeral AES-256-GCM in JVM unit tests). Sealed text carries [SealedText.PREFIX] and never
- * leaves this phone.
+ * ephemeral AES-256-GCM in JVM unit tests). Sealed text carries [SealedText.PREFIX]. Its key never
+ * leaves this phone: sealed text that reaches another one (a transfer to a new phone carries the
+ * binder) can't be opened there, and says so where it is shown (`SecretReveal`).
  */
 class CipherSecretSealer(private val cipher: KeyCipher) : SecretSealer {
     override fun seal(plain: String): String {

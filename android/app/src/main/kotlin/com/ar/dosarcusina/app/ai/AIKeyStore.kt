@@ -94,7 +94,12 @@ class AndroidKeystoreCipher(private val alias: String = KEY_ALIAS) : KeyCipher {
     }
 }
 
-/** Stores base64-encoded AES-GCM ciphertext blobs in private app preferences (never backed up). */
+/**
+ * Stores base64-encoded AES-GCM ciphertext blobs in the app's private preferences ([PREFS_NAME]). They
+ * go in no backup and no transfer to a new phone (res/xml/data_extraction_rules.xml and
+ * backup_rules.xml leave this file out): the Keystore key that opens them never leaves this phone, so
+ * a new phone starts with no key and asks for it again.
+ */
 class SharedPreferencesKeyBlobStorage(context: Context) : KeyBlobStorage {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -113,14 +118,17 @@ class SharedPreferencesKeyBlobStorage(context: Context) : KeyBlobStorage {
         prefs.edit { remove(account) }
     }
 
-    private companion object {
+    companion object {
+        /** The preferences file the keys are kept in, which the transfer rules name to leave out. */
         const val PREFS_NAME = "dosar_ai_keys_encrypted"
     }
 }
 
 /**
- * Encrypts and persists per-provider BYOK API keys using [KeyCipher] + [KeyBlobStorage].
- * Keys stay strictly on-device and are never included in `.dosar` backups or logs.
+ * Encrypts and persists per-provider BYOK API keys using [KeyCipher] + [KeyBlobStorage]. Keys stay on
+ * this phone: never in `.dosar` backups, logs, Android's backup or a transfer to a new phone. A key that
+ * can't be opened here (its blob from another phone, or its Keystore key gone) reads as no key, so the
+ * settings simply ask for it again.
  */
 class EncryptedAIKeyStore(
     private val storage: KeyBlobStorage,

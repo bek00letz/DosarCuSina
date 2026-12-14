@@ -14,9 +14,11 @@
 # path (/com/ar/dosarcusina/...), which shrinking leaves as they are; nothing here depends on a class
 # keeping its name or package.
 
-# pdfbox-android references optional JPEG2000 (JP2Decoder) and excluded BouncyCastle CMS/cert
-# public-key encryption classes that Dosar does not bundle or call during text/geometry inspection.
+# pdfbox-android references optional JPEG2000 (JP2Decoder, JP2Encoder) and excluded BouncyCastle CMS/cert
+# public-key encryption classes that Dosar does not bundle or call: reading a PDF's text and geometry, and
+# writing a shared PDF again without its details, keep its pictures' streams as they are.
 -dontwarn com.gemalto.jp2.JP2Decoder
+-dontwarn com.gemalto.jp2.JP2Encoder
 -dontwarn org.bouncycastle.cert.X509CertificateHolder
 -dontwarn org.bouncycastle.cms.CMSEnvelopedData
 -dontwarn org.bouncycastle.cms.CMSException
