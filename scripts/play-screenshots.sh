@@ -144,6 +144,8 @@ for appearance in light dark; do
     name="$order-$scene-$appearance"
     if ! open_scene "$scene"; then
       adb logcat -d > "$LOGS/$name-logcat.txt" || true
+      adb exec-out screencap -p > "$LOGS/$name-missed.png" || true
+      adb shell dumpsys activity activities > "$LOGS/$name-activities.txt" || true
       echo "$name: the app didn't open the scene." >&2
       missing=1
       continue
