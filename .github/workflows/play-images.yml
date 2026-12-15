@@ -50,6 +50,7 @@ concurrency:
 # standard Mac, not the Xcode 27 machines the app's builds wait for.
 jobs:
   pictures:
+    if: false
     name: pictures
     runs-on: macos-latest
     timeout-minutes: 15
@@ -68,9 +69,11 @@ jobs:
           retention-days: 1
 
   capture:
-    needs: pictures
     name: capture
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 60
     steps:
       - name: Check out
@@ -92,6 +95,9 @@ jobs:
         with:
           name: play-pictures
           path: ${{ runner.temp }}/pictures
+          # Not for merging: the pictures an earlier run of this pull request drew, while the Macs are short.
+          run-id: 49641038125
+          github-token: ${{ github.token }}
 
       - name: Build the debug app
         working-directory: android
