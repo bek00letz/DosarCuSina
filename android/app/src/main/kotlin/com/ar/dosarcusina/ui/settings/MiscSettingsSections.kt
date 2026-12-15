@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import com.ar.dosarcusina.app.BuildConfig
+import com.ar.dosarcusina.app.PublicPages
 import com.ar.dosarcusina.app.wording.AppFieldFormatter
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
@@ -40,8 +41,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val PRIVACY_POLICY_URL = "https://bek00letz.github.io/DosarCuSina/confidentialitate/"
-private const val HELP_URL = "https://bek00letz.github.io/DosarCuSina/ajutor/"
+// The way back, kept off until the pages on atelierul.de are proven: the GitHub Pages addresses
+// before the move, which now send a person on to the same pages. Despre reads PublicPages.
+// private const val PRIVACY_POLICY_URL = "https://bek00letz.github.io/DosarCuSina/confidentialitate/"
+// private const val HELP_URL = "https://bek00letz.github.io/DosarCuSina/ajutor/"
 
 /** Full BYOK AI settings section (`Setări › Citire cu AI`), plus navigation to learned issuers. */
 @Composable
@@ -147,13 +150,20 @@ fun AboutSettingsSection(onOpenShareProblems: () -> Unit = {}) {
         SettingsNavigationRow(
             title = Word.app("Politica de confidențialitate").written(),
             symbol = DSSymbol.SHIELD,
-            onClick = { openExternalUrl(context, PRIVACY_POLICY_URL) },
+            onClick = { openExternalUrl(context, PublicPages.PRIVACY_POLICY) },
         )
         SettingsRowDivider()
         SettingsNavigationRow(
             title = Word.app("Ajutor").written(),
             symbol = DSSymbol.INFO,
-            onClick = { openExternalUrl(context, HELP_URL) },
+            onClick = { openExternalUrl(context, PublicPages.HELP) },
+        )
+        SettingsRowDivider()
+        // With this build's version and the phone's model filled in, so the report says which.
+        SettingsNavigationRow(
+            title = Word.app("Raportează o problemă").written(),
+            symbol = DSSymbol.EDIT,
+            onClick = { openExternalUrl(context, PublicPages.reportProblem()) },
         )
         // Only while a file shared from another app didn't arrive: fewer rows otherwise. Its page,
         // once open, stays open when emptied there (it sits above Despre in the pages' stack).
