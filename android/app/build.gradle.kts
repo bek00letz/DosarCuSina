@@ -39,9 +39,19 @@ android {
         }
     }
 
+    // Which build the tests on a phone (src/androidTest) run against: the debug build, or with
+    // -PandroidTestBuildType=release the release build shrunk as Google Play gets it, where a library's
+    // classes and resources can go missing that the debug build keeps. The android-launch job runs both.
+    testBuildType = providers.gradleProperty("androidTestBuildType").getOrElse("debug")
+
     buildTypes {
         release {
-            if (upload != null) signingConfig = signingConfigs.getByName("upload")
+            if (upload != null) {
+                signingConfig = signingConfigs.getByName("upload")
+            } else if (testBuildType == "release") {
+                // Only to install it for the tests on GitHub; a build for Play is signed with the upload key.
+                signingConfig = signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
