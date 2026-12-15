@@ -37,12 +37,14 @@ class ExampleDueTest {
         for (today in runDays) {
             val values = keptValues(section, definition.sections.flatMap { it.fields }, today)
             for (blueprint in definition.blueprints.filter { BlueprintRules.applies(it, values) }) {
-                val rule = ExampleDue.rule(blueprint, values)
+                val timing = ExampleDue.Timing.of(blueprint, values)
+                val rule = timing.rule
                 val due = section.firstDue[blueprint.key]
                 val name = "${section.ref} ${blueprint.key} loaded on $today"
                 if (due != null) {
-                    // A declared look: its day is worked out from the deadline's own rule.
-                    val day = requireNotNull(due.day(today, rule)) { "$name never looks ${due.looks}" }
+                    // A declared look: its day is worked out from the deadline's own rule, on a day it may fall on.
+                    val day = requireNotNull(due.day(today, timing)) { "$name never looks ${due.looks}" }
+                    assertTrue(timing.fallsOn(day), "$name falls on $day")
                     assertEquals(due.looks, rule(day).urgency(day, today), name)
                 } else if (blueprint.isSuggested) {
                     // One its section's values date (an expiry, a contract's end): the same look all year.

@@ -109,11 +109,13 @@ struct ExampleHouseholdExportTests {
                 for (key, value) in section.values { values[key] = value.value(on: today, calendar: calendar) }
                 values = values.applyingRules(of: definition, previous: nil, calendar: calendar)
                 for blueprint in definition.blueprints where blueprint.appliesWhen?.isMet(by: values) ?? true {
-                    let rule = ExampleHousehold.Due.rule(of: blueprint, values: values, calendar: calendar)
+                    let timing = ExampleHousehold.Due.Timing(of: blueprint, values: values, calendar: calendar)
+                    let rule = timing.rule
                     if let due = section.firstDue[blueprint.key] {
-                        // A declared look: its day is worked out from the deadline's own rule.
-                        let day = try #require(due.day(from: today, rule: rule, calendar: calendar),
+                        // A declared look: its day is worked out from the deadline's own rule, on a day it may fall on.
+                        let day = try #require(due.day(from: today, timing: timing, calendar: calendar),
                                                "\(section.ref) \(blueprint.key) never looks \(due.looks)")
+                        #expect(timing.fallsOn(day), "\(section.ref) \(blueprint.key) loaded on \(today) falls on \(day)")
                         let looks = rule(day).urgency(of: day, today: today, calendar: calendar)
                         #expect(looks == due.looks, "\(section.ref) \(blueprint.key) loaded on \(today): \(looks)")
                     } else if blueprint.isSuggested,

@@ -82,11 +82,13 @@ struct ExampleHousehold: Encodable, Sendable {
     /// How a deadline of the household looks the day the household loads, and how far inside that
     /// look its day sits. The day is never a count of days: it is worked out from the deadline's own
     /// urgency rule (`UrgencyRule`, its reminders' leads in the app's month arithmetic), so no
-    /// month's length changes how it looks. It is the first day, counting away from today, on which
-    /// the rule gives the deadline this look, then `marginDays` further the same way: one due soon
-    /// is `marginDays + 1` days ahead whatever the month, one that is late counts back from
-    /// yesterday, and one due today has no margin. `ExampleHouseholdExportTests` checks every
-    /// deadline looks as it says on every day of a year.
+    /// month's length changes how it looks. It is the first of the days the deadline may fall on,
+    /// counting away from today, on which the rule gives it this look, then `marginDays` more of
+    /// those days the same way. A deadline may fall on any day, except one that follows dates in the
+    /// year (a tyre change on 15 April and 1 November), which stays on its own dates
+    /// (`RecurrenceEngine.nextFixedDate`). One due soon is `marginDays + 1` days ahead whatever the
+    /// month, one that is late counts back from yesterday, and one due today has no margin.
+    /// `ExampleHouseholdExportTests` checks every deadline looks as it says on every day of a year.
     struct Due: Encodable, Sendable {
         var looks: AttentionUrgency
         var marginDays: Int
@@ -100,27 +102,44 @@ struct ExampleHousehold: Encodable, Sendable {
         /// deadline's longest reminder. Past it, the deadline keeps the day its blueprint gives.
         static let searchDays = 3 * 366
 
-        /// Its day when the household loads on `today`, by `rule`, the urgency rule a deadline due on
-        /// a day has (`rule(of:values:calendar:)`). Nil when the rule never gives it this look.
-        func day(from today: CalendarDay, rule: (CalendarDay) -> UrgencyRule, calendar: Calendar = .dosar) -> CalendarDay? {
-            if looks == .today { return marginDays == 0 ? today : nil }
+        /// Its day when the household loads on `today`, by `timing`, what a deadline of the
+        /// blueprint is (`Timing(of:values:calendar:)`). Nil when no day it may fall on has this look.
+        func day(from today: CalendarDay, timing: Timing, calendar: Calendar = .dosar) -> CalendarDay? {
+            if looks == .today { return marginDays == 0 && timing.fallsOn(today) ? today : nil }
             let step = looks == .overdue || looks == .withinGrace ? -1 : 1
             var day = today.adding(days: step, calendar: calendar)
+            var past: Int?
             for _ in 0..<Self.searchDays {
-                if rule(day).urgency(of: day, today: today, calendar: calendar) == looks {
-                    return day.adding(days: step * marginDays, calendar: calendar)
+                if timing.fallsOn(day) {
+                    if let counted = past {
+                        past = counted + 1
+                    } else if timing.rule(day).urgency(of: day, today: today, calendar: calendar) == looks {
+                        past = 0
+                    }
+                    if past == marginDays { return day }
                 }
                 day = day.adding(days: step, calendar: calendar)
             }
             return nil
         }
 
-        /// The urgency rule of a deadline made from `blueprint` for a section with `values`, for
-        /// the cycle due on a day: what `Obligation.urgencyRule` reads once it is made.
-        static func rule(of blueprint: ObligationBlueprint, values: FieldValues,
-                         calendar: Calendar = .dosar) -> (CalendarDay) -> UrgencyRule {
-            let profile = blueprint.reminders(for: values)
-            return { due in profile.forCycle(due: due, rule: blueprint.recurrence, calendar: calendar).urgencyRule }
+        /// What a deadline made from a blueprint is, as far as its look goes: the days it may fall on,
+        /// and its urgency rule for the cycle due on a day (what `Obligation.urgencyRule` reads once
+        /// it is made).
+        struct Timing {
+            var fallsOn: (CalendarDay) -> Bool
+            var rule: (CalendarDay) -> UrgencyRule
+
+            /// A deadline made from `blueprint` for a section with `values`.
+            init(of blueprint: ObligationBlueprint, values: FieldValues, calendar: Calendar = .dosar) {
+                let profile = blueprint.reminders(for: values)
+                rule = { due in profile.forCycle(due: due, rule: blueprint.recurrence, calendar: calendar).urgencyRule }
+                if case .fixedDates(let dates) = blueprint.recurrence, !dates.isEmpty {
+                    fallsOn = { day in RecurrenceEngine.nextFixedDate(onOrAfter: day, dates: dates, calendar: calendar) == day }
+                } else {
+                    fallsOn = { _ in true }
+                }
+            }
         }
     }
 
@@ -202,7 +221,7 @@ extension ExampleHousehold {
                     "vehicle.rca": .init(.later, marginDays: 10),
                     "vehicle.vignette": .init(.overdue, marginDays: 1),
                     "vehicle.service": .init(.later, marginDays: 89),
-                    "vehicle.tyres": .init(.later, marginDays: 109),
+                    "vehicle.tyres": .init(.later),
                 ]
             )),
             .pastCompletion(PastCompletion(section: "car", deadline: "vehicle.itp", daysFromNow: -721, cost: Money(170))),
@@ -238,7 +257,7 @@ extension ExampleHousehold {
                 ],
                 firstDue: [
                     "home.boilerCheck": .init(.later, marginDays: 169),
-                    "home.buildingTax": .init(.later, marginDays: 94),
+                    "home.buildingTax": .init(.later),
                     "home.gasCheck": .init(.later, marginDays: 279),
                     "home.pad": .init(.soon, marginDays: 24),
                 ]

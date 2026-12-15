@@ -105,8 +105,8 @@ public struct ExampleDataService {
         let ruled = values.applyingRules(of: template.definition, previous: nil, calendar: calendar)
         let planned = assets.plannedObligations(for: template, values: values).map { planned in
             var planned = planned
-            let rule = ExampleHousehold.Due.rule(of: planned.blueprint, values: ruled, calendar: calendar)
-            if let day = section.firstDue[planned.blueprint.key]?.day(from: today, rule: rule, calendar: calendar) {
+            let timing = ExampleHousehold.Due.Timing(of: planned.blueprint, values: ruled, calendar: calendar)
+            if let day = section.firstDue[planned.blueprint.key]?.day(from: today, timing: timing, calendar: calendar) {
                 planned.firstDue = day
             }
             // The add flow's rule, with the example's own dates given.

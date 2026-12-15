@@ -81,8 +81,8 @@ internal class ExampleLoader(
         val fields = template.keptSections.items.flatMap { it.fields }
         val kept = FieldRules.applying(values, fields, previous = null, documentTypes = DocumentTypeCatalog.builtIn)
         val planned = actions.assets.plannedObligations(template, values).map { plan ->
-            val rule = ExampleDue.rule(plan.blueprint, kept)
-            val firstDue = section.firstDue[plan.blueprint.key]?.day(today, rule) ?: plan.firstDue
+            val timing = ExampleDue.Timing.of(plan.blueprint, kept)
+            val firstDue = section.firstDue[plan.blueprint.key]?.day(today, timing) ?: plan.firstDue
             // The add flow's rule, with the example's own dates given.
             plan.copy(firstDue = firstDue, isSelected = PlannedObligation.startsSelected(plan.blueprint, firstDue))
         }
