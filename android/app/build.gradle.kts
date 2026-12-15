@@ -18,7 +18,7 @@ android {
         // Android 11, the one level the pure Kotlin modules are held to as well (Animal Sniffer).
         minSdk = libs.versions.android.min.sdk.get().toInt()
         targetSdk = 37
-        versionCode = 1
+        versionCode = 2
         // The iPhone app's version (MARKETING_VERSION).
         versionName = "1.0"
         // Tests on a phone or emulator (src/androidTest), run by the android-launch job.
