@@ -15,7 +15,8 @@
 #
 # Run by .github/workflows/play-images.yml on GitHub's emulator, never on a phone: the app keeps the
 # run in a folder of its own, but a phone's reminders would still be planned for the made-up
-# household. The status bar reads 9:41 with a full battery (the system's demo mode).
+# household. The status bar reads 9:41 with a full battery and full signal, connected (the system's demo
+# mode: "fully" leaves off the no-internet mark the emulator's network would show).
 set -euo pipefail
 
 APP_ID="com.ar.dosarcusina.app"
@@ -73,8 +74,8 @@ demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/d
 demo enter
 demo clock -e hhmm 0941
 demo battery -e level 100 -e plugged false
-demo network -e wifi show -e level 4
-demo network -e mobile show -e datatype none -e level 4
+demo network -e wifi show -e level 4 -e fully true
+demo network -e mobile show -e datatype none -e level 4 -e fully true
 demo notifications -e visible false
 
 # The screen's accessibility tree, where Compose's words are.
