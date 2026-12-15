@@ -191,7 +191,12 @@ jobs:
           arch: x86_64
           disable-animations: true
           working-directory: android
-          script: ../scripts/android-launch-check.sh app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk && (adb uninstall com.ar.dosarcusina.app || true) && ./gradlew --stacktrace connectedDebugAndroidTest && (adb uninstall com.ar.dosarcusina.app || true) && ./gradlew --stacktrace -PandroidTestBuildType=release connectedReleaseAndroidTest
+          script: ../scripts/android-launch-check.sh app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk && (adb uninstall com.ar.dosarcusina.app || true) && ./gradlew --stacktrace connectedDebugAndroidTest && (adb uninstall com.ar.dosarcusina.app || true) && ./gradlew --stacktrace -PandroidTestBuildType=release connectedReleaseAndroidTest; status=$?; adb logcat -d > "$LAUNCH_LOGS/phone-tests.log"; exit $status
+
+      # Gradle can count a test process that crashed before any test as a success: every test must
+      # have run, and passed, on each build.
+      - name: Check every test on the phone ran and passed
+        run: python3 ../scripts/android-phone-tests-check.py app/build/outputs/androidTest-results/connected debug release
 
       - name: Keep the emulator's log
         if: always()
