@@ -216,8 +216,7 @@ class AppGraph(
      * phone's preferences are read, the store opens with its unit of work, locks and repair list, and
      * the app's start-up steps run, each logged if it fails while the next still runs.
      */
-    private fun sinceStart(): Long =
-        android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
+    private fun sinceStart(): Long = Timing.sinceStart()
 
     internal fun open(): BinderState {
         UndoFiles.removeLeftovers(places.undo)
@@ -228,14 +227,14 @@ class AppGraph(
         log.attempt(BACKUP_EXPORTS) { BackupOperations.removeLeftoverExports(places.backups, clock()) }
         preferences.load()
         return try {
-            android.util.Log.i("DosarTiming", "open starts at ${sinceStart()} ms")
+            Timing.log("open starts at ${sinceStart()} ms")
             val store = BinderStore.open(places.binder, databases)
-            android.util.Log.i("DosarTiming", "store open at ${sinceStart()} ms")
+            Timing.log("store open at ${sinceStart()} ms")
             val binder = runCatching { assemble(store) }.onFailure { store.close() }.getOrThrow()
-            android.util.Log.i("DosarTiming", "assembled at ${sinceStart()} ms")
+            Timing.log("assembled at ${sinceStart()} ms")
             // A binder that stops half way through its start closes, the one way a binder closes.
             runCatching { starts(binder) }.onFailure { runBlocking { binder.close() } }.getOrThrow()
-            android.util.Log.i("DosarTiming", "binder ready at ${sinceStart()} ms")
+            Timing.log("binder ready at ${sinceStart()} ms")
             BinderState.Ready(binder)
         } catch (
             // Whatever stops the store opening is shown as one state, and logged by its kind.
