@@ -225,7 +225,12 @@ extension ExampleHousehold {
                     VehicleFields.usage: .kept(.text(VehicleUse.personal)),
                     VehicleFields.odometer: .kept(.number(142_500)),
                 ],
-                firstDue: ["vehicle.vignette": 6, "vehicle.itp": 23, "vehicle.rca": 58, "vehicle.service": 112]
+                firstDue: [
+                    "vehicle.vignette": .init(.soon, marginDays: 5),
+                    "vehicle.itp": .init(.soon, marginDays: 22),
+                    "vehicle.rca": .init(.later, marginDays: 27),
+                    "vehicle.service": .init(.later, marginDays: 81),
+                ]
             )),
             .pastCompletion(PastCompletion(section: "car", deadline: "vehicle.itp", daysFromNow: -707, cost: Money(170))),
             .firm(Firm(ref: "mechanic", name: Shot.mechanic, trades: [.mechanic, .tyreShop], phone: "0700 000 001",
@@ -251,7 +256,11 @@ extension ExampleHousehold {
             .section(Section(
                 ref: "home", category: BuiltInTemplates.Key.home, name: "Apartament",
                 values: ["home.address": .kept(.text("Str. Teilor nr. 7, Cluj-Napoca")), "home.area": .kept(.number(74))],
-                firstDue: ["home.pad": 31, "home.boilerCheck": 140, "home.gasCheck": 410]
+                firstDue: [
+                    "home.pad": .init(.later),
+                    "home.boilerCheck": .init(.later, marginDays: 109),
+                    "home.gasCheck": .init(.later, marginDays: 379),
+                ]
             )),
             .firm(Firm(ref: "plumber", name: "Instalații Rapid", trades: [.plumber], phone: "0700 000 002", linkedTo: ["home"])),
             .record(Record(
@@ -319,7 +328,12 @@ extension ExampleHousehold {
                     PetFields.microchip: .kept(.text("642000000000002")),
                     "pet.weight": .kept(.number(5.4)),
                 ],
-                firstDue: ["pet.vaccine": 34, "pet.rabies": 34, "pet.dewormInternal": 4, "pet.dewormExternal": 15]
+                firstDue: [
+                    "pet.vaccine": .init(.later, marginDays: 3),
+                    "pet.rabies": .init(.later, marginDays: 3),
+                    "pet.dewormInternal": .init(.upcoming, marginDays: 2),
+                    "pet.dewormExternal": .init(.upcoming, marginDays: 13),
+                ]
             )),
             .firm(Firm(ref: "vet", name: "Cabinet veterinar Lăbuța", trades: [.vet], phone: "0700 000 003", linkedTo: ["cat"], rating: 5)),
         ]
@@ -327,7 +341,10 @@ extension ExampleHousehold {
             .section(Section(
                 ref: "health", category: BuiltInTemplates.Key.health, name: "Profil medical",
                 values: ["health.bloodType": .kept(.text("bloodType.aPositive")), "health.allergies": .kept(.text("Fără alergii cunoscute"))],
-                firstDue: ["health.checkup": 45, "health.dentist": 9]
+                firstDue: [
+                    "health.checkup": .init(.later, marginDays: 14),
+                    "health.dentist": .init(.upcoming, marginDays: 1),
+                ]
             )),
         ]
         return ExampleHousehold(steps: people + car + home + pet + health)

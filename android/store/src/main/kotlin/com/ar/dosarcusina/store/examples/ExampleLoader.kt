@@ -1,10 +1,13 @@
 package com.ar.dosarcusina.store.examples
 
 import com.ar.dosarcusina.archive.v3.FieldValues
+import com.ar.dosarcusina.catalog.ExampleDue
 import com.ar.dosarcusina.catalog.ExampleHousehold
 import com.ar.dosarcusina.catalog.ExampleStep
+import com.ar.dosarcusina.catalog.FieldRules
 import com.ar.dosarcusina.catalog.PlannedObligation
 import com.ar.dosarcusina.core.deadlines.HistoryKind
+import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
 import com.ar.dosarcusina.core.readings.MeasurementKind
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.store.Step
@@ -18,6 +21,7 @@ import com.ar.dosarcusina.store.providers.ProviderTrade
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.schema.Provider
+import com.ar.dosarcusina.store.schema.keptSections
 import com.ar.dosarcusina.store.sections.AssetActions
 import com.ar.dosarcusina.store.templates.byKey
 import java.time.Instant
@@ -73,8 +77,12 @@ internal class ExampleLoader(
         val template = templates[section.category] ?: return
         val parent = section.parent?.let { sections[it] ?: return }
         val values = FieldValues(section.values.mapValues { (_, value) -> value.on(today) })
+        // The values as the section keeps them, which its deadlines' reminders read.
+        val fields = template.keptSections.items.flatMap { it.fields }
+        val kept = FieldRules.applying(values, fields, previous = null, documentTypes = DocumentTypeCatalog.builtIn)
         val planned = actions.assets.plannedObligations(template, values).map { plan ->
-            val firstDue = section.firstDue[plan.blueprint.key]?.let(today::addingDays) ?: plan.firstDue
+            val rule = ExampleDue.rule(plan.blueprint, kept)
+            val firstDue = section.firstDue[plan.blueprint.key]?.day(today, rule) ?: plan.firstDue
             // The add flow's rule, with the example's own dates given.
             plan.copy(firstDue = firstDue, isSelected = PlannedObligation.startsSelected(plan.blueprint, firstDue))
         }

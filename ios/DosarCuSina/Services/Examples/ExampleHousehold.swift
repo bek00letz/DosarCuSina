@@ -71,11 +71,57 @@ struct ExampleHousehold: Encodable, Sendable {
         var category: String
         var name: String
         var values: [String: Value] = [:]
-        /// The first day of each deadline the example gives, by its blueprint, in days from today.
-        /// Which deadlines start ticked is the add flow's one rule (`PlannedObligation.startsSelected`).
-        var firstDue: [String: Int] = [:]
+        /// How each deadline the example gives looks the day it loads, by its blueprint; its first day
+        /// is worked out from that (`Due`). Which deadlines start ticked is the add flow's one rule
+        /// (`PlannedObligation.startsSelected`).
+        var firstDue: [String: Due] = [:]
         /// The ref of the section it is filed under.
         var parent: String?
+    }
+
+    /// How a deadline of the household looks the day the household loads, and how far inside that
+    /// look its day sits. The day is never a count of days: it is worked out from the deadline's own
+    /// urgency rule (`UrgencyRule`, its reminders' leads in the app's month arithmetic), so no
+    /// month's length changes how it looks. It is the first day, counting away from today, on which
+    /// the rule gives the deadline this look, then `marginDays` further the same way: one due soon
+    /// is `marginDays + 1` days ahead whatever the month, one that is late counts back from
+    /// yesterday, and one due today has no margin. `ExampleHouseholdExportTests` checks every
+    /// deadline looks as it says on every day of a year.
+    struct Due: Encodable, Sendable {
+        var looks: AttentionUrgency
+        var marginDays: Int
+
+        init(_ looks: AttentionUrgency, marginDays: Int = 0) {
+            self.looks = looks
+            self.marginDays = marginDays
+        }
+
+        /// The furthest from today an example's look may begin: three years, past every example
+        /// deadline's longest reminder. Past it, the deadline keeps the day its blueprint gives.
+        static let searchDays = 3 * 366
+
+        /// Its day when the household loads on `today`, by `rule`, the urgency rule a deadline due on
+        /// a day has (`rule(of:values:calendar:)`). Nil when the rule never gives it this look.
+        func day(from today: CalendarDay, rule: (CalendarDay) -> UrgencyRule, calendar: Calendar = .dosar) -> CalendarDay? {
+            if looks == .today { return marginDays == 0 ? today : nil }
+            let step = looks == .overdue || looks == .withinGrace ? -1 : 1
+            var day = today.adding(days: step, calendar: calendar)
+            for _ in 0..<Self.searchDays {
+                if rule(day).urgency(of: day, today: today, calendar: calendar) == looks {
+                    return day.adding(days: step * marginDays, calendar: calendar)
+                }
+                day = day.adding(days: step, calendar: calendar)
+            }
+            return nil
+        }
+
+        /// The urgency rule of a deadline made from `blueprint` for a section with `values`, for
+        /// the cycle due on a day: what `Obligation.urgencyRule` reads once it is made.
+        static func rule(of blueprint: ObligationBlueprint, values: FieldValues,
+                         calendar: Calendar = .dosar) -> (CalendarDay) -> UrgencyRule {
+            let profile = blueprint.reminders(for: values)
+            return { due in profile.forCycle(due: due, rule: blueprint.recurrence, calendar: calendar).urgencyRule }
+        }
     }
 
     /// A person or firm, made with `ProviderActions.create`, linked to the sections it works on.
@@ -151,7 +197,12 @@ extension ExampleHousehold {
                     "vehicle.usage": .kept(.text(VehicleUse.personal)),
                     "vehicle.odometer": .kept(.number(142_500)),
                 ],
-                firstDue: ["vehicle.itp": 9, "vehicle.rca": 41, "vehicle.vignette": -2, "vehicle.service": 120]
+                firstDue: [
+                    "vehicle.itp": .init(.soon, marginDays: 8),
+                    "vehicle.rca": .init(.later, marginDays: 10),
+                    "vehicle.vignette": .init(.overdue, marginDays: 1),
+                    "vehicle.service": .init(.later, marginDays: 89),
+                ]
             )),
             .pastCompletion(PastCompletion(section: "car", deadline: "vehicle.itp", daysFromNow: -721, cost: Money(170))),
             .firm(Firm(ref: "mechanic", name: String(localized: "Service auto exemplu"), trades: [.mechanic, .tyreShop],
@@ -184,7 +235,11 @@ extension ExampleHousehold {
                     "home.meterReadFrom": .kept(.number(20)),
                     "home.meterReadTo": .kept(.number(25)),
                 ],
-                firstDue: ["home.boilerCheck": 200, "home.gasCheck": 310, "home.pad": 25]
+                firstDue: [
+                    "home.boilerCheck": .init(.later, marginDays: 169),
+                    "home.gasCheck": .init(.later, marginDays: 279),
+                    "home.pad": .init(.soon, marginDays: 24),
+                ]
             )),
             .firm(Firm(ref: "plumber", name: String(localized: "Instalator exemplu"), trades: [.plumber],
                        phone: "0700 000 002", linkedTo: ["home"])),
@@ -213,7 +268,12 @@ extension ExampleHousehold {
                     "pet.microchip": .kept(.text("642000000000001")),
                     "pet.weight": .kept(.number(31.5)),
                 ],
-                firstDue: ["pet.rabies": 60, "pet.vaccine": 60, "pet.dewormInternal": 3, "pet.dewormExternal": 12]
+                firstDue: [
+                    "pet.rabies": .init(.later, marginDays: 29),
+                    "pet.vaccine": .init(.later, marginDays: 29),
+                    "pet.dewormInternal": .init(.upcoming, marginDays: 1),
+                    "pet.dewormExternal": .init(.upcoming, marginDays: 10),
+                ]
             )),
             // The weight it has today is the section's own value, its first reading.
             .reading(Reading(section: "pet", kind: .bodyWeight, value: 30.2, daysFromNow: -120)),
@@ -253,7 +313,10 @@ extension ExampleHousehold {
                     "health.bloodType": .kept(.text("bloodType.aPositive")),
                     "health.allergies": .kept(.text(String(localized: "Fără alergii cunoscute"))),
                 ],
-                firstDue: ["health.checkup": 45, "health.dentist": -1]
+                firstDue: [
+                    "health.checkup": .init(.later, marginDays: 14),
+                    "health.dentist": .init(.withinGrace),
+                ]
             )),
         ]
     }
@@ -327,3 +390,6 @@ extension ExampleHousehold {
         ]
     }
 }
+
+/// A look is written by its name (`soon`, `later`…) in the shared household.
+extension AttentionUrgency: Encodable {}

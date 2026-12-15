@@ -88,6 +88,47 @@ struct ExampleHouseholdExportTests {
         }
     }
 
+    /// Every day of a leap year as the day the household loads: the 29th of February and the end of
+    /// every month among them.
+    static let runDays: [CalendarDay] = {
+        let first = CalendarDay(validYear: 2028, month: 1, day: 1)!
+        return (0..<366).map { first.adding(days: $0, calendar: .dosar) }
+    }()
+
+    @Test("Every deadline of the household looks the same whatever day it loads",
+          arguments: [ExampleHousehold.standard, .screenshots])
+    func everyDeadlineLooksAsItSays(_ household: ExampleHousehold) throws {
+        let calendar = Calendar.dosar
+        for case .section(let section) in household.steps {
+            let definition = try #require(BuiltInTemplates.definition(for: section.category), "\(section.ref)")
+            #expect(section.firstDue.keys.allSatisfy { key in definition.blueprints.contains { $0.key == key } },
+                    "\(section.ref) declares only its category's deadlines")
+            var undeclared: [String: Set<AttentionUrgency>] = [:]
+            for today in Self.runDays {
+                var values = FieldValues()
+                for (key, value) in section.values { values[key] = value.value(on: today, calendar: calendar) }
+                values = values.applyingRules(of: definition, previous: nil, calendar: calendar)
+                for blueprint in definition.blueprints where blueprint.appliesWhen?.isMet(by: values) ?? true {
+                    let rule = ExampleHousehold.Due.rule(of: blueprint, values: values, calendar: calendar)
+                    if let due = section.firstDue[blueprint.key] {
+                        // A declared look: its day is worked out from the deadline's own rule.
+                        let day = try #require(due.day(from: today, rule: rule, calendar: calendar),
+                                               "\(section.ref) \(blueprint.key) never looks \(due.looks)")
+                        let looks = rule(day).urgency(of: day, today: today, calendar: calendar)
+                        #expect(looks == due.looks, "\(section.ref) \(blueprint.key) loaded on \(today): \(looks)")
+                    } else if blueprint.isSuggested,
+                              let day = RecurrenceEngine.firstDue(for: blueprint, values: values, today: today, calendar: calendar) {
+                        // One its section's values date (an expiry, a contract's end): the same look all year.
+                        undeclared[blueprint.key, default: []].insert(rule(day).urgency(of: day, today: today, calendar: calendar))
+                    }
+                }
+            }
+            for (key, looks) in undeclared {
+                #expect(looks.count == 1, "\(section.ref) \(key) looks \(looks.map(\.rawValue).sorted()) by the day it loads")
+            }
+        }
+    }
+
     // MARK: The file
 
     static func files() throws -> [String: String] {

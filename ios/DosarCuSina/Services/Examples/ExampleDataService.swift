@@ -101,9 +101,14 @@ public struct ExampleDataService {
         let today = CalendarDay(now(), calendar: calendar)
         var values = FieldValues()
         for (key, value) in section.values { values[key] = value.value(on: today, calendar: calendar) }
+        // The values as the section keeps them, which its deadlines' reminders read.
+        let ruled = values.applyingRules(of: template.definition, previous: nil, calendar: calendar)
         let planned = assets.plannedObligations(for: template, values: values).map { planned in
             var planned = planned
-            if let offset = section.firstDue[planned.blueprint.key] { planned.firstDue = today.adding(days: offset, calendar: calendar) }
+            let rule = ExampleHousehold.Due.rule(of: planned.blueprint, values: ruled, calendar: calendar)
+            if let day = section.firstDue[planned.blueprint.key]?.day(from: today, rule: rule, calendar: calendar) {
+                planned.firstDue = day
+            }
             // The add flow's rule, with the example's own dates given.
             planned.isSelected = PlannedObligation.startsSelected(planned.blueprint, firstDue: planned.firstDue)
             return planned

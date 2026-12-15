@@ -132,10 +132,22 @@
       "section" : {
         "category" : "vehicle",
         "firstDue" : {
-          "vehicle.itp" : 23,
-          "vehicle.rca" : 58,
-          "vehicle.service" : 112,
-          "vehicle.vignette" : 6
+          "vehicle.itp" : {
+            "looks" : "soon",
+            "marginDays" : 22
+          },
+          "vehicle.rca" : {
+            "looks" : "later",
+            "marginDays" : 27
+          },
+          "vehicle.service" : {
+            "looks" : "later",
+            "marginDays" : 81
+          },
+          "vehicle.vignette" : {
+            "looks" : "soon",
+            "marginDays" : 5
+          }
         },
         "name" : "VW Golf",
         "ref" : "car",
@@ -269,9 +281,18 @@
       "section" : {
         "category" : "home",
         "firstDue" : {
-          "home.boilerCheck" : 140,
-          "home.gasCheck" : 410,
-          "home.pad" : 31
+          "home.boilerCheck" : {
+            "looks" : "later",
+            "marginDays" : 109
+          },
+          "home.gasCheck" : {
+            "looks" : "later",
+            "marginDays" : 379
+          },
+          "home.pad" : {
+            "looks" : "later",
+            "marginDays" : 0
+          }
         },
         "name" : "Apartament",
         "ref" : "home",
@@ -481,10 +502,22 @@
       "section" : {
         "category" : "pet",
         "firstDue" : {
-          "pet.dewormExternal" : 15,
-          "pet.dewormInternal" : 4,
-          "pet.rabies" : 34,
-          "pet.vaccine" : 34
+          "pet.dewormExternal" : {
+            "looks" : "upcoming",
+            "marginDays" : 13
+          },
+          "pet.dewormInternal" : {
+            "looks" : "upcoming",
+            "marginDays" : 2
+          },
+          "pet.rabies" : {
+            "looks" : "later",
+            "marginDays" : 3
+          },
+          "pet.vaccine" : {
+            "looks" : "later",
+            "marginDays" : 3
+          }
         },
         "name" : "PawPaw",
         "ref" : "cat",
@@ -530,8 +563,14 @@
       "section" : {
         "category" : "health",
         "firstDue" : {
-          "health.checkup" : 45,
-          "health.dentist" : 9
+          "health.checkup" : {
+            "looks" : "later",
+            "marginDays" : 14
+          },
+          "health.dentist" : {
+            "looks" : "upcoming",
+            "marginDays" : 1
+          }
         },
         "name" : "Profil medical",
         "ref" : "health",
