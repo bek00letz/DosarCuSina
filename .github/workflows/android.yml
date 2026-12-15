@@ -194,7 +194,7 @@ jobs:
           script: ../scripts/android-launch-check.sh app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk && (adb uninstall com.ar.dosarcusina.app || true) && ./gradlew --stacktrace connectedDebugAndroidTest && (adb uninstall com.ar.dosarcusina.app || true) && ./gradlew --stacktrace -PandroidTestBuildType=release connectedReleaseAndroidTest
 
       - name: Keep the emulator's log
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: android-launch-logs-${{ matrix.api-level }}
@@ -202,4 +202,5 @@ jobs:
             android-launch-logs/
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/
+            android/app/build/outputs/mapping/release/configuration.txt
           if-no-files-found: ignore
