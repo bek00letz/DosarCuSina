@@ -93,6 +93,9 @@ fun DSSheet(
     val id = remember { UUID.randomUUID().toString() }
     val handle = remember(sheets) { ScreenSheetHandle(id, sheets) }
     val close by rememberUpdatedState(onDismissRequest)
+    // A sheet whose screen goes away while it is up (the activity made again: the router outlives
+    // it) is let go, as a dialog is, so no route waits for it.
+    DisposableEffect(sheets) { onDispose { sheets?.screenDidDismiss(id) } }
     RoutedBottomSheet(
         visible = visible,
         handle = handle,
