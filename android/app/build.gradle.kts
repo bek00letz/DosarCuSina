@@ -55,6 +55,12 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Not for merging: PDFBox's own keep rules left out, to show the release tests fail.
+            optimization {
+                keepRules {
+                    ignoreFrom("com.tom-roush:pdfbox-android")
+                }
+            }
         }
     }
 
