@@ -7,7 +7,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import com.ar.dosarcusina.app.graph.BinderState
@@ -27,11 +26,12 @@ import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     /** The shell's routes and places, kept by [MainModel] across this activity being made again. */
-    private val model: MainModel by viewModels()
-    private val navigator: AppNavigator get() = model.shell.navigator
+    // Not for merging: the shell on the activity again, as before, to show the test fails.
+    private val kept = ShellKeeper()
+    private val navigator: AppNavigator get() = kept.navigator
 
     /** The shell this activity draws, for the tests on a phone. */
-    internal val shell: ShellKeeper get() = model.shell
+    internal val shell: ShellKeeper get() = kept
     /** The app's one session ([DosarApplication.unlockSession]): this activity made again keeps it. */
     private val unlockSession: UnlockSession get() = (application as DosarApplication).unlockSession
 
@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
             DosarTheme {
                 AppRoot(
                     graph = appGraph,
-                    keeper = model.shell,
+                    keeper = kept,
                     unlockSession = session,
                 )
             }
