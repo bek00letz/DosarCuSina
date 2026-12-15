@@ -1,6 +1,8 @@
-// Frames the App Store screenshots with their captions, at App Store Connect's exact pixel sizes.
+// Frames the App Store screenshots with their captions, at App Store Connect's exact pixel sizes,
+// and Google Play's at the size Play asks for.
 //
 //   swift marketing/frame-screenshots.swift <screenshots folder> <output folder> [--only 01-binder,04-capture]
+//                                           [--store app-store|google-play]
 //
 // <screenshots folder> is what scripts/app-store-screenshots.sh wrote: a folder per device with
 // "<order>-<scene>-<light|dark>.png". Each light picture becomes a framed picture of the same size
@@ -11,6 +13,12 @@
 // The style is the owner's choice (docs/DECISIONS.md): a light background, the caption above in SF Pro
 // (the system font) with a real type scale and tight tracking, and the device in a thin bezel running
 // off the bottom edge.
+//
+// For Google Play (--store google-play), the pictures come from scripts/play-screenshots.sh, taken on
+// an Android emulator. Play takes at most a 16:9 picture, longer phones' screens included, so each
+// becomes a 9:16 picture as wide as the screen, in the same style, with an Android phone's rounder
+// corners. Its captions are the App Store's, except where Android says something else: those are in
+// marketing/google-play/captions-differ.json, each with why.
 import AppKit
 import CoreText
 import Foundation
@@ -25,6 +33,23 @@ struct Caption: Decodable {
 /// sRGB from a hex number.
 func color(_ hex: UInt32, alpha: CGFloat = 1) -> CGColor {
     CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
+}
+
+/// What each store asks for.
+struct Store {
+    /// The canvas for a screen of `size`: nil keeps the screen's own size (App Store Connect asks
+    /// for each device's own pixels).
+    let canvas: (CGSize) -> CGSize?
+    /// A phone screen's corner radius as a share of its width.
+    let phoneCorner: CGFloat
+    /// The file of captions that differ from the App Store's, beside this script; nil for none.
+    let differ: String?
+
+    static let appStore = Store(canvas: { _ in nil }, phoneCorner: 0.125, differ: nil)
+    /// 9:16, as wide as the screen: Play refuses a picture longer than twice its width.
+    static let googlePlay = Store(canvas: { CGSize(width: $0.width, height: ($0.width * 16 / 9).rounded()) },
+                                  phoneCorner: 0.085, differ: "google-play/captions-differ.json")
+    static let byName = ["app-store": appStore, "google-play": googlePlay]
 }
 
 struct Style {
@@ -87,10 +112,12 @@ func drawText(_ string: String, size: CGFloat, weight: NSFont.Weight, color: CGC
     return height
 }
 
-func frame(_ screen: CGImage, caption: Caption, style: Style) -> CGImage? {
-    let width = CGFloat(screen.width), height = CGFloat(screen.height)
-    let isPad = width / height > 0.6
-    guard let context = CGContext(data: nil, width: screen.width, height: screen.height, bitsPerComponent: 8, bytesPerRow: 0,
+func frame(_ screen: CGImage, caption: Caption, style: Style, store: Store) -> CGImage? {
+    let screenPixels = CGSize(width: screen.width, height: screen.height)
+    let canvas = store.canvas(screenPixels) ?? screenPixels
+    let width = canvas.width, height = canvas.height
+    let isPad = screenPixels.width / screenPixels.height > 0.6
+    guard let context = CGContext(data: nil, width: Int(width), height: Int(height), bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
     // Background: a quiet vertical gradient.
     let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [style.background.0, style.background.1] as CFArray, locations: [0, 1])!
@@ -123,9 +150,9 @@ func frame(_ screen: CGImage, caption: Caption, style: Style) -> CGImage? {
 
     // The device: the screen, its corners concentric with the bezel's.
     let deviceWidth = width * style.deviceWidth
-    let scale = deviceWidth / width
-    let screenSize = CGSize(width: width * scale, height: height * scale)
-    let screenRadius = (isPad ? 0.026 : 0.125) * screenSize.width
+    let scale = deviceWidth / screenPixels.width
+    let screenSize = CGSize(width: screenPixels.width * scale, height: screenPixels.height * scale)
+    let screenRadius = (isPad ? 0.026 : store.phoneCorner) * screenSize.width
     let bezelWidth = style.bezel ? screenSize.width * (isPad ? 0.022 : 0.032) : 0
     let outer = CGSize(width: screenSize.width + bezelWidth * 2, height: screenSize.height + bezelWidth * 2)
     let available = height - top
@@ -163,18 +190,34 @@ func frame(_ screen: CGImage, caption: Caption, style: Style) -> CGImage? {
 // MARK: Main
 
 var arguments = Array(CommandLine.arguments.dropFirst())
-var only: Set<String>?
-if let index = arguments.firstIndex(of: "--only"), arguments.indices.contains(index + 1) {
-    only = Set(arguments[index + 1].split(separator: ",").map(String.init))
-    arguments.removeSubrange(index...index + 1)
+/// The value after option `name`, taken out of the arguments.
+func option(_ name: String) -> String? {
+    guard let index = arguments.firstIndex(of: name), arguments.indices.contains(index + 1) else { return nil }
+    defer { arguments.removeSubrange(index...index + 1) }
+    return arguments[index + 1]
 }
-guard arguments.count >= 2 else {
-    FileHandle.standardError.write(Data("Usage: swift marketing/frame-screenshots.swift <screenshots folder> <output folder> [--only 01-binder,…]\n".utf8))
+let only = option("--only").map { Set($0.split(separator: ",").map(String.init)) }
+let storeName = option("--store") ?? "app-store"
+guard arguments.count >= 2, let store = Store.byName[storeName] else {
+    FileHandle.standardError.write(Data("Usage: swift marketing/frame-screenshots.swift <screenshots folder> <output folder> [--only 01-binder,…] [--store app-store|google-play]\n".utf8))
     exit(2)
 }
 let input = URL(fileURLWithPath: arguments[0]), output = URL(fileURLWithPath: arguments[1])
-let captionsURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "app-store/captions.json")
-let captions = try JSONDecoder().decode([String: [String: Caption]].self, from: Data(contentsOf: captionsURL))["ro"] ?? [:]
+let marketing = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+func readCaptions(in file: String) throws -> [String: Caption] {
+    try JSONDecoder().decode([String: [String: Caption]].self, from: Data(contentsOf: marketing.appending(path: file)))["ro"] ?? [:]
+}
+var captions = try readCaptions(in: "app-store/captions.json")
+if let differ = store.differ {
+    // Only scenes the App Store has: a caption of Play's own for a scene that doesn't exist is a mistake.
+    for (scene, caption) in try readCaptions(in: differ) {
+        guard captions[scene] != nil else {
+            FileHandle.standardError.write(Data("\(differ) names \(scene), which has no App Store caption.\n".utf8))
+            exit(1)
+        }
+        captions[scene] = caption
+    }
+}
 
 let files = FileManager.default
 var written = 0
@@ -186,7 +229,7 @@ where (try? device.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == tr
         guard only?.contains(scene) ?? true else { continue }
         guard let caption = captions[scene] else { print("No caption for \(scene); left out."); continue }
         guard let screen = loadImage(file) else { print("Can't read \(file.path)."); continue }
-        guard let framed = frame(screen, caption: caption, style: .light) else { continue }
+        guard let framed = frame(screen, caption: caption, style: .light, store: store) else { continue }
         try writePNG(framed, to: output.appending(path: "\(device.lastPathComponent)/\(scene).png"))
         written += 1
     }
