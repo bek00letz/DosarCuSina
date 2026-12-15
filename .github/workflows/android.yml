@@ -196,7 +196,7 @@ jobs:
       # Gradle can count a test process that crashed before any test as a success: every test must
       # have run, and passed, on each build.
       - name: Check every test on the phone ran and passed
-        run: python3 scripts/android-phone-tests-check.py android/app/build/outputs/androidTest-results/connected debug release
+        run: python3 ../scripts/android-phone-tests-check.py app/build/outputs/androidTest-results/connected debug release
 
       - name: Keep the emulator's log
         if: failure()
