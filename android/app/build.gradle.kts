@@ -18,9 +18,11 @@ android {
         // Android 11, the one level the pure Kotlin modules are held to as well (Animal Sniffer).
         minSdk = libs.versions.android.min.sdk.get().toInt()
         targetSdk = 37
-        versionCode = 1
+        versionCode = 2
         // The iPhone app's version (MARKETING_VERSION).
         versionName = "1.0"
+        // Tests on a phone or emulator (src/androidTest), run by the android-launch job.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // The upload key is read only from outside the repository: ~/.gradle/gradle.properties or the
@@ -151,6 +153,9 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.onnxruntime.jvm)
     testRuntimeOnly(libs.junit.platform.launcher)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }
 
 // The unit tests open the binder's store on the JVM, as :store's own tests do: Room and the SQLite

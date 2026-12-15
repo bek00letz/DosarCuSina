@@ -50,6 +50,9 @@ sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sql
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+# Tests that run on a phone (androidTest): only what needs the phone's own libraries, such as PDFBox.
+androidx-test-runner = { module = "androidx.test:runner", version = "1.7.0" }
+androidx-test-ext-junit = { module = "androidx.test.ext:junit", version = "1.3.0" }
 # Android 11's public API (API level 30), as Animal Sniffer reads it.
 android-api-signature = { module = "net.sf.androidscents.signature:android-api-level-30", version.ref = "android-api-signature" }
 # On-device OCR inference (PP-OCRv5 ONNX models bundled in assets/ocr/, Apache-2.0).
