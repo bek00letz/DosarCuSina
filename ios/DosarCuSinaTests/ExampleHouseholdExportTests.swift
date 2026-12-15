@@ -4,8 +4,10 @@ import Testing
 
 /// The example household (`ExampleHousehold.standard`), written to `shared/catalog/examples/` as
 /// data, so the Android app loads the same household through its own actions and never keeps one
-/// of its own (docs/ANDROID_PLAN.md, "How parity is kept", item 1). One file, `household.json`,
-/// which `shared/catalog/README.md` describes: the loader's steps in order, each one key naming
+/// of its own (docs/ANDROID_PLAN.md, "How parity is kept", item 1), and beside it the store
+/// screenshots' household (`ExampleHousehold.screenshots`), which Google Play's screenshots load on
+/// Android. Two files, `household.json` and `screenshots.json`, which `shared/catalog/README.md`
+/// describes: the loader's steps in order, each one key naming
 /// its kind (`section`, `firm`, `record`, `pastCompletion`, `reading`) and holding it. The words in
 /// it are the household's made-up names and values, data like the rest, not the app's copy.
 ///
@@ -60,11 +62,12 @@ struct ExampleHouseholdExportTests {
         }
     }
 
-    @Test("Every step names a section, firm and deadline the household has made by then")
-    func theStepsHoldTogether() {
+    @Test("Every step names a section, firm and deadline the household has made by then",
+          arguments: [ExampleHousehold.standard, .screenshots])
+    func theStepsHoldTogether(_ household: ExampleHousehold) {
         var sections: [String: String] = [:]
         var firms: Set<String> = []
-        for step in ExampleHousehold.standard.steps {
+        for step in household.steps {
             switch step {
             case .section(let section):
                 #expect(BuiltInTemplates.definition(for: section.category) != nil, "\(section.ref)")
@@ -88,12 +91,19 @@ struct ExampleHouseholdExportTests {
     // MARK: The file
 
     static func files() throws -> [String: String] {
-        ["household.json": try CatalogExportTests.render(File(steps: ExampleHousehold.standard.steps, writtenBy: writtenBy))]
+        [
+            "household.json": try CatalogExportTests.render(File(steps: ExampleHousehold.standard.steps, writtenBy: writtenBy)),
+            "screenshots.json": try CatalogExportTests.render(
+                File(steps: ExampleHousehold.screenshots.steps, trip: .screenshots, writtenBy: writtenBy)
+            ),
+        ]
     }
 
-    /// The household's steps, and the test that writes them.
+    /// The household's steps, the screenshots' trip (none for the examples), and the test that
+    /// writes them.
     struct File: Encodable {
         let steps: [ExampleHousehold.Step]
+        var trip: ScreenshotTrip?
         let writtenBy: String
     }
 }

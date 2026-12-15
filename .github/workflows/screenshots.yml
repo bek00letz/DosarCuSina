@@ -16,6 +16,9 @@ on:
   pull_request:
     paths:
       - ios/DosarCuSina/Services/Screenshots/**
+      # The household is made by the examples' loader, and the capture scene reads the practice invoice.
+      - ios/DosarCuSina/Services/Examples/**
+      - ios/DosarCuSina/Views/Onboarding/SampleInvoice.swift
       - ios/DosarCuSinaScreenshots/**
       - scripts/app-store-screenshots.sh
       - marketing/**
@@ -26,8 +29,10 @@ on:
       - '!marketing/header-art.swift'
       - '!marketing/app-store/ro.md'
       - '!marketing/app-store/nomination.md'
-      # Google Play's listing and answers are text; the App Store's screenshots aren't made from them.
+      # Google Play's listing, its images and the pictures drawn for them; the App Store's screenshots
+      # aren't made from them (play-images.yml is).
       - '!marketing/google-play/**'
+      - '!marketing/screenshot-pictures/**'
       - .github/workflows/screenshots.yml
 
 permissions:

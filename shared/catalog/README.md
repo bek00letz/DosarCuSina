@@ -17,6 +17,7 @@ The categories that ship with the app (Mașini, Locuințe, Acte and the rest), d
 | [`capture/`](capture/) | Capture's shared word lists (`lexicon.json`), 21 kind profiles & label tables (`kinds.json`), identity templates, composite shapes & consistency rules (`templates.json`), and utility/bank/insurer tables (`providers.json`). Written by [`CaptureLexiconExportTests`](../../ios/DosarCuSinaTests/CaptureLexiconExportTests.swift) (see below). |
 | [`documents/documents.json`](documents/documents.json) | What a personal document can be: its types, variants, the names they give and the app's other rules on them. Written by [`DocumentCatalogExportTests`](../../ios/DosarCuSinaTests/DocumentCatalogExportTests.swift) (see below). |
 | [`examples/household.json`](examples/household.json) | The example household ("Explore with examples"): every step its loader takes. Written by [`ExampleHouseholdExportTests`](../../ios/DosarCuSinaTests/ExampleHouseholdExportTests.swift) (see below). |
+| [`examples/screenshots.json`](examples/screenshots.json) | The store screenshots' household and trip, in the same form; development builds only. Written by the same test (see below). |
 
 All nine are machine JSON, written by `MachineText` with their keys sorted, so a diff shows only what changed.
 
@@ -112,6 +113,14 @@ The example household, declared once in the iOS code (`ExampleHousehold.standard
 - **`writtenBy`:** the test that writes the file.
 
 [`ExampleHouseholdExportTests`](../../ios/DosarCuSinaTests/ExampleHouseholdExportTests.swift) writes it fresh or fails, by the same switch (`TEST_RUNNER_CATALOG_WRITE=1`); a failed run on GitHub keeps it made afresh in `test-results` as `catalog/examples/`. Android's `catalog` module copies it into its resources with the catalog and reads it into `ExampleHousehold.builtIn`; the store's `ExampleDataService` makes each step through its own actions. What loading and removing leave in the binder, record by record, is pinned in [`../test-vectors/examples/`](../test-vectors/examples/) (`ExampleVectorsTests`).
+
+### `examples/screenshots.json`
+
+The household the App Store's and Google Play's screenshots show, declared once in the iOS code (`ExampleHousehold.screenshots` and `ScreenshotTrip` in [`ScreenshotStage.swift`](../../ios/DosarCuSina/Services/Screenshots/ScreenshotStage.swift)) and made by the same loader, but as the person's own (`loadAsOwn`: no example marks). The same `steps` as `examples/household.json`, and:
+
+- **`trip`:** the trip the trip checklist opens on, for everyone in the household and the car: `startsInDays`, `endsInDays` (from the day the screenshots are taken), `region` (a trip region's stored value) and `destination`.
+
+Written by `ExampleHouseholdExportTests`, fresh or failing, as `examples/household.json` is. Only development builds read it: the iPhone app's from its code, Android's debug build as an asset (`ScreenshotStage` and `ScreenshotHousehold` in `android/app/src/debug/`); the catalog module leaves it out of the release build. The pictures on its sections (PawPaw's photo, the passport's specimen page) and the invoice the capture screen reads are drawn by the iPhone app's own code, on Android's behalf by [`scripts/screenshot-pictures.sh`](../../scripts/screenshot-pictures.sh).
 
 ## Fresh or failing
 
