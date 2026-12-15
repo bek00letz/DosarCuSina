@@ -2,10 +2,10 @@ package com.ar.dosarcusina.app
 
 import android.content.Context
 import android.content.Intent
-import androidx.activity.ComponentActivity
 import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.ui.capture.CaptureFlowInput
 import com.ar.dosarcusina.ui.shell.AppNavigator
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * Google Play's screenshots are taken from the debug build only (its own `ScreenshotStage`, in
@@ -18,7 +18,7 @@ object ScreenshotStage {
 
     /** Nothing to open. */
     @Suppress("UnusedParameter")
-    fun prepare(activity: ComponentActivity, intent: Intent?, navigator: AppNavigator) = Unit
+    fun prepare(context: Context, intent: Intent?, navigator: AppNavigator, scope: CoroutineScope) = Unit
 
     /** No invoice to read. */
     @Suppress("UnusedParameter", "FunctionOnlyReturningConstant")

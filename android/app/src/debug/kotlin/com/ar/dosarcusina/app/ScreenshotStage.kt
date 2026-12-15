@@ -6,9 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.util.Log
-import androidx.activity.ComponentActivity
 import androidx.core.graphics.createBitmap
-import androidx.lifecycle.lifecycleScope
 import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.catalog.BuiltInTemplates
 import com.ar.dosarcusina.core.readiness.ReadinessRoute
@@ -24,6 +22,7 @@ import com.ar.dosarcusina.ui.capture.CaptureFlowInput
 import com.ar.dosarcusina.ui.capture.CapturePayload
 import com.ar.dosarcusina.ui.shell.AppNavigator
 import com.ar.dosarcusina.ui.shell.AppRoute
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -88,19 +87,19 @@ object ScreenshotStage {
     }
 
     /** Opens [intent]'s scene, in a screenshot run only; does nothing in any other launch. */
-    fun prepare(activity: ComponentActivity, intent: Intent?, navigator: AppNavigator) {
+    fun prepare(context: Context, intent: Intent?, navigator: AppNavigator, scope: CoroutineScope) {
         val scene = Scene.of(intent?.getStringExtra(EXTRA_SCENE)) ?: return
-        val run = runFolder(activity) ?: return Unit.also { Log.w(TAG, "No screenshot run: ${scene.raw} left") }
+        val run = runFolder(context) ?: return Unit.also { Log.w(TAG, "No screenshot run: ${scene.raw} left") }
         this.scene = scene
-        activity.lifecycleScope.launch {
+        scope.launch {
             if (scene == Scene.ICON) {
-                withContext(Dispatchers.IO) { drawIcon(activity, File(run, ICON_FILE)) }
+                withContext(Dispatchers.IO) { drawIcon(context, File(run, ICON_FILE)) }
                 Log.i(TAG, "ready ${scene.raw}")
                 return@launch
             }
-            val graph = activity.appGraph
+            val graph = context.appGraph
             val binder = graph.ready() ?: return@launch Unit.also { Log.e(TAG, "The run's binder didn't open") }
-            val stage = withContext(Dispatchers.IO) { ScreenshotHousehold.declared(activity) }
+            val stage = withContext(Dispatchers.IO) { ScreenshotHousehold.declared(context) }
             val sections = withContext(Dispatchers.IO) {
                 if (binder.unit.view().all(Tables.assets).isEmpty()) {
                     stage.fill(binder, File(run, PICTURES))

@@ -7,9 +7,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.activity.viewModels
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.lifecycleScope
 import com.ar.dosarcusina.app.graph.BinderState
 import com.ar.dosarcusina.app.locale.AppLocale
@@ -21,13 +21,18 @@ import com.ar.dosarcusina.ui.locks.UnlockSession
 import com.ar.dosarcusina.ui.shell.AppNavigator
 import com.ar.dosarcusina.ui.shell.AppRoot
 import com.ar.dosarcusina.ui.shell.AppRoute
+import com.ar.dosarcusina.ui.shell.ShellKeeper
 import com.ar.dosarcusina.ui.shell.DeepLink
 import kotlinx.coroutines.launch
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
-    private var appLocked by mutableStateOf(false)
-    private val navigator = AppNavigator { appLocked }
+    /** The shell's routes and places, kept by [MainModel] across this activity being made again. */
+    private val model: MainModel by viewModels()
+    private val navigator: AppNavigator get() = model.shell.navigator
+
+    /** The shell this activity draws, for the tests on a phone. */
+    internal val shell: ShellKeeper get() = model.shell
     /** The app's one session ([DosarApplication.unlockSession]): this activity made again keeps it. */
     private val unlockSession: UnlockSession get() = (application as DosarApplication).unlockSession
 
@@ -45,12 +50,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // The link the app was opened with is followed once: an activity made again after its
-        // process was let go comes back where it was, never to the link a second time.
+        // The link the app was opened with is followed once: an activity made again (for the app's
+        // language on a first launch, or after its process was let go) never follows it a second
+        // time. The route it gave waits in the model's navigator, which the new activity finds.
         if (savedInstanceState == null) {
             handleIntent(intent)
-            // A screenshot run's scene (debug builds only); nothing in any other launch.
-            ScreenshotStage.prepare(this, intent, navigator)
+            // A screenshot run's scene (debug builds only); nothing in any other launch. Its work runs
+            // in the model's scope, so the activity made again for the app's language doesn't end it.
+            ScreenshotStage.prepare(applicationContext, intent, navigator, model.viewModelScope)
         }
         (application as DosarApplication).asksOn(this)
         val session = if (SESSION_PER_ACTIVITY) activitySession else unlockSession
@@ -58,8 +65,7 @@ class MainActivity : ComponentActivity() {
             DosarTheme {
                 AppRoot(
                     graph = appGraph,
-                    navigator = navigator,
-                    onLockChanged = { appLocked = it },
+                    keeper = model.shell,
                     unlockSession = session,
                 )
             }
@@ -123,4 +129,12 @@ class MainActivity : ComponentActivity() {
                     Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
     }
+}
+
+/**
+ * What [MainActivity] keeps while it is made again: the shell's navigator, with any route not yet
+ * opened, and the open binder's router. A new process starts with a new one.
+ */
+class MainModel : ViewModel() {
+    val shell: ShellKeeper = ShellKeeper()
 }
