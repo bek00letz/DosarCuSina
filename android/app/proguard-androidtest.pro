@@ -14,3 +14,9 @@
 # The Kotlin and coroutines code the tests share with the app (the test APK has no copy of its own).
 -keep class kotlin.** { *; }
 -keep class kotlinx.coroutines.** { *; }
+# The libraries the test runner shares with the app, which its APK leaves out because the app has
+# them (androidx.test's runner traces through androidx.tracing; its core reaches lifecycle and futures).
+-keep class androidx.tracing.** { *; }
+-keep class androidx.lifecycle.** { *; }
+-keep class androidx.concurrent.futures.** { *; }
+-keep class com.google.common.util.concurrent.ListenableFuture { *; }
