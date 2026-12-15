@@ -118,6 +118,27 @@ Newest first. Copy this template:
 - **Next:** Android's closed test on Google Play.
 - **Decisions:** none.
 
+### 2026-12-15 — owner (with Claude) — Android Phase 7, ended in `claude/android-phase-7-docs`
+- **Did:** finished the Android port's Phase 7 in pull requests `#189` to `#221` ([ANDROID_PLAN.md](ANDROID_PLAN.md) lists each):
+  - the fixes from the owner's Pixel test;
+  - the break-it and framework reviews' fixes;
+  - accessibility and large text;
+  - shared files without their details;
+  - locks that follow the phone's own screen lock;
+  - the Play listing, Data safety and public pages, with Despre linking to them;
+  - version 1.0, signed with the upload key from `~/.gradle/gradle.properties` (README).
+- **Tests:** each pull request's `android-build-and-test`, `android-lint` and `android-launch` (an emulator at API 30 and 35) on GitHub. No Gradle on the Mac except the signed bundle (`bundleRelease`).
+- **Left open:**
+  - remove `StandaloneCaptureFilingPort` and `PickedFileStorage.storeUndoable` now that every screen saves through the store;
+  - a one-photo document's page shows its picture without page 0's framing;
+  - the remaining items of the break-it and framework reviews kept with the owner;
+  - the old addresses in `MiscSettingsSections.kt` stay commented out until the pages on atelierul.de are proven.
+- **Next (the owner's):**
+  - set the privacy address in Play Console;
+  - upload the signed bundle to a closed test (12 testers for 14 days);
+  - then production.
+- **Decisions:** 2026-12-14: no screen lock means no app locks; Play's Data safety answers; the stock text reader.
+
 ### 2026-12-14 — owner (with Claude) — `claude/site-docs-for-atelierul`
 - **Did:** added `docs/site/`: the privacy policy and help page as Markdown, the files atelierul.de now reads (hourly) for this app's pages. Copied unchanged from the site, so connecting it changes nothing there. `docs/site/README.md` says how to write them.
 - **Tests:** none in the app (no code changed); the site's own tests check these files convert to the same pages.
