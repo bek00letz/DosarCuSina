@@ -70,7 +70,8 @@ class DosarApplication : Application() {
         Locale.setDefault(AppLocale.locale)
         AppLocale.tellTheSystem(this)
         AppCaptureIntegration.install()
-        val places = AppPlaces.under(files = filesDir, cache = cacheDir)
+        // A screenshot run keeps everything in a folder of its own (debug builds only, ScreenshotStage).
+        val places = ScreenshotStage.places(this) ?: AppPlaces.under(files = filesDir, cache = cacheDir)
         val log = PhoneLog()
         ReminderChannels.ensure(this)
         val notificationClient = AndroidNotificationClient(this, places.reminders, log)

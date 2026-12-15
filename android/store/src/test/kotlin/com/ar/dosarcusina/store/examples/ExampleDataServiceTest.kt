@@ -2,6 +2,7 @@ package com.ar.dosarcusina.store.examples
 
 import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.archive.v3.FieldValues
+import com.ar.dosarcusina.catalog.ExampleHousehold
 import com.ar.dosarcusina.core.readings.MeasurementKind
 import com.ar.dosarcusina.core.wording.RomanianWords
 import com.ar.dosarcusina.core.wording.Word
@@ -44,6 +45,23 @@ class ExampleDataServiceTest {
         val car = view.all(Tables.assets).single { it.templateKey == "vehicle" }
         val kilometres = view.all(Tables.readings).count { it.asset == car.pk }
         assertEquals(3, kilometres, "The car's kilometres, read three times")
+    }
+
+    @Test
+    fun theSameStepsMakeAHouseholdOfThePersonsOwnOnlyIntoAnEmptyBinder() {
+        examples.loadAsOwn(ExampleHousehold.builtIn)
+        val view = binder.snapshot()
+        assertEquals(12, view.all(Tables.assets).size, "The same household, step for step")
+        assertTrue(view.all(Tables.assets).none { it.isExample })
+        assertTrue(view.all(Tables.obligations).isNotEmpty() && view.all(Tables.obligations).none { it.isExample })
+        assertTrue(view.all(Tables.history).isNotEmpty() && view.all(Tables.history).none { it.isExample })
+        assertTrue(view.all(Tables.readings).isNotEmpty() && view.all(Tables.readings).none { it.isExample })
+        assertTrue(view.all(Tables.providers).isNotEmpty() && view.all(Tables.providers).none { it.isExample })
+        assertFalse(examples.hasExamples())
+
+        val first = binder.database()
+        examples.loadAsOwn(ExampleHousehold.builtIn)
+        assertEquals(first, binder.database(), "A binder that holds anything is never filled")
     }
 
     @Test

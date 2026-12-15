@@ -100,6 +100,15 @@ android {
     }
 }
 
+// The store screenshots' household (shared/catalog/examples/screenshots.json, written by the iOS
+// app's ExampleHouseholdExportTests) reaches the debug build alone, as an asset its
+// ScreenshotStage reads; a release build carries none of it.
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.sources.assets?.addStaticSourceDirectory(rootDir.resolve("../shared/catalog/examples").path)
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)

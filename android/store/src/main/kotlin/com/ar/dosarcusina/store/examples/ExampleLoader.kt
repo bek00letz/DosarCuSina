@@ -37,12 +37,17 @@ internal class ExampleActions(
  * each through its action (which joins that unit), every record marked as an example, as the iOS
  * app's `ExampleDataService.addExampleHousehold`. A step naming a section that wasn't made (its
  * category isn't in the binder) is left out with it.
+ *
+ * With [marksExamples] off, the same steps make the person's own records (the screenshots'
+ * household): everything a step makes takes its mark from its section, so the sections, their
+ * records and readings are the only places it is said.
  */
 internal class ExampleLoader(
     private val actions: ExampleActions,
     private val step: Step,
     private val now: Instant,
     private val zone: ZoneId,
+    private val marksExamples: Boolean = true,
 ) {
     private val templates: Map<String, CategoryTemplate> = step.all(Tables.templates).byKey()
     private val sections = HashMap<String, Asset>()
@@ -74,7 +79,7 @@ internal class ExampleLoader(
             plan.copy(firstDue = firstDue, isSelected = PlannedObligation.startsSelected(plan.blueprint, firstDue))
         }
         sections[section.ref] = actions.assets.create(
-            section.name, template, values, obligations = planned, parent = parent, isExample = true,
+            section.name, template, values, obligations = planned, parent = parent, isExample = marksExamples,
         )
     }
 
@@ -97,7 +102,7 @@ internal class ExampleLoader(
             items = record.items.map { item ->
                 LineItemDraft(name = item.name, partBrandOrCode = item.partBrandOrCode, cost = item.cost)
             },
-            providers = record.firms.mapNotNull { firms[it] }, rating = record.rating, asExample = true,
+            providers = record.firms.mapNotNull { firms[it] }, rating = record.rating, asExample = marksExamples,
         )
         actions.history.record(section, made)
     }
@@ -114,7 +119,7 @@ internal class ExampleLoader(
         val section = sections[reading.section] ?: return
         actions.assets.recordMeasurement(
             section, MeasurementKind.stored(reading.kind), reading.value, name = reading.name.orEmpty(),
-            at = moment(reading.daysFromNow), asExample = true,
+            at = moment(reading.daysFromNow), asExample = marksExamples,
         )
     }
 }

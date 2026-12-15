@@ -51,6 +51,21 @@ class ExampleDataService(
      */
     fun loadExamples() {
         if (hasExamples()) return
+        load(household, marksExamples = true)
+    }
+
+    /**
+     * Makes [household] as the person's own records, in one save, through the same steps as the
+     * examples but marked as nothing: the screenshots' household (the debug build's
+     * `ScreenshotStage`), so the screens show what a person's binder shows. Does nothing when the
+     * binder already holds a section: it fills an empty binder only.
+     */
+    fun loadAsOwn(household: ExampleHousehold) {
+        if (unit.view().all(Tables.assets).isNotEmpty()) return
+        load(household, marksExamples = false)
+    }
+
+    private fun load(household: ExampleHousehold, marksExamples: Boolean) {
         val moment = now()
         launch.installBuiltIns(moment)
         val actions = ExampleActions(
@@ -59,7 +74,9 @@ class ExampleDataService(
             HistoryActions(unit, wording, now = { moment }),
             ProviderActions(unit, now = { moment }),
         )
-        unit.perform(now = moment) { step -> ExampleLoader(actions, step, moment, zone()).load(household) }
+        unit.perform(now = moment) { step ->
+            ExampleLoader(actions, step, moment, zone(), marksExamples).load(household)
+        }
     }
 
     /**

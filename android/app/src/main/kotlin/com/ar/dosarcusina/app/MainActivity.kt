@@ -47,7 +47,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // The link the app was opened with is followed once: an activity made again after its
         // process was let go comes back where it was, never to the link a second time.
-        if (savedInstanceState == null) handleIntent(intent)
+        if (savedInstanceState == null) {
+            handleIntent(intent)
+            // A screenshot run's scene (debug builds only); nothing in any other launch.
+            ScreenshotStage.prepare(this, intent, navigator)
+        }
         (application as DosarApplication).asksOn(this)
         val session = if (SESSION_PER_ACTIVITY) activitySession else unlockSession
         setContent {
