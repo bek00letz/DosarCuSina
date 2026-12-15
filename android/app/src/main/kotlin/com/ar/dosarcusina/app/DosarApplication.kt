@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import com.ar.dosarcusina.app.capture.AppCaptureIntegration
-import com.ar.dosarcusina.app.capture.PDFTextLines
 import com.ar.dosarcusina.app.graph.AppGraph
 import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.PhoneDatabases
@@ -73,7 +72,6 @@ class DosarApplication : Application() {
         AppCaptureIntegration.install()
         // PDFBox reads its fonts' tables through the app's assets: set up once, before capture, a
         // page's coverage or a share reads any PDF.
-        PDFTextLines.initIfNeeded(this)
         val places = AppPlaces.under(files = filesDir, cache = cacheDir)
         val log = PhoneLog()
         ReminderChannels.ensure(this)
