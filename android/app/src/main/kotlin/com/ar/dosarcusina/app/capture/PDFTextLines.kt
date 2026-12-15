@@ -79,6 +79,11 @@ object PDFTextLines {
     private const val RIGHT_ANGLE = 90
     private const val FULL_CIRCLE = 360
 
+    /**
+     * Sets PDFBox up on a phone, once: called as the app starts (`DosarApplication`), so every PDF
+     * the app reads or writes (capture, a page's coverage, a share) finds it ready. Reading a PDF
+     * before it fails, so no path sets it up on its own.
+     */
     fun initIfNeeded(context: Context) {
         if (Build.VERSION.SDK_INT > 0 && !PDFBoxResourceLoader.isReady()) {
             PDFBoxResourceLoader.init(context.applicationContext)

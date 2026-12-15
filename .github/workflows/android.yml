@@ -159,8 +159,8 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      - name: Build the debug and release apps
-        run: ./gradlew --stacktrace assembleDebug assembleRelease
+      - name: Build the debug and release apps, and the tests that run on the phone
+        run: ./gradlew --stacktrace assembleDebug assembleRelease assembleDebugAndroidTest
 
       # The release build comes out unsigned; the debug key is enough to install it.
       - name: Sign the release app with the debug key
@@ -178,7 +178,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Open the app on the emulator
+      # Then the tests that need the phone's own libraries (src/androidTest: a typed PDF read with
+      # PDFBox, as the app starts it), on a fresh install of the debug app.
+      - name: Open the app on the emulator, then run the tests on the phone
         uses: reactivecircus/android-emulator-runner@v2
         env:
           LAUNCH_LOGS: ${{ github.workspace }}/android-launch-logs
@@ -188,12 +190,15 @@ jobs:
           arch: x86_64
           disable-animations: true
           working-directory: android
-          script: ../scripts/android-launch-check.sh app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk
+          script: ../scripts/android-launch-check.sh app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk && (adb uninstall com.ar.dosarcusina.app || true) && ./gradlew --stacktrace connectedDebugAndroidTest
 
       - name: Keep the emulator's log
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: android-launch-logs-${{ matrix.api-level }}
-          path: android-launch-logs/
+          path: |
+            android-launch-logs/
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
           if-no-files-found: ignore
