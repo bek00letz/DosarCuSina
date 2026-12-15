@@ -14,6 +14,7 @@ import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.UnitOfWork
 import com.ar.dosarcusina.store.capture.CaptureDocumentStore
 import com.ar.dosarcusina.store.capture.CaptureFiler
+import com.ar.dosarcusina.store.documents.AttachmentActions
 import com.ar.dosarcusina.store.examples.ExampleDataService
 import com.ar.dosarcusina.store.history.HistoryActions
 import com.ar.dosarcusina.store.history.HistoryWording
@@ -23,10 +24,10 @@ import com.ar.dosarcusina.store.locks.CategoryLocks
 import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.providers.ProviderActions
 import com.ar.dosarcusina.store.repairs.DataRepairCenter
-import com.ar.dosarcusina.store.sections.AssetActions
-import com.ar.dosarcusina.store.security.SecretSealer
 import com.ar.dosarcusina.store.search.SearchChanges
 import com.ar.dosarcusina.store.search.SearchIndexer
+import com.ar.dosarcusina.store.sections.AssetActions
+import com.ar.dosarcusina.store.security.SecretSealer
 import com.ar.dosarcusina.store.templates.TemplateStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -74,6 +75,7 @@ class OpenBinder(
     val history = HistoryActions(unit, wording)
     val providers = ProviderActions(unit)
     val issuerLessons = IssuerLessons(unit, now = clock)
+    val attachments = AttachmentActions(unit, now = clock)
     val captureDocuments = CaptureDocumentStore(clock = clock)
     val captureFiler = CaptureFiler(
         unit = unit,

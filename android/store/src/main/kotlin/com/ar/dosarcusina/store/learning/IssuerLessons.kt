@@ -8,6 +8,7 @@ import com.ar.dosarcusina.core.capture.LessonBook
 import com.ar.dosarcusina.store.BinderView
 import com.ar.dosarcusina.store.Step
 import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.UndoReceipt
 import com.ar.dosarcusina.store.UnitOfWork
 import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.schema.IssuerLesson
@@ -131,12 +132,11 @@ class IssuerLessons(
         }
     }
 
-    /** Deletes every lesson kept for [issuerKey]. */
-    fun forget(issuerKey: String) {
-        unit.perform(now = now()) { step ->
+    /** Deletes every lesson kept for [issuerKey] (Setări › *Ce am învățat*), undoable from its toast. */
+    fun forget(issuerKey: String): UndoReceipt =
+        unit.performUndoable(now()) { step ->
             step.all(Tables.lessons).filter { it.issuerKey == issuerKey }.forEach(step::delete)
-        }
-    }
+        }.receipt
 
     /** Deletes every lesson in the binder (for example when resetting learned issuer labels). */
     fun forgetAll() {

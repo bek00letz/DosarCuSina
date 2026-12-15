@@ -14,7 +14,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
@@ -96,11 +95,6 @@ object IssuerLessonsHelper {
 
     fun fieldLabel(fieldKey: String): String = FIELD_LABELS[fieldKey]?.let { Word.app(it).written() } ?: fieldKey
 
-    fun forgetIssuer(binder: OpenBinder, issuerKey: String): UndoReceipt =
-        binder.unit.performUndoable { step ->
-            step.all(Tables.lessons).filter { it.issuerKey == issuerKey }.forEach(step::delete)
-        }.receipt
-
     private val FIELD_LABELS: Map<String, String> = mapOf(
         "documentNumber" to "Serie și număr",
         "documentCode" to "Tip document",
@@ -175,7 +169,7 @@ fun IssuerLessonsSection() {
 
     fun forget(issuer: LearnedIssuer) {
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { IssuerLessonsHelper.forgetIssuer(binder, issuer.key) } }
+            runCatching { withContext(Dispatchers.IO) { binder.issuerLessons.forget(issuer.key) } }
                 .onSuccess { receipt ->
                     toastCenter?.show(
                         DSToast.undoDeletion(
