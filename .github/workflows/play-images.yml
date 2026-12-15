@@ -46,10 +46,12 @@ concurrency:
   group: play-images-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+# The Mac jobs only draw with Core Graphics and Core Text, which any Mac has: they run on GitHub's
+# standard Mac, not the Xcode 27 machines the app's builds wait for.
 jobs:
   pictures:
     name: pictures
-    runs-on: xcode-27
+    runs-on: macos-latest
     timeout-minutes: 15
     steps:
       - name: Check out
@@ -138,7 +140,7 @@ jobs:
   finish:
     name: finish
     needs: capture
-    runs-on: xcode-27
+    runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - name: Check out

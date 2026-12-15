@@ -51,7 +51,7 @@ public struct ExampleDataService {
     /// but marked as nothing: the screenshots' household (`ScreenshotStage`, development builds
     /// only), so the screens show what a person's binder shows. Does nothing when the binder holds
     /// a section already: it fills an empty binder only.
-    public func loadAsOwn(_ household: ExampleHousehold) throws {
+    func loadAsOwn(_ household: ExampleHousehold) throws {
         guard try context.fetchCount(FetchDescriptor<Asset>()) == 0 else { return }
         try load(household, marksExamples: false)
     }

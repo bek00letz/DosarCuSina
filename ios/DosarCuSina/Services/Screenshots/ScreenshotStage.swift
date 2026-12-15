@@ -100,17 +100,18 @@ enum ScreenshotStage {
 /// debug build's `ScreenshotStage`), and its pictures are drawn by `ScreenshotPictures` for both.
 @MainActor
 struct ScreenshotHousehold {
-    static let carName = "VW Golf"
-    static let passportName = DocumentNaming.name(document: "Pașaport", holder: firstPerson)
-    static let catName = "PawPaw"
-    static let firstPerson = "Ana"
-    static let secondPerson = "Mihai"
-    static let mechanic = "Service Auto Nord"
-    static let invoiceIssuer = SampleInvoice.screenshotsIssuer
-    static let invoiceClient = SampleInvoice.screenshotsClient
+    // The names and days the declaration (`ExampleHousehold.screenshots`) reads, outside the main actor.
+    nonisolated static let carName = "VW Golf"
+    nonisolated static let passportName = DocumentNaming.name(document: "Pașaport", holder: firstPerson)
+    nonisolated static let catName = "PawPaw"
+    nonisolated static let firstPerson = "Ana"
+    nonisolated static let secondPerson = "Mihai"
+    nonisolated static let mechanic = "Service Auto Nord"
+    nonisolated static let invoiceIssuer = SampleInvoice.screenshotsIssuer
+    nonisolated static let invoiceClient = SampleInvoice.screenshotsClient
     /// When the passport was issued and when it expires, in days from the day the pictures are taken.
-    static let passportIssued = -1_650
-    static let passportExpires = 1_410
+    nonisolated static let passportIssued = -1_650
+    nonisolated static let passportExpires = 1_410
 
     let context: ModelContext
     let calendar: Calendar

@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.core.graphics.createBitmap
 import androidx.lifecycle.lifecycleScope
 import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.catalog.BuiltInTemplates
@@ -172,7 +173,7 @@ object ScreenshotStage {
      */
     private fun drawIcon(context: Context, file: File) {
         val icon = context.getDrawable(R.mipmap.ic_launcher) as AdaptiveIconDrawable
-        val bitmap = Bitmap.createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         // The layers are 108 units across; the launcher shows the middle 72.
         val bleed = ICON_SIZE * (LAYER_UNITS - VISIBLE_UNITS) / VISIBLE_UNITS / 2
