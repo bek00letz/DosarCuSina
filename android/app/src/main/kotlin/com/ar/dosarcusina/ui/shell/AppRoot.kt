@@ -68,10 +68,10 @@ import kotlinx.serialization.json.booleanOrNull
 @Composable
 fun AppRoot(
     graph: AppGraph,
-    navigator: AppNavigator,
-    onLockChanged: (Boolean) -> Unit = {},
+    keeper: ShellKeeper,
     unlockSession: UnlockSession = remember { UnlockSession() },
 ) {
+    val navigator = keeper.navigator
     val binderState by graph.binder.collectAsState()
     val preferences by graph.preferences.values.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -99,7 +99,7 @@ fun AppRoot(
 
     val appLockOn = (preferences[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
     LaunchedEffect(appLockOn, unlockSession.isUnlocked) {
-        onLockChanged(appLockOn && !unlockSession.isUnlocked)
+        keeper.appLocked = appLockOn && !unlockSession.isUnlocked
     }
 
     CompositionLocalProvider(
@@ -113,6 +113,7 @@ fun AppRoot(
                 is BinderState.Ready -> ReadyRoot(
                     graph = graph,
                     binder = state.binder,
+                    router = keeper.router(state.binder),
                     navigator = navigator,
                     session = unlockSession,
                     appLockOn = appLockOn,
@@ -180,6 +181,7 @@ private fun RecoveryView(graph: AppGraph) {
 private fun ReadyRoot(
     graph: AppGraph,
     binder: OpenBinder,
+    router: ShellRouter,
     navigator: AppNavigator,
     session: UnlockSession,
     appLockOn: Boolean,
@@ -187,7 +189,6 @@ private fun ReadyRoot(
     preferences: kotlinx.serialization.json.JsonObject,
 ) {
     val activity = LocalActivity.current
-    val router = remember(binder) { ShellRouter() }
     val lockGate = remember(binder, session) { AppLockGate(binder, session) }
     val snap by binder.snapshot.collectAsState()
     val lockGen by binder.locks.choices.generation.collectAsState()

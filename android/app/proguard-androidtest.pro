@@ -11,6 +11,15 @@
 -keep class com.ar.dosarcusina.app.capture.PdfTextExtraction { *; }
 -keep class com.ar.dosarcusina.app.capture.PDFTextCoverage { *; }
 -keep class com.ar.dosarcusina.ui.dosar.PdfDetails { *; }
+-keep class com.ar.dosarcusina.app.MainActivity { *; }
+-keep class com.ar.dosarcusina.app.MainModel { *; }
+-keep class com.ar.dosarcusina.app.DosarApplicationKt { *; }
+-keep class com.ar.dosarcusina.app.graph.AppGraph { *; }
+-keep class com.ar.dosarcusina.app.graph.BinderState { *; }
+-keep class com.ar.dosarcusina.app.graph.BinderState$* { *; }
+-keep class com.ar.dosarcusina.app.phone.PhonePreferences { *; }
+-keep class com.ar.dosarcusina.ui.shell.** { *; }
+-keep class kotlinx.serialization.json.** { *; }
 # The Kotlin and coroutines code the tests share with the app (the test APK has no copy of its own).
 -keep class kotlin.** { *; }
 -keep class kotlinx.coroutines.** { *; }
