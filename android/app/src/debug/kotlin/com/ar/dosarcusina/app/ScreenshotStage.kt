@@ -5,6 +5,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.core.graphics.createBitmap
@@ -82,6 +84,8 @@ object ScreenshotStage {
     @Volatile private var hasOpenedCapture = false
 
     /** The run's places while a run is under way; null in every other launch. */
+    private fun sinceStart(): Long = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
+
     fun places(context: Context): AppPlaces? {
         val folder = runFolder(context) ?: return null
         return AppPlaces.under(files = folder, cache = File(context.cacheDir, folder.relativeTo(context.filesDir).path))
@@ -99,16 +103,21 @@ object ScreenshotStage {
                 return@launch
             }
             val graph = activity.appGraph
+            Log.i(TAG, "timing: activity at ${sinceStart()} ms")
             val binder = graph.ready() ?: return@launch Unit.also { Log.e(TAG, "The run's binder didn't open") }
+            Log.i(TAG, "timing: binder open at ${sinceStart()} ms")
             val stage = withContext(Dispatchers.IO) { ScreenshotHousehold.declared(activity) }
             val sections = withContext(Dispatchers.IO) {
                 if (binder.unit.view().all(Tables.assets).isEmpty()) {
                     stage.fill(binder, File(run, PICTURES))
+                    Log.i(TAG, "timing: household made at ${sinceStart()} ms")
                     keepTrip(graph.trips, stage.trip, binder.unit.view().all(Tables.assets))
+                    Log.i(TAG, "timing: trip kept at ${sinceStart()} ms")
                 }
                 binder.unit.view().all(Tables.assets)
             }
             route(scene, stage, sections)?.let(navigator::open)
+            Log.i(TAG, "timing: ready at ${sinceStart()} ms")
             Log.i(TAG, "ready ${scene.raw}")
         }
     }

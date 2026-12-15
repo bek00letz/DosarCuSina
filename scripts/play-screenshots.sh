@@ -105,7 +105,7 @@ shows() {
 open_scene() {
   adb shell am force-stop "$APP_ID"
   adb logcat -c
-  adb shell am start -W -n "$ACTIVITY" --es dosar.screenshots.scene "$1" >/dev/null
+  adb shell am start -W -n "$ACTIVITY" --es dosar.screenshots.scene "$1" | tee -a "$LOGS/launches.txt" >/dev/null
   local deadline=$((SECONDS + SHOW_SECONDS))
   until adb logcat -d -s DosarScreenshots:I | grep -q "ready $1"; do
     ((SECONDS < deadline)) || return 1
@@ -142,6 +142,7 @@ for appearance in light dark; do
     read -r order scene words <<<"$entry"
     name="$order-$scene-$appearance"
     if ! open_scene "$scene"; then
+      adb logcat -d > "$LOGS/$name-logcat.txt" || true
       echo "$name: the app didn't open the scene." >&2
       missing=1
       continue
