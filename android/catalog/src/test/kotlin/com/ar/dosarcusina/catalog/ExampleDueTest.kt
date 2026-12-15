@@ -5,6 +5,7 @@ import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
 import com.ar.dosarcusina.core.urgency.AttentionUrgency
 import com.ar.dosarcusina.core.values.CalendarDay
+import java.io.File
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.params.ParameterizedTest
@@ -21,8 +22,9 @@ class ExampleDueTest {
     @ParameterizedTest
     @ValueSource(strings = ["household.json", "screenshots.json"])
     fun everyDeadlineLooksAsItSays(file: String) {
-        val text = requireNotNull(javaClass.getResourceAsStream("/com/ar/dosarcusina/catalog/examples/$file"))
-            .use { it.readBytes().decodeToString() }
+        // The screenshots' household is the debug app's asset, not the catalog's: both are read where
+        // the iOS tests write them.
+        val text = File(System.getProperty("dosar.shared"), "catalog/examples/$file").readText()
         val sections = ExampleHousehold.read(text).steps.filterIsInstance<ExampleStep.Section>()
         assertTrue(sections.any { it.firstDue.isNotEmpty() }, "$file declares looks")
         sections.forEach(::checkLooks)

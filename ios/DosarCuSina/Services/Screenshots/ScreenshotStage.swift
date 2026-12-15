@@ -230,6 +230,7 @@ extension ExampleHousehold {
                     "vehicle.itp": .init(.soon, marginDays: 22),
                     "vehicle.rca": .init(.later, marginDays: 27),
                     "vehicle.service": .init(.later, marginDays: 81),
+                    "vehicle.tyres": .init(.later, marginDays: 109),
                 ]
             )),
             .pastCompletion(PastCompletion(section: "car", deadline: "vehicle.itp", daysFromNow: -707, cost: Money(170))),
@@ -259,6 +260,7 @@ extension ExampleHousehold {
                 firstDue: [
                     "home.pad": .init(.later),
                     "home.boilerCheck": .init(.later, marginDays: 109),
+                    "home.buildingTax": .init(.later, marginDays: 94),
                     "home.gasCheck": .init(.later, marginDays: 379),
                 ]
             )),

@@ -16,6 +16,10 @@
             "looks" : "later",
             "marginDays" : 89
           },
+          "vehicle.tyres" : {
+            "looks" : "later",
+            "marginDays" : 109
+          },
           "vehicle.vignette" : {
             "looks" : "overdue",
             "marginDays" : 1
@@ -150,6 +154,10 @@
           "home.boilerCheck" : {
             "looks" : "later",
             "marginDays" : 169
+          },
+          "home.buildingTax" : {
+            "looks" : "later",
+            "marginDays" : 94
           },
           "home.gasCheck" : {
             "looks" : "later",

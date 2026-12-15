@@ -144,6 +144,10 @@
             "looks" : "later",
             "marginDays" : 81
           },
+          "vehicle.tyres" : {
+            "looks" : "later",
+            "marginDays" : 109
+          },
           "vehicle.vignette" : {
             "looks" : "soon",
             "marginDays" : 5
@@ -284,6 +288,10 @@
           "home.boilerCheck" : {
             "looks" : "later",
             "marginDays" : 109
+          },
+          "home.buildingTax" : {
+            "looks" : "later",
+            "marginDays" : 94
           },
           "home.gasCheck" : {
             "looks" : "later",
