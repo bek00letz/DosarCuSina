@@ -171,6 +171,14 @@ The product page's header (21:9, 3840 × 1646) and its search-results picture (3
 
 The captions are text in [marketing/app-store/captions.json](marketing/app-store/captions.json); the listing (name, subtitle, description, keywords, review notes, age rating) is in [marketing/app-store/ro.md](marketing/app-store/ro.md), and the featuring nomination, in English for Apple's editors, in [marketing/app-store/nomination.md](marketing/app-store/nomination.md), in Romanian only (DECISIONS, 2026-11-18). `python3 marketing/check-listing.py` checks every field against App Store Connect's limits.
 
+## Google Play images
+
+Google Play's listing images are made the same way, never by hand, from the same household: its declaration is exported with the examples (`shared/catalog/examples/screenshots.json`, see [shared/catalog/README.md](shared/catalog/README.md)) and Android's debug build makes it through the examples' loader as the person's own (`ScreenshotStage` in `android/app/src/debug/`; a release build has none of it). The pictures on it and the invoice the capture screen reads are the iPhone app's own drawing (`scripts/screenshot-pictures.sh`, on a Mac).
+
+On GitHub: Actions › Play images › Run workflow. It also runs on a pull request that changes what the images are made from. A Mac draws the pictures, an emulator (a 1080 × 2400 phone, API 35) takes the seven screens in light and dark and draws the listing's icon from the launcher icon (`scripts/play-screenshots.sh`), and a Mac frames the light ones with their captions at Play's 9:16 (`swift marketing/frame-screenshots.swift <screens> <framed> --store google-play`, 1080 × 1920), draws the feature graphic (`swift marketing/header-art.swift <folder> google-play`: 1024 × 500, no words, the binder inside the middle Play never crops) and checks the set as Play Console does (`scripts/play-images-check.py`). The run's artifact `google-play-images` is the set to upload, laid out as [marketing/google-play/images/](marketing/google-play/images) is: `screenshots/` in upload order, `icon-512.png` and `feature-graphic-1024x500.png`. When a screen changes, replace that folder with the run's artifact in the same pull request.
+
+The captions are the App Store's; where Android must say something else (a locked category opens with the phone's own unlock, not Face ID), the Play wording is in [marketing/google-play/captions-differ.json](marketing/google-play/captions-differ.json), with why.
+
 ## Repository layout
 
 | Path | What's there |
@@ -187,7 +195,7 @@ The captions are text in [marketing/app-store/captions.json](marketing/app-store
 | `android/Legacy/` | The first Android version. Not built, kept as a way back. |
 | `tests/` | The iOS test runner, plus the first versions' scripts in `tests/legacy/`. |
 | `docs/` | Decisions, handoff notes, copy guide, archive. |
-| `marketing/` | The App Store listing's text, the screenshots' captions, the script that frames them and the framed set to upload (`app-store/screenshots/`). |
+| `marketing/` | The App Store and Google Play listings' text, the screenshots' captions, the scripts that frame them and draw the header art and pictures, and the finished sets to upload (`app-store/screenshots/`, `google-play/images/`). |
 | `site/` | The public web pages: the privacy policy and help, in Romanian and English, published with GitHub Pages. |
 | `scripts/`, `.githooks/` | The privacy and architecture checks, the architecture exceptions and fixtures, and the hook that runs both. |
 | `.github/` | Code owners, templates, and the workflows for the checks and the web pages. |
