@@ -20,6 +20,22 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 - **Why:** the locks keep the binder private from outsiders, not from the phone's owner. Before, the unlock simply failed, and a locked category (Acte and Sănătate start locked) could never be opened on such a phone.
 - **Alternative not taken:** keeping locked sections closed until a screen lock is set.
 
+### Google Play's Data safety form lists photos and files as optional collection (owner)
+- **Decided (owner):** the form answers Photos and Files and docs: collected, optional, for app functionality, not shared ([marketing/google-play/data-safety.md](../marketing/google-play/data-safety.md)). The privacy pages say why. This replaces the earlier plan to answer „no data collected” on Play (2026-11, the Android app's first decision).
+- **Why:** Play calls any data that leaves the phone collected, whoever receives it, and a page the person sends to their own AI provider leaves the phone. We still receive nothing.
+- **Alternative not taken:** „No data collected, no data shared”, as on the App Store: shorter, but it reads Play's definition more narrowly than Play writes it.
+
+### Android reads text with the stock engine and the current models (owner)
+- **Decided (owner):** Android keeps the stock ONNX Runtime and the PP-OCRv5 models. No reduced runtime of our own and no int8 models. A phone downloads about 24.5 MB and the installed app takes about 45 MB.
+- **Why:** that size is fine, and a reading engine of our own would be one more thing to maintain without a large benefit.
+- **Alternative not taken:** a reduced runtime and smaller models, for a few megabytes less.
+
+### Android calls the phone's settings „setările telefonului” (owner)
+- **Decided (owner):** where the iPhone says „Configurări”, Android says „setările telefonului” ([shared/strings/android-differs.json](../shared/strings/android-differs.json)).
+- **Why:** it is what an Android phone calls them.
+
+---
+
 ## 2026-12-11
 
 ### The Android app does what the iPhone app does, wherever Android can (owner)

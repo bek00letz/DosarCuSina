@@ -124,6 +124,25 @@ One module's tests while you work:
 ./gradlew :core:test
 ```
 
+### Signing a release
+
+The release build is signed only when the upload key's four settings are found outside the repository, in `~/.gradle/gradle.properties` or the environment; without them it stays unsigned, as on GitHub. Never commit a keystore, its passwords or its path.
+
+```properties
+DOSAR_UPLOAD_STORE_FILE=/path/to/upload.jks
+DOSAR_UPLOAD_STORE_PASSWORD=…
+DOSAR_UPLOAD_KEY_ALIAS=upload
+DOSAR_UPLOAD_KEY_PASSWORD=…
+```
+
+Then, from `android/`, the bundle for Google Play is `app/build/outputs/bundle/release/app-release.aab`:
+
+```sh
+./gradlew bundleRelease
+```
+
+The upload key only signs what goes to Play; Play signs the app phones install (Play App Signing). Keep a copy of the keystore and its passwords somewhere safe: a lost upload key can be reset through Play Console, but it takes days.
+
 Android's words are generated from the iOS String Catalogs, never written by hand: after a change to a catalog, or to the few words Android says differently ([shared/strings/android-differs.json](shared/strings/android-differs.json)), write them again from the repository's root and commit what changed:
 
 ```sh

@@ -13,9 +13,9 @@ Play Console › App content › Data safety. The answers for the Android app, a
 
 Play's definitions are wider than Apple's. Play says „Collect” means „transmitting data from your app off a user's device”, whether it goes to the developer or to a third party. So a page sent to the person's AI provider is, by Play's words, collected, even though we never see it. Sharing is narrower: a transfer „based on a specific user-initiated action, where the user reasonably expects the data to be shared” is not sharing. Source: [Play Console Help, Data safety](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en).
 
-## The answers (owner's choice pending)
+## The answers
 
-**Recommended, by Play's words:**
+The owner's choice (December 2026), by Play's words:
 
 | Question | Answer |
 | :--- | :--- |
@@ -29,4 +29,4 @@ Play's definitions are wider than Apple's. Play says „Collect” means „tran
 
 The listing then shows „Datele nu sunt partajate” and, under collected, „Fotografii, Fișiere și documente (opțional)”. The privacy page and the listing already say plainly where a page goes and that the app works the same without a key.
 
-**The alternative:** „No data collected, no data shared”, as on the App Store, with the AI key explained in the privacy page. Shorter, but it reads Play's definition of collection more narrowly than Play writes it.
+**Not chosen:** „No data collected, no data shared”, as on the App Store, with the AI key explained in the privacy page. It is shorter, but it reads Play's definition of collection more narrowly than Play writes it, and a listing that says less than the privacy page would not match it.
