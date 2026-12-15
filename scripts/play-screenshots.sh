@@ -104,6 +104,7 @@ shows() {
 # Opens the app at scene $1 and waits for the stage to say it opened.
 open_scene() {
   adb shell am force-stop "$APP_ID"
+  adb logcat -d -s DosarScreenshots:I >> "$LOGS/timings.txt" || true
   adb logcat -c
   adb shell am start -W -n "$ACTIVITY" --es dosar.screenshots.scene "$1" | tee -a "$LOGS/launches.txt" >/dev/null
   local deadline=$((SECONDS + SHOW_SECONDS))
