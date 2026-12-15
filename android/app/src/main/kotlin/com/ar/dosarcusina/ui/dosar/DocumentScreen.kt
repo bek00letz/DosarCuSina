@@ -219,7 +219,7 @@ private fun DocumentViewerScaffold(
         confirmingDelete = confirmingDelete, errorMessage = errorMessage,
         onRenameDismiss = { isRenaming = false },
         onRenameSave = { newTitle ->
-            runCatching { AttachmentOps.rename(binder, attachment, newTitle) }
+            runCatching { binder.attachments.rename(attachment, newTitle) }
                 .onSuccess { receipt -> isRenaming = false; toasts?.showUndo(Word.app("Salvează").written(), receipt) }
                 .onFailure { onError(SaveFailureWording.message(it, formKept = true)) }
         },
@@ -227,7 +227,7 @@ private fun DocumentViewerScaffold(
         onDismissCareShare = { confirmingCareShare = false },
         onConfirmDelete = {
             confirmingDelete = false
-            runCatching { AttachmentOps.delete(binder, attachment) }.onSuccess(onDeleted)
+            runCatching { binder.attachments.delete(attachment) }.onSuccess(onDeleted)
                 .onFailure { onError(SaveFailureWording.message(it, formKept = false)) }
         },
         onDismissDelete = { confirmingDelete = false },
@@ -352,7 +352,7 @@ private fun buildDocumentActions(
                 title = Word.app("Rotește").written(),
                 symbol = DSSymbol.ROTATE,
                 onClick = {
-                    runCatching { AttachmentOps.turnPage(binder, attachment, pageIndex) }
+                    runCatching { binder.attachments.turnPage(attachment, pageIndex) }
                         .onSuccess { toasts?.showUndo(Word.app("Rotește").written(), it) }
                         .onFailure { onError(SaveFailureWording.message(it, formKept = false)) }
                 },
@@ -370,7 +370,7 @@ private fun buildDocumentActions(
             symbol = DSSymbol.FOLDER,
             onClick = {
                 val next = !attachment.isArchived
-                runCatching { AttachmentOps.setArchived(binder, attachment, next) }
+                runCatching { binder.attachments.setArchived(attachment, next) }
                     .onSuccess { receipt ->
                         val msg = if (next) {
                             Word.app("Mutat în arhivă").written()

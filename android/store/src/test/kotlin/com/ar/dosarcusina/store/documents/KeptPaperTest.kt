@@ -16,6 +16,7 @@ import com.ar.dosarcusina.store.obligations.ObligationActionError
 import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.Obligation
+import com.ar.dosarcusina.store.schema.keptFraming
 import com.ar.dosarcusina.store.sections.AssetActions
 import com.ar.dosarcusina.store.sections.DocumentFiling
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -93,5 +94,21 @@ class KeptPaperTest {
         }
         assertEquals(sectionsBefore, binder.snapshot().all(Tables.assets).size, "no document")
         assertTrue(papers().isEmpty(), "no paper")
+    }
+
+    @Test
+    fun `a document is renamed and turned through the store, each one undoable step`() {
+        val attachments = AttachmentActions(binder.unit, now = { today })
+        val kept = obligations.complete(kit, paper = paper).let { papers().single() }
+
+        val renamed = attachments.rename(kept, "  Chitanță trusă  ")
+        assertEquals("Chitanță trusă", binder.stored(kept).title)
+        val turned = attachments.turnPage(kept, pageIndex = 0)
+        assertEquals(1, binder.stored(kept).keptFraming?.value?.pages?.first()?.quarterTurns)
+
+        turned.undo()
+        renamed.undo()
+        assertEquals("chitanta", binder.stored(kept).title)
+        assertEquals(0, binder.stored(kept).keptFraming?.value?.pages?.firstOrNull()?.quarterTurns ?: 0)
     }
 }

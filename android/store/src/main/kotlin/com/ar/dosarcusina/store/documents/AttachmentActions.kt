@@ -3,6 +3,7 @@ package com.ar.dosarcusina.store.documents
 import com.ar.dosarcusina.archive.v3.Digests
 import com.ar.dosarcusina.archive.v3.DocumentFraming
 import com.ar.dosarcusina.archive.v3.MemoryFile
+import com.ar.dosarcusina.archive.v3.PageFraming
 import com.ar.dosarcusina.archive.v3.StoredFile
 import com.ar.dosarcusina.catalog.Catalog
 import com.ar.dosarcusina.core.capture.CaptureDocumentKind
@@ -296,6 +297,35 @@ class AttachmentActions(
             step.delete(fresh(step, attachment))
         }.receipt
 
+    /** Renames [attachment]; a blank title clears it, so the document goes by its kind again. Undoable. */
+    fun rename(attachment: Attachment, title: String?): UndoReceipt {
+        val cleaned = title?.trim()?.takeIf { it.isNotEmpty() }
+        return unit.performUndoable(now()) { step ->
+            val current = fresh(step, attachment)
+            if (current.title != cleaned) step.update(current.copy(title = cleaned))
+        }.receipt
+    }
+
+    /**
+     * Turns page [pageIndex] of [attachment] a quarter turn clockwise per [turns] (the photo as taken is
+     * never changed: only its framing says which way up it is shown), as iOS `AttachmentActions.turnPage`.
+     * The person's turn is also their choice, so a later reading keeps it. Undoable.
+     */
+    fun turnPage(attachment: Attachment, pageIndex: Int, turns: Int = 1): UndoReceipt =
+        unit.performUndoable(now()) { step ->
+            val current = fresh(step, attachment)
+            val kept = current.keptFraming
+            val framing = kept?.value ?: DocumentFraming()
+            val pages = framing.pages.toMutableList()
+            while (pages.size <= pageIndex) pages.add(PageFraming())
+            val old = pages[pageIndex]
+            val next = Math.floorMod(old.quarterTurns + turns, QUARTER_TURNS_ROUND)
+            pages[pageIndex] = old.copy(quarterTurns = next, choiceQuarterTurns = next)
+            val updated = framing.copy(pages = pages)
+            val framed = kept?.replacingValue(updated) ?: KeptObject.made(updated, DocumentFraming.codec)
+            step.update(current.withKeptFraming(framed))
+        }.receipt
+
     fun setFraming(attachment: Attachment, framing: DocumentFraming?): UndoReceipt =
         unit.performUndoable(now()) { step ->
             val current = fresh(step, attachment)
@@ -357,6 +387,11 @@ class AttachmentActions(
             val cleaned = text?.trim()?.takeIf { it.isNotEmpty() }
             if (current.extractedText != cleaned) step.update(current.copy(extractedText = cleaned))
         }
+    }
+
+    private companion object {
+        /** Four quarter turns bring a page back to where it was. */
+        const val QUARTER_TURNS_ROUND = 4
     }
 
     private fun fresh(step: Step, attachment: Attachment): Attachment =

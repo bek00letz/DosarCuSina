@@ -23,6 +23,7 @@ import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.locks.LockLowering
 import com.ar.dosarcusina.store.schema.CategoryTemplate
+import com.ar.dosarcusina.store.templates.OwnFields
 import com.ar.dosarcusina.store.templates.TemplateStore
 import com.ar.dosarcusina.ui.ds.DSButtonRole
 import com.ar.dosarcusina.ui.ds.DSCard
@@ -42,11 +43,11 @@ import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSToggleField
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.LockedWording
 import com.ar.dosarcusina.ui.locks.UnlockSession
-import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
@@ -365,12 +366,8 @@ private fun persistCustomCategory(
             switches = draft.switches,
             tint = draft.tintRaw,
             isSensitive = draft.isSensitive,
+            ownFields = OwnFields(extraSection),
         )
-        if (extraSection != null) {
-            binder.unit.perform { step ->
-                step.update(CustomCategoryDraft.mergeExtraSection(made, extraSection))
-            }
-        }
         return made.key
     }
     if (!existing.isBuiltIn) {
@@ -381,11 +378,8 @@ private fun persistCustomCategory(
             switches = draft.switches,
             changingDeadlines = changingDeadlines,
             order = graph.boxOrder,
+            ownFields = OwnFields(extraSection),
         )
-        binder.unit.perform { step ->
-            val current = step.row(Tables.templates, existing.pk) ?: return@perform
-            step.update(CustomCategoryDraft.mergeExtraSection(current, extraSection))
-        }
     }
     if (draft.isSensitive != wasSensitive) {
         binder.templates.setSensitive(existing, draft.isSensitive, lowering)
