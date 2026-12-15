@@ -119,7 +119,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Keep the reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: android-lint-reports
