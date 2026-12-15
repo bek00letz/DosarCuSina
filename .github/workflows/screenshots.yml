@@ -57,7 +57,9 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes available
 
+      # Its own limit inside the job's, so a run that takes too long still keeps what it made and its logs.
       - name: Take the screenshots
+        timeout-minutes: 75
         env:
           SIMULATORS: ${{ inputs.simulators || 'iPhone 17 Pro,iPhone 17 Pro Max,iPad Pro 13-inch (M5)' }}
           DERIVED_DATA_PATH: ${{ runner.temp }}/DerivedData
