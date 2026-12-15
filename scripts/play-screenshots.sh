@@ -15,8 +15,7 @@
 #
 # Run by .github/workflows/play-images.yml on GitHub's emulator, never on a phone: the app keeps the
 # run in a folder of its own, but a phone's reminders would still be planned for the made-up
-# household. The status bar reads 9:41 with a full battery and full signal, connected (the system's demo
-# mode: "fully" leaves off the no-internet mark the emulator's network would show).
+# household. The status bar reads 9:41 with a full battery and full Wi-Fi (the system's demo mode).
 set -euo pipefail
 
 APP_ID="com.ar.dosarcusina.app"
@@ -71,12 +70,20 @@ adb shell rm -rf /data/local/tmp/dosar-pictures
 # A clean status bar.
 adb shell settings put global sysui_demo_allowed 1
 demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
-demo enter
-demo clock -e hhmm 0941
-demo battery -e level 100 -e plugged false
-demo network -e wifi show -e level 4 -e fully true
-demo network -e mobile show -e datatype none -e level 4 -e fully true
-demo notifications -e visible false
+# Set again right before each picture: the status bar can start (or start again) after the first
+# commands and show the emulator's real time and network. Wi-Fi only, full and connected ("fully"
+# leaves off the no-internet mark); no mobile signal, whose network type the demo can't leave off.
+status_bar() {
+  demo enter
+  demo clock -e hhmm 0941
+  demo battery -e level 100 -e plugged false
+  demo network -e wifi show -e level 4 -e fully true
+  demo network -e mobile hide
+  demo network -e airplane hide -e nosim hide
+  demo notifications -e visible false
+  sleep 1
+}
+status_bar
 
 # The screen's accessibility tree, where Compose's words are.
 screen_text() {
@@ -148,6 +155,7 @@ for appearance in light dark; do
       continue
     fi
     sleep "$SETTLE_SECONDS"
+    status_bar
     adb exec-out screencap -p > "$OUT/phone/$name.png"
     echo "$name"
   done
