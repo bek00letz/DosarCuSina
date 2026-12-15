@@ -105,17 +105,25 @@ open_scene() {
   done
 }
 
-# Searching: the field, the words, then the keyboard closed so the results show whole.
+# Searching: the field, the words, then the keyboard closed so the results show whole. A letter
+# typed while the field is still taking focus can go missing, so the words are checked and typed
+# again until the field holds them.
+keyboard_shown() { adb shell dumpsys input_method | grep -q "mInputShown=true"; }
 search_golf() {
-  local bounds
+  local bounds attempt
   bounds=$(screen_text | tr '>' '\n' | grep -m1 'class="android.widget.EditText"' | grep -o 'bounds="[^"]*"' || true)
-  if [[ -n $bounds ]]; then
-    read -r x1 y1 x2 y2 <<<"$(sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/' <<<"$bounds")"
+  [[ -n $bounds ]] || return 0
+  read -r x1 y1 x2 y2 <<<"$(sed -E 's/bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/' <<<"$bounds")"
+  for attempt in 1 2 3; do
     adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
-  fi
-  adb shell input text golf
-  sleep 1
-  adb shell dumpsys input_method | grep -q "mInputShown=true" && adb shell input keyevent 4
+    for _ in 1 2 3 4 5 6 7 8 9 10; do keyboard_shown && break; sleep 1; done
+    adb shell input keyevent 123 >/dev/null
+    for _ in 1 2 3 4 5 6 7 8; do adb shell input keyevent 67 >/dev/null; done
+    adb shell input text golf
+    sleep 1
+    screen_text | grep -q 'class="android.widget.EditText"[^>]*text="golf"\|text="golf"[^>]*class="android.widget.EditText"' && break
+  done
+  keyboard_shown && adb shell input keyevent 4
   return 0
 }
 
