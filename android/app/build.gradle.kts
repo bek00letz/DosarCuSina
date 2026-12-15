@@ -55,6 +55,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // What the tests on a phone call in the app, kept only when they run against this build.
+            if (testBuildType == "release") proguardFiles("proguard-androidtest.pro")
         }
     }
 
