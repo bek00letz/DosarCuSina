@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
-import com.ar.dosarcusina.app.capture.PDFTextLines
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.phone.ShareFileProvider
 import com.ar.dosarcusina.archive.v3.Digests
@@ -264,7 +263,6 @@ object DocumentSharer {
         attachment: Attachment,
         snap: BinderSnapshot,
     ): Pair<List<Uri>, String>? {
-        PDFTextLines.initIfNeeded(context)
         val baseName = neutralName(snap, attachment).replace(UnicodePattern.regex("[^\\p{L}\\p{N}._-]+"), "_")
         val planned = DocumentShareFiles.plan(
             attachment = attachment,
