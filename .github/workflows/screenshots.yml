@@ -44,10 +44,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One job for each size, each with its own time: one size takes up to about forty minutes on GitHub's
+  # Mac, so all three in one job ran past its limit before the iPad's turn.
+  sizes:
+    name: sizes
+    runs-on: ubuntu-latest
+    outputs:
+      simulators: ${{ steps.list.outputs.simulators }}
+    steps:
+      - name: List the simulators
+        id: list
+        env:
+          SIMULATORS: ${{ inputs.simulators || 'iPhone 17 Pro,iPhone 17 Pro Max,iPad Pro 13-inch (M5)' }}
+        run: |
+          python3 -c 'import json, os; print("simulators=" + json.dumps([s.strip() for s in os.environ["SIMULATORS"].split(",") if s.strip()]))' >> "$GITHUB_OUTPUT"
+
   screenshots:
-    name: screenshots
+    name: screenshots (${{ matrix.simulator }})
+    needs: sizes
     runs-on: xcode-27
     timeout-minutes: 90
+    strategy:
+      # One size that misses a screen keeps the others' pictures.
+      fail-fast: false
+      matrix:
+        simulator: ${{ fromJSON(needs.sizes.outputs.simulators) }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -61,12 +82,10 @@ jobs:
       - name: Take the screenshots
         timeout-minutes: 75
         env:
-          SIMULATORS: ${{ inputs.simulators || 'iPhone 17 Pro,iPhone 17 Pro Max,iPad Pro 13-inch (M5)' }}
+          SIMULATOR: ${{ matrix.simulator }}
           DERIVED_DATA_PATH: ${{ runner.temp }}/DerivedData
           SCREENSHOT_LOGS: ${{ runner.temp }}/screenshot-logs
-        run: |
-          IFS=',' read -ra simulators <<< "$SIMULATORS"
-          scripts/app-store-screenshots.sh "$RUNNER_TEMP/screenshots" "${simulators[@]}"
+        run: scripts/app-store-screenshots.sh "$RUNNER_TEMP/screenshots" "$SIMULATOR"
 
       - name: Frame them with their captions
         if: always()
@@ -76,24 +95,48 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: screenshots
+          name: screenshots-${{ strategy.job-index }}
           path: ${{ runner.temp }}/screenshots
-          retention-days: 30
+          retention-days: 1
+          if-no-files-found: ignore
 
       - name: Keep the framed screenshots
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: framed-screenshots
+          name: framed-screenshots-${{ strategy.job-index }}
           path: ${{ runner.temp }}/framed
-          retention-days: 30
+          retention-days: 1
           if-no-files-found: ignore
 
       - name: Keep the logs of a run that missed a screenshot
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: screenshot-logs
+          name: screenshot-logs-${{ strategy.job-index }}
           path: ${{ runner.temp }}/screenshot-logs
           retention-days: 7
           if-no-files-found: ignore
+
+  # Every size's pictures in one artifact each, as before: <simulator name>/<order>-<scene>-<appearance>.png.
+  together:
+    name: screenshots
+    needs: screenshots
+    if: always() && needs.screenshots.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep the screenshots
+        uses: actions/upload-artifact/merge@v7
+        with:
+          name: screenshots
+          pattern: screenshots-*
+          retention-days: 30
+          delete-merged: true
+
+      - name: Keep the framed screenshots
+        uses: actions/upload-artifact/merge@v7
+        with:
+          name: framed-screenshots
+          pattern: framed-screenshots-*
+          retention-days: 30
+          delete-merged: true
