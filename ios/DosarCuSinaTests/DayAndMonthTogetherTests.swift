@@ -18,11 +18,11 @@ struct DayAndMonthTogetherTests {
     }()
 
     /// The styles that write a day, from a due day and from a moment.
-    static let styles: [(name: String, day: (CalendarDay) -> String, moment: (Date, Calendar) -> String)] = [
+    static var styles: [(name: String, day: (CalendarDay) -> String, moment: (Date, Calendar) -> String)] { [
         ("day", { DosarFormat.day($0) }, { DosarFormat.day($0, calendar: $1) }),
         ("longDay", { DosarFormat.longDay($0) }, { DosarFormat.longDay($0, calendar: $1) }),
         ("dayMonth", { DosarFormat.dayMonth($0) }, { DosarFormat.dayMonth($0, calendar: $1) }),
-    ]
+    ] }
 
     @Test("Every style with a day joins it to its month with a space that doesn't break")
     func everyStyleJoinsDayAndMonth() {
