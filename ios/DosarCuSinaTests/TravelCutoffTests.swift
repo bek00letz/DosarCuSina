@@ -192,11 +192,11 @@ struct TravelCutoffTests {
     @Test func thePageShowsBothDates() {
         let rule = passportProfile.urgencyRule
         #expect(DueWording.travelLines(due: expiry, rule: rule, today: CalendarDay("2026-11-03"), calendar: calendar)
-                == ["Expiră pe 12 august 2027", "Bun de călătorit până pe 12 februarie 2027"])
+                == ["Expiră pe 12\u{00A0}august 2027", "Bun de călătorit până pe 12\u{00A0}februarie 2027"])
         #expect(DueWording.travelLines(due: expiry, rule: rule, today: CalendarDay("2027-03-01"), calendar: calendar)
-                == ["Expiră pe 12 august", "A fost bun de călătorit până pe 12 februarie"])
+                == ["Expiră pe 12\u{00A0}august", "A fost bun de călătorit până pe 12\u{00A0}februarie"])
         #expect(DueWording.travelLines(due: expiry, rule: rule, today: CalendarDay("2027-09-01"), calendar: calendar)
-                == ["A expirat pe 12 august"])
+                == ["A expirat pe 12\u{00A0}august"])
         #expect(DueWording.travelLines(due: expiry, rule: idCardProfile.urgencyRule, today: CalendarDay("2026-11-03"), calendar: calendar) == nil,
                 "An identity card keeps its one due line")
     }
@@ -205,11 +205,11 @@ struct TravelCutoffTests {
         let today = CalendarDay("2026-11-03")
         #expect(ReminderWording.sentence(passportProfile) == "Te anunț cu 3 luni înainte de ultima zi bună de călătorit și în ziua aceea.")
         #expect(ReminderWording.expiryLine(expiry, profile: passportProfile, today: today, calendar: calendar)
-                == "Expiră pe 12 august 2027. Bun de călătorit până pe 12 februarie 2027. Te anunț cu 3 luni înainte de ultima zi bună de călătorit și în ziua aceea.")
+                == "Expiră pe 12\u{00A0}august 2027. Bun de călătorit până pe 12\u{00A0}februarie 2027. Te anunț cu 3 luni înainte de ultima zi bună de călătorit și în ziua aceea.")
         #expect(ReminderWording.rowTitle(days: 0, from: .init(passportProfile)) == "În ultima zi bună de călătorit")
         #expect(ReminderWording.sentence(idCardProfile) == "Te anunț cu 3 luni și cu o lună înainte.")
         #expect(ReminderWording.expiryLine(expiry, profile: idCardProfile, today: today, calendar: calendar)
-                == "Expiră pe 12 august 2027. Te anunț cu 3 luni și cu o lună înainte.")
+                == "Expiră pe 12\u{00A0}august 2027. Te anunț cu 3 luni și cu o lună înainte.")
         #expect(ReminderWording.rowTitle(days: 0, from: .init(idCardProfile)) == "În ziua termenului")
     }
 
@@ -233,7 +233,7 @@ struct TravelCutoffTests {
         )
         let passport = items.first { $0.id.hasPrefix("trip.passport") }
         #expect(passport?.status == expected)
-        #expect(passport?.detail.contains("12 februarie 2027") == true)
+        #expect(passport?.detail.contains("12\u{00A0}februarie 2027") == true)
     }
 
     @Test func inTheEUAnIdentityCardIsGoodUntilItExpires() {
@@ -275,7 +275,7 @@ struct TravelCutoffTests {
         #expect(found.count == 1, "Only the passport, never the identity card")
         #expect(renewal.travelMarginDays == 0, "Nothing changes before the owner says so")
         let message = try #require(found.first?.message)
-        #expect(message == "„Pașaport” e bun de călătorit doar până pe 12 februarie 2027, cu 6 luni înainte să expire. Schimb când te anunț? Te anunț cu 3 luni înainte de ultima zi bună de călătorit și în ziua aceea.")
+        #expect(message == "„Pașaport” e bun de călătorit doar până pe 12\u{00A0}februarie 2027, cu 6 luni înainte să expire. Schimb când te anunț? Te anunț cu 3 luni înainte de ultima zi bună de călătorit și în ziua aceea.")
 
         try repairs.apply(found)
         #expect(renewal.reminders == passportProfile, "It takes the passport's reminders, as changing the type in Editează does")
@@ -313,7 +313,7 @@ struct TravelCutoffTests {
         let found = try repairs.detect().filter { $0.step == .travelCutoff }
         #expect(found.count == 2, "The card, and the passport the person set reminders on")
         #expect(found.contains { $0.message.hasPrefix("La „Carte de identitate” contează doar data de expirare. Schimb când te anunț?") })
-        #expect(found.contains { $0.message.hasPrefix("„Pașaport” e bun de călătorit doar până pe 12 februarie 2027") })
+        #expect(found.contains { $0.message.hasPrefix("„Pașaport” e bun de călătorit doar până pe 12\u{00A0}februarie 2027") })
         try repairs.apply(found)
         #expect(card.reminders == idCardProfile)
         #expect(own.reminders == ReminderProfile(leadDays: [200], consequence: .legal, travelMarginDays: 180),

@@ -36,8 +36,14 @@ public enum SearchPrivacy {
         guard text.contains(where: \.isNumber) || text.contains(SecretSealer.prefix) else { return text }
         let result = takingOut(text, keeping: kept, masked: false)
         guard result != text else { return text }
-        return result.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return closingUp(result)
             .trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "·")))
+    }
+
+    /// The gaps a value taken out leaves, closed up to one space each. A space that doesn't break
+    /// (a date's day and month, `DosarFormat.dayAndMonth`) is part of what it joins and stays.
+    private static func closingUp(_ text: String) -> String {
+        text.split(whereSeparator: { $0.isWhitespace && $0 != DosarFormat.dayAndMonth }).joined(separator: " ")
     }
 
     /// The one rule behind `redacting` and `shown`: CNP-shaped numbers out, card numbers masked
@@ -104,7 +110,7 @@ public enum SearchPrivacy {
             guard let pattern = withheldPattern(value) else { continue }
             result = result.replacingOccurrences(of: pattern, with: " ", options: [.regularExpression, .caseInsensitive])
         }
-        result = result.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        result = closingUp(result)
         // What a removed value leaves behind: "Pașaport – " reads "Pașaport".
         let dangling = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "–—-·,:;/|#"))
         result = result.trimmingCharacters(in: dangling)

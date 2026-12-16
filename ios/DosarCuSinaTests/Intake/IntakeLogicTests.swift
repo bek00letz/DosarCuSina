@@ -76,10 +76,10 @@ struct ReminderPresetTests {
 
     @Test func dueLinesSayWhenInPlainWords() {
         let today = CalendarDay("2026-11-02")
-        #expect(DueWording.line(kind: .legal, due: CalendarDay("2026-11-07"), today: today, calendar: .bucharest) == "Expiră în 5 zile · 7 noiembrie")
-        #expect(DueWording.line(kind: .payment, due: today, today: today, calendar: .bucharest) == "De plătit azi · 2 noiembrie")
-        #expect(DueWording.line(kind: .insurance, due: CalendarDay("2026-11-01"), today: today, calendar: .bucharest) == "A expirat ieri · 1 noiembrie")
-        #expect(DueWording.line(kind: .maintenance, due: CalendarDay("2027-03-01"), today: today, calendar: .bucharest).hasSuffix("1 martie 2027"))
+        #expect(DueWording.line(kind: .legal, due: CalendarDay("2026-11-07"), today: today, calendar: .bucharest) == "Expiră în 5 zile · 7\u{00A0}noiembrie")
+        #expect(DueWording.line(kind: .payment, due: today, today: today, calendar: .bucharest) == "De plătit azi · 2\u{00A0}noiembrie")
+        #expect(DueWording.line(kind: .insurance, due: CalendarDay("2026-11-01"), today: today, calendar: .bucharest) == "A expirat ieri · 1\u{00A0}noiembrie")
+        #expect(DueWording.line(kind: .maintenance, due: CalendarDay("2027-03-01"), today: today, calendar: .bucharest).hasSuffix("1\u{00A0}martie 2027"))
     }
 }
 
@@ -145,7 +145,7 @@ struct CaptureFilingTests {
 
         let templates = try TemplateStore(context: context).templatesByKey()
         let preview = try #require(CaptureReminderPreview.text(for: review, templates: templates, assets: [], calendar: .bucharest, today: CalendarDay("2026-11-02")))
-        #expect(preview == "Expiră pe 12 august 2031. Bun de călătorit până pe 12 februarie 2031. Te anunț cu 3 luni înainte de ultima zi bună de călătorit și în ziua aceea.")
+        #expect(preview == "Expiră pe 12\u{00A0}august 2031. Bun de călătorit până pe 12\u{00A0}februarie 2031. Te anunț cu 3 luni înainte de ultima zi bună de călătorit și în ziua aceea.")
 
         let outcome = try await CaptureFiler(context: context, calendar: .bucharest, now: { noon("2026-11-02") }).save(review)
         let passport = try #require(outcome.asset)

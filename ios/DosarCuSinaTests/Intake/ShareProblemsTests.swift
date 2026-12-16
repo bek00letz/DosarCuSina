@@ -125,7 +125,7 @@ struct ShareProblemsPageTests {
         ]
         let rows = ShareProblems.rows(entries, now: now, calendar: Self.calendar)
         #expect(rows.map(\.title) == ["Fișierul e încă în iCloud", "Nu pot deschide fișierul", "Nu mai e loc pe telefon", "Fișierul e prea mare"])
-        #expect(rows.map(\.when) == ["Azi la 14:05", "Ieri la 09:30", "Pe 2 noiembrie la 09:30", "Pe 12 noiembrie 2025 la 08:00"])
+        #expect(rows.map(\.when) == ["Azi la 14:05", "Ieri la 09:30", "Pe 2\u{00A0}noiembrie la 09:30", "Pe 12\u{00A0}noiembrie 2025 la 08:00"])
         #expect(rows[0].advice == ShareFailureWording.advice(.stillInCloud), "What to do, as the share sheet said it")
         #expect(Set(rows.map(\.id)).count == rows.count)
     }

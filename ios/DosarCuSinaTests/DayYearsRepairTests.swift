@@ -54,7 +54,7 @@ struct DayYearsRepairTests {
         let found = try list.detect().filter { $0.step == .dayYears }
         try #require(found.count == 2)
         #expect(found.allSatisfy { $0.isFixable })
-        #expect(found.allSatisfy { $0.message.contains("31 martie 2574") && $0.message.contains("31 martie 2031") })
+        #expect(found.allSatisfy { $0.message.contains("31\u{00A0}martie 2574") && $0.message.contains("31\u{00A0}martie 2031") })
         #expect(document.value(DocumentFields.expiry) == .date(CalendarDay("2574-03-31")), "Nothing changes before the owner says so")
 
         try list.apply(found)

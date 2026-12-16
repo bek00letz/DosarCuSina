@@ -41,7 +41,7 @@ struct BinderWordingTests {
             cost: Money(420), partBrandOrCode: nil, supplierName: nil, providerNames: [], providerIds: []
         )
         let line = ComponentLine.detail(occurrence, unit: .kilometres, locale: ro, calendar: calendar)
-        #expect(line.hasPrefix("acum 18.200\u{00A0}km · 14 mar. 2025 · 420"))
+        #expect(line.hasPrefix("acum 18.200\u{00A0}km · 14\u{00A0}mar. 2025 · 420"))
         #expect(line.contains("RON") || line.contains("lei"))
     }
 
@@ -74,13 +74,13 @@ struct BinderWordingTests {
         values["tenancy.end"] = .date(CalendarDay("2027-08-31"))
         let summary = ChildSummary.make(values, definition: BuiltInTemplates.tenancy, locale: ro)
         #expect(summary.endDay == CalendarDay("2027-08-31"))
-        #expect(summary.line?.contains("până la 31 aug. 2027") == true)
+        #expect(summary.line?.contains("până la 31\u{00A0}aug. 2027") == true)
         #expect(summary.line?.contains("2.000") == true)
 
         var product = FieldValues()
         product["purchase.warrantyUntil"] = .date(CalendarDay("2028-01-15"))
         let warranty = ChildSummary.make(product, definition: BuiltInTemplates.purchase, locale: ro)
-        #expect(warranty.line?.contains("garanție până la 15 ian. 2028") == true || warranty.line?.contains("până la 15 ian. 2028") == true)
+        #expect(warranty.line?.contains("garanție până la 15\u{00A0}ian. 2028") == true || warranty.line?.contains("până la 15\u{00A0}ian. 2028") == true)
     }
 
     /// Settings › Despre promises when the internet is used. It names every service a

@@ -77,7 +77,7 @@ class DosarPocketsAndFactsTest {
                 DocumentFields.EXPIRY to FieldValue.Day(CalendarDay(2028, 8, 12)),
             ),
         )
-        assertEquals("Expiră pe 12 aug. 2028", DocumentSummary.line(idValues, today = today))
+        assertEquals("Expiră pe 12\u00A0aug. 2028", DocumentSummary.line(idValues, today = today))
 
         val cardValues = FieldValues(
             mapOf(

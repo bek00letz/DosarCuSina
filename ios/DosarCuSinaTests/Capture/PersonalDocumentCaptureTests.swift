@@ -94,7 +94,7 @@ struct PersonalDocumentCaptureTests {
         let plan = try filer(context).plan(for: review)
         #expect(plan.deadline?.day == CalendarDay("2027-04-15"))
         let line = try #require(CaptureReminderPreview.text(for: review, plan: plan, today: Self.today))
-        #expect(line.hasPrefix("E valabil până pe 15 aprilie 2027, la 6 luni de la eliberare."), "\(line)")
+        #expect(line.hasPrefix("E valabil până pe 15\u{00A0}aprilie 2027, la 6 luni de la eliberare."), "\(line)")
 
         let outcome = try await filer(context).save(review)
         let document = try #require(outcome.asset)

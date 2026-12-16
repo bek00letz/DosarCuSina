@@ -78,7 +78,7 @@ struct VisitRepairTests {
         let found = try list.detect().filter { $0.step == .sameVisitTwice }
         #expect(found.count == 1, "Another total is another invoice")
         let finding = try #require(found.first)
-        #expect(finding.message == "Factura din 30 mai 2026 e trecută de mai multe ori în istoricul „VW Golf 2018”. O las o singură dată?")
+        #expect(finding.message == "Factura din 30\u{00A0}mai 2026 e trecută de mai multe ori în istoricul „VW Golf 2018”. O las o singură dată?")
         #expect(finding.subject == .sameVisit(keep: second.id, merge: [first.id]), "The one whose paper came last stays")
         #expect(visits(on: golf).count == 3, "Nothing changes before the OK")
 

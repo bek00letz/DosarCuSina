@@ -13,7 +13,15 @@ import Foundation
 ///
 /// A due day is never turned into a `Date` to be written: midnight in one time
 /// zone is the evening before in another.
+///
+/// A day and its month stay on one line: they are joined by a space that doesn't break
+/// (`dayAndMonth`), so a long line wraps „8 ianuarie / 2027”, never „8 / ianuarie 2027”. The
+/// month and the year may still part. Search folds that space into an ordinary one
+/// (`RomanianText.fold`), so „8 ianuarie” typed finds it.
 enum DosarFormat {
+    /// What joins a day and its month: a space that doesn't break (U+00A0).
+    static let dayAndMonth: Character = "\u{00A0}"
+
     /// "14 mar. 2025"
     static func day(_ day: CalendarDay, locale: Locale = .dosarDefault) -> String {
         write(day, .day, locale: locale)
@@ -114,6 +122,19 @@ enum DosarFormat {
         case .numericDay: base.day().month(.twoDigits).year()
         case .time: base.hour().minute()
         }
-        return date.formatted(style.attributedStyle)
+        return keepingDayWithMonth(date.formatted(style.attributedStyle))
+    }
+
+    /// The space between the day and its month made one that doesn't break, whichever comes
+    /// first; a date with no day, or written in numbers („14.03.2025”), stays as it is.
+    private static func keepingDayWithMonth(_ text: AttributedString) -> AttributedString {
+        let fields = text.runs[\.dateField]
+        guard let day = fields.first(where: { $0.0 == .day })?.1,
+              let month = fields.first(where: { $0.0 == .month })?.1 else { return text }
+        let between = day.upperBound <= month.lowerBound ? day.upperBound..<month.lowerBound : month.upperBound..<day.lowerBound
+        guard !between.isEmpty, text[between].characters.allSatisfy(\.isWhitespace) else { return text }
+        var joined = text
+        joined.replaceSubrange(between, with: AttributedString(String(dayAndMonth)))
+        return joined
     }
 }

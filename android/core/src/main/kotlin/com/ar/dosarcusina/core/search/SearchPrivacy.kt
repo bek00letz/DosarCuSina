@@ -5,6 +5,7 @@ import com.ar.dosarcusina.core.text.PaymentCardNumbers.KeptWhole
 import com.ar.dosarcusina.core.text.SealedText
 import com.ar.dosarcusina.core.text.TextPattern
 import com.ar.dosarcusina.core.values.TextRules
+import com.ar.dosarcusina.core.wording.DosarFormat
 import java.util.regex.Pattern
 
 /**
@@ -202,12 +203,17 @@ object SearchPrivacy {
         return pieces
     }
 
-    /** The pieces of [text] between whitespace (Swift's `split(whereSeparator: \.isWhitespace)`). */
+    /**
+     * The pieces of [text] between the gaps a value taken out leaves, as the iOS app's `closingUp`:
+     * a space that doesn't break (a date's day and month, [DosarFormat.DAY_AND_MONTH]) is part of
+     * what it joins and stays.
+     */
     private fun words(text: String): List<String> {
         val pieces = mutableListOf<String>()
         val current = StringBuilder()
         for (character in TextRules.characters(text)) {
-            if (TextRules.isWhitespaceOrNewline(character.codePointAt(0))) {
+            val codePoint = character.codePointAt(0)
+            if (TextRules.isWhitespaceOrNewline(codePoint) && codePoint != DosarFormat.DAY_AND_MONTH.code) {
                 if (current.isNotEmpty()) pieces.add(current.toString())
                 current.clear()
             } else {
