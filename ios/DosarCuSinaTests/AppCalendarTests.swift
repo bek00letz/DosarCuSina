@@ -98,9 +98,9 @@ struct AppCalendarTests {
 
     @Test func wordingAndDatesAreWrittenInGregorianNumbers() throws {
         let moment = try Self.noon("2026-03-31")
-        #expect(DosarFormat.longDay(moment) == "31 martie 2026")
+        #expect(DosarFormat.longDay(moment) == "31\u{00A0}martie 2026")
         // A day counted in another calendar is still written in Gregorian numbers.
-        #expect(DosarFormat.longDay(moment, calendar: Self.phone(.buddhist)) == "31 martie 2026")
+        #expect(DosarFormat.longDay(moment, calendar: Self.phone(.buddhist)) == "31\u{00A0}martie 2026")
         #expect(DosarFormat.numericDay(moment, calendar: Self.phone(.japanese)) == "31.03.2026")
 
         let start = try Self.noon("2026-01-01")
@@ -110,7 +110,7 @@ struct AppCalendarTests {
         let today = CalendarDay("2026-03-31")
         let line = DueWording.line(kind: .legal, due: CalendarDay("2027-03-31"), today: today)
         #expect(line == DueWording.line(kind: .legal, due: CalendarDay("2027-03-31"), today: today, calendar: Self.gregorian))
-        #expect(line.hasSuffix("31 martie 2027"))
+        #expect(line.hasSuffix("31\u{00A0}martie 2027"))
     }
 
     /// A reminder's date parts carry the app's calendar, so the system reads them as the

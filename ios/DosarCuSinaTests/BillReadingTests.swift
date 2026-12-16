@@ -433,7 +433,7 @@ struct BillReadingTests {
         #expect(filed.match == .number)
         #expect(filed.section == gas.name)
         #expect(FiledPaperWording.message(filed, paper: .bill, today: CalendarDay(today))
-            == "E în „\(gas.name)”, cea din 5 octombrie, cu același număr. Dacă salvezi, o actualizez cu ce am citit acum, iar poza asta devine copia ei nouă.")
+            == "E în „\(gas.name)”, cea din 5\u{00A0}octombrie, cu același număr. Dacă salvezi, o actualizez cu ce am citit acum, iar poza asta devine copia ei nouă.")
         #expect(planned.meter == .alreadyKept(try #require(planned.meter?.reading), subscription: gas.name))
 
         let second = try await save(again, context, store: store)

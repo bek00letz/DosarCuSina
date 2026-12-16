@@ -30,7 +30,7 @@ class HistoryAndAgendaModelTest {
             keptDocuments = 1,
         )
         val msg = HistoryEntryWording.deletionMessage(deletion, shape, MeasurementUnit.KILOMETRES)
-        assertTrue(msg.contains("1 iunie 2026"))
+        assertTrue(msg.contains("1\u00A0iunie 2026"))
         assertTrue(msg.contains("120.000\u00A0km"))
         assertTrue(msg.contains("Ce ai atașat rămâne în dosar."))
     }

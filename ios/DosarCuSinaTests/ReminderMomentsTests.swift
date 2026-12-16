@@ -95,7 +95,7 @@ struct ReminderMomentsTests {
 
     @Test func thePageSaysWhenATimeIsSkipped() throws {
         let note = try #require(ReminderWording.springForward(3 * 60 + 30, now: noon("2026-11-17"), calendar: calendar))
-        #expect(note == "Pe 28 martie, când se trece la ora de vară, îți amintesc la 04:00.")
+        #expect(note == "Pe 28\u{00A0}martie, când se trece la ora de vară, îți amintesc la 04:00.")
         #expect(ReminderWording.springForward(9 * 60, now: noon("2026-11-17"), calendar: calendar) == nil)
         let skipped = try #require(ReminderClock.springForward(minuteOfDay: 3 * 60, after: noon("2026-11-17"), calendar: calendar))
         #expect(skipped.day == CalendarDay("2027-03-28") && skipped.remindsAt == 4 * 60)

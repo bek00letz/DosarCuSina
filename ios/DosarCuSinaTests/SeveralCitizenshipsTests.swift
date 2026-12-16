@@ -208,7 +208,7 @@ struct SeveralCitizenshipsTests {
         let after = trip(.everyone(start: "2031-07-25", end: "2031-08-03", region: .europeanUnion, in: [ana, old]), [ana, old])[id: "trip.identity.\(ana.id)"]
         #expect(after?.status == .problem)
         #expect(after?.detail.contains("Fără cip") == true)
-        #expect(after?.detail.contains("2 august 2031") == true)
+        #expect(after?.detail.contains("2\u{00A0}august 2031") == true)
     }
 
     @Test("A family member's residence card and a British citizen's residence document count as the residence permit")
@@ -231,11 +231,11 @@ struct SeveralCitizenshipsTests {
         let ana = person("Ana", ["RO"])
         let expired = document(DocumentType.idCard, expires: "2026-05-01", holder: ana)
         let item = trip(.everyone(start: "2027-07-12", end: "2027-07-20", region: .europeanUnion, in: [ana, expired]), [ana, expired])[id: "trip.identity.\(ana.id)"]
-        #expect(item?.detail.hasPrefix("A expirat pe 1 mai 2026.") == true)
+        #expect(item?.detail.hasPrefix("A expirat pe 1\u{00A0}mai 2026.") == true)
 
         let ending = document(DocumentType.idCard, expires: "2027-07-15", holder: ana)
         #expect(trip(.everyone(start: "2027-07-12", end: "2027-07-20", region: .europeanUnion, in: [ana, ending]), [ana, ending])[id: "trip.identity.\(ana.id)"]?
-            .detail.hasPrefix("Expiră pe 15 iulie 2027") == true)
+            .detail.hasPrefix("Expiră pe 15\u{00A0}iulie 2027") == true)
 
         let passport = document(DocumentType.passport, expires: "2026-10-01", holder: ana)
         #expect(trip(.everyone(start: "2027-07-12", end: "2027-07-20", region: .outsideEU, in: [ana, passport]), [ana, passport])[id: "trip.passport.\(ana.id)"]?

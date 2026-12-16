@@ -2,7 +2,7 @@
 
 What each shaped screen says to each category, generated from the kinds' descriptions: the visit form from `VisitShape` laid over the category (`VisitForm`), „Gata” and „Am rezolvat” from each deadline's `CompletionKind`, the deadline form and a record's page in Istoric (`HistoryEntryShape`), a section page's pockets, adding a section, the capture review by document kind (`CaptureKindProfile`), „Pleci din țară” by citizenship (`TravelRules`), „Vinzi mașina” and „Ai avut o daună” (`ReadinessEngine`), and Abonamente by service (`ServiceKind`). Every built-in category is here, and one category of one's own per combination of its switches. Reviews walk every category through it.
 
-Don't edit it by hand: `CopyMatrixTests` writes it and fails when it is out of date. To bring it up to date, run `TEST_RUNNER_COPY_MATRIX_WRITE=1 ./tests/run_tests.sh` and commit the diff. Sample values: 3 rows, 1.250 de lei, 3 mai 2027. Lei are counted: 1 leu · 2 lei · 19 lei · 20 de lei · 101 lei · 1,50 lei. So are counted units: 1 cafea · 2 cafele · 20 de cafele · 1.250 de cafele · 1 lună · 24 de luni · 10.000 km.
+Don't edit it by hand: `CopyMatrixTests` writes it and fails when it is out of date. To bring it up to date, run `TEST_RUNNER_COPY_MATRIX_WRITE=1 ./tests/run_tests.sh` and commit the diff. Sample values: 3 rows, 1.250 de lei, 3 mai 2027. Lei are counted: 1 leu · 2 lei · 19 lei · 20 de lei · 101 lei · 1,50 lei. So are counted units: 1 cafea · 2 cafele · 20 de cafele · 1.250 de cafele · 1 lună · 24 de luni · 10.000 km.
 
 ## The visit form
 
@@ -121,7 +121,7 @@ No visits: offered nowhere, and Istoric adds nothing by hand.
 | Not read | Factura nu s-a citit — Încearcă o poză mai clară. Poți scrie și de mână. |
 | Already in the binder | Factura e deja în dosar |
 | A note | Ce s-a reparat — Ecranul, bateria, un buton… |
-| The warranty, under the date | Era în garanție, până pe 3 mai 2027. / Garanția se terminase pe 3 mai 2027. |
+| The warranty, under the date | Era în garanție, până pe 3 mai 2027. / Garanția se terminase pe 3 mai 2027. |
 | What it cost | Cât a costat — Lasă gol dacă a fost gratuită. |
 | Who did it | Cine a reparat — Nume / Altcineva, „Atelier Exemplu SRL” — Cum a lucrat? |
 | Before it can save | Scrie ce s-a reparat sau cât a costat ca să poți salva. |
@@ -463,13 +463,13 @@ No visits: offered nowhere, and Istoric adds nothing by hand.
 | Where the photo comes from | Alege din poze · Din Fișiere · Renunță · Alege altă poză |
 | Not read | Încearcă o poză mai clară, de aproape și fără umbre. |
 | A bill read | Am citit factura — O trec în istoricul „Gaze”. |
-| Read, with its next date | Următorul termen: 3 mai 2027. |
+| Read, with its next date | Următorul termen: 3 mai 2027. |
 | What it cost last time | Data trecută: 1.250 de lei. |
 | The button | Salvează |
 | Not saved | Nu s-a salvat · Poza nu s-a putut deschide. Încearcă din nou. |
 | A new end before today, under its field | Alege o zi de după azi. Data aceasta a trecut deja. |
 | Closed meanwhile (a reminder, the widget, another device) | Nu s-a salvat — Termenul a fost bifat între timp, dintr-o notificare, din widget sau de pe alt dispozitiv. N-am salvat nimic, iar următorul termen a rămas cum era. |
-| The toast | ITP: gata. Următorul termen e pe 3 mai 2027. / ITP: gata. Anulează |
+| The toast | ITP: gata. Următorul termen e pe 3 mai 2027. / ITP: gata. Anulează |
 
 ### The household's own (`HouseholdRules`)
 
@@ -668,7 +668,7 @@ No visits: offered nowhere, and Istoric adds nothing by hand.
 | RCA | Cere oferte cu o lună înainte, prețurile diferă mult. — Te anunț cu o lună și cu 7 zile înainte și în ziua termenului. — on its page: În fiecare an, de la data termenului. |
 | Rovinietă | Te anunț cu 7 zile înainte și în ziua termenului. — on its page: La fiecare 12 luni, de la data rezolvării. |
 | Revizie periodică | Te anunț cu 14 zile și cu o zi înainte. — on its page: La fiecare 15.000 km sau în fiecare an, ce vine mai întâi. |
-| Schimb de anvelope | Te anunț cu 14 zile înainte. — on its page: În fiecare an, pe 15 aprilie și pe 1 noiembrie. |
+| Schimb de anvelope | Te anunț cu 14 zile înainte. — on its page: În fiecare an, pe 15 aprilie și pe 1 noiembrie. |
 | CASCO | Te anunț cu o lună și cu 7 zile înainte și în ziua termenului. — on its page: În fiecare an, de la data termenului. |
 | Trusă medicală și stingător | Data expirării e pe ambalaj. — Te anunț cu 14 zile înainte și în ziua termenului. — on its page: Nu se repetă. |
 
@@ -681,7 +681,7 @@ No visits: offered nowhere, and Istoric adds nothing by hand.
 | Revizie instalație de gaze | Te anunț cu 2 luni și cu o lună înainte. — on its page: La fiecare 10 ani, de la data rezolvării. |
 | Asigurare obligatorie (PAD) | Te anunț cu o lună și cu 7 zile înainte și în ziua termenului. — on its page: În fiecare an, de la data termenului. |
 | Asigurare facultativă | Te anunț cu o lună și cu 7 zile înainte și în ziua termenului. — on its page: În fiecare an, de la data termenului. |
-| Impozit pe clădire | Plata integrală până la 31 martie poate aduce o reducere. — Te anunț cu 14 zile și cu o zi înainte. — on its page: În fiecare an, pe 31 martie și pe 30 septembrie. |
+| Impozit pe clădire | Plata integrală până la 31 martie poate aduce o reducere. — Te anunț cu 14 zile și cu o zi înainte. — on its page: În fiecare an, pe 31 martie și pe 30 septembrie. |
 | Curățare coș de fum | Te anunț cu 14 zile înainte și în ziua termenului. — on its page: În fiecare an, de la data rezolvării. |
 
 ### Acte (`documents`)
@@ -707,7 +707,7 @@ No visits: offered nowhere, and Istoric adds nothing by hand.
 | Analize anuale | Te anunț cu 14 zile înainte și în ziua termenului. — on its page: În fiecare an, de la data rezolvării. |
 | Control stomatologic | Te anunț cu 7 zile înainte și în ziua termenului. — on its page: La fiecare 6 luni, de la data rezolvării. |
 | Rapel antitetanos | Te anunț cu o lună înainte și în ziua termenului. — on its page: La fiecare 10 ani, de la data rezolvării. |
-| Vaccin antigripal | Te anunț cu 7 zile înainte și în ziua termenului. — on its page: În fiecare an, pe 15 octombrie. |
+| Vaccin antigripal | Te anunț cu 7 zile înainte și în ziua termenului. — on its page: În fiecare an, pe 15 octombrie. |
 | Card european de sănătate | Te anunț cu o lună și cu 7 zile înainte. — on its page: Nu se repetă. |
 
 ### Garanții (`purchase`)
@@ -861,7 +861,7 @@ No usual deadlines: only „Alt termen”.
 | Notes | Note · Schimbă nota · Adaugă o notă |
 | Under the stars, when someone did it | Nota intră în stelele celui care a lucrat. |
 | Deleting | Șterge din istoric — Ștergi „Revizie” din istoric? Șterge / Păstrează |
-| What deleting does | Termenul revine la 3 mai 2027, ca și cum nu l-ai fi rezolvat. Se șterge și citirea de 45.724 km notată aici. Ce ai atașat rămâne în dosar. |
+| What deleting does | Termenul revine la 3 mai 2027, ca și cum nu l-ai fi rezolvat. Se șterge și citirea de 45.724 km notată aici. Ce ai atașat rămâne în dosar. |
 
 ### Mașini (`vehicle`)
 
@@ -1067,8 +1067,8 @@ What a section's page says in its pockets and its „Adaugă…” menu while it
 | :--- | :--- |
 | The menu's row | Adaugă… |
 | A pocket named after a category of one's own (a car's „Anvelope”) | Nimic din „Anvelope” trecut aici. — Adaugă în „Anvelope” |
-| A section filed under the page | până la 3 mai 2027 / garanție până la 3 mai 2027 |
-| A paper in Acte | Expiră pe 3 mai 2027 / A expirat pe 3 mai 2027 / Din 3 mai 2027 |
+| A section filed under the page | până la 3 mai 2027 / garanție până la 3 mai 2027 |
+| A paper in Acte | Expiră pe 3 mai 2027 / A expirat pe 3 mai 2027 / Din 3 mai 2027 |
 | A person's „Adaugă un document” (capture decides; a checklist's or the Acte box's files an act) | Un document nou: Fotografiază — Recunosc ce document e. Pentru un act care expiră, îți amintesc la timp. · Din poze — O poză cu documentul, făcută mai demult. · Din Fișiere — Un PDF sau o poză păstrată în Fișiere. · Scriu eu — Pentru un act: alegi ce act e și până când e valabil. / Un act nou: Fotografiază — Fotografiezi actul, iar eu completez ce act e, datele și când expiră. · Din poze — O poză cu actul, făcută mai demult. · Din Fișiere — Un PDF sau o poză păstrată în Fișiere. · Scriu eu — Alegi ce act e și până când e valabil. |
 | A paper with no title of its own | Factură, Bon, Poliță, Contract, Certificat, Raport, Act de identitate, Certificat de garanție, Manual, Rețetă, Poză, Document |
 | Bani's rows | Pe lună · Ultima factură · În medie, pe factură · În ultimul an · În total · Preț de cumpărare |
@@ -1935,7 +1935,7 @@ What `CustomCategoryForm` asks when a category of one's own is made („Altceva�
 
 ## The capture review
 
-What the review says to each kind of document, from the kind's description (`CaptureKindProfile`: its title, its noun and the pronoun it takes, what its day means) and what saving does (`CaptureFilingPlan`, said by `CaptureReminderPreview`). Samples: nothing in the binder, read on 2 noiembrie 2026, its day on 10 iunie 2027 or, passed, 10 mai 2026.
+What the review says to each kind of document, from the kind's description (`CaptureKindProfile`: its title, its noun and the pronoun it takes, what its day means) and what saving does (`CaptureFilingPlan`, said by `CaptureReminderPreview`). Samples: nothing in the binder, read on 2 noiembrie 2026, its day on 10 iunie 2027 or, passed, 10 mai 2026.
 
 ### What every kind shares
 
@@ -1978,10 +1978,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Pașaport |
 | Where it goes: the summary's heading and the picker's title | Unde îl pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Acte — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | Expiră pe 3 mai 2027. |
-| When it reminds, its day to come | Expiră pe 10 iunie 2027. Bun de călătorit până pe 10 decembrie. Te anunț cu 3 luni înainte de ultima zi bună de călătorit și în ziua aceea. |
-| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
-| Its day passed | A expirat pe 10 mai. A fost bun de călătorit până pe 10 noiembrie 2025. Data a trecut, așa că termenul apare de acum în Urmează. |
+| What its day means | Expiră pe 3 mai 2027. |
+| When it reminds, its day to come | Expiră pe 10 iunie 2027. Bun de călătorit până pe 10 decembrie. Te anunț cu 3 luni înainte de ultima zi bună de călătorit și în ziua aceea. |
+| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
+| Its day passed | A expirat pe 10 mai. A fost bun de călătorit până pe 10 noiembrie 2025. Data a trecut, așa că termenul apare de acum în Urmează. |
 | Nothing read off it | Nu am găsit date în pașaport. Îl păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | În pașaport scrie: 123456 |
 | What its machine-readable code says | În codul de jos al documentului scrie: 123456 |
@@ -1994,10 +1994,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Carte de identitate |
 | Where it goes: the summary's heading and the picker's title | Unde o pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Acte — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | Expiră pe 3 mai 2027. |
-| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu 3 luni și cu o lună înainte. |
-| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde o pui ca să te anunț din timp. |
-| Its day passed | A expirat pe 10 mai. Data a trecut, așa că termenul apare de acum în Urmează. |
+| What its day means | Expiră pe 3 mai 2027. |
+| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu 3 luni și cu o lună înainte. |
+| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde o pui ca să te anunț din timp. |
+| Its day passed | A expirat pe 10 mai. Data a trecut, așa că termenul apare de acum în Urmează. |
 | Nothing read off it | Nu am găsit date pe cartea de identitate. O păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | Pe cartea de identitate scrie: 123456 |
 | What its machine-readable code says | Pe spatele documentului scrie: 123456 |
@@ -2011,10 +2011,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Permis de ședere |
 | Where it goes: the summary's heading and the picker's title | Unde îl pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Acte — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | Expiră pe 3 mai 2027. |
-| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu 3 luni și cu 45 de zile înainte. |
-| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
-| Its day passed | A expirat pe 10 mai. Data a trecut, așa că termenul apare de acum în Urmează. |
+| What its day means | Expiră pe 3 mai 2027. |
+| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu 3 luni și cu 45 de zile înainte. |
+| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
+| Its day passed | A expirat pe 10 mai. Data a trecut, așa că termenul apare de acum în Urmează. |
 | Nothing read off it | Nu am găsit date pe permisul de ședere. Îl păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | Pe permisul de ședere scrie: 123456 |
 | What its machine-readable code says | Pe spatele documentului scrie: 123456 |
@@ -2028,10 +2028,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Permis de conducere |
 | Where it goes: the summary's heading and the picker's title | Unde îl pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Acte — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | Expiră pe 3 mai 2027. |
-| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu 2 luni și cu o lună înainte. |
-| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
-| Its day passed | A expirat pe 10 mai. Data a trecut, așa că termenul apare de acum în Urmează. |
+| What its day means | Expiră pe 3 mai 2027. |
+| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu 2 luni și cu o lună înainte. |
+| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
+| Its day passed | A expirat pe 10 mai. Data a trecut, așa că termenul apare de acum în Urmează. |
 | Nothing read off it | Nu am găsit date pe permisul de conducere. Îl păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | Pe permisul de conducere scrie: 123456 |
 | What its machine-readable code says | În codul de jos al documentului scrie: 123456 |
@@ -2044,10 +2044,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Cazier |
 | Where it goes: the summary's heading and the picker's title | Unde îl pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Acte — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | Expiră pe 3 mai 2027. |
-| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu 7 zile înainte și în ziua termenului. |
-| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
-| Its day passed | A expirat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
+| What its day means | Expiră pe 3 mai 2027. |
+| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu 7 zile înainte și în ziua termenului. |
+| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
+| Its day passed | A expirat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
 | Nothing read off it | Nu am găsit date în cazier. Îl păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | În cazier scrie: 123456 |
 | Under „Citește mai bine” | Poza documentului se trimite la Google Gemini, cu cheia ta. |
@@ -2059,10 +2059,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Card european de sănătate |
 | Where it goes: the summary's heading and the picker's title | Unde îl pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Acte — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | Expiră pe 3 mai 2027. |
-| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu o lună și cu 7 zile înainte. |
-| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
-| Its day passed | A expirat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
+| What its day means | Expiră pe 3 mai 2027. |
+| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu o lună și cu 7 zile înainte. |
+| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
+| Its day passed | A expirat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
 | Nothing read off it | Nu am găsit date pe cardul de sănătate. Îl păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | Pe cardul de sănătate scrie: 123456 |
 | Under „Citește mai bine” | Poza documentului se trimite la Google Gemini, cu cheia ta. |
@@ -2074,10 +2074,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Card bancar |
 | Where it goes: the summary's heading and the picker's title | Unde îl pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Acte — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | Expiră pe 3 mai 2027. |
-| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu o lună înainte și în ziua termenului. |
-| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
-| Its day passed | A expirat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
+| What its day means | Expiră pe 3 mai 2027. |
+| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu o lună înainte și în ziua termenului. |
+| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
+| Its day passed | A expirat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
 | Nothing read off it | Nu am găsit date pe cardul bancar. Îl păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | Pe cardul bancar scrie: 123456 |
 | Under „Citește mai bine” | Cardurile bancare se citesc doar pe telefon. |
@@ -2089,10 +2089,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Carte verde |
 | Where it goes: the summary's heading and the picker's title | Unde o pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Acte — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | Expiră pe 3 mai 2027. |
-| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu o lună și cu 7 zile înainte. |
-| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde o pui ca să te anunț din timp. |
-| Its day passed | A expirat pe 10 mai. Data a trecut, așa că termenul apare de acum în Urmează. |
+| What its day means | Expiră pe 3 mai 2027. |
+| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu o lună și cu 7 zile înainte. |
+| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde o pui ca să te anunț din timp. |
+| Its day passed | A expirat pe 10 mai. Data a trecut, așa că termenul apare de acum în Urmează. |
 | Nothing read off it | Nu am găsit date pe cartea verde. O păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | Pe cartea verde scrie: 123456 |
 | Under „Citește mai bine” | Poza documentului se trimite la Google Gemini, cu cheia ta. |
@@ -2104,10 +2104,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Semnătură electronică |
 | Where it goes: the summary's heading and the picker's title | Unde o pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Acte — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | Expiră pe 3 mai 2027. |
-| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu o lună și cu 7 zile înainte. |
-| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde o pui ca să te anunț din timp. |
-| Its day passed | A expirat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
+| What its day means | Expiră pe 3 mai 2027. |
+| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu o lună și cu 7 zile înainte. |
+| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde o pui ca să te anunț din timp. |
+| Its day passed | A expirat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
 | Nothing read off it | Nu am găsit date în certificat. O păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | În certificat scrie: 123456 |
 | Under „Citește mai bine” | Poza documentului se trimite la Google Gemini, cu cheia ta. |
@@ -2131,10 +2131,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Poliță RCA |
 | Where it goes: the summary's heading and the picker's title | Unde o pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Mașini — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | Expiră pe 3 mai 2027. |
-| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu o lună și cu 7 zile înainte și în ziua termenului. |
-| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde o pui ca să te anunț din timp. |
-| Its day passed | A expirat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
+| What its day means | Expiră pe 3 mai 2027. |
+| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu o lună și cu 7 zile înainte și în ziua termenului. |
+| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde o pui ca să te anunț din timp. |
+| Its day passed | A expirat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
 | Its bonus-malus class | Clasa bonus-malus o păstrez la Exemplu Ion: e a celui asigurat, nu a mașinii. / Clasa bonus-malus n-o păstrez: în poliță nu scrie cine e asiguratul. / Clasa bonus-malus n-o păstrez: Exemplu Ion nu e printre persoanele din dosar. Adaugă persoana și citește polița din nou. |
 | Nothing read off it | Nu am găsit date în poliță. O păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | În poliță scrie: 123456 |
@@ -2147,10 +2147,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Poliță de asigurare |
 | Where it goes: the summary's heading and the picker's title | Unde o pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Locuințe — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | Expiră pe 3 mai 2027. |
-| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu o lună și cu 7 zile înainte și în ziua termenului. |
-| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde o pui ca să te anunț din timp. |
-| Its day passed | A expirat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
+| What its day means | Expiră pe 3 mai 2027. |
+| When it reminds, its day to come | Expiră pe 10 iunie 2027. Te anunț cu o lună și cu 7 zile înainte și în ziua termenului. |
+| Its place not chosen yet | Expiră pe 10 iunie 2027. Alege unde o pui ca să te anunț din timp. |
+| Its day passed | A expirat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
 | Nothing read off it | Nu am găsit date în poliță. O păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | În poliță scrie: 123456 |
 | Under „Citește mai bine” | Prima pagină se trimite la Google Gemini, cu cheia ta. |
@@ -2162,10 +2162,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Factură de utilități |
 | Where it goes: the summary's heading and the picker's title | Unde o pun |
 | Where it goes, with nothing in the binder | Abonament nou: Gaze – ENGIE Romania S.A. — Se creează când salvezi. — field „Numele abonamentului” |
-| What its day means | De plătit până pe 3 mai 2027. |
-| When it reminds, its day to come | De plătit până pe 10 iunie 2027. Te anunț cu 2 zile înainte și în ziua termenului. |
-| Its place not chosen yet | De plătit până pe 10 iunie 2027. Alege abonamentul ei ca să îți amintesc s-o plătești. |
-| Its day passed | Era de plătit până pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
+| What its day means | De plătit până pe 3 mai 2027. |
+| When it reminds, its day to come | De plătit până pe 10 iunie 2027. Te anunț cu 2 zile înainte și în ziua termenului. |
+| Its place not chosen yet | De plătit până pe 10 iunie 2027. Alege abonamentul ei ca să îți amintesc s-o plătești. |
+| Its day passed | Era de plătit până pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
 | Reminded to pay it | Amintește-mi să o plătesc |
 | The bank pays it | Se plătește prin debit direct — Pe factură scrie: „Plata se face prin debit direct”. Dacă e așa, nu îți mai amintesc să plătești facturile. |
 | Its meter index | Indexul 12.345 m³ se trece la „Gaze Apartament”. / Indexul estimat 12.345 m³ se trece la „Gaze Apartament”. Se socotește până vine citirea reală. / Indexul 12.345 m³ e deja trecut la „Gaze Apartament”. / Indexul nu-l trec: nu știu dacă e de gaze, de curent sau de apă. |
@@ -2180,10 +2180,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Contract sau act adițional |
 | Where it goes: the summary's heading and the picker's title | Unde îl pun |
 | Where it goes, with nothing in the binder | Abonament nou: Gaze – ENGIE Romania S.A. — Se creează când salvezi. — field „Numele abonamentului” |
-| What its day means | Perioada minimă se termină pe 3 mai 2027. De atunci poți, de regulă, renunța fără penalități. |
-| When it reminds, its day to come | Perioada minimă se termină pe 10 iunie 2027. De atunci poți, de regulă, renunța fără penalități. Te anunț cu o lună înainte și în ziua termenului. |
-| Its place not chosen yet | Perioada minimă se termină pe 10 iunie 2027. De atunci poți, de regulă, renunța fără penalități. Alege unde îl pui ca să te anunț din timp. |
-| Its day passed | Perioada minimă s-a terminat pe 10 mai. De atunci poți, de regulă, renunța fără penalități. Contractul se încheie la cel mult o lună după ce anunți. |
+| What its day means | Perioada minimă se termină pe 3 mai 2027. De atunci poți, de regulă, renunța fără penalități. |
+| When it reminds, its day to come | Perioada minimă se termină pe 10 iunie 2027. De atunci poți, de regulă, renunța fără penalități. Te anunț cu o lună înainte și în ziua termenului. |
+| Its place not chosen yet | Perioada minimă se termină pe 10 iunie 2027. De atunci poți, de regulă, renunța fără penalități. Alege unde îl pui ca să te anunț din timp. |
+| Its day passed | Perioada minimă s-a terminat pe 10 mai. De atunci poți, de regulă, renunța fără penalități. Contractul se încheie la cel mult o lună după ce anunți. |
 | The bank pays it | Se plătește prin debit direct — În contract scrie: „Plata se face prin debit direct”. Dacă e așa, nu îți mai amintesc să plătești facturile. |
 | Its meter index | Indexul 12.345 m³ se trece la „Gaze Apartament”. / Indexul estimat 12.345 m³ se trece la „Gaze Apartament”. Se socotește până vine citirea reală. / Indexul 12.345 m³ e deja trecut la „Gaze Apartament”. / Indexul nu-l trec: nu știu dacă e de gaze, de curent sau de apă. |
 | Nothing read off it | Nu am găsit date în contract. Îl păstrez oricum, cu numele de mai sus. |
@@ -2209,10 +2209,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Bon fiscal |
 | Where it goes: the summary's heading and the picker's title | Unde îl pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Garanții — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | Garanția se termină pe 3 mai 2027. |
-| When it reminds, its day to come | Garanția se termină pe 10 iunie 2027. Te anunț cu o lună înainte. |
-| Its place not chosen yet | Garanția se termină pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
-| Its day passed | Garanția s-a terminat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
+| What its day means | Garanția se termină pe 3 mai 2027. |
+| When it reminds, its day to come | Garanția se termină pe 10 iunie 2027. Te anunț cu o lună înainte. |
+| Its place not chosen yet | Garanția se termină pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
+| Its day passed | Garanția s-a terminat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
 | Nothing read off it | Nu am găsit date pe bon. Îl păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | Pe bon scrie: 123456 |
 | Under „Citește mai bine” | Prima pagină se trimite la Google Gemini, cu cheia ta. |
@@ -2224,10 +2224,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Certificat de garanție |
 | Where it goes: the summary's heading and the picker's title | Unde îl pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Garanții — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | Garanția se termină pe 3 mai 2027. |
-| When it reminds, its day to come | Garanția se termină pe 10 iunie 2027. Te anunț cu o lună înainte. |
-| Its place not chosen yet | Garanția se termină pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
-| Its day passed | Garanția s-a terminat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
+| What its day means | Garanția se termină pe 3 mai 2027. |
+| When it reminds, its day to come | Garanția se termină pe 10 iunie 2027. Te anunț cu o lună înainte. |
+| Its place not chosen yet | Garanția se termină pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
+| Its day passed | Garanția s-a terminat pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
 | Nothing read off it | Nu am găsit date în certificat. Îl păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | În certificat scrie: 123456 |
 | Under „Citește mai bine” | Prima pagină se trimite la Google Gemini, cu cheia ta. |
@@ -2239,10 +2239,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Raport ITP |
 | Where it goes: the summary's heading and the picker's title | Unde îl pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Mașini — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | ITP-ul e valabil până pe 3 mai 2027. |
-| When it reminds, its day to come | ITP-ul e valabil până pe 10 iunie 2027. Te anunț cu o lună și cu 7 zile înainte. |
-| Its place not chosen yet | ITP-ul e valabil până pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
-| Its day passed | ITP-ul a fost valabil până pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
+| What its day means | ITP-ul e valabil până pe 3 mai 2027. |
+| When it reminds, its day to come | ITP-ul e valabil până pe 10 iunie 2027. Te anunț cu o lună și cu 7 zile înainte. |
+| Its place not chosen yet | ITP-ul e valabil până pe 10 iunie 2027. Alege unde îl pui ca să te anunț din timp. |
+| Its day passed | ITP-ul a fost valabil până pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
 | Nothing read off it | Nu am găsit date în raport. Îl păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | În raport scrie: 123456 |
 | Under „Citește mai bine” | Prima pagină se trimite la Google Gemini, cu cheia ta. |
@@ -2254,10 +2254,10 @@ What the review says to each kind of document, from the kind's description (`Cap
 | Its title | Fișă de la veterinar |
 | Where it goes: the summary's heading and the picker's title | Unde o pun |
 | Where it goes, with nothing in the binder | Secțiune nouă în Animale — Se creează când salvezi. — field „Numele secțiunii noi” |
-| What its day means | Următoarea doză e pe 3 mai 2027. |
-| When it reminds, its day to come | Următoarea doză e pe 10 iunie 2027. Te anunț cu o zi înainte. |
-| Its place not chosen yet | Următoarea doză e pe 10 iunie 2027. Alege unde o pui ca să te anunț din timp. |
-| Its day passed | Următoarea doză era pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
+| What its day means | Următoarea doză e pe 3 mai 2027. |
+| When it reminds, its day to come | Următoarea doză e pe 10 iunie 2027. Te anunț cu o zi înainte. |
+| Its place not chosen yet | Următoarea doză e pe 10 iunie 2027. Alege unde o pui ca să te anunț din timp. |
+| Its day passed | Următoarea doză era pe 10 mai. Data a trecut, așa că nu îți mai amintesc. |
 | Nothing read off it | Nu am găsit date în fișă. O păstrez oricum, cu numele de mai sus. |
 | A value that passed its check digit | În fișă scrie: 123456 |
 | Under „Citește mai bine” | Prima pagină se trimite la Google Gemini, cu cheia ta. |
@@ -2288,7 +2288,7 @@ What the review says to each kind of document, from the kind's description (`Cap
 
 ## Pleci din țară
 
-What the trip check asks of each traveller, by the group their citizenship falls in (`Citizenship.Group`: read from the person, else from their documents; never assumed; a person with several travels on the most favourable) and where they go, from `TravelRules` and `TravelWording`. Sample day: 3 mai 2027.
+What the trip check asks of each traveller, by the group their citizenship falls in (`Citizenship.Group`: read from the person, else from their documents; never assumed; a person with several travels on the most favourable) and where they go, from `TravelRules` and `TravelWording`. Sample day: 3 mai 2027.
 
 ### `freeMovement`
 
@@ -2324,20 +2324,20 @@ What the trip check asks of each traveller, by the group their citizenship falls
 
 | Where | Words |
 | :--- | :--- |
-| `identity` · Carte de identitate | Valabilă până pe 3 mai 2027. Ajunge pentru toată UE. / Expiră pe 3 mai 2027, înainte să te întorci. Fă-ți alta sau ia un pașaport valabil. / A expirat pe 1 martie 2027. Fă-ți alta sau ia un pașaport valabil. |
-| `identity` · Pașaport | Valabil până pe 3 mai 2027. În UE ajunge și pașaportul. / Valabil până pe 3 mai 2027. Ia-l pe el: cartea de identitate nu mai e valabilă la întoarcere. / Expiră pe 3 mai 2027, înainte să te întorci. Fă-ți altul sau ia o carte de identitate valabilă. / A expirat pe 1 martie 2027. Fă-ți altul sau ia o carte de identitate valabilă. |
-| `identity` (3 months after return) · Carte de identitate | Valabilă până pe 3 mai 2027, și la 3 luni după ce te întorci, cât cer țările de acolo. / Expiră pe 3 mai 2027, la mai puțin de 3 luni după ce te întorci, iar țările de acolo o cer valabilă cel puțin atât. Fă-ți alta sau ia un pașaport valabil. / A expirat pe 1 martie 2027. Fă-ți alta sau ia un pașaport valabil. |
-| `identity` (3 months after return) · Pașaport | Valabil până pe 3 mai 2027, și la 3 luni după ce te întorci, cât cer țările de acolo. / Valabil până pe 3 mai 2027. Ia-l pe el: cartea de identitate nu mai e valabilă la 3 luni după ce te întorci. / Expiră pe 3 mai 2027, la mai puțin de 3 luni după ce te întorci, iar țările de acolo îl cer valabil cel puțin atât. Fă-ți altul sau ia o carte de identitate valabilă. / A expirat pe 1 martie 2027. Fă-ți altul sau ia o carte de identitate valabilă. |
-| `passport` · Pașaport | Valabil până pe 3 mai 2027. / Expiră pe 3 mai 2027, înainte să te întorci. Fă-ți altul înainte de plecare. / A expirat pe 1 martie 2027. Fă-ți altul înainte de plecare. |
-| `passport` (travel cut-off) · Pașaport | Bun de călătorit până pe 3 mai 2027, după ce te întorci. / Bun de călătorit doar până pe 3 mai 2027. Expiră pe 3 mai 2027, iar multe țări nu primesc un pașaport atât de aproape de expirare. Fă-ți altul înainte de plecare. / A expirat pe 1 martie 2027. Fă-ți altul înainte de plecare. |
-| `residencePermit` · Permis de ședere | Valabil până pe 3 mai 2027. Ia-l cu tine: îți trebuie ca să intri înapoi în țară. / Expiră pe 3 mai 2027, înainte să te întorci. Cere prelungirea cu cel puțin 30 de zile înainte să expire. / A expirat pe 1 martie 2027. Fără un permis valabil nu poți intra înapoi în țară. Întreabă la Imigrări ce poți face înainte de plecare. |
+| `identity` · Carte de identitate | Valabilă până pe 3 mai 2027. Ajunge pentru toată UE. / Expiră pe 3 mai 2027, înainte să te întorci. Fă-ți alta sau ia un pașaport valabil. / A expirat pe 1 martie 2027. Fă-ți alta sau ia un pașaport valabil. |
+| `identity` · Pașaport | Valabil până pe 3 mai 2027. În UE ajunge și pașaportul. / Valabil până pe 3 mai 2027. Ia-l pe el: cartea de identitate nu mai e valabilă la întoarcere. / Expiră pe 3 mai 2027, înainte să te întorci. Fă-ți altul sau ia o carte de identitate valabilă. / A expirat pe 1 martie 2027. Fă-ți altul sau ia o carte de identitate valabilă. |
+| `identity` (3 months after return) · Carte de identitate | Valabilă până pe 3 mai 2027, și la 3 luni după ce te întorci, cât cer țările de acolo. / Expiră pe 3 mai 2027, la mai puțin de 3 luni după ce te întorci, iar țările de acolo o cer valabilă cel puțin atât. Fă-ți alta sau ia un pașaport valabil. / A expirat pe 1 martie 2027. Fă-ți alta sau ia un pașaport valabil. |
+| `identity` (3 months after return) · Pașaport | Valabil până pe 3 mai 2027, și la 3 luni după ce te întorci, cât cer țările de acolo. / Valabil până pe 3 mai 2027. Ia-l pe el: cartea de identitate nu mai e valabilă la 3 luni după ce te întorci. / Expiră pe 3 mai 2027, la mai puțin de 3 luni după ce te întorci, iar țările de acolo îl cer valabil cel puțin atât. Fă-ți altul sau ia o carte de identitate valabilă. / A expirat pe 1 martie 2027. Fă-ți altul sau ia o carte de identitate valabilă. |
+| `passport` · Pașaport | Valabil până pe 3 mai 2027. / Expiră pe 3 mai 2027, înainte să te întorci. Fă-ți altul înainte de plecare. / A expirat pe 1 martie 2027. Fă-ți altul înainte de plecare. |
+| `passport` (travel cut-off) · Pașaport | Bun de călătorit până pe 3 mai 2027, după ce te întorci. / Bun de călătorit doar până pe 3 mai 2027. Expiră pe 3 mai 2027, iar multe țări nu primesc un pașaport atât de aproape de expirare. Fă-ți altul înainte de plecare. / A expirat pe 1 martie 2027. Fă-ți altul înainte de plecare. |
+| `residencePermit` · Permis de ședere | Valabil până pe 3 mai 2027. Ia-l cu tine: îți trebuie ca să intri înapoi în țară. / Expiră pe 3 mai 2027, înainte să te întorci. Cere prelungirea cu cel puțin 30 de zile înainte să expire. / A expirat pe 1 martie 2027. Fără un permis valabil nu poți intra înapoi în țară. Întreabă la Imigrări ce poți face înainte de plecare. |
 | A document with no expiry | Nu știu până când e valabil. Adaugă data de expirare. |
 | The simple identity card (CIS) | Cartea de identitate simplă nu e act de călătorie: e bună doar în țară. Ia un pașaport sau fă-ți cartea electronică. |
 | Documents filed under no one, no citizenship | Cetățenia — Nu știu ce cetățenie are titularul. Mută actele la persoana lor și spune-mi ce cetățenie are. |
 
 ## Vinzi mașina și Ai avut o daună
 
-Every check of each checklist, group by group, from `ReadinessEngine`, with its outcome in brackets (an optional check, `ReadinessNeed.optional`, reads „Opțional”). Sample day: 3 mai 2027.
+Every check of each checklist, group by group, from `ReadinessEngine`, with its outcome in brackets (an optional check, `ReadinessNeed.optional`, reads „Opțional”). Sample day: 3 mai 2027.
 
 ### Vinzi mașina · nothing in the binder
 
@@ -2351,7 +2351,7 @@ Every check of each checklist, group by group, from `ReadinessEngine`, with its 
 
 | Where | Words |
 | :--- | :--- |
-| Pentru cumpărător | Cartea de identitate a vehiculului (CIV) (Pregătit) — Seria e în dosar. Originalul îl dai cumpărătorului. · Serie de șasiu (VIN) (Pregătit) — E în dosar, pentru contract. · ITP (Pregătit) — Valabil până pe 10 ianuarie 2028. Cumpărătorul are nevoie de el ca să înmatriculeze mașina. · RCA (Pregătit) — Valabil până pe 10 ianuarie 2028. Nu trece la cumpărător: el își face polița lui. · Istoric de service (Pregătit) — 3 intrări de arătat cumpărătorului. · Facturi de service (Pregătit) — Sunt facturi în dosar. · Certificatul de înmatriculare (talonul) — Originalul îl dai cumpărătorului. · Contractul de vânzare-cumpărare — Semnat de amândoi, câte un exemplar pentru tine, pentru cumpărător și pentru primărie. · Cartea ta de identitate — Pentru contract și la primărie. |
+| Pentru cumpărător | Cartea de identitate a vehiculului (CIV) (Pregătit) — Seria e în dosar. Originalul îl dai cumpărătorului. · Serie de șasiu (VIN) (Pregătit) — E în dosar, pentru contract. · ITP (Pregătit) — Valabil până pe 10 ianuarie 2028. Cumpărătorul are nevoie de el ca să înmatriculeze mașina. · RCA (Pregătit) — Valabil până pe 10 ianuarie 2028. Nu trece la cumpărător: el își face polița lui. · Istoric de service (Pregătit) — 3 intrări de arătat cumpărătorului. · Facturi de service (Pregătit) — Sunt facturi în dosar. · Certificatul de înmatriculare (talonul) — Originalul îl dai cumpărătorului. · Contractul de vânzare-cumpărare — Semnat de amândoi, câte un exemplar pentru tine, pentru cumpărător și pentru primărie. · Cartea ta de identitate — Pentru contract și la primărie. |
 | De achitat înainte | Impozitul pe mașină, plătit pe tot anul — Primăria îți dă certificatul fiscal pentru vânzare doar fără datorii. · Amenzile neplătite — Tot pentru certificatul fiscal. Le vezi pe ghiseul.ro. · Leasing sau credit pe mașină — Dacă mașina e încă în leasing sau garanție la bancă, o vinzi doar după ce e achitată. |
 | După vânzare | Scoate mașina de pe numele tău la primărie — La biroul de taxe locale, cu contractul. Altfel plătești impozit pe ea mai departe. · Reziliază RCA — Cu contractul de vânzare, la asigurător. Primești înapoi banii pe lunile rămase. |
 
@@ -2367,7 +2367,7 @@ Every check of each checklist, group by group, from `ReadinessEngine`, with its 
 
 | Where | Words |
 | :--- | :--- |
-| Polița | Valabilitatea poliței (Pregătit) — Valabilă până pe 10 ianuarie 2028. · Polița (Pregătit) — E în dosar, cu poză. |
+| Polița | Valabilitatea poliței (Pregătit) — Valabilă până pe 10 ianuarie 2028. · Polița (Pregătit) — E în dosar, cu poză. |
 | Ce fotografiezi | Mașinile, cu numerele la vedere — Din față, din spate și din lateral, înainte să le mutați. · Fiecare avarie — De aproape și de departe, ca să se vadă unde e. · Locul — Indicatoare, marcaje, urme pe carosabil. · Actele celuilalt șofer — Talonul, permisul și polița RCA, dacă e și altă mașină. · Constatarea amiabilă — După ce o semnați amândoi. Dacă nu vă înțelegeți, mergi la Poliție. |
 | Acte de avut la îndemână | Permisul de conducere și cartea de identitate — Ale celui care conducea. · Talonul și cartea de identitate a mașinii — Le cere asigurătorul la constatare. · Constatarea amiabilă sau procesul-verbal de la poliție — Originalul, nu doar poza. |
 

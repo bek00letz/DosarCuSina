@@ -54,7 +54,7 @@ struct PersonalDocumentTests {
         let actions = AssetActions(context: context, calendar: .bucharest, now: { noon("2026-11-02") })
         let line = try #require(PersonalDocumentFiling.reminderLine(draft, template: template, actions: actions,
                                                                      today: CalendarDay(year: 2026, month: 11, day: 2)))
-        #expect(line.hasPrefix("Expiră pe 30 iunie 2027."))
+        #expect(line.hasPrefix("Expiră pe 30\u{00A0}iunie 2027."))
         #expect(line.contains("Te anunț"))
 
         let document = try PersonalDocumentFiling.save(draft, holder: corina, context: context, calendar: .bucharest, now: { noon("2026-11-02") })
@@ -97,7 +97,7 @@ struct PersonalDocumentTests {
         #expect(PersonalDocumentFiling.expiry(draft, template: template, calendar: .bucharest) == CalendarDay("2027-04-15"))
         let line = try #require(PersonalDocumentFiling.reminderLine(draft, template: template, actions: actions,
                                                                      today: CalendarDay("2026-11-02"), calendar: .bucharest))
-        #expect(line.hasPrefix("E valabil până pe 15 aprilie 2027, la 6 luni de la eliberare."), "\(line)")
+        #expect(line.hasPrefix("E valabil până pe 15\u{00A0}aprilie 2027, la 6 luni de la eliberare."), "\(line)")
         #expect(line.contains("Te anunț"))
 
         let document = try PersonalDocumentFiling.save(draft, holder: corina, context: context, calendar: .bucharest, now: { noon("2026-11-02") })

@@ -35,8 +35,15 @@ enum class DateStyle {
  * ([Instant]) is written as the day it falls on in a time zone, the phone's unless the caller
  * counts days in another. The month names are Romanian's, as Foundation writes them ([RomanianMonths]),
  * never the machine's locale data.
+ *
+ * A day and its month stay on one line: they are joined by a space that doesn't break
+ * ([DAY_AND_MONTH]), so a long line wraps „8 ianuarie / 2027”, never „8 / ianuarie 2027”. The month
+ * and the year may still part. Search folds that space into an ordinary one (`RomanianText.fold`).
  */
 object DosarFormat {
+    /** What joins a day and its month: a space that doesn't break (U+00A0), as the iOS app writes it. */
+    const val DAY_AND_MONTH: Char = '\u00A0'
+
     private const val MINUTES_IN_HOUR = 60
     private const val CENTURY = 100
 
@@ -86,9 +93,9 @@ object DosarFormat {
 
 /** A day's numbers in [style]. */
 private fun writeNumbers(year: Int, month: Int, day: Int, style: DateStyle): String = when (style) {
-    DateStyle.DAY -> "$day ${RomanianMonths.abbreviated(month)} $year"
-    DateStyle.LONG_DAY -> "$day ${RomanianMonths.wide(month)} $year"
-    DateStyle.DAY_MONTH -> "$day ${RomanianMonths.wide(month)}"
+    DateStyle.DAY -> "$day${DosarFormat.DAY_AND_MONTH}${RomanianMonths.abbreviated(month)} $year"
+    DateStyle.LONG_DAY -> "$day${DosarFormat.DAY_AND_MONTH}${RomanianMonths.wide(month)} $year"
+    DateStyle.DAY_MONTH -> "$day${DosarFormat.DAY_AND_MONTH}${RomanianMonths.wide(month)}"
     DateStyle.MONTH_YEAR -> "${RomanianMonths.wide(month)} $year"
     DateStyle.NUMERIC_DAY -> "$day.${twoDigits(month)}.$year"
 }

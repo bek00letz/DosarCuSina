@@ -30,7 +30,7 @@ class AppWordingFoundationTest {
             "84.200\u00A0km",
             AppFieldFormatter.display(FieldValue.Number(84200.0), "metric", MeasurementUnit.KILOMETRES),
         )
-        assertEquals("14 mar. 2026", AppFieldFormatter.display(FieldValue.Day(CalendarDay(2026, 3, 14)), "date"))
+        assertEquals("14\u00A0mar. 2026", AppFieldFormatter.display(FieldValue.Day(CalendarDay(2026, 3, 14)), "date"))
         val choicesField = FieldDefinition(
             key = "fuel",
             label = "Combustibil",

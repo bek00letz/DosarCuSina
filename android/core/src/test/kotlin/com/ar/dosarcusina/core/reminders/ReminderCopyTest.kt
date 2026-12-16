@@ -93,7 +93,7 @@ class ReminderCopyTest {
             zone,
         )
         assertEquals("În 7 zile: ITP", sevenDaysBefore.title)
-        assertEquals("VW Golf 2018 · până pe 15 noiembrie", sevenDaysBefore.body)
+        assertEquals("VW Golf 2018 · până pe 15\u00A0noiembrie", sevenDaysBefore.body)
 
         val withinGrace = ReminderCopy.describe(
             sampleReminder(id, due, due.addingDays(1), ReminderPurpose.FOLLOW_UP),

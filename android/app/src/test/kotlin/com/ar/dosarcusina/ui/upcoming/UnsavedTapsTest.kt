@@ -65,9 +65,9 @@ class UnsavedTapsTest {
 
     @Test
     fun `it says where and when`() {
-        assertEquals("Din widget, 10 noiembrie", UnsavedTapWording.detail(OutsideSurface.WIDGET, now, today, zone))
+        assertEquals("Din widget, 10\u00A0noiembrie", UnsavedTapWording.detail(OutsideSurface.WIDGET, now, today, zone))
         assertEquals(
-            "Din notificare, 10 noiembrie 2025",
+            "Din notificare, 10\u00A0noiembrie 2025",
             UnsavedTapWording.detail(OutsideSurface.NOTIFICATION, Instant.parse("2025-11-10T07:00:00Z"), today, zone),
         )
         // Kept before where and when were.

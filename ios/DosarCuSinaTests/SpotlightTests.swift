@@ -114,7 +114,7 @@ struct SpotlightTests {
 
         let rca = try #require(all.first { $0.route == .obligation(h.rca.id) })
         #expect(rca.title == "RCA – VW Golf")
-        #expect(rca.detail == "10 ianuarie 2027")
+        #expect(rca.detail == "10\u{00A0}ianuarie 2027")
         #expect(rca.keywords == ["VW Golf"])
 
         let policy = try #require(all.first { $0.route == .document(h.policy.id) })
@@ -275,7 +275,7 @@ struct SpotlightTests {
         _ = try ObligationActions(context: h.context, calendar: calendar, now: { today }).complete(h.rca)
         try await pass(h)
         #expect(h.indexer.lastChange?.indexed == [id(.obligation(h.rca.id))], "A new due day, only that deadline")
-        #expect(h.index.items[id(.obligation(h.rca.id))]?.detail == "10 ianuarie 2028")
+        #expect(h.index.items[id(.obligation(h.rca.id))]?.detail == "10\u{00A0}ianuarie 2028")
 
         try AttachmentActions(context: h.context, calendar: calendar).delete(h.policy)
         try await pass(h)

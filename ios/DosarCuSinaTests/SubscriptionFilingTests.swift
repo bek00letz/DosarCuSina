@@ -283,7 +283,7 @@ struct SubscriptionFilingTests {
         #expect(filer(context).touchesReminders(review))
         let templates = try TemplateStore(context: context).templatesByKey()
         let preview = try #require(CaptureReminderPreview.text(for: review, templates: templates, assets: try assets(context), calendar: .bucharest, today: CalendarDay(today)))
-        #expect(preview.hasPrefix("Perioada minimă se termină pe 15 martie 2028."))
+        #expect(preview.hasPrefix("Perioada minimă se termină pe 15\u{00A0}martie 2028."))
         #expect(preview.contains("de regulă"))
 
         let outcome = try await filer(context).save(review)
