@@ -67,17 +67,15 @@ for picture in pawpaw.jpg passport.jpg invoice.pdf; do
 done
 adb shell rm -rf /data/local/tmp/dosar-pictures
 
-# A clean status bar. The emulator's own Wi-Fi and mobile data go off first: when the status bar
-# starts again it can show the real network beside the demo's (two Wi-Fi icons). Nothing here needs
-# the network; adb reaches the emulator its own way.
-adb shell svc wifi disable || true
-adb shell svc data disable || true
+# A clean status bar.
 adb shell settings put global sysui_demo_allowed 1
 demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
 # Set again right before each picture: the status bar can start (or start again) after the first
-# commands and show the emulator's real time and network. Wi-Fi only, full and connected ("fully"
+# commands and show the emulator's real time and network. Each time from outside demo mode: sending
+# the network again while in it can add a second Wi-Fi icon. Wi-Fi only, full and connected ("fully"
 # leaves off the no-internet mark); no mobile signal, whose network type the demo can't leave off.
 status_bar() {
+  demo exit
   demo enter
   demo clock -e hhmm 0941
   demo battery -e level 100 -e plugged false
@@ -177,8 +175,6 @@ fi
 
 demo exit
 adb shell cmd uimode night no >/dev/null
-adb shell svc wifi enable || true
-adb shell svc data enable || true
 adb shell am force-stop "$APP_ID"
 adb shell run-as "$APP_ID" rm -f files/screenshot-run
 exit "$missing"
