@@ -228,7 +228,7 @@
             "id" : "5E000000-AB00-4C00-8D00-E00000001031",
             "kind" : "historyEntry"
           },
-          "subtitle" : "VW Golf · 3 mar. 2026",
+          "subtitle" : "VW Golf · 3 mar. 2026",
           "title" : "Plăcuțe frână față"
         },
         {
@@ -258,7 +258,7 @@
             "id" : "5E000000-AB00-4C00-8D00-E00000001035",
             "kind" : "historyEntry"
           },
-          "subtitle" : "VW Golf · 20 feb. 2026",
+          "subtitle" : "VW Golf · 20 feb. 2026",
           "title" : "Ștergătoare"
         },
         {
@@ -600,7 +600,7 @@
             "id" : "5E000000-AB00-4C00-8D00-E00000001031",
             "kind" : "historyEntry"
           },
-          "subtitle" : "VW Golf · 3 mar. 2026",
+          "subtitle" : "VW Golf · 3 mar. 2026",
           "title" : "Schimb plăcuțe"
         },
         {
@@ -642,7 +642,7 @@
             "id" : "5E000000-AB00-4C00-8D00-E00000001032",
             "kind" : "historyEntry"
           },
-          "subtitle" : "VW Golf · 10 oct. 2025",
+          "subtitle" : "VW Golf · 10 oct. 2025",
           "title" : "Revizie"
         },
         {
@@ -684,7 +684,7 @@
             "id" : "5E000000-AB00-4C00-8D00-E00000001033",
             "kind" : "historyEntry"
           },
-          "subtitle" : "Rex · 4 apr. 2026",
+          "subtitle" : "Rex · 4 apr. 2026",
           "title" : "Vaccin anual"
         },
         {
@@ -726,7 +726,7 @@
             "id" : "5E000000-AB00-4C00-8D00-E00000001034",
             "kind" : "historyEntry"
           },
-          "subtitle" : "Pașaport Ana · 5 mai 2026",
+          "subtitle" : "Pașaport Ana · 5 mai 2026",
           "title" : "Programare ghișeu"
         },
         {
@@ -768,7 +768,7 @@
             "id" : "5E000000-AB00-4C00-8D00-E00000001035",
             "kind" : "historyEntry"
           },
-          "subtitle" : "VW Golf · 20 feb. 2026",
+          "subtitle" : "VW Golf · 20 feb. 2026",
           "title" : "Schimb ștergătoare"
         },
         {
@@ -810,7 +810,7 @@
             "id" : "5E000000-AB00-4C00-8D00-E00000001036",
             "kind" : "historyEntry"
           },
-          "subtitle" : "VW Golf · 6 iun. 2025",
+          "subtitle" : "VW Golf · 6 iun. 2025",
           "title" : "Schimb ulei"
         },
         {
@@ -844,7 +844,7 @@
             "id" : "5E000000-AB00-4C00-8D00-E00000001021",
             "kind" : "obligation"
           },
-          "subtitle" : "VW Golf · 10 ian. 2027",
+          "subtitle" : "VW Golf · 10 ian. 2027",
           "title" : "RCA"
         },
         {
@@ -878,7 +878,7 @@
             "id" : "5E000000-AB00-4C00-8D00-E00000001022",
             "kind" : "obligation"
           },
-          "subtitle" : "VW Golf · 1 dec. 2026",
+          "subtitle" : "VW Golf · 1 dec. 2026",
           "title" : "Rovinietă VW Golf"
         },
         {
@@ -912,7 +912,7 @@
             "id" : "5E000000-AB00-4C00-8D00-E00000001023",
             "kind" : "obligation"
           },
-          "subtitle" : "Pașaport Ana · 5 mai 2028",
+          "subtitle" : "Pașaport Ana · 5 mai 2028",
           "title" : "Reînnoire pașaport"
         },
         {
@@ -946,7 +946,7 @@
             "id" : "5E000000-AB00-4C00-8D00-E00000001024",
             "kind" : "obligation"
           },
-          "subtitle" : "31 mar. 2027",
+          "subtitle" : "31 mar. 2027",
           "title" : "Impozit locuință"
         },
         {
@@ -980,7 +980,7 @@
             "id" : "5E000000-AB00-4C00-8D00-E00000001025",
             "kind" : "obligation"
           },
-          "subtitle" : "Secțiune fără categorie · 2 feb. 2027",
+          "subtitle" : "Secțiune fără categorie · 2 feb. 2027",
           "title" : "Termen fără categorie"
         },
         {
@@ -1932,17 +1932,17 @@
       "words" : {
         "archived" : "arhivat",
         "days" : {
-          "2025-06-06" : "6 iun. 2025",
-          "2025-10-10" : "10 oct. 2025",
-          "2026-02-20" : "20 feb. 2026",
-          "2026-03-03" : "3 mar. 2026",
-          "2026-04-04" : "4 apr. 2026",
-          "2026-05-05" : "5 mai 2026",
-          "2026-12-01" : "1 dec. 2026",
-          "2027-01-10" : "10 ian. 2027",
-          "2027-02-02" : "2 feb. 2027",
-          "2027-03-31" : "31 mar. 2027",
-          "2028-05-05" : "5 mai 2028"
+          "2025-06-06" : "6 iun. 2025",
+          "2025-10-10" : "10 oct. 2025",
+          "2026-02-20" : "20 feb. 2026",
+          "2026-03-03" : "3 mar. 2026",
+          "2026-04-04" : "4 apr. 2026",
+          "2026-05-05" : "5 mai 2026",
+          "2026-12-01" : "1 dec. 2026",
+          "2027-01-10" : "10 ian. 2027",
+          "2027-02-02" : "2 feb. 2027",
+          "2027-03-31" : "31 mar. 2027",
+          "2028-05-05" : "5 mai 2028"
         },
         "trades" : {
           "accountant" : "Contabil",

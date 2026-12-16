@@ -4,7 +4,7 @@
       "name" : "bills that haven't come, then one suggestion",
       "notes" : [
         {
-          "detail" : "Abonament · Apartament Exemplu. Ultima a venit pe 5 iulie.",
+          "detail" : "Abonament · Apartament Exemplu. Ultima a venit pe 5 iulie.",
           "expectedDay" : "2026-10-05",
           "isWeekly" : false,
           "monthsApart" : 3,
@@ -14,7 +14,7 @@
           "title" : "Factura de la ENGIE n-a venit încă"
         },
         {
-          "detail" : "Ultima a venit pe 10 septembrie.",
+          "detail" : "Ultima a venit pe 10 septembrie.",
           "expectedDay" : "2026-10-10",
           "isWeekly" : false,
           "monthsApart" : 1,
@@ -24,7 +24,7 @@
           "title" : "O factură n-a venit încă"
         },
         {
-          "detail" : "Abonament · Apartament Exemplu. Ultima a venit pe 20 septembrie.",
+          "detail" : "Abonament · Apartament Exemplu. Ultima a venit pe 20 septembrie.",
           "expectedDay" : "2026-10-20",
           "isWeekly" : false,
           "monthsApart" : 1,
@@ -106,7 +106,7 @@
       "name" : "a weekly bill and several suggestions",
       "notes" : [
         {
-          "detail" : "Abonament · Apartament Exemplu. Ultima a venit pe 27 octombrie.",
+          "detail" : "Abonament · Apartament Exemplu. Ultima a venit pe 27 octombrie.",
           "expectedDay" : "2026-11-03",
           "isWeekly" : true,
           "monthsApart" : 0,

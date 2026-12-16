@@ -48,7 +48,7 @@ struct ImpossibleDaysTests {
         let day = CalendarDay("2026-02-30")
         #expect(DosarFormat.longDay(day) == "30\u{00A0}februarie 2026")
         #expect(DosarFormat.dayMonth(day) == "30\u{00A0}februarie")
-        #expect(DosarFormat.day(day).hasPrefix("30 "))
+        #expect(DosarFormat.day(day).hasPrefix("30\u{00A0}"))
         #expect(DosarFormat.monthYear(day) == "februarie 2026")
         #expect(!DosarFormat.longDay(day).contains("martie"), "Never shown as 2 March")
         #expect(DosarFormat.longDay(CalendarDay("2026-02-28")) == "28\u{00A0}februarie 2026", "A real day is written as before")

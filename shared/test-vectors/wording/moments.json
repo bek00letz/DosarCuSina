@@ -1,9 +1,9 @@
 {
   "cases" : [
     {
-      "dayMonth" : "14 martie",
-      "dayText" : "14 mar. 2025",
-      "longDay" : "14 martie 2025",
+      "dayMonth" : "14 martie",
+      "dayText" : "14 mar. 2025",
+      "longDay" : "14 martie 2025",
       "monthYear" : "martie 2025",
       "numericDay" : "14.03.2025",
       "seconds" : 1741953900,
@@ -11,9 +11,9 @@
       "zone" : "Europe/Bucharest"
     },
     {
-      "dayMonth" : "14 martie",
-      "dayText" : "14 mar. 2025",
-      "longDay" : "14 martie 2025",
+      "dayMonth" : "14 martie",
+      "dayText" : "14 mar. 2025",
+      "longDay" : "14 martie 2025",
       "monthYear" : "martie 2025",
       "numericDay" : "14.03.2025",
       "seconds" : 1741953900,
@@ -21,9 +21,9 @@
       "zone" : "America/New_York"
     },
     {
-      "dayMonth" : "14 martie",
-      "dayText" : "14 mar. 2025",
-      "longDay" : "14 martie 2025",
+      "dayMonth" : "14 martie",
+      "dayText" : "14 mar. 2025",
+      "longDay" : "14 martie 2025",
       "monthYear" : "martie 2025",
       "numericDay" : "14.03.2025",
       "seconds" : 1741953900,
@@ -31,9 +31,9 @@
       "zone" : "Asia/Tokyo"
     },
     {
-      "dayMonth" : "14 martie",
-      "dayText" : "14 mar. 2025",
-      "longDay" : "14 martie 2025",
+      "dayMonth" : "14 martie",
+      "dayText" : "14 mar. 2025",
+      "longDay" : "14 martie 2025",
       "monthYear" : "martie 2025",
       "numericDay" : "14.03.2025",
       "seconds" : 1741953900,
@@ -41,9 +41,9 @@
       "zone" : "UTC"
     },
     {
-      "dayMonth" : "15 martie",
-      "dayText" : "15 mar. 2025",
-      "longDay" : "15 martie 2025",
+      "dayMonth" : "15 martie",
+      "dayText" : "15 mar. 2025",
+      "longDay" : "15 martie 2025",
       "monthYear" : "martie 2025",
       "numericDay" : "15.03.2025",
       "seconds" : 1741953900,
@@ -51,9 +51,9 @@
       "zone" : "Pacific/Kiritimati"
     },
     {
-      "dayMonth" : "14 martie",
-      "dayText" : "14 mar. 2025",
-      "longDay" : "14 martie 2025",
+      "dayMonth" : "14 martie",
+      "dayText" : "14 mar. 2025",
+      "longDay" : "14 martie 2025",
       "monthYear" : "martie 2025",
       "numericDay" : "14.03.2025",
       "seconds" : 1741953900,
@@ -61,9 +61,9 @@
       "zone" : "America/Los_Angeles"
     },
     {
-      "dayMonth" : "1 ianuarie",
-      "dayText" : "1 ian. 2027",
-      "longDay" : "1 ianuarie 2027",
+      "dayMonth" : "1 ianuarie",
+      "dayText" : "1 ian. 2027",
+      "longDay" : "1 ianuarie 2027",
       "monthYear" : "ianuarie 2027",
       "numericDay" : "1.01.2027",
       "seconds" : 1798756200,
@@ -71,9 +71,9 @@
       "zone" : "Europe/Bucharest"
     },
     {
-      "dayMonth" : "31 decembrie",
-      "dayText" : "31 dec. 2026",
-      "longDay" : "31 decembrie 2026",
+      "dayMonth" : "31 decembrie",
+      "dayText" : "31 dec. 2026",
+      "longDay" : "31 decembrie 2026",
       "monthYear" : "decembrie 2026",
       "numericDay" : "31.12.2026",
       "seconds" : 1798756200,
@@ -81,9 +81,9 @@
       "zone" : "America/New_York"
     },
     {
-      "dayMonth" : "1 ianuarie",
-      "dayText" : "1 ian. 2027",
-      "longDay" : "1 ianuarie 2027",
+      "dayMonth" : "1 ianuarie",
+      "dayText" : "1 ian. 2027",
+      "longDay" : "1 ianuarie 2027",
       "monthYear" : "ianuarie 2027",
       "numericDay" : "1.01.2027",
       "seconds" : 1798756200,
@@ -91,9 +91,9 @@
       "zone" : "Asia/Tokyo"
     },
     {
-      "dayMonth" : "31 decembrie",
-      "dayText" : "31 dec. 2026",
-      "longDay" : "31 decembrie 2026",
+      "dayMonth" : "31 decembrie",
+      "dayText" : "31 dec. 2026",
+      "longDay" : "31 decembrie 2026",
       "monthYear" : "decembrie 2026",
       "numericDay" : "31.12.2026",
       "seconds" : 1798756200,
@@ -101,9 +101,9 @@
       "zone" : "UTC"
     },
     {
-      "dayMonth" : "1 ianuarie",
-      "dayText" : "1 ian. 2027",
-      "longDay" : "1 ianuarie 2027",
+      "dayMonth" : "1 ianuarie",
+      "dayText" : "1 ian. 2027",
+      "longDay" : "1 ianuarie 2027",
       "monthYear" : "ianuarie 2027",
       "numericDay" : "1.01.2027",
       "seconds" : 1798756200,
@@ -111,9 +111,9 @@
       "zone" : "Pacific/Kiritimati"
     },
     {
-      "dayMonth" : "31 decembrie",
-      "dayText" : "31 dec. 2026",
-      "longDay" : "31 decembrie 2026",
+      "dayMonth" : "31 decembrie",
+      "dayText" : "31 dec. 2026",
+      "longDay" : "31 decembrie 2026",
       "monthYear" : "decembrie 2026",
       "numericDay" : "31.12.2026",
       "seconds" : 1798756200,
@@ -121,9 +121,9 @@
       "zone" : "America/Los_Angeles"
     },
     {
-      "dayMonth" : "29 martie",
-      "dayText" : "29 mar. 2026",
-      "longDay" : "29 martie 2026",
+      "dayMonth" : "29 martie",
+      "dayText" : "29 mar. 2026",
+      "longDay" : "29 martie 2026",
       "monthYear" : "martie 2026",
       "numericDay" : "29.03.2026",
       "seconds" : 1774744200,
@@ -131,9 +131,9 @@
       "zone" : "Europe/Bucharest"
     },
     {
-      "dayMonth" : "28 martie",
-      "dayText" : "28 mar. 2026",
-      "longDay" : "28 martie 2026",
+      "dayMonth" : "28 martie",
+      "dayText" : "28 mar. 2026",
+      "longDay" : "28 martie 2026",
       "monthYear" : "martie 2026",
       "numericDay" : "28.03.2026",
       "seconds" : 1774744200,
@@ -141,9 +141,9 @@
       "zone" : "America/New_York"
     },
     {
-      "dayMonth" : "29 martie",
-      "dayText" : "29 mar. 2026",
-      "longDay" : "29 martie 2026",
+      "dayMonth" : "29 martie",
+      "dayText" : "29 mar. 2026",
+      "longDay" : "29 martie 2026",
       "monthYear" : "martie 2026",
       "numericDay" : "29.03.2026",
       "seconds" : 1774744200,
@@ -151,9 +151,9 @@
       "zone" : "Asia/Tokyo"
     },
     {
-      "dayMonth" : "29 martie",
-      "dayText" : "29 mar. 2026",
-      "longDay" : "29 martie 2026",
+      "dayMonth" : "29 martie",
+      "dayText" : "29 mar. 2026",
+      "longDay" : "29 martie 2026",
       "monthYear" : "martie 2026",
       "numericDay" : "29.03.2026",
       "seconds" : 1774744200,
@@ -161,9 +161,9 @@
       "zone" : "UTC"
     },
     {
-      "dayMonth" : "29 martie",
-      "dayText" : "29 mar. 2026",
-      "longDay" : "29 martie 2026",
+      "dayMonth" : "29 martie",
+      "dayText" : "29 mar. 2026",
+      "longDay" : "29 martie 2026",
       "monthYear" : "martie 2026",
       "numericDay" : "29.03.2026",
       "seconds" : 1774744200,
@@ -171,9 +171,9 @@
       "zone" : "Pacific/Kiritimati"
     },
     {
-      "dayMonth" : "28 martie",
-      "dayText" : "28 mar. 2026",
-      "longDay" : "28 martie 2026",
+      "dayMonth" : "28 martie",
+      "dayText" : "28 mar. 2026",
+      "longDay" : "28 martie 2026",
       "monthYear" : "martie 2026",
       "numericDay" : "28.03.2026",
       "seconds" : 1774744200,
@@ -181,9 +181,9 @@
       "zone" : "America/Los_Angeles"
     },
     {
-      "dayMonth" : "25 octombrie",
-      "dayText" : "25 oct. 2026",
-      "longDay" : "25 octombrie 2026",
+      "dayMonth" : "25 octombrie",
+      "dayText" : "25 oct. 2026",
+      "longDay" : "25 octombrie 2026",
       "monthYear" : "octombrie 2026",
       "numericDay" : "25.10.2026",
       "seconds" : 1792888200,
@@ -191,9 +191,9 @@
       "zone" : "Europe/Bucharest"
     },
     {
-      "dayMonth" : "24 octombrie",
-      "dayText" : "24 oct. 2026",
-      "longDay" : "24 octombrie 2026",
+      "dayMonth" : "24 octombrie",
+      "dayText" : "24 oct. 2026",
+      "longDay" : "24 octombrie 2026",
       "monthYear" : "octombrie 2026",
       "numericDay" : "24.10.2026",
       "seconds" : 1792888200,
@@ -201,9 +201,9 @@
       "zone" : "America/New_York"
     },
     {
-      "dayMonth" : "25 octombrie",
-      "dayText" : "25 oct. 2026",
-      "longDay" : "25 octombrie 2026",
+      "dayMonth" : "25 octombrie",
+      "dayText" : "25 oct. 2026",
+      "longDay" : "25 octombrie 2026",
       "monthYear" : "octombrie 2026",
       "numericDay" : "25.10.2026",
       "seconds" : 1792888200,
@@ -211,9 +211,9 @@
       "zone" : "Asia/Tokyo"
     },
     {
-      "dayMonth" : "25 octombrie",
-      "dayText" : "25 oct. 2026",
-      "longDay" : "25 octombrie 2026",
+      "dayMonth" : "25 octombrie",
+      "dayText" : "25 oct. 2026",
+      "longDay" : "25 octombrie 2026",
       "monthYear" : "octombrie 2026",
       "numericDay" : "25.10.2026",
       "seconds" : 1792888200,
@@ -221,9 +221,9 @@
       "zone" : "UTC"
     },
     {
-      "dayMonth" : "25 octombrie",
-      "dayText" : "25 oct. 2026",
-      "longDay" : "25 octombrie 2026",
+      "dayMonth" : "25 octombrie",
+      "dayText" : "25 oct. 2026",
+      "longDay" : "25 octombrie 2026",
       "monthYear" : "octombrie 2026",
       "numericDay" : "25.10.2026",
       "seconds" : 1792888200,
@@ -231,9 +231,9 @@
       "zone" : "Pacific/Kiritimati"
     },
     {
-      "dayMonth" : "24 octombrie",
-      "dayText" : "24 oct. 2026",
-      "longDay" : "24 octombrie 2026",
+      "dayMonth" : "24 octombrie",
+      "dayText" : "24 oct. 2026",
+      "longDay" : "24 octombrie 2026",
       "monthYear" : "octombrie 2026",
       "numericDay" : "24.10.2026",
       "seconds" : 1792888200,
@@ -241,9 +241,9 @@
       "zone" : "America/Los_Angeles"
     },
     {
-      "dayMonth" : "5 ianuarie",
-      "dayText" : "5 ian. 2026",
-      "longDay" : "5 ianuarie 2026",
+      "dayMonth" : "5 ianuarie",
+      "dayText" : "5 ian. 2026",
+      "longDay" : "5 ianuarie 2026",
       "monthYear" : "ianuarie 2026",
       "numericDay" : "5.01.2026",
       "seconds" : 1767596400,
@@ -251,9 +251,9 @@
       "zone" : "Europe/Bucharest"
     },
     {
-      "dayMonth" : "5 ianuarie",
-      "dayText" : "5 ian. 2026",
-      "longDay" : "5 ianuarie 2026",
+      "dayMonth" : "5 ianuarie",
+      "dayText" : "5 ian. 2026",
+      "longDay" : "5 ianuarie 2026",
       "monthYear" : "ianuarie 2026",
       "numericDay" : "5.01.2026",
       "seconds" : 1767596400,
@@ -261,9 +261,9 @@
       "zone" : "America/New_York"
     },
     {
-      "dayMonth" : "5 ianuarie",
-      "dayText" : "5 ian. 2026",
-      "longDay" : "5 ianuarie 2026",
+      "dayMonth" : "5 ianuarie",
+      "dayText" : "5 ian. 2026",
+      "longDay" : "5 ianuarie 2026",
       "monthYear" : "ianuarie 2026",
       "numericDay" : "5.01.2026",
       "seconds" : 1767596400,
@@ -271,9 +271,9 @@
       "zone" : "Asia/Tokyo"
     },
     {
-      "dayMonth" : "5 ianuarie",
-      "dayText" : "5 ian. 2026",
-      "longDay" : "5 ianuarie 2026",
+      "dayMonth" : "5 ianuarie",
+      "dayText" : "5 ian. 2026",
+      "longDay" : "5 ianuarie 2026",
       "monthYear" : "ianuarie 2026",
       "numericDay" : "5.01.2026",
       "seconds" : 1767596400,
@@ -281,9 +281,9 @@
       "zone" : "UTC"
     },
     {
-      "dayMonth" : "5 ianuarie",
-      "dayText" : "5 ian. 2026",
-      "longDay" : "5 ianuarie 2026",
+      "dayMonth" : "5 ianuarie",
+      "dayText" : "5 ian. 2026",
+      "longDay" : "5 ianuarie 2026",
       "monthYear" : "ianuarie 2026",
       "numericDay" : "5.01.2026",
       "seconds" : 1767596400,
@@ -291,9 +291,9 @@
       "zone" : "Pacific/Kiritimati"
     },
     {
-      "dayMonth" : "4 ianuarie",
-      "dayText" : "4 ian. 2026",
-      "longDay" : "4 ianuarie 2026",
+      "dayMonth" : "4 ianuarie",
+      "dayText" : "4 ian. 2026",
+      "longDay" : "4 ianuarie 2026",
       "monthYear" : "ianuarie 2026",
       "numericDay" : "4.01.2026",
       "seconds" : 1767596400,
@@ -301,9 +301,9 @@
       "zone" : "America/Los_Angeles"
     },
     {
-      "dayMonth" : "5 iulie",
-      "dayText" : "5 iul. 2026",
-      "longDay" : "5 iulie 2026",
+      "dayMonth" : "5 iulie",
+      "dayText" : "5 iul. 2026",
+      "longDay" : "5 iulie 2026",
       "monthYear" : "iulie 2026",
       "numericDay" : "5.07.2026",
       "seconds" : 1783209599,
@@ -311,9 +311,9 @@
       "zone" : "Europe/Bucharest"
     },
     {
-      "dayMonth" : "4 iulie",
-      "dayText" : "4 iul. 2026",
-      "longDay" : "4 iulie 2026",
+      "dayMonth" : "4 iulie",
+      "dayText" : "4 iul. 2026",
+      "longDay" : "4 iulie 2026",
       "monthYear" : "iulie 2026",
       "numericDay" : "4.07.2026",
       "seconds" : 1783209599,
@@ -321,9 +321,9 @@
       "zone" : "America/New_York"
     },
     {
-      "dayMonth" : "5 iulie",
-      "dayText" : "5 iul. 2026",
-      "longDay" : "5 iulie 2026",
+      "dayMonth" : "5 iulie",
+      "dayText" : "5 iul. 2026",
+      "longDay" : "5 iulie 2026",
       "monthYear" : "iulie 2026",
       "numericDay" : "5.07.2026",
       "seconds" : 1783209599,
@@ -331,9 +331,9 @@
       "zone" : "Asia/Tokyo"
     },
     {
-      "dayMonth" : "4 iulie",
-      "dayText" : "4 iul. 2026",
-      "longDay" : "4 iulie 2026",
+      "dayMonth" : "4 iulie",
+      "dayText" : "4 iul. 2026",
+      "longDay" : "4 iulie 2026",
       "monthYear" : "iulie 2026",
       "numericDay" : "4.07.2026",
       "seconds" : 1783209599,
@@ -341,9 +341,9 @@
       "zone" : "UTC"
     },
     {
-      "dayMonth" : "5 iulie",
-      "dayText" : "5 iul. 2026",
-      "longDay" : "5 iulie 2026",
+      "dayMonth" : "5 iulie",
+      "dayText" : "5 iul. 2026",
+      "longDay" : "5 iulie 2026",
       "monthYear" : "iulie 2026",
       "numericDay" : "5.07.2026",
       "seconds" : 1783209599,
@@ -351,9 +351,9 @@
       "zone" : "Pacific/Kiritimati"
     },
     {
-      "dayMonth" : "4 iulie",
-      "dayText" : "4 iul. 2026",
-      "longDay" : "4 iulie 2026",
+      "dayMonth" : "4 iulie",
+      "dayText" : "4 iul. 2026",
+      "longDay" : "4 iulie 2026",
       "monthYear" : "iulie 2026",
       "numericDay" : "4.07.2026",
       "seconds" : 1783209599,
