@@ -4,10 +4,26 @@
       "section" : {
         "category" : "vehicle",
         "firstDue" : {
-          "vehicle.itp" : 9,
-          "vehicle.rca" : 41,
-          "vehicle.service" : 120,
-          "vehicle.vignette" : -2
+          "vehicle.itp" : {
+            "looks" : "soon",
+            "marginDays" : 8
+          },
+          "vehicle.rca" : {
+            "looks" : "later",
+            "marginDays" : 10
+          },
+          "vehicle.service" : {
+            "looks" : "later",
+            "marginDays" : 89
+          },
+          "vehicle.tyres" : {
+            "looks" : "later",
+            "marginDays" : 0
+          },
+          "vehicle.vignette" : {
+            "looks" : "overdue",
+            "marginDays" : 1
+          }
         },
         "name" : "VW Golf",
         "ref" : "car",
@@ -135,9 +151,22 @@
       "section" : {
         "category" : "home",
         "firstDue" : {
-          "home.boilerCheck" : 200,
-          "home.gasCheck" : 310,
-          "home.pad" : 25
+          "home.boilerCheck" : {
+            "looks" : "later",
+            "marginDays" : 169
+          },
+          "home.buildingTax" : {
+            "looks" : "later",
+            "marginDays" : 0
+          },
+          "home.gasCheck" : {
+            "looks" : "later",
+            "marginDays" : 279
+          },
+          "home.pad" : {
+            "looks" : "soon",
+            "marginDays" : 24
+          }
         },
         "name" : "Apartament Floreasca",
         "ref" : "home",
@@ -229,10 +258,22 @@
       "section" : {
         "category" : "pet",
         "firstDue" : {
-          "pet.dewormExternal" : 12,
-          "pet.dewormInternal" : 3,
-          "pet.rabies" : 60,
-          "pet.vaccine" : 60
+          "pet.dewormExternal" : {
+            "looks" : "upcoming",
+            "marginDays" : 10
+          },
+          "pet.dewormInternal" : {
+            "looks" : "upcoming",
+            "marginDays" : 1
+          },
+          "pet.rabies" : {
+            "looks" : "later",
+            "marginDays" : 29
+          },
+          "pet.vaccine" : {
+            "looks" : "later",
+            "marginDays" : 29
+          }
         },
         "name" : "Max",
         "ref" : "pet",
@@ -353,8 +394,14 @@
       "section" : {
         "category" : "health",
         "firstDue" : {
-          "health.checkup" : 45,
-          "health.dentist" : -1
+          "health.checkup" : {
+            "looks" : "later",
+            "marginDays" : 14
+          },
+          "health.dentist" : {
+            "looks" : "withinGrace",
+            "marginDays" : 0
+          }
         },
         "name" : "Profil medical",
         "ref" : "health",

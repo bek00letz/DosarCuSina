@@ -74,7 +74,8 @@ class DosarApplication : Application() {
         // PDFBox reads its fonts' tables through the app's assets: set up once, before capture, a
         // page's coverage or a share reads any PDF.
         PDFTextLines.initIfNeeded(this)
-        val places = AppPlaces.under(files = filesDir, cache = cacheDir)
+        // A screenshot run keeps everything in a folder of its own (debug builds only, ScreenshotStage).
+        val places = ScreenshotStage.places(this) ?: AppPlaces.under(files = filesDir, cache = cacheDir)
         val log = PhoneLog()
         ReminderChannels.ensure(this)
         val notificationClient = AndroidNotificationClient(this, places.reminders, log)

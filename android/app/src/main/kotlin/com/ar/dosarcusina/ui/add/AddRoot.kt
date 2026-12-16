@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.ar.dosarcusina.app.ScreenshotStage
 import com.ar.dosarcusina.app.share.InboxItem
 import com.ar.dosarcusina.app.share.UnreadableInboxItem
 import com.ar.dosarcusina.app.wording.SaveFailureWording
@@ -128,6 +129,10 @@ fun AddRoot() {
     var inboxCaptureInput by remember { mutableStateOf<CaptureFlowInput?>(null) }
     var inboxCaptureItem by remember { mutableStateOf<InboxItem?>(null) }
     var unreadableToRemove by remember { mutableStateOf<UnreadableInboxItem?>(null) }
+    // The store screenshots' capture scene (debug builds only): the practice invoice, read as if just picked.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { ScreenshotStage.captureInput(context) }?.let { inboxCaptureInput = it }
+    }
     var manualMode by remember { mutableStateOf<ManualAddMode?>(null) }
     val unreadableFileMessage = Word.app(
         "Fișierul nu se poate deschide. Poate s-a trimis doar pe jumătate; trimite-l din nou.",

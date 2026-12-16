@@ -239,58 +239,12 @@ struct PracticeInvoiceFile: Transferable {
     }
 }
 
-/// The practice invoice: placeholder data only, never a real firm, plate or person.
-enum SampleInvoice {
-    static let issuer = "Service Exemplu SRL"
-    static let client = "Ion Exemplu"
-    static let car = "VW Golf 2018"
-    static let plate = "B 123 ABC"
-    static let lines: [(name: String, amount: Decimal)] = [
-        ("Schimb ulei și filtru de ulei", 420),
-        ("Plăcuțe frână față", 380),
-        ("Manoperă", 200),
-    ]
-    static var total: Decimal { lines.reduce(0) { $0 + $1.amount } }
-
+extension SampleInvoice {
     /// Writes the PDF the share practice sends. The inbox recognizes it by its bytes (`ShareInbox.expectPractice`).
     /// The App Store's screenshots read the same invoice in their household's names (`ScreenshotStage`).
     static func writePDF(date: Date = Date(), issuer: String = SampleInvoice.issuer, client: String = SampleInvoice.client) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appending(path: ShareInbox.practiceFileName)
-        let page = CGRect(x: 0, y: 0, width: 595, height: 842)
-        let renderer = UIGraphicsPDFRenderer(bounds: page)
-        let day = DosarFormat.numericDay(date)
-        let data = renderer.pdfData { context in
-            context.beginPage()
-            var y: CGFloat = 60
-            func draw(_ text: String, size: CGFloat, weight: UIFont.Weight = .regular, x: CGFloat = 56, right: Bool = false) {
-                let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: size, weight: weight), .foregroundColor: UIColor.black]
-                let string = NSAttributedString(string: text, attributes: attributes)
-                let width = string.size().width
-                string.draw(at: CGPoint(x: right ? page.width - 56 - width : x, y: y))
-            }
-            draw(issuer, size: 20, weight: .bold)
-            y += 28
-            draw("Str. Exemplului nr. 1, București", size: 11)
-            y += 40
-            draw("FACTURĂ nr. EX-0001", size: 16, weight: .semibold)
-            y += 22
-            draw("Data facturii: \(day)", size: 12)
-            y += 18
-            draw("Client: \(client)", size: 12)
-            y += 18
-            draw("Autoturism: \(car), nr. înmatriculare \(plate)", size: 12)
-            y += 36
-            for line in lines {
-                draw(line.name, size: 12)
-                draw("\(NSDecimalNumber(decimal: line.amount).stringValue),00 lei", size: 12, right: true)
-                y += 20
-            }
-            y += 16
-            draw("Total de plată: \(NSDecimalNumber(decimal: total).stringValue),00 lei", size: 14, weight: .bold)
-            y += 60
-            draw("Factură de probă pentru Dosar cu Șină. Nu e o factură reală.", size: 10)
-        }
-        try data.write(to: url, options: .atomic)
+        try pdfData(day: DosarFormat.numericDay(date), issuer: issuer, client: client).write(to: url, options: .atomic)
         return url
     }
 }

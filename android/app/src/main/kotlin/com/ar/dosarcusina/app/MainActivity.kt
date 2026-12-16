@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.lifecycleScope
 import com.ar.dosarcusina.app.graph.BinderState
 import com.ar.dosarcusina.app.locale.AppLocale
@@ -52,7 +53,12 @@ class MainActivity : ComponentActivity() {
         // The link the app was opened with is followed once: an activity made again (for the app's
         // language on a first launch, or after its process was let go) never follows it a second
         // time. The route it gave waits in the model's navigator, which the new activity finds.
-        if (savedInstanceState == null) handleIntent(intent)
+        if (savedInstanceState == null) {
+            handleIntent(intent)
+            // A screenshot run's scene (debug builds only); nothing in any other launch. Its work runs
+            // in the model's scope, so the activity made again for the app's language doesn't end it.
+            ScreenshotStage.prepare(applicationContext, intent, navigator, model.viewModelScope)
+        }
         (application as DosarApplication).asksOn(this)
         val session = if (SESSION_PER_ACTIVITY) activitySession else unlockSession
         setContent {

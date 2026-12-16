@@ -1,0 +1,171 @@
+# Google Play's listing images, on demand (Actions › Play images › Run workflow) and on a pull
+# request that changes what they're made from (the screenshots' household and stage, the pictures,
+# the capture script, the captions, the framing, the header art, the launcher icon), as
+# screenshots.yml does for the App Store:
+#   pictures  draws, on a Mac, what the screens show beside the household's data, with the iPhone
+#             app's own drawing (scripts/screenshot-pictures.sh): PawPaw's photo, the passport's
+#             specimen page, the invoice the capture scene reads;
+#   capture   builds the debug app and, on an emulator, takes every screen of the made-up household
+#             in light and dark and draws the listing's 512-pixel icon from the launcher icon
+#             (scripts/play-screenshots.sh);
+#   finish    frames the light screenshots with their captions at Play's 9:16
+#             (marketing/frame-screenshots.swift --store google-play), draws the 1024 × 500 feature
+#             graphic (marketing/header-art.swift google-play) and checks the set as Play does
+#             (scripts/play-images-check.py), on a Mac.
+# The finished set is kept as the run's artifact google-play-images, laid out as
+# marketing/google-play/images/ is: copy it over that folder to update the committed set.
+name: Play images
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - android/app/src/debug/**
+      - android/app/src/release/kotlin/com/ar/dosarcusina/app/ScreenshotStage.kt
+      - android/app/src/main/res/mipmap-anydpi*/**
+      - android/app/src/main/res/drawable/ic_launcher_*
+      - android/store/src/main/kotlin/com/ar/dosarcusina/store/examples/**
+      - shared/catalog/examples/screenshots.json
+      - ios/DosarCuSina/Services/Screenshots/ScreenshotPictures.swift
+      - ios/DosarCuSina/Views/Onboarding/SampleInvoice.swift
+      - marketing/screenshot-pictures/**
+      - scripts/screenshot-pictures.sh
+      - scripts/play-screenshots.sh
+      - scripts/play-images-check.py
+      - marketing/frame-screenshots.swift
+      - marketing/header-art.swift
+      - marketing/app-store/captions.json
+      - marketing/google-play/captions-differ.json
+      - .github/workflows/play-images.yml
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces the run in progress.
+concurrency:
+  group: play-images-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# The Mac jobs only draw with Core Graphics and Core Text, which any Mac has: they run on GitHub's
+# standard Mac, not the Xcode 27 machines the app's builds wait for.
+jobs:
+  pictures:
+    name: pictures
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Draw the household's pictures
+        run: scripts/screenshot-pictures.sh shared/catalog/examples/screenshots.json "$RUNNER_TEMP/pictures"
+
+      - name: Keep them for the emulator
+        uses: actions/upload-artifact@v7
+        with:
+          name: play-pictures
+          path: ${{ runner.temp }}/pictures
+          retention-days: 1
+
+  capture:
+    needs: pictures
+    name: capture
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Fetch the household's pictures
+        uses: actions/download-artifact@v7
+        with:
+          name: play-pictures
+          path: ${{ runner.temp }}/pictures
+
+      - name: Build the debug app
+        working-directory: android
+        run: ./gradlew --stacktrace assembleDebug
+
+      # The emulator needs the processor's virtualisation, which the runner keeps for root.
+      - name: Let the emulator use the processor's virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # A recent phone's screen (1080 × 2400), no screen lock, animations off so each screen is
+      # still when it's taken.
+      - name: Take the screenshots and draw the icon
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SCREENSHOT_LOGS: ${{ runner.temp }}/play-screenshot-logs
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          script: scripts/play-screenshots.sh android/app/build/outputs/apk/debug/app-debug.apk ${{ runner.temp }}/pictures ${{ runner.temp }}/play
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: play-screenshots
+          path: ${{ runner.temp }}/play
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Keep the logs of a run that missed a screen
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: play-screenshot-logs
+          path: ${{ runner.temp }}/play-screenshot-logs
+          retention-days: 7
+          if-no-files-found: ignore
+
+  finish:
+    name: finish
+    needs: capture
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Fetch the screenshots
+        uses: actions/download-artifact@v7
+        with:
+          name: play-screenshots
+          path: ${{ runner.temp }}/play
+
+      - name: Frame them with their captions, draw the feature graphic
+        run: |
+          images="$RUNNER_TEMP/google-play-images"
+          swift marketing/frame-screenshots.swift "$RUNNER_TEMP/play" "$RUNNER_TEMP/framed" --store google-play
+          mkdir -p "$images/screenshots"
+          cp "$RUNNER_TEMP"/framed/phone/*.png "$images/screenshots/"
+          cp "$RUNNER_TEMP/play/play-icon-512.png" "$images/icon-512.png"
+          swift marketing/header-art.swift "$images" google-play
+          # What Play checks: sizes, 32-bit icon, no picture longer than twice its width.
+          python3 scripts/play-images-check.py "$images"
+
+      - name: Keep the finished set
+        uses: actions/upload-artifact@v7
+        with:
+          name: google-play-images
+          path: ${{ runner.temp }}/google-play-images
+          retention-days: 30

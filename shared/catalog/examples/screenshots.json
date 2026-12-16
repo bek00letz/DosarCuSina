@@ -1,0 +1,605 @@
+{
+  "steps" : [
+    {
+      "section" : {
+        "category" : "member",
+        "firstDue" : {
+
+        },
+        "name" : "Ana",
+        "ref" : "ana",
+        "values" : {
+          "member.citizenship" : {
+            "type" : "choices",
+            "value" : [
+              "country.RO"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "section" : {
+        "category" : "member",
+        "firstDue" : {
+
+        },
+        "name" : "Mihai",
+        "ref" : "mihai",
+        "values" : {
+          "member.citizenship" : {
+            "type" : "choices",
+            "value" : [
+              "country.RO"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "section" : {
+        "category" : "documents",
+        "firstDue" : {
+
+        },
+        "name" : "Pașaport – Ana",
+        "parent" : "ana",
+        "ref" : "passport",
+        "values" : {
+          "document.expiry" : {
+            "days" : 1410,
+            "type" : "dayFromToday"
+          },
+          "document.issueDate" : {
+            "days" : -1650,
+            "type" : "dayFromToday"
+          },
+          "document.number" : {
+            "type" : "text",
+            "value" : "050000000"
+          },
+          "document.type" : {
+            "type" : "text",
+            "value" : "documentType.passport"
+          }
+        }
+      }
+    },
+    {
+      "section" : {
+        "category" : "documents",
+        "firstDue" : {
+
+        },
+        "name" : "Carte de identitate – Ana",
+        "parent" : "ana",
+        "ref" : "anaCard",
+        "values" : {
+          "document.expiry" : {
+            "days" : 1210,
+            "type" : "dayFromToday"
+          },
+          "document.type" : {
+            "type" : "text",
+            "value" : "documentType.idCard"
+          }
+        }
+      }
+    },
+    {
+      "section" : {
+        "category" : "documents",
+        "firstDue" : {
+
+        },
+        "name" : "Permis de conducere – Ana",
+        "parent" : "ana",
+        "ref" : "licence",
+        "values" : {
+          "document.expiry" : {
+            "days" : 2300,
+            "type" : "dayFromToday"
+          },
+          "document.type" : {
+            "type" : "text",
+            "value" : "documentType.drivingLicence"
+          }
+        }
+      }
+    },
+    {
+      "section" : {
+        "category" : "documents",
+        "firstDue" : {
+
+        },
+        "name" : "Carte de identitate – Mihai",
+        "parent" : "mihai",
+        "ref" : "mihaiCard",
+        "values" : {
+          "document.expiry" : {
+            "days" : 1830,
+            "type" : "dayFromToday"
+          },
+          "document.type" : {
+            "type" : "text",
+            "value" : "documentType.idCard"
+          }
+        }
+      }
+    },
+    {
+      "section" : {
+        "category" : "vehicle",
+        "firstDue" : {
+          "vehicle.itp" : {
+            "looks" : "soon",
+            "marginDays" : 22
+          },
+          "vehicle.rca" : {
+            "looks" : "later",
+            "marginDays" : 27
+          },
+          "vehicle.service" : {
+            "looks" : "later",
+            "marginDays" : 81
+          },
+          "vehicle.tyres" : {
+            "looks" : "later",
+            "marginDays" : 0
+          },
+          "vehicle.vignette" : {
+            "looks" : "soon",
+            "marginDays" : 5
+          }
+        },
+        "name" : "VW Golf",
+        "ref" : "car",
+        "values" : {
+          "vehicle.fuel" : {
+            "type" : "text",
+            "value" : "fuel.petrol"
+          },
+          "vehicle.make" : {
+            "type" : "text",
+            "value" : "Volkswagen"
+          },
+          "vehicle.model" : {
+            "type" : "text",
+            "value" : "Golf"
+          },
+          "vehicle.odometer" : {
+            "type" : "number",
+            "value" : 142500
+          },
+          "vehicle.plate" : {
+            "type" : "text",
+            "value" : "B-123-ABC"
+          },
+          "vehicle.usage" : {
+            "type" : "text",
+            "value" : "vehicleUse.personal"
+          },
+          "vehicle.year" : {
+            "type" : "number",
+            "value" : 2018
+          }
+        }
+      }
+    },
+    {
+      "pastCompletion" : {
+        "cost" : {
+          "amount" : "170",
+          "currency" : "RON"
+        },
+        "daysFromNow" : -707,
+        "deadline" : "vehicle.itp",
+        "section" : "car"
+      }
+    },
+    {
+      "firm" : {
+        "linkedTo" : [
+          "car"
+        ],
+        "name" : "Service Auto Nord",
+        "phone" : "0700 000 001",
+        "ref" : "mechanic",
+        "trades" : [
+          "mechanic",
+          "tyreShop"
+        ],
+        "wouldCallAgain" : true
+      }
+    },
+    {
+      "record" : {
+        "daysFromNow" : -380,
+        "firms" : [
+          "mechanic"
+        ],
+        "items" : [
+          {
+            "cost" : {
+              "amount" : "420",
+              "currency" : "RON"
+            },
+            "name" : "Schimb ulei și filtru",
+            "partBrandOrCode" : "5W-30"
+          },
+          {
+            "cost" : {
+              "amount" : "380",
+              "currency" : "RON"
+            },
+            "name" : "Plăcuțe frână față"
+          },
+          {
+            "cost" : {
+              "amount" : "120",
+              "currency" : "RON"
+            },
+            "name" : "Filtru de aer"
+          }
+        ],
+        "kind" : "maintenance",
+        "metricReading" : 124800,
+        "rating" : 5,
+        "section" : "car",
+        "title" : "Revizie anuală",
+        "totalCost" : {
+          "amount" : "1150",
+          "currency" : "RON"
+        }
+      }
+    },
+    {
+      "record" : {
+        "daysFromNow" : -95,
+        "firms" : [
+          "mechanic"
+        ],
+        "items" : [
+          {
+            "cost" : {
+              "amount" : "450",
+              "currency" : "RON"
+            },
+            "name" : "Schimb ulei și filtru",
+            "partBrandOrCode" : "5W-30"
+          }
+        ],
+        "kind" : "maintenance",
+        "metricReading" : 138900,
+        "rating" : 4,
+        "section" : "car",
+        "title" : "Revizie",
+        "totalCost" : {
+          "amount" : "690",
+          "currency" : "RON"
+        }
+      }
+    },
+    {
+      "section" : {
+        "category" : "home",
+        "firstDue" : {
+          "home.boilerCheck" : {
+            "looks" : "later",
+            "marginDays" : 109
+          },
+          "home.buildingTax" : {
+            "looks" : "later",
+            "marginDays" : 0
+          },
+          "home.gasCheck" : {
+            "looks" : "later",
+            "marginDays" : 379
+          },
+          "home.pad" : {
+            "looks" : "later",
+            "marginDays" : 0
+          }
+        },
+        "name" : "Apartament",
+        "ref" : "home",
+        "values" : {
+          "home.address" : {
+            "type" : "text",
+            "value" : "Str. Teilor nr. 7, Cluj-Napoca"
+          },
+          "home.area" : {
+            "type" : "number",
+            "value" : 74
+          }
+        }
+      }
+    },
+    {
+      "firm" : {
+        "linkedTo" : [
+          "home"
+        ],
+        "name" : "Instalații Rapid",
+        "phone" : "0700 000 002",
+        "ref" : "plumber",
+        "trades" : [
+          "plumber"
+        ]
+      }
+    },
+    {
+      "record" : {
+        "daysFromNow" : -210,
+        "firms" : [
+          "plumber"
+        ],
+        "items" : [
+          {
+            "cost" : {
+              "amount" : "240",
+              "currency" : "RON"
+            },
+            "name" : "Baterie bucătărie"
+          }
+        ],
+        "kind" : "repair",
+        "rating" : 5,
+        "section" : "home",
+        "title" : "Baterie nouă la bucătărie",
+        "totalCost" : {
+          "amount" : "340",
+          "currency" : "RON"
+        }
+      }
+    },
+    {
+      "section" : {
+        "category" : "subscription",
+        "firstDue" : {
+
+        },
+        "name" : "Internet și TV",
+        "parent" : "home",
+        "ref" : "internet",
+        "values" : {
+          "subscription.contractEnd" : {
+            "days" : 48,
+            "type" : "dayFromToday"
+          },
+          "subscription.cycle" : {
+            "type" : "text",
+            "value" : "billing.monthly"
+          },
+          "subscription.price" : {
+            "amount" : "55",
+            "currency" : "RON",
+            "type" : "money"
+          },
+          "subscription.provider" : {
+            "type" : "text",
+            "value" : "FibraNet"
+          },
+          "subscription.service" : {
+            "type" : "text",
+            "value" : "service.internetTV"
+          }
+        }
+      }
+    },
+    {
+      "section" : {
+        "category" : "subscription",
+        "firstDue" : {
+
+        },
+        "name" : "Curent",
+        "parent" : "home",
+        "ref" : "power",
+        "values" : {
+          "subscription.cycle" : {
+            "type" : "text",
+            "value" : "billing.monthly"
+          },
+          "subscription.price" : {
+            "amount" : "180",
+            "currency" : "RON",
+            "type" : "money"
+          },
+          "subscription.provider" : {
+            "type" : "text",
+            "value" : "Energia Casei S.A."
+          },
+          "subscription.service" : {
+            "type" : "text",
+            "value" : "service.electricity"
+          }
+        }
+      }
+    },
+    {
+      "section" : {
+        "category" : "subscription",
+        "firstDue" : {
+
+        },
+        "name" : "Muzică",
+        "ref" : "music",
+        "values" : {
+          "subscription.cycle" : {
+            "type" : "text",
+            "value" : "billing.yearly"
+          },
+          "subscription.price" : {
+            "amount" : "59.99",
+            "currency" : "RON",
+            "type" : "money"
+          },
+          "subscription.provider" : {
+            "type" : "text",
+            "value" : "Muzică online"
+          },
+          "subscription.renewalDate" : {
+            "days" : 12,
+            "type" : "dayFromToday"
+          },
+          "subscription.service" : {
+            "type" : "text",
+            "value" : "service.streaming"
+          }
+        }
+      }
+    },
+    {
+      "section" : {
+        "category" : "purchase",
+        "firstDue" : {
+
+        },
+        "name" : "Mașină de spălat",
+        "parent" : "home",
+        "ref" : "washer",
+        "values" : {
+          "purchase.brand" : {
+            "type" : "text",
+            "value" : "Mașină de spălat rufe"
+          },
+          "purchase.date" : {
+            "days" : -640,
+            "type" : "dayFromToday"
+          },
+          "purchase.price" : {
+            "amount" : "2199",
+            "currency" : "RON",
+            "type" : "money"
+          },
+          "purchase.retailer" : {
+            "type" : "text",
+            "value" : "Magazinul de electrocasnice"
+          }
+        }
+      }
+    },
+    {
+      "section" : {
+        "category" : "purchase",
+        "firstDue" : {
+
+        },
+        "name" : "Laptop",
+        "ref" : "laptop",
+        "values" : {
+          "purchase.date" : {
+            "days" : -150,
+            "type" : "dayFromToday"
+          },
+          "purchase.price" : {
+            "amount" : "4850",
+            "currency" : "RON",
+            "type" : "money"
+          },
+          "purchase.retailer" : {
+            "type" : "text",
+            "value" : "Magazinul de electrocasnice"
+          }
+        }
+      }
+    },
+    {
+      "section" : {
+        "category" : "pet",
+        "firstDue" : {
+          "pet.dewormExternal" : {
+            "looks" : "upcoming",
+            "marginDays" : 13
+          },
+          "pet.dewormInternal" : {
+            "looks" : "upcoming",
+            "marginDays" : 2
+          },
+          "pet.rabies" : {
+            "looks" : "later",
+            "marginDays" : 3
+          },
+          "pet.vaccine" : {
+            "looks" : "later",
+            "marginDays" : 3
+          }
+        },
+        "name" : "PawPaw",
+        "ref" : "cat",
+        "values" : {
+          "pet.birthDate" : {
+            "type" : "date",
+            "value" : "2021-04-18"
+          },
+          "pet.breed" : {
+            "type" : "text",
+            "value" : "Europeană, tabby gri"
+          },
+          "pet.microchip" : {
+            "type" : "text",
+            "value" : "642000000000002"
+          },
+          "pet.species" : {
+            "type" : "text",
+            "value" : "species.cat"
+          },
+          "pet.weight" : {
+            "type" : "number",
+            "value" : 5.4
+          }
+        }
+      }
+    },
+    {
+      "firm" : {
+        "linkedTo" : [
+          "cat"
+        ],
+        "name" : "Cabinet veterinar Lăbuța",
+        "phone" : "0700 000 003",
+        "rating" : 5,
+        "ref" : "vet",
+        "trades" : [
+          "vet"
+        ]
+      }
+    },
+    {
+      "section" : {
+        "category" : "health",
+        "firstDue" : {
+          "health.checkup" : {
+            "looks" : "later",
+            "marginDays" : 14
+          },
+          "health.dentist" : {
+            "looks" : "upcoming",
+            "marginDays" : 1
+          }
+        },
+        "name" : "Profil medical",
+        "ref" : "health",
+        "values" : {
+          "health.allergies" : {
+            "type" : "text",
+            "value" : "Fără alergii cunoscute"
+          },
+          "health.bloodType" : {
+            "type" : "text",
+            "value" : "bloodType.aPositive"
+          }
+        }
+      }
+    }
+  ],
+  "trip" : {
+    "destination" : "Grecia",
+    "endsInDays" : 34,
+    "region" : "europeanUnion",
+    "startsInDays" : 24
+  },
+  "writtenBy" : "ios/DosarCuSinaTests/ExampleHouseholdExportTests.swift"
+}

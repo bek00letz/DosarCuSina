@@ -42,8 +42,8 @@ sealed interface ExampleStep {
         val category: String,
         val name: String,
         val values: Map<String, ExampleValue>,
-        /** The first day of each deadline the example gives, by its blueprint, in days from today. */
-        val firstDue: Map<String, Int>,
+        /** How each deadline the example gives looks the day it loads, by its blueprint ([ExampleDue]). */
+        val firstDue: Map<String, ExampleDue>,
         /** The ref of the section it is filed under. */
         val parent: String?,
     ) : ExampleStep
@@ -117,7 +117,9 @@ sealed interface ExampleStep {
             category = fields.string("category"),
             name = fields.string("name"),
             values = fields.objectAt("values").mapValues { (key, value) -> ExampleValue.read(value, key) },
-            firstDue = fields.objectAt("firstDue").let { due -> due.mapValues { (key, _) -> due.int(key) } },
+            firstDue = fields.objectAt("firstDue").let { due ->
+                due.mapValues { (key, _) -> ExampleDue.read(due.objectAt(key), key) }
+            },
             parent = fields.optional("parent")?.text("parent"),
         )
 

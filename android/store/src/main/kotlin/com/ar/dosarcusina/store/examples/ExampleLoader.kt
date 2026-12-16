@@ -1,10 +1,13 @@
 package com.ar.dosarcusina.store.examples
 
 import com.ar.dosarcusina.archive.v3.FieldValues
+import com.ar.dosarcusina.catalog.ExampleDue
 import com.ar.dosarcusina.catalog.ExampleHousehold
 import com.ar.dosarcusina.catalog.ExampleStep
+import com.ar.dosarcusina.catalog.FieldRules
 import com.ar.dosarcusina.catalog.PlannedObligation
 import com.ar.dosarcusina.core.deadlines.HistoryKind
+import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
 import com.ar.dosarcusina.core.readings.MeasurementKind
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.store.Step
@@ -18,6 +21,7 @@ import com.ar.dosarcusina.store.providers.ProviderTrade
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.schema.Provider
+import com.ar.dosarcusina.store.schema.keptSections
 import com.ar.dosarcusina.store.sections.AssetActions
 import com.ar.dosarcusina.store.templates.byKey
 import java.time.Instant
@@ -37,12 +41,17 @@ internal class ExampleActions(
  * each through its action (which joins that unit), every record marked as an example, as the iOS
  * app's `ExampleDataService.addExampleHousehold`. A step naming a section that wasn't made (its
  * category isn't in the binder) is left out with it.
+ *
+ * With [marksExamples] off, the same steps make the person's own records (the screenshots'
+ * household): everything a step makes takes its mark from its section, so the sections, their
+ * records and readings are the only places it is said.
  */
 internal class ExampleLoader(
     private val actions: ExampleActions,
     private val step: Step,
     private val now: Instant,
     private val zone: ZoneId,
+    private val marksExamples: Boolean = true,
 ) {
     private val templates: Map<String, CategoryTemplate> = step.all(Tables.templates).byKey()
     private val sections = HashMap<String, Asset>()
@@ -68,13 +77,17 @@ internal class ExampleLoader(
         val template = templates[section.category] ?: return
         val parent = section.parent?.let { sections[it] ?: return }
         val values = FieldValues(section.values.mapValues { (_, value) -> value.on(today) })
+        // The values as the section keeps them, which its deadlines' reminders read.
+        val fields = template.keptSections.items.flatMap { it.fields }
+        val kept = FieldRules.applying(values, fields, previous = null, documentTypes = DocumentTypeCatalog.builtIn)
         val planned = actions.assets.plannedObligations(template, values).map { plan ->
-            val firstDue = section.firstDue[plan.blueprint.key]?.let(today::addingDays) ?: plan.firstDue
+            val timing = ExampleDue.Timing.of(plan.blueprint, kept)
+            val firstDue = section.firstDue[plan.blueprint.key]?.day(today, timing) ?: plan.firstDue
             // The add flow's rule, with the example's own dates given.
             plan.copy(firstDue = firstDue, isSelected = PlannedObligation.startsSelected(plan.blueprint, firstDue))
         }
         sections[section.ref] = actions.assets.create(
-            section.name, template, values, obligations = planned, parent = parent, isExample = true,
+            section.name, template, values, obligations = planned, parent = parent, isExample = marksExamples,
         )
     }
 
@@ -97,7 +110,7 @@ internal class ExampleLoader(
             items = record.items.map { item ->
                 LineItemDraft(name = item.name, partBrandOrCode = item.partBrandOrCode, cost = item.cost)
             },
-            providers = record.firms.mapNotNull { firms[it] }, rating = record.rating, asExample = true,
+            providers = record.firms.mapNotNull { firms[it] }, rating = record.rating, asExample = marksExamples,
         )
         actions.history.record(section, made)
     }
@@ -114,7 +127,7 @@ internal class ExampleLoader(
         val section = sections[reading.section] ?: return
         actions.assets.recordMeasurement(
             section, MeasurementKind.stored(reading.kind), reading.value, name = reading.name.orEmpty(),
-            at = moment(reading.daysFromNow), asExample = true,
+            at = moment(reading.daysFromNow), asExample = marksExamples,
         )
     }
 }

@@ -44,17 +44,31 @@ public struct ExampleDataService {
     /// household behind. Does nothing if examples are already there.
     public func loadExamples() throws {
         guard try !hasExamples() else { return }
-        let store = TemplateStore(context: context)
-        try store.installBuiltIns()
-        try UnitOfWork.perform(in: context, now: now()) { try addExampleHousehold(store: store) }
+        try load(.standard, marksExamples: true)
     }
 
-    /// Makes the household's steps (`ExampleHousehold.standard`) in order, each through its
-    /// action, every record marked as an example. A step naming a section that wasn't made (its
-    /// category isn't in the binder) is left out with it.
-    private func addExampleHousehold(store: TemplateStore) throws {
-        var made = Made(templates: try store.templatesByKey())
-        for step in ExampleHousehold.standard.steps {
+    /// Makes `household` as the person's own, in one save, through the same steps as the examples
+    /// but marked as nothing: the screenshots' household (`ScreenshotStage`, development builds
+    /// only), so the screens show what a person's binder shows. Does nothing when the binder holds
+    /// a section already: it fills an empty binder only.
+    func loadAsOwn(_ household: ExampleHousehold) throws {
+        guard try context.fetchCount(FetchDescriptor<Asset>()) == 0 else { return }
+        try load(household, marksExamples: false)
+    }
+
+    private func load(_ household: ExampleHousehold, marksExamples: Bool) throws {
+        let store = TemplateStore(context: context)
+        try store.installBuiltIns()
+        try UnitOfWork.perform(in: context, now: now()) { try add(household, marksExamples: marksExamples, store: store) }
+    }
+
+    /// Makes the household's steps in order, each through its action, every record marked as an
+    /// example when `marksExamples` (everything a step makes takes its mark from its section, so the
+    /// sections, their records and readings are the only places it is said). A step naming a
+    /// section that wasn't made (its category isn't in the binder) is left out with it.
+    private func add(_ household: ExampleHousehold, marksExamples: Bool, store: TemplateStore) throws {
+        var made = Made(templates: try store.templatesByKey(), marksExamples: marksExamples)
+        for step in household.steps {
             switch step {
             case .section(let section): try make(section, in: &made)
             case .firm(let firm): try make(firm, in: &made)
@@ -68,6 +82,8 @@ public struct ExampleDataService {
     /// What the loader has made so far, by the refs the household's steps use.
     private struct Made {
         let templates: [String: CategoryTemplate]
+        /// Whether what it makes is marked as an example.
+        let marksExamples: Bool
         var sections: [String: Asset] = [:]
         var firms: [String: Provider] = [:]
     }
@@ -85,15 +101,20 @@ public struct ExampleDataService {
         let today = CalendarDay(now(), calendar: calendar)
         var values = FieldValues()
         for (key, value) in section.values { values[key] = value.value(on: today, calendar: calendar) }
+        // The values as the section keeps them, which its deadlines' reminders read.
+        let ruled = values.applyingRules(of: template.definition, previous: nil, calendar: calendar)
         let planned = assets.plannedObligations(for: template, values: values).map { planned in
             var planned = planned
-            if let offset = section.firstDue[planned.blueprint.key] { planned.firstDue = today.adding(days: offset, calendar: calendar) }
+            let timing = ExampleHousehold.Due.Timing(of: planned.blueprint, values: ruled, calendar: calendar)
+            if let day = section.firstDue[planned.blueprint.key]?.day(from: today, timing: timing, calendar: calendar) {
+                planned.firstDue = day
+            }
             // The add flow's rule, with the example's own dates given.
             planned.isSelected = PlannedObligation.startsSelected(planned.blueprint, firstDue: planned.firstDue)
             return planned
         }
         made.sections[section.ref] = try assets.create(name: section.name, template: template, values: values,
-                                                       obligations: planned, parent: parent ?? nil, isExample: true)
+                                                       obligations: planned, parent: parent ?? nil, isExample: made.marksExamples)
     }
 
     private func make(_ firm: ExampleHousehold.Firm, in made: inout Made) throws {
@@ -112,7 +133,7 @@ public struct ExampleDataService {
             on: section, kind: record.kind, title: record.title, occurredAt: moment(record.daysFromNow),
             metricReading: record.metricReading, totalCost: record.totalCost,
             items: record.items.map { LineItemDraft(name: $0.name, partBrandOrCode: $0.partBrandOrCode, cost: $0.cost) },
-            providers: record.firms.compactMap { made.firms[$0] }, rating: record.rating, asExample: true
+            providers: record.firms.compactMap { made.firms[$0] }, rating: record.rating, asExample: made.marksExamples
         )
     }
 
@@ -127,7 +148,7 @@ public struct ExampleDataService {
     private func make(_ reading: ExampleHousehold.Reading, in made: Made) throws {
         guard let section = made.sections[reading.section] else { return }
         try assets.recordMeasurement(on: section, kind: reading.kind, name: reading.name, value: reading.value,
-                                     at: moment(reading.daysFromNow), asExample: true)
+                                     at: moment(reading.daysFromNow), asExample: made.marksExamples)
     }
 
     /// Deletes everything created by `loadExamples()` in one save. Only examples go:

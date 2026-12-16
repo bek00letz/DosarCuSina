@@ -1,12 +1,16 @@
 // Draws the App Store's product page header and search-results artwork, at App Store Connect's
 // exact pixel sizes, with no words in them (nothing to translate).
 //
-//   swift marketing/header-art.swift <output folder>
+//   swift marketing/header-art.swift <output folder> [app-store|google-play]
 //
-// Writes <output folder>/header-3840x1646.png (21:9, the product page's header) and
-// <output folder>/search-3840x2560.png (3:2, a search result). Both are PNGs without an alpha
-// channel, in sRGB, and <output folder>/readme-banner.png, the header at half its size for the
-// README's banner (the same drawing, lighter to load).
+// For the App Store (the default), writes <output folder>/header-3840x1646.png (21:9, the product
+// page's header) and <output folder>/search-3840x2560.png (3:2, a search result). Both are PNGs
+// without an alpha channel, in sRGB, and <output folder>/readme-banner.png, the header at half its
+// size for the README's banner (the same drawing, lighter to load).
+//
+// For Google Play, writes <output folder>/feature-graphic-1024x500.png, the listing's feature
+// graphic: the same drawing at Play's size, with no words, the binder inside the middle, which Play
+// never crops or covers.
 //
 // The art is the app icon's ring binder, larger, on the icon's deep navy, with a few papers fanned
 // around it: a passport, a bill, an insurance policy, a home, a pet's card, a deadline. Every paper
@@ -344,18 +348,29 @@ func writePNG(_ image: CGImage, to url: URL) throws {
     guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
 }
 
-let canvases = [
-    Canvas(name: "header-3840x1646", width: 3840, height: 1646,
-           safeArea: CGRect(x: 1097, y: 493, width: 1646, height: 661), spread: 1.0),
-    Canvas(name: "search-3840x2560", width: 3840, height: 2560,
-           safeArea: CGRect(x: 836, y: 765, width: 2168, height: 1030), spread: 0.86),
+/// Each store's canvases, by the name the second argument gives.
+let canvasesByStore: [String: [Canvas]] = [
+    "app-store": [
+        Canvas(name: "header-3840x1646", width: 3840, height: 1646,
+               safeArea: CGRect(x: 1097, y: 493, width: 1646, height: 661), spread: 1.0),
+        Canvas(name: "search-3840x2560", width: 3840, height: 2560,
+               safeArea: CGRect(x: 836, y: 765, width: 2168, height: 1030), spread: 0.86),
+    ],
+    // Play gives no safe area; its own guidance keeps the key artwork away from the edges, and a
+    // video's play button would sit in the very middle (the listing has none). The binder takes the
+    // middle 60 % of the height and the papers fan out to the sides, where a crop only cuts papers.
+    "google-play": [
+        Canvas(name: "feature-graphic-1024x500", width: 1024, height: 500,
+               safeArea: CGRect(x: 262, y: 100, width: 500, height: 300), spread: 0.76),
+    ],
 ]
 
-guard CommandLine.arguments.count == 2 else {
-    FileHandle.standardError.write(Data("Usage: swift marketing/header-art.swift <output folder>\n".utf8))
+let arguments = Array(CommandLine.arguments.dropFirst())
+guard (1...2).contains(arguments.count), let canvases = canvasesByStore[arguments.count == 2 ? arguments[1] : "app-store"] else {
+    FileHandle.standardError.write(Data("Usage: swift marketing/header-art.swift <output folder> [app-store|google-play]\n".utf8))
     exit(2)
 }
-let output = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+let output = URL(fileURLWithPath: arguments[0], isDirectory: true)
 for canvas in canvases {
     guard let image = render(canvas) else {
         FileHandle.standardError.write(Data("Couldn't draw \(canvas.name).\n".utf8))
