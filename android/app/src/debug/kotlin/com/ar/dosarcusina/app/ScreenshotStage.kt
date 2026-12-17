@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.app
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -170,6 +171,10 @@ object ScreenshotStage {
      * middle 72 of their 108 units filling the square (Play rounds the corners itself), on a
      * 32-bit picture.
      */
+    // AppCompat's lint asks for its own loader, which matters for vector drawables before Android 5.
+    // The app doesn't use AppCompat (only CameraX's PreviewView brings it), runs on Android 11 and
+    // later, and this is the app's own adaptive icon, drawn in development builds only.
+    @SuppressLint("UseCompatLoadingForDrawables")
     private fun drawIcon(context: Context, file: File) {
         val icon = context.getDrawable(R.mipmap.ic_launcher) as AdaptiveIconDrawable
         val bitmap = createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888)
