@@ -157,6 +157,11 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.androidx.exifinterface)
+    constraints {
+        // camera-view's AppCompat and the Fragment it brings, at current releases (libs.versions.toml).
+        implementation(libs.androidx.appcompat)
+        implementation(libs.androidx.fragment)
+    }
     implementation(libs.pdfbox.android) {
         exclude(group = "org.bouncycastle", module = "bcpkix-jdk15to18")
     }
