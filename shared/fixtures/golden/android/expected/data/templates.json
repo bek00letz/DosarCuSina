@@ -189,6 +189,7 @@
       },
       {
         "completion" : "safetyKit",
+        "duePrecision" : "month",
         "firstDue" : {
           "type" : "ask"
         },
@@ -204,11 +205,35 @@
           "followUpAfterLapse" : true,
           "graceDays" : 0,
           "leadDays" : [
-            14,
+            7,
             0
           ]
         },
-        "title" : "Trusă medicală și stingător"
+        "title" : "Trusă medicală"
+      },
+      {
+        "completion" : "safetyKit",
+        "duePrecision" : "month",
+        "firstDue" : {
+          "type" : "ask"
+        },
+        "isSuggested" : false,
+        "key" : "vehicle.extinguisher",
+        "kind" : "legal",
+        "note" : "Data expirării e pe eticheta stingătorului.",
+        "recurrence" : {
+          "type" : "none"
+        },
+        "reminders" : {
+          "consequence" : "legal",
+          "followUpAfterLapse" : true,
+          "graceDays" : 0,
+          "leadDays" : [
+            7,
+            0
+          ]
+        },
+        "title" : "Stingător"
       }
     ],
     "components" : [
@@ -435,7 +460,7 @@
         ]
       }
     ],
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "heroStyle" : "vehicle",
     "homeOrder" : 0,
     "isBuiltIn" : true,
@@ -735,7 +760,7 @@
     "symbol" : "car.fill",
     "tint" : "blue",
     "updatedAt" : "0001-01-01T00:00:00Z",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -1075,7 +1100,7 @@
         ]
       }
     ],
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "heroStyle" : "home",
     "homeOrder" : 1,
     "isBuiltIn" : true,
@@ -1267,7 +1292,7 @@
     "symbol" : "house.fill",
     "tint" : "orange",
     "updatedAt" : "0001-01-01T00:00:00Z",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -1409,7 +1434,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "heroStyle" : "document",
     "homeOrder" : 2,
     "isBuiltIn" : true,
@@ -1874,7 +1899,7 @@
     "symbol" : "person.text.rectangle.fill",
     "tint" : "indigo",
     "updatedAt" : "0001-01-01T00:00:00Z",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -2114,7 +2139,7 @@
         ]
       }
     ],
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "heroStyle" : "pet",
     "homeOrder" : 3,
     "isBuiltIn" : true,
@@ -2231,7 +2256,7 @@
     "symbol" : "pawprint.fill",
     "tint" : "brown",
     "updatedAt" : "0001-01-01T00:00:00Z",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -2377,7 +2402,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "heroStyle" : "standard",
     "homeOrder" : 4,
     "isBuiltIn" : true,
@@ -2507,7 +2532,7 @@
     "symbol" : "heart.text.square.fill",
     "tint" : "pink",
     "updatedAt" : "0001-01-01T00:00:00Z",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -2553,7 +2578,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "heroStyle" : "document",
     "homeOrder" : 5,
     "isBuiltIn" : true,
@@ -2672,7 +2697,7 @@
     "symbol" : "shield.lefthalf.filled",
     "tint" : "teal",
     "updatedAt" : "0001-01-01T00:00:00Z",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -2801,7 +2826,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "heroStyle" : "standard",
     "homeOrder" : 6,
     "isBuiltIn" : true,
@@ -3239,7 +3264,7 @@
     "symbol" : "creditcard.fill",
     "tint" : "purple",
     "updatedAt" : "0001-01-01T00:00:00Z",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -3260,7 +3285,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "heroStyle" : "standard",
     "homeOrder" : 7,
     "isBuiltIn" : true,
@@ -3342,7 +3367,7 @@
     "symbol" : "square.grid.2x2.fill",
     "tint" : "gray",
     "updatedAt" : "0001-01-01T00:00:00Z",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -3513,7 +3538,7 @@
         ]
       }
     ],
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "heroStyle" : "standard",
     "homeOrder" : 8,
     "isBuiltIn" : true,
@@ -3611,7 +3636,7 @@
     "symbol" : "bicycle",
     "tint" : "green",
     "updatedAt" : "0001-01-01T00:00:00Z",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -3713,7 +3738,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "heroStyle" : "standard",
     "homeOrder" : 9,
     "isBuiltIn" : true,
@@ -3754,7 +3779,7 @@
     "symbol" : "leaf.fill",
     "tint" : "mint",
     "updatedAt" : "0001-01-01T00:00:00Z",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -3799,7 +3824,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "heroStyle" : "standard",
     "homeOrder" : 10,
     "isBuiltIn" : true,
@@ -3871,7 +3896,7 @@
     "symbol" : "person.2.fill",
     "tint" : "cyan",
     "updatedAt" : "0001-01-01T00:00:00Z",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -3894,7 +3919,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "heroStyle" : "standard",
     "homeOrder" : 11,
     "isBuiltIn" : true,
@@ -5615,7 +5640,7 @@
     "symbol" : "person.crop.circle",
     "tint" : "indigo",
     "updatedAt" : "0001-01-01T00:00:00Z",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -5741,7 +5766,7 @@
         ]
       }
     ],
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "heroStyle" : "standard",
     "homeOrder" : 12,
     "isBuiltIn" : true,
@@ -5830,7 +5855,7 @@
     "symbol" : "cup.and.saucer.fill",
     "tint" : "brown",
     "updatedAt" : "0001-01-01T00:00:00Z",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -5873,13 +5898,13 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-11-25T21:59:17Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "heroStyle" : "standard",
     "homeOrder" : 13,
     "isBuiltIn" : false,
     "isOnHome" : true,
     "isSensitive" : false,
-    "key" : "custom.88cb5599-ebd1-4a58-a1d2-709ea68f6fa6",
+    "key" : "custom.01a24594-c3c2-4248-bb2e-74b2b9fc4bb3",
     "name" : "Bărci",
     "pockets" : [
       "upcoming",
