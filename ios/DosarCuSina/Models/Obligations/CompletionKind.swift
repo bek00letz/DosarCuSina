@@ -55,7 +55,7 @@ public enum CompletionKind: String, Codable, Sendable, CaseIterable {
     case itp
     /// The rovinietă: the price and the rovinietă.
     case vignette
-    /// A car's first-aid kit and extinguisher: the price and the day the new ones expire.
+    /// A car's first-aid kit or its extinguisher: the price and when the new one expires.
     case safetyKit
     /// A boiler's check: the fee and the report.
     case boilerCheck

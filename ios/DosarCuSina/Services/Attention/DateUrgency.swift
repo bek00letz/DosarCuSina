@@ -19,7 +19,7 @@ enum DateUrgency {
         if let live = asset?.activeObligations.first(where: { $0.blueprintKey == blueprint.key }) {
             return live.urgencyRule
         }
-        return blueprint.reminders(for: values).urgencyRule
+        return blueprint.dueReminders(for: values).urgencyRule
     }
 }
 

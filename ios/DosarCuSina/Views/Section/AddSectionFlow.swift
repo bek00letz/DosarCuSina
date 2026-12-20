@@ -362,12 +362,14 @@ private struct ObligationsStep: View {
                             )
                             .padding(.vertical, DS.Space.xs)
                             if plan.isSelected {
+                                let precision = plan.blueprint.duePrecision
                                 DSDateField(
-                                    LocalizedStringKey(AddSectionWording.nextDate),
+                                    LocalizedStringKey(precision == .month ? AddSectionWording.nextMonth : AddSectionWording.nextDate),
                                     date: Binding(
                                         get: { plan.firstDue?.noonDate(in: calendar) },
                                         set: { plan.firstDue = $0.map { CalendarDay($0, calendar: calendar) } }
                                     ),
+                                    precision: precision,
                                     isRequired: true
                                 )
                                 .padding(.bottom, DS.Space.s)

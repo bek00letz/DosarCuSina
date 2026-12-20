@@ -90,7 +90,7 @@ public enum SpotlightCatalog {
             guard let name = SearchPrivacy.outsideText(obligation.title, withholding: hidden, keeping: whole) else { continue }
             let section = SearchPrivacy.outsideText(obligation.assetName, withholding: hidden, keeping: whole)
             let title = section.map { deadlineTitle(name, section: $0) } ?? name
-            let due = DosarFormat.longDay(obligation.dueDay, locale: locale)
+            let due = DosarFormat.longDay(obligation.due, locale: locale)
             let detail = obligation.status == .paused
                 ? String(localized: "Pe pauză · \(due)", comment: "Spotlight: a paused deadline's line, e.g. 'Pe pauză · 10 ianuarie 2027'.")
                 : due

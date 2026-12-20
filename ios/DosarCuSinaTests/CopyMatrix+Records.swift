@@ -25,7 +25,7 @@ extension CopyMatrixTests {
     /// The usual deadlines the form offers a category: each with its note and how it reminds.
     static func deadlineFormRows(_ definition: TemplateDefinition) -> [(String, String)] {
         definition.blueprints.map { blueprint in
-            let reminds = ReminderWording.sentence(blueprint.reminders(for: FieldValues()))
+            let reminds = ReminderWording.sentence(blueprint.dueReminders(for: FieldValues()))
             // On its page, once added: how it repeats (`RepeatWording`).
             let repeats = "on its page: \(RepeatWording.sentence(blueprint.recurrence))"
             return (blueprint.title, [blueprint.shownNote, reminds, repeats].compactMap { $0 }.joined(separator: " — "))

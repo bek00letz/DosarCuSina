@@ -74,7 +74,7 @@ struct AddSectionForm: Equatable {
 
     /// Under a deadline's title: when it reminds, then the category's note on it.
     static func deadlineSubtitle(_ blueprint: ObligationBlueprint, values: FieldValues) -> String {
-        [ReminderWording.sentence(blueprint.reminders(for: values)), blueprint.shownNote]
+        [ReminderWording.sentence(blueprint.dueReminders(for: values)), blueprint.shownNote]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
             .joined(separator: AddSectionWording.lineBreak)
@@ -202,6 +202,8 @@ enum AddSectionWording {
         String(localized: "Alege ce vrei să-ți amintesc. Datele le poți schimba oricând.", comment: "Intro of the obligations step.")
     }
     static var nextDate: String { String(localized: "Următoarea dată") }
+    /// The same for a deadline known only by its month (a first-aid kit).
+    static var nextMonth: String { String(localized: "Luna") }
     static var datesLaterOrFromAPhoto: String {
         String(localized: "Pe cele care cer o dată le poți adăuga și mai târziu, din pagina secțiunii sau dintr-o poză a actului.",
                comment: "Under the deadlines offered when adding a section: the unticked ones can be added later.")

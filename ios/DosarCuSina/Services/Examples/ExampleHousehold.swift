@@ -132,7 +132,7 @@ struct ExampleHousehold: Encodable, Sendable {
 
             /// A deadline made from `blueprint` for a section with `values`.
             init(of blueprint: ObligationBlueprint, values: FieldValues, calendar: Calendar = .dosar) {
-                let profile = blueprint.reminders(for: values)
+                let profile = blueprint.dueReminders(for: values)
                 rule = { due in profile.forCycle(due: due, rule: blueprint.recurrence, calendar: calendar).urgencyRule }
                 if case .fixedDates(let dates) = blueprint.recurrence, !dates.isEmpty {
                     fallsOn = { day in RecurrenceEngine.nextFixedDate(onOrAfter: day, dates: dates, calendar: calendar) == day }

@@ -201,7 +201,7 @@ private struct ObligationPage: View {
                 .accessibilityAddTraits(.isHeader)
             if obligation.status == .active {
                 let lines = DueWording.travelLines(due: obligation.dueDay, rule: obligation.urgencyRule, today: today)
-                    ?? [DueWording.line(kind: obligation.kind, due: obligation.dueDay, today: today)]
+                    ?? [DueWording.line(kind: obligation.kind, due: obligation.due, today: today)]
                 ForEach(lines, id: \.self) { line in
                     Text(verbatim: line)
                         .dsFont(.headline, numeric: true)
@@ -483,7 +483,7 @@ private struct ObligationPage: View {
     /// (`editsRemindersInline`); remove once the owner agrees.
     @ViewBuilder private var inlineReminderEditor: some View {
         if obligation.status == .active {
-            let profile = obligation.reminders
+            let profile = obligation.reminders.reading(obligation.duePrecision)
             VStack(alignment: .leading, spacing: DS.Space.s) {
                 DSSectionHeader("Când te anunț")
                 ReminderPermissionNotice()
@@ -593,7 +593,10 @@ private struct ObligationPage: View {
     private func reschedule(to day: CalendarDay) {
         do {
             let receipt = try ObligationActions(context: context).reschedule(obligation, to: day)
-            toast = .undo("Termenul e acum pe \(DueWording.date(day, today: today)).", receipt: receipt)
+            let due = obligation.due
+            toast = due.precision == .month
+                ? .undo("Termenul e acum în \(DueWording.date(due, today: today)).", receipt: receipt)
+                : .undo("Termenul e acum pe \(DueWording.date(due, today: today)).", receipt: receipt)
         } catch {
             toast = UpcomingActions.failureToast(error)
         }

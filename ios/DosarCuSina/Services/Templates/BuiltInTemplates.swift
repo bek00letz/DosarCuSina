@@ -118,8 +118,14 @@ public enum BuiltInTemplates {
                                     reminders: profile([30, 7, 0], .financial), isSuggested: false,
                                     facts: BlueprintFacts(insurer: VehicleFields.cascoInsurer, policyNumber: VehicleFields.cascoPolicyNumber,
                                                           claimsPhone: VehicleFields.cascoClaimsPhone, insuredSum: VehicleFields.cascoInsuredSum)),
-                ObligationBlueprint(key: "vehicle.kit", title: String(localized: "Trusă medicală și stingător"), kind: .legal, completion: .safetyKit, recurrence: .none, firstDue: .ask,
-                                    reminders: profile([14, 0], .legal), isSuggested: false, note: String(localized: "Data expirării e pe ambalaj.")),
+                // Each with its own date, printed as a month and a year („EXP 05/2028”): picked and
+                // written as a month, good through its last day, reminded about before it starts.
+                ObligationBlueprint(key: BuiltInBlueprints.vehicleKit, title: String(localized: "Trusă medicală"), kind: .legal, completion: .safetyKit, recurrence: .none, firstDue: .ask,
+                                    reminders: profile([7, 0], .legal), isSuggested: false, note: String(localized: "Data expirării e pe ambalaj."),
+                                    duePrecision: .month),
+                ObligationBlueprint(key: BuiltInBlueprints.vehicleExtinguisher, title: String(localized: "Stingător"), kind: .legal, completion: .safetyKit, recurrence: .none, firstDue: .ask,
+                                    reminders: profile([7, 0], .legal), isSuggested: false, note: String(localized: "Data expirării e pe eticheta stingătorului."),
+                                    duePrecision: .month),
             ],
             components: BuiltInComponents.vehicle,
             pockets: [.upcoming, .documents, .history, .people, .money, .keyFacts],

@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// Who issued a paper, as capture knows it again on the next one: its CUI when the page prints
@@ -66,13 +65,7 @@ public struct CaptureLesson: Hashable, Codable, Sendable {
     /// The lesson's own id: the same issuer, kind, field and label give the same id on every
     /// device, so two devices that learn the same lesson keep one record (`RecordsMeet`).
     public var id: UUID {
-        let name = [issuer.rawValue, kind.rawValue, field.rawValue, folded].joined(separator: "\u{1F}")
-        var bytes = Array(SHA256.hash(data: Data(("issuer-lesson\u{1F}" + name).utf8)).prefix(16))
-        // A name-based UUID (version 5's layout, from SHA-256).
-        bytes[6] = (bytes[6] & 0x0F) | 0x50
-        bytes[8] = (bytes[8] & 0x3F) | 0x80
-        return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
-                           bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
+        NameBasedID.make("issuer-lesson", [issuer.rawValue, kind.rawValue, field.rawValue, folded])
     }
 
     /// Whether the two give one label of one issuer's paper to two different values: the evidence

@@ -55,6 +55,7 @@ struct DataRepairs {
         LabourPartsStep(),
         LostRecordsStep(),
         DecimalDoublesStep(),
+        KitAndExtinguisherStep(),
     ]
 
     static func step(_ id: DataRepairStepID) -> any DataRepairStep {
@@ -137,6 +138,7 @@ enum DataRepairStepID: String, CaseIterable, Sendable, Hashable {
     case labourParts = "labour-parts"
     case lostRecords = "lost-records"
     case decimalDoubles = "decimal-doubles"
+    case kitAndExtinguisher = "kit-and-extinguisher"
 }
 
 /// One thing a repair would change, in plain words, with what applying it needs.
@@ -202,6 +204,8 @@ struct DataRepairFinding: Identifiable, Hashable, Sendable {
         case labourPart(itemID: UUID)
         /// A record whose section was deleted on another device: it is kept in „Recuperate”.
         case lostRecord(LostRecordsStep.Lost)
+        /// A car's kit deadline that also stood for its extinguisher: the extinguisher gets its own.
+        case kitAndExtinguisher(kitID: UUID)
     }
 }
 

@@ -108,8 +108,8 @@ struct AppCalendarTests {
         #expect(DurationWording.distance(days: 59, from: start) == CalendarCount.months(2))
 
         let today = CalendarDay("2026-03-31")
-        let line = DueWording.line(kind: .legal, due: CalendarDay("2027-03-31"), today: today)
-        #expect(line == DueWording.line(kind: .legal, due: CalendarDay("2027-03-31"), today: today, calendar: Self.gregorian))
+        let line = DueWording.line(kind: .legal, due: DueDate(CalendarDay("2027-03-31")), today: today)
+        #expect(line == DueWording.line(kind: .legal, due: DueDate(CalendarDay("2027-03-31")), today: today, calendar: Self.gregorian))
         #expect(line.hasSuffix("31\u{00A0}martie 2027"))
     }
 

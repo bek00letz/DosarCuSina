@@ -11,6 +11,8 @@ public struct ObligationEntity: AppEntity, Sendable {
     public let title: String
     public let assetName: String?
     public let dueDay: CalendarDay
+    /// How exactly its day is known, so a month-only one is written as its month.
+    let duePrecision: DuePrecision
 
     /// Whether its day is shown: not while the whole app is locked.
     let showsDay: Bool
@@ -18,7 +20,7 @@ public struct ObligationEntity: AppEntity, Sendable {
     public var displayRepresentation: DisplayRepresentation {
         // Nothing of the binder while the app is locked, its due day included.
         guard showsDay else { return DisplayRepresentation(title: "\(title)") }
-        let due = DosarFormat.dayMonth(dueDay)
+        let due = DosarFormat.dayMonth(DueDate(dueDay, precision: duePrecision))
         if let assetName {
             return DisplayRepresentation(title: "\(title)", subtitle: "\(assetName) · \(due)")
         }
@@ -37,6 +39,7 @@ public struct ObligationEntity: AppEntity, Sendable {
         self.title = named ? snapshot.title : String(localized: "Termen protejat")
         self.assetName = named ? snapshot.assetName : nil
         self.dueDay = snapshot.dueDay
+        self.duePrecision = snapshot.due.precision
     }
 }
 
@@ -192,7 +195,7 @@ public struct UpcomingObligationsIntent: AppIntent {
             }
             let lines = digest.now.map { entry -> String in
                 let title = entry.obligation.isSensitive ? String(localized: "un termen protejat") : entry.obligation.title
-                let when = WhenWording.phrase(entry.urgency, daysRemaining: entry.daysRemaining)
+                let when = WhenWording.phrase(entry.urgency, due: entry.obligation.due, daysRemaining: entry.daysRemaining)
                 return String(localized: "\(title), \(when)", comment: "Siri: a deadline and when it is due, e.g. 'ITP, în 5 zile'.")
             }
             return lines.formatted(.list(type: .and).locale(.dosarDefault))

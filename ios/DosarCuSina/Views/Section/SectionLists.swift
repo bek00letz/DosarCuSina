@@ -140,7 +140,7 @@ struct ObligationListScreen: View {
         }
         .navigationTitle(Text(SectionPocket.upcoming.title))
         .dsSheet(item: $datePrompt) { blueprint in
-            FirstDateSheet(title: blueprint.title, reminders: blueprint.reminders(for: asset.values)) { day in
+            FirstDateSheet(title: blueprint.title, reminders: blueprint.dueReminders(for: asset.values)) { day in
                 create(blueprint, firstDue: day)
             }
         }
@@ -204,7 +204,7 @@ private struct SuggestionRow: View {
         HStack(alignment: .center, spacing: DS.Space.s) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: blueprint.title).dsFont(.headline)
-                Text(verbatim: ReminderWording.sentence(blueprint.reminders(for: values)))
+                Text(verbatim: ReminderWording.sentence(blueprint.dueReminders(for: values)))
                     .dsFont(.subheadline)
                 if let note = blueprint.shownNote {
                     Text(verbatim: note).dsFont(.footnote)
@@ -237,8 +237,13 @@ struct FirstDateSheet: View {
                 VStack(alignment: .leading, spacing: DS.Space.l) {
                     Text(verbatim: SectionListWording.nextDateQuestion(title))
                         .dsFont(.title)
-                    DSDateField(LocalizedStringKey(SectionListWording.date), date: $date, isRequired: true,
-                                footnote: LocalizedStringKey(SectionListWording.dateFootnote))
+                    if reminders.duePrecision == .month {
+                        DSDateField(LocalizedStringKey(SectionListWording.month), date: $date, precision: .month, isRequired: true,
+                                    footnote: LocalizedStringKey(SectionListWording.monthFootnote))
+                    } else {
+                        DSDateField(LocalizedStringKey(SectionListWording.date), date: $date, isRequired: true,
+                                    footnote: LocalizedStringKey(SectionListWording.dateFootnote))
+                    }
                     Text(verbatim: ReminderWording.sentence(reminders))
                         .dsFont(.subheadline)
                 }

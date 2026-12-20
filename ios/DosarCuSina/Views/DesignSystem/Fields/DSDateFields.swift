@@ -5,6 +5,8 @@ struct DSDateField: View {
     let title: LocalizedStringKey
     @Binding var date: Date?
     var range: ClosedRange<Date>?
+    /// A deadline known only by its month (`DuePrecision.month`) is picked as a month and a year.
+    var precision: DuePrecision = .day
     var isRequired: Bool = false
     var footnote: LocalizedStringKey?
     var validator: ((Date) -> DSValidation)?
@@ -15,6 +17,7 @@ struct DSDateField: View {
         _ title: LocalizedStringKey,
         date: Binding<Date?>,
         in range: ClosedRange<Date>? = nil,
+        precision: DuePrecision = .day,
         isRequired: Bool = false,
         footnote: LocalizedStringKey? = nil,
         validator: ((Date) -> DSValidation)? = nil
@@ -22,6 +25,7 @@ struct DSDateField: View {
         self.title = title
         self._date = date
         self.range = range
+        self.precision = precision
         self.isRequired = isRequired
         self.footnote = footnote
         self.validator = validator
@@ -39,7 +43,7 @@ struct DSDateField: View {
             validation: validation,
             footnote: footnote.map { Text($0) }
         ) {
-            DSDateInput(title: title, date: $date, range: range) { EmptyView() }
+            DSDateInput(title: title, date: $date, range: range, precision: precision) { EmptyView() }
         }
         .dsValidationFeedback(validation)
     }
@@ -51,6 +55,8 @@ struct DSDateField: View {
 struct DSExpiryDateField: View {
     let title: LocalizedStringKey
     @Binding var date: Date?
+    /// A deadline known only by its month (`DuePrecision.month`) is picked as a month and a year.
+    var precision: DuePrecision = .day
     var urgencyRule: UrgencyRule = .noReminders
     var isRequired: Bool = false
     var footnote: LocalizedStringKey?
@@ -64,6 +70,7 @@ struct DSExpiryDateField: View {
     init(
         _ title: LocalizedStringKey,
         date: Binding<Date?>,
+        precision: DuePrecision = .day,
         urgencyRule: UrgencyRule = .noReminders,
         isRequired: Bool = false,
         footnote: LocalizedStringKey? = nil,
@@ -71,6 +78,7 @@ struct DSExpiryDateField: View {
     ) {
         self.title = title
         self._date = date
+        self.precision = precision
         self.urgencyRule = urgencyRule
         self.isRequired = isRequired
         self.footnote = footnote
@@ -89,7 +97,7 @@ struct DSExpiryDateField: View {
             validation: validation,
             footnote: footnote.map { Text($0) }
         ) {
-            DSDateInput(title: title, date: $date, range: nil) {
+            DSDateInput(title: title, date: $date, range: nil, precision: precision) {
                 if let date {
                     let today = CalendarDay(Date(), calendar: calendar)
                     let day = CalendarDay(date, calendar: calendar)
@@ -111,6 +119,7 @@ private struct DSDateInput<Accessory: View>: View {
     let title: LocalizedStringKey
     @Binding var date: Date?
     var range: ClosedRange<Date>?
+    var precision: DuePrecision = .day
     @ViewBuilder var accessory: Accessory
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -137,7 +146,9 @@ private struct DSDateInput<Accessory: View>: View {
             } else {
                 Button {
                     let today = calendar.startOfDay(for: .now)
-                    date = range.map { min(max(today, $0.lowerBound), $0.upperBound) } ?? today
+                    let start = range.map { min(max(today, $0.lowerBound), $0.upperBound) } ?? today
+                    // A month starts as its last day, the day a month-only date is stored as.
+                    date = precision.stored(CalendarDay(start, calendar: calendar), calendar: calendar).startDate(in: calendar)
                 } label: {
                     Label {
                         Text("Adaugă data", comment: "Button in an empty date field.")
@@ -156,12 +167,92 @@ private struct DSDateInput<Accessory: View>: View {
 
     @ViewBuilder
     private func picker(selection: Binding<Date>) -> some View {
-        if let range {
+        if precision == .month {
+            DSMonthYearPicker(title: title, day: Binding(
+                get: { CalendarDay(selection.wrappedValue, calendar: calendar) },
+                set: { selection.wrappedValue = $0.startDate(in: calendar) }
+            ))
+        } else if let range {
             DatePicker(selection: selection, in: range, displayedComponents: .date) { Text(title) }
                 .datePickerStyle(.compact)
         } else {
             DatePicker(selection: selection, displayedComponents: .date) { Text(title) }
                 .datePickerStyle(.compact)
         }
+    }
+}
+
+/// A month and a year, for a date known only by its month (`DuePrecision.month`: a first-aid kit's
+/// „EXP 05/2028”). One row showing „mai 2028”, like the system's compact date picker; a tap opens
+/// two wheels under it, the month and the year. A month picked is its last day, the day such a date
+/// is stored as; picking the month already shown leaves the day as it was, so a day typed before
+/// the precision was declared is never moved later (`DuePrecision.isSame`).
+struct DSMonthYearPicker: View {
+    let title: LocalizedStringKey
+    @Binding var day: CalendarDay
+
+    @Environment(\.calendar) private var calendar
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isOpen = false
+
+    /// The years offered: from a few back (a date already passed) to well past any kit's life,
+    /// and always the one shown.
+    static func years(around day: CalendarDay, today: CalendarDay) -> ClosedRange<Int> {
+        min(day.year, today.year - 5)...max(day.year, today.year + 20)
+    }
+
+    /// The day `month` of `year` is stored as: the one shown when it is the same month, else
+    /// that month's last day.
+    static func picking(month: Int, year: Int, current: CalendarDay, calendar: Calendar = .dosar) -> CalendarDay {
+        let picked = DuePrecision.month.stored(CalendarDay(year: year, month: month, day: 1), calendar: calendar)
+        return DuePrecision.month.isSame(current, as: picked) ? current : picked
+    }
+
+    var body: some View {
+        let shown = DosarFormat.monthYear(day)
+        VStack(alignment: .trailing, spacing: DS.Space.xs) {
+            Button { isOpen.toggle() } label: {
+                Text(verbatim: shown)
+                    .dsFont(.body, numeric: true)
+                    .foregroundStyle(isOpen ? DS.Palette.accent : DS.Palette.label)
+                    .padding(.horizontal, DS.Space.s)
+                    .padding(.vertical, DS.Space.xs)
+                    .background(DS.Palette.fill, in: .rect(cornerRadius: DS.Radius.badge, style: .continuous))
+                    .frame(minHeight: DS.Control.minimumHitTarget)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(Text(title))
+            .accessibilityValue(Text(verbatim: shown))
+            .accessibilityHint(Text("Alege luna și anul.", comment: "VoiceOver hint of a date picked as a month and a year (a first-aid kit's expiry)."))
+            if isOpen {
+                wheels
+                    .transition(.opacity)
+            }
+        }
+        .animation(DS.Motion.animation(DS.Motion.standard, reduceMotion: reduceMotion), value: isOpen)
+        .sensoryFeedback(.selection, trigger: day)
+    }
+
+    private var wheels: some View {
+        let years = Self.years(around: day, today: CalendarDay(Date(), calendar: calendar))
+        return HStack(spacing: 0) {
+            Picker(selection: Binding(get: { day.month }, set: { day = Self.picking(month: $0, year: day.year, current: day, calendar: calendar) })) {
+                ForEach(1...12, id: \.self) { month in
+                    Text(verbatim: DosarFormat.monthName(month)).tag(month)
+                }
+            } label: {
+                Text("Lună", comment: "The month wheel of a date picked as a month and a year.")
+            }
+            Picker(selection: Binding(get: { day.year }, set: { day = Self.picking(month: day.month, year: $0, current: day, calendar: calendar) })) {
+                ForEach(Array(years), id: \.self) { year in
+                    Text(verbatim: String(year)).tag(year)
+                }
+            } label: {
+                Text("An", comment: "The year wheel of a date picked as a month and a year.")
+            }
+        }
+        .pickerStyle(.wheel)
+        .labelsHidden()
     }
 }

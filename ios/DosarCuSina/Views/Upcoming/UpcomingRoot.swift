@@ -245,7 +245,7 @@ struct UpcomingRoot: View {
 
     /// A group with one deadline names it; a bigger one counts them.
     private func groupSummary(_ group: AttentionAssetGroup) -> String {
-        let first = group.nextDay.map { DueWording.date($0, today: today) } ?? ""
+        let first = group.nextDue.map { DueWording.date($0, today: today) } ?? ""
         if let only = group.entries.first, group.entries.count == 1 {
             let title = vault.isLocked(sectionIsSensitive: only.obligation.isSensitive) ? String(localized: "Un termen") : only.obligation.title
             return "\(title) · \(first)"
@@ -316,11 +316,25 @@ struct UpcomingRoot: View {
         .accessibilityHint(Text("Deschide termenul ca să-l faci din nou.", comment: "VoiceOver hint of an unsaved tap in Urmează."))
     }
 
+    /// "Primul pe 7 noiembrie", or "Primul în mai 2028" for one known only by its month.
+    private func firstLaterLine(_ due: DueDate) -> Text {
+        let date = DueWording.date(due, today: today)
+        return due.precision == .month ? Text("Primul în \(date)", comment: "Under the deadlines more than a month away: the soonest one's month, such as „mai 2028”.") : Text("Primul pe \(date)")
+    }
+
+    /// "Următorul: ITP, pe 7 noiembrie.", or "… în mai 2028." for one known only by its month.
+    private func nextLine(_ title: String, _ due: DueDate) -> Text {
+        let date = DueWording.date(due, today: today)
+        return due.precision == .month
+            ? Text("Următorul: \(title), în \(date).", comment: "When nothing needs doing now: the next deadline and its month, such as „mai 2028”.")
+            : Text("Următorul: \(title), pe \(date).")
+    }
+
     private func laterRow(_ later: AttentionLaterSummary) -> some View {
         NavigationLink(value: UpcomingDestination.later) {
             DSListRow(
                 title: Text("\(later.count) termene mai departe", comment: "Deadlines more than a month away"),
-                subtitle: later.nextDay.map { Text("Primul pe \(DueWording.date($0, today: today))") },
+                subtitle: later.nextDue.map(firstLaterLine),
                 systemImage: "calendar",
                 trailing: { EmptyView() }
             )
@@ -356,7 +370,7 @@ struct UpcomingRoot: View {
                 .multilineTextAlignment(.center)
             if let next {
                 let title = vault.isLocked(sectionIsSensitive: next.isSensitive) ? String(localized: "un termen protejat") : next.title
-                Text("Următorul: \(title), pe \(DueWording.date(next.dueDay, today: today)).")
+                nextLine(title, next.due)
                     .dsFont(.body)
                     .foregroundStyle(DS.Palette.secondaryLabel)
                     .multilineTextAlignment(.center)
@@ -445,7 +459,7 @@ struct UpcomingRow: View {
                     Text(verbatim: obligation.assetName ?? String(localized: "Pentru toată casa"))
                         .dsFont(.subheadline)
                 }
-                Text(verbatim: DueWording.line(kind: obligation.kind, due: obligation.dueDay, today: today))
+                Text(verbatim: DueWording.line(kind: obligation.kind, due: obligation.due, today: today))
                     .dsFont(.subheadline, numeric: true)
                     .foregroundStyle(statusColor)
             }

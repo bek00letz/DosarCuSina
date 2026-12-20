@@ -70,6 +70,11 @@ struct DSStatusBadge: View {
         self.init(DSStatus(urgency.tone), text: Text(verbatim: DSDueText.text(urgency, daysRemaining: daysRemaining)))
     }
 
+    /// A deadline's badge: as above, "În mai 2028" for one known only by its month (`DueDate`).
+    init(urgency: AttentionUrgency, due: DueDate, daysRemaining: Int) {
+        self.init(DSStatus(urgency.tone), text: Text(verbatim: WhenWording.standalone(urgency, due: due, daysRemaining: daysRemaining)))
+    }
+
     /// A badge for an expiry, drawn from its urgency: "Valabil" while nothing is needed
     /// yet, then how far it is.
     init(expiry urgency: AttentionUrgency, daysRemaining: Int) {

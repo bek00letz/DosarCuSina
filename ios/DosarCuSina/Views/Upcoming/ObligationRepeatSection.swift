@@ -62,13 +62,23 @@ private struct RepeatSettingsSheet: View {
         self._choice = State(initialValue: RepeatChoice(rule: obligation.recurrence) ?? .never)
     }
 
+    /// Under the repeat control: the current due day stays, written as its month for a
+    /// deadline known only by its month.
+    private func keptDueLine(_ due: DueDate) -> Text {
+        let day = DosarFormat.longDay(due)
+        return due.precision == .month
+            ? Text("Termenul de acum rămâne în \(day). Regula nouă se aplică după ce îl bifezi.",
+                   comment: "Under the repeat control on a deadline's page: the current due month stays, such as „mai 2028”.")
+            : Text("Termenul de acum rămâne pe \(day). Regula nouă se aplică după ce îl bifezi.",
+                   comment: "Under the repeat control on a deadline's page: the current due day stays.")
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.Space.s) {
                     DSCard { DSRepeatField(choice: $choice) }
-                    Text("Termenul de acum rămâne pe \(DosarFormat.longDay(obligation.dueDay)). Regula nouă se aplică după ce îl bifezi.",
-                         comment: "Under the repeat control on a deadline's page: the current due day stays.")
+                    keptDueLine(obligation.due)
                         .dsFont(.footnote)
                         .padding(.horizontal, DS.Space.xs)
                 }

@@ -130,6 +130,11 @@ public struct UrgencyRule: Hashable, Sendable, Codable {
     /// (whole months as calendar months, like a lead: 180 is six months); 0 when it is
     /// good for travel until it expires. Declared by the document type (`DocumentType.travelMarginDays`).
     public var travelMarginDays: Int
+    /// How exactly the due day is known. A month-only one (`DuePrecision.month`, a first-aid kit)
+    /// is due on its month's last day and its reminders count back from the month's first day
+    /// (`reminderAnchor`), so it reminds before the month starts and as it starts, and is late
+    /// only once the month is over. Declared by the deadline's blueprint (`ObligationBlueprint.duePrecision`).
+    public var duePrecision: DuePrecision
 
     /// What "Curând" covers: the next month.
     public static let upcomingWindowDays = 30
@@ -139,11 +144,12 @@ public struct UrgencyRule: Hashable, Sendable, Codable {
 
     /// Each length held to what the app counts with (`ReminderLead.bounded`), however it was made:
     /// from a profile, or read from the widget's snapshot.
-    public init(graceDays: Int, firstLeadDays: Int, maxWindowDays: Int, travelMarginDays: Int = 0) {
+    public init(graceDays: Int, firstLeadDays: Int, maxWindowDays: Int, travelMarginDays: Int = 0, duePrecision: DuePrecision = .day) {
         self.graceDays = ReminderLead.bounded(graceDays)
         self.firstLeadDays = ReminderLead.bounded(firstLeadDays)
         self.maxWindowDays = ReminderLead.bounded(maxWindowDays)
         self.travelMarginDays = ReminderLead.bounded(travelMarginDays)
+        self.duePrecision = duePrecision
     }
 
     /// The last day a document with a travel margin is good for travel ("Bun de călătorit
@@ -154,19 +160,23 @@ public struct UrgencyRule: Hashable, Sendable, Codable {
         return ReminderLead(days: travelMarginDays).day(before: due, calendar: calendar)
     }
 
-    /// The day its reminders count back from: the travel cut-off, else the due day.
+    /// The day its reminders count back from: the travel cut-off, else the due day, or for a
+    /// month-only deadline its month's first day (`DuePrecision.reminderAnchor`).
     public func reminderAnchor(for due: CalendarDay, calendar: Calendar = .dosar) -> CalendarDay {
-        travelCutoff(before: due, calendar: calendar) ?? due
+        travelCutoff(before: due, calendar: calendar) ?? duePrecision.reminderAnchor(for: due)
     }
 
     /// The first day it needs the person: the later of its first reminder (at least the
     /// day before) and its consequence's window, and never later than its travel cut-off.
-    /// A rule with no window and no cut-off starts on the due day.
+    /// A month-only deadline is read as due on its month's first day for this, so it needs the
+    /// person from its first reminder before the month starts, its window counted from that day.
+    /// A rule with no window and no cut-off starts on the day its reminders count from.
     public func attentionStart(before due: CalendarDay, calendar: Calendar = .dosar) -> CalendarDay {
         let cutoff = travelCutoff(before: due, calendar: calendar)
-        guard maxWindowDays > 0 else { return cutoff ?? due }
-        let reminded = ReminderLead(days: max(firstLeadDays, 1)).day(before: reminderAnchor(for: due, calendar: calendar), calendar: calendar)
-        let window = ReminderLead(days: maxWindowDays).day(before: due, calendar: calendar)
+        let anchor = reminderAnchor(for: due, calendar: calendar)
+        guard maxWindowDays > 0 else { return anchor }
+        let reminded = ReminderLead(days: max(firstLeadDays, 1)).day(before: anchor, calendar: calendar)
+        let window = ReminderLead(days: maxWindowDays).day(before: cutoff == nil ? anchor : due, calendar: calendar)
         let capped = max(reminded, window)
         return cutoff.map { min(capped, $0) } ?? capped
     }
@@ -185,16 +195,28 @@ public struct UrgencyRule: Hashable, Sendable, Codable {
         return .later
     }
 
-    private enum CodingKeys: String, CodingKey { case graceDays, firstLeadDays, maxWindowDays, travelMarginDays }
+    private enum CodingKeys: String, CodingKey { case graceDays, firstLeadDays, maxWindowDays, travelMarginDays, duePrecision }
 
-    /// A snapshot written before the travel margin existed reads as having none.
+    /// A snapshot written before the travel margin or the precision existed reads as having
+    /// none: good for travel until it expires, due on a day.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             graceDays: try c.decode(Int.self, forKey: .graceDays),
             firstLeadDays: try c.decode(Int.self, forKey: .firstLeadDays),
             maxWindowDays: try c.decode(Int.self, forKey: .maxWindowDays),
-            travelMarginDays: try c.decodeIfPresent(Int.self, forKey: .travelMarginDays) ?? 0
+            travelMarginDays: try c.decodeIfPresent(Int.self, forKey: .travelMarginDays) ?? 0,
+            duePrecision: DuePrecision(stored: try c.decodeIfPresent(String.self, forKey: .duePrecision))
         )
+    }
+
+    /// The precision is written only for a month-only deadline, so every other rule reads as before.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(graceDays, forKey: .graceDays)
+        try c.encode(firstLeadDays, forKey: .firstLeadDays)
+        try c.encode(maxWindowDays, forKey: .maxWindowDays)
+        try c.encode(travelMarginDays, forKey: .travelMarginDays)
+        if duePrecision != .day { try c.encode(duePrecision.rawValue, forKey: .duePrecision) }
     }
 }

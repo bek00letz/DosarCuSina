@@ -344,7 +344,7 @@ struct AttentionVectorsTests {
                         "when": .string(DueWording.when(daysRemaining: remaining).rawValue), "daysRemaining": .int(remaining),
                         "showsYear": .bool(DueWording.showsYear(due, today: today)),
                     ]),
-                    "text": .string(DueWording.line(kind: kind, due: due, today: today, calendar: calendar)),
+                    "text": .string(DueWording.line(kind: kind, due: DueDate(due), today: today, calendar: calendar)),
                 ]))
             }
         }

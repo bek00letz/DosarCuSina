@@ -136,7 +136,7 @@ enum PersonalDocumentFiling {
                              calendar: Calendar = .dosar) -> String? {
         guard let expiry = expiry(draft, template: template, calendar: calendar),
               let plan = planned(draft, template: template, actions: actions).first(where: { $0.isSelected }) else { return nil }
-        return ReminderWording.expiryLine(expiry, profile: plan.blueprint.reminders(for: draft.values), today: today,
+        return ReminderWording.expiryLine(expiry, profile: plan.blueprint.dueReminders(for: draft.values), today: today,
                                           validityMonths: draft.isDatedByIssue ? draft.validityMonths : nil, calendar: calendar)
     }
 
@@ -144,7 +144,7 @@ enum PersonalDocumentFiling {
     /// expiry field shows, and what the document's page will show once it is saved.
     static func urgencyRule(_ draft: PersonalDocumentDraft, template: CategoryTemplate, actions: AssetActions) -> UrgencyRule {
         planned(draft, template: template, actions: actions).first(where: { $0.isSelected })?
-            .blueprint.reminders(for: draft.values).urgencyRule ?? .noReminders
+            .blueprint.dueReminders(for: draft.values).urgencyRule ?? .noReminders
     }
 
     /// Creates the document under `holder` with its deadline, as one step.

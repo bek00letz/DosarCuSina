@@ -59,6 +59,12 @@ enum DueWording {
         showsYear(day, today: today) ? DosarFormat.longDay(day) : DosarFormat.dayMonth(day)
     }
 
+    /// A deadline's day: "7 noiembrie" as above, or "mai 2028" for one known only by its month
+    /// (`DuePrecision.month`), always with its year. Every line about a deadline's day writes it so.
+    static func date(_ due: DueDate, today: CalendarDay) -> String {
+        due.precision == .month ? DosarFormat.monthYear(due.day) : date(due.day, today: today)
+    }
+
     /// Which verb a deadline of this kind takes.
     static func verbKind(for kind: ObligationKind) -> Verb {
         switch kind {
@@ -81,9 +87,10 @@ enum DueWording {
         }
     }
 
-    /// "Expiră în 5 zile · 7 noiembrie", "De plătit azi · 2 noiembrie", "A expirat acum 3 zile · 30 octombrie".
-    static func line(kind: ObligationKind, due: CalendarDay, today: CalendarDay, calendar: Calendar = .dosar) -> String {
-        let days = today.days(to: due, calendar: calendar)
+    /// "Expiră în 5 zile · 7 noiembrie", "De plătit azi · 2 noiembrie", "A expirat acum 3 zile · 30 octombrie";
+    /// for a deadline known only by its month, counted to its month's last day: "Expiră în 5 luni · mai 2028".
+    static func line(kind: ObligationKind, due: DueDate, today: CalendarDay, calendar: Calendar = .dosar) -> String {
+        let days = today.days(to: due.day, calendar: calendar)
         let when = relative(daysRemaining: days, from: today.startDate(in: calendar), calendar: calendar)
         return "\(verb(for: kind, daysRemaining: days)) \(when) · \(date(due, today: today))"
     }

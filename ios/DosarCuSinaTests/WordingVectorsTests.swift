@@ -313,7 +313,7 @@ struct WordingVectorsTests {
             for due in dues {
                 cases.append(.object([
                     "kind": .string(kind.rawValue), "today": .string(today), "due": .string(due),
-                    "text": .string(DueWording.line(kind: kind, due: day(due), today: day(today), calendar: calendar)),
+                    "text": .string(DueWording.line(kind: kind, due: DueDate(day(due)), today: day(today), calendar: calendar)),
                 ]))
             }
         }

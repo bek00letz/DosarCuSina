@@ -40,7 +40,8 @@ struct UpcomingEntry: TimelineEntry {
 
     private static func sample(_ title: String, subtitle: String, symbol: String, daysRemaining: Int, urgency: AttentionUrgency) -> WidgetRow {
         WidgetRow(id: UUID(), title: title, subtitle: subtitle, symbol: symbol, daysRemaining: daysRemaining, urgency: urgency,
-                  when: WhenWording.standalone(urgency, daysRemaining: daysRemaining),
+                  when: WhenWording.standalone(urgency, due: DueDate(CalendarDay(.now.addingTimeInterval(Double(daysRemaining) * 86_400))),
+                                               daysRemaining: daysRemaining),
                   dueDate: .now.addingTimeInterval(Double(daysRemaining) * 86_400), dueKey: "",
                   deepLink: URL(string: "dosarcusina://upcoming")!, canComplete: false)
     }
