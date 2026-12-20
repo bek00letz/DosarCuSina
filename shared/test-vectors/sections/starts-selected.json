@@ -55,6 +55,13 @@
           "isSelected" : false,
           "key" : "vehicle.kit",
           "startsSelected" : false
+        },
+        {
+          "asksFirstDate" : true,
+          "firstDue" : null,
+          "isSelected" : false,
+          "key" : "vehicle.extinguisher",
+          "startsSelected" : false
         }
       ],
       "values" : {
@@ -122,6 +129,13 @@
           "firstDue" : null,
           "isSelected" : false,
           "key" : "vehicle.kit",
+          "startsSelected" : false
+        },
+        {
+          "asksFirstDate" : true,
+          "firstDue" : null,
+          "isSelected" : false,
+          "key" : "vehicle.extinguisher",
           "startsSelected" : false
         }
       ],

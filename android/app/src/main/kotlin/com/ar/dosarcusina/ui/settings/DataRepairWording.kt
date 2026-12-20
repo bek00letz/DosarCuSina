@@ -55,6 +55,7 @@ object DataRepairWording {
         DataRepairGroup.LABOUR -> "Manoperă"
         DataRepairGroup.LOST_RECORDS -> "Rămase fără secțiune"
         DataRepairGroup.DECIMAL_DOUBLES -> "Numere cu zecimale"
+        DataRepairGroup.KIT_AND_EXTINGUISHER -> "Trusa medicală și stingătorul"
     }
 
     fun applyTitle(finding: DataRepairFinding): String {
@@ -63,6 +64,7 @@ object DataRepairWording {
             ApplyVerb.MOVE -> "Mută"
             ApplyVerb.FORGET_LABEL -> "Uită eticheta"
             ApplyVerb.KEEP -> "Păstrează"
+            ApplyVerb.ADD -> "Adaugă"
         }
         return Word.app(key).written()
     }

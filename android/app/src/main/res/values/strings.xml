@@ -53,6 +53,8 @@
     <string name="app_x_x_ce126c">%1$s · %2$s</string>
     <!-- iOS: %@ · bun de călătorit până pe %@ -->
     <string name="app_x_bun_de_calatorit_pana_pe_x_42b2d0">%1$s · bun de călătorit până pe %2$s</string>
+    <!-- iOS: %@ · până la sfârșitul lui %@ -->
+    <string name="app_x_pana_la_sfarsitul_lui_x_1f9e74">%1$s · până la sfârșitul lui %2$s</string>
     <!-- iOS: %@ · până pe %@ -->
     <string name="app_x_pana_pe_x_b0a05b">%1$s · până pe %2$s</string>
     <!-- iOS: %@ · totul e în regulă -->
@@ -93,6 +95,10 @@
     <string name="app_x_e_pe_x_un_an_care_nu_poate_fi_a602de">%1$s e pe %2$s, un an care nu poate fi. Verifică data pe act și scrie-o din nou.</string>
     <!-- iOS: %@ înainte -->
     <string name="app_x_inainte_d3ef12">%1$s înainte</string>
+    <!-- iOS: %@ înainte de începutul lunii -->
+    <string name="app_x_inainte_de_inceputul_lunii_70510d">%1$s înainte de începutul lunii</string>
+    <!-- iOS: %@ înainte de începutul lunii și în prima ei zi -->
+    <string name="app_x_inainte_de_inceputul_lunii_si_07308b">%1$s înainte de începutul lunii și în prima ei zi</string>
     <!-- iOS: %@ înainte de ultima zi bună de călătorit -->
     <string name="app_x_inainte_de_ultima_zi_buna_de_35a17b">%1$s înainte de ultima zi bună de călătorit</string>
     <!-- iOS: %@ înainte de ultima zi bună de călătorit și în ziua aceea -->
@@ -137,6 +143,8 @@
     <string name="app_x_x_201b2f">%1$s: %2$s</string>
     <!-- iOS: %@: gata. -->
     <string name="app_x_gata_860fcd">%1$s: gata.</string>
+    <!-- iOS: %@: gata. Următorul termen e în %@. -->
+    <string name="app_x_gata_urmatorul_termen_e_in_x_c43f9a">%1$s: gata. Următorul termen e în %2$s.</string>
     <!-- iOS: %@: gata. Următorul termen e pe %@. -->
     <string name="app_x_gata_urmatorul_termen_e_pe_x_9b174d">%1$s: gata. Următorul termen e pe %2$s.</string>
     <!-- iOS: %@. -->
@@ -282,6 +290,8 @@
     <string name="app_a_expirat_1961ec">A expirat</string>
     <!-- iOS: a expirat %@ -->
     <string name="app_a_expirat_x_e090de">a expirat %1$s</string>
+    <!-- iOS: A expirat în %@. -->
+    <string name="app_a_expirat_in_x_486171">A expirat în %1$s.</string>
     <string name="app_a_expirat_pe_18c09a">A expirat pe</string>
     <!-- iOS: A expirat pe %@ -->
     <string name="app_a_expirat_pe_x_af0e81">A expirat pe %1$s</string>
@@ -433,6 +443,10 @@
     <string name="app_ai_un_termen_x_25a461">Ai un termen %1$s</string>
     <string name="app_ai_un_termen_azi_149480">Ai un termen azi</string>
     <string name="app_ai_un_termen_depasit_b06b8f">Ai un termen depășit</string>
+    <!-- iOS: Ai un termen în %@ -->
+    <string name="app_ai_un_termen_in_x_3dffec">Ai un termen în %1$s</string>
+    <string name="app_ai_un_termen_luna_aceasta_c7bed8">Ai un termen luna aceasta</string>
+    <string name="app_ai_un_termen_luna_viitoare_d6c6f3">Ai un termen luna viitoare</string>
     <string name="app_ai_un_termen_maine_f5fd88">Ai un termen mâine</string>
     <string name="app_ai_vazut_cum_ajunge_aici_o_788b02">Ai văzut cum ajunge aici o factură. Datele de pe ea nu sunt reale.</string>
     <string name="app_aici_nu_se_noteaza_vizite_564c79">Aici nu se notează vizite</string>
@@ -459,6 +473,9 @@
     <string name="app_alege_data_primului_termen_65859a">Alege data primului termen.</string>
     <string name="app_alege_din_contacte_adf87a">Alege din Contacte</string>
     <string name="app_alege_din_poze_705cff">Alege din poze</string>
+    <string name="app_alege_luna_in_care_expira_de_la_ebf513">Alege luna în care expiră. De la ea îți amintesc din nou.</string>
+    <string name="app_alege_luna_in_care_se_termina_de_d8e106">Alege luna în care se termină. De la ea îți amintesc din nou.</string>
+    <string name="app_alege_luna_si_anul_4cf1ac">Alege luna și anul.</string>
     <string name="app_alege_mai_intai_ce_vrei_sa_c91c1e">Alege mai întâi ce vrei să adaugi.</string>
     <string name="app_alege_o_ora_doar_pentru_acest_a81998">Alege o oră doar pentru acest termen.</string>
     <string name="app_alege_o_poza_1a0434">Alege o poză</string>
@@ -590,6 +607,8 @@
     </plurals>
     <string name="app_am_trecut_mai_sus_data_la_care_ce66e6">Am trecut mai sus data la care expiră. Verifică-o.</string>
     <string name="app_am_trecut_mai_sus_data_la_care_6a41df">Am trecut mai sus data la care se termină. Verifică-o.</string>
+    <string name="app_am_trecut_mai_sus_luna_in_care_a30e6d">Am trecut mai sus luna în care expiră. Verifică-o.</string>
+    <string name="app_am_trecut_mai_sus_luna_in_care_fbd345">Am trecut mai sus luna în care se termină. Verifică-o.</string>
     <!-- iOS: Am uitat ce știam despre „%@”. -->
     <string name="app_am_uitat_ce_stiam_despre_x_b59c72">Am uitat ce știam despre „%1$s”.</string>
     <string name="app_amana_a8a754">Amână</string>
@@ -608,6 +627,7 @@
     <string name="app_amintirea_o_poti_schimba_oricand_2b1161">Amintirea o poți schimba oricând, din pagina termenului.</string>
     <string name="app_amintirile_vin_la_ora_asta_daca_653de5">Amintirile vin la ora asta, dacă un termen nu are ora lui.</string>
     <string name="app_amortizoare_5a7e01">Amortizoare</string>
+    <string name="app_an_9f98b7">An</string>
     <string name="app_an_constructie_367a62">An construcție</string>
     <string name="app_an_de_fabricatie_6e1cac">An de fabricație</string>
     <string name="app_analize_anuale_5546aa">Analize anuale</string>
@@ -1171,6 +1191,7 @@
     <string name="app_data_de_pe_document_e96e40">Data de pe document</string>
     <string name="app_data_emiterii_85d6ec">Data emiterii</string>
     <string name="app_data_expirarii_e_pe_ambalaj_ec194e">Data expirării e pe ambalaj.</string>
+    <string name="app_data_expirarii_e_pe_eticheta_d0024a">Data expirării e pe eticheta stingătorului.</string>
     <string name="app_data_nasterii_a3b968">Data nașterii</string>
     <string name="app_data_noua_19de5b">Data nouă</string>
     <string name="app_data_scrisa_pe_act_65f117">Data scrisă pe act.</string>
@@ -1198,6 +1219,7 @@
     <string name="app_de_exemplu_gemini_3_8_pro_5356ea">de exemplu gemini-3.8-pro</string>
     <string name="app_de_exemplu_placute_frana_fata_f7ff68">de exemplu Plăcuțe frână față</string>
     <string name="app_de_exemplu_data_pana_la_care_e_5af621">De exemplu, data până la care e valabil actul de acum.</string>
+    <string name="app_de_exemplu_luna_pana_la_care_e_c6650a">De exemplu, luna până la care e valabil ce ai acum.</string>
     <string name="app_de_facut_2dfd8a">De făcut</string>
     <!-- iOS: De la %lld firme -->
     <plurals name="app_de_la_n_firme_bccca1">
@@ -1426,6 +1448,9 @@
     <!-- iOS: Expiră %@ -->
     <string name="app_expira_x_ef2e45">Expiră %1$s</string>
     <string name="app_expira_azi_6c7bd3">Expiră azi</string>
+    <string name="app_expira_in_83be91">Expiră în</string>
+    <!-- iOS: Expiră în %@. -->
+    <string name="app_expira_in_x_d5f0b9">Expiră în %1$s.</string>
     <string name="app_expira_maine_0c8d69">Expiră mâine</string>
     <string name="app_expira_pe_976ccd">Expiră pe</string>
     <!-- iOS: Expiră pe %@ -->
@@ -1667,6 +1692,8 @@
     <string name="app_in_x_scrie_x_daca_e_asa_nu_iti_e2d8d2">În %1$s scrie: „%2$s”. Dacă e așa, nu îți mai amintesc să plătești facturile.</string>
     <!-- iOS: În %@ scrie: %@ -->
     <string name="app_in_x_scrie_x_625751">În %1$s scrie: %2$s</string>
+    <!-- iOS: În %@: %@ -->
+    <string name="app_in_x_x_e215ee">În %1$s: %2$s</string>
     <string name="app_in_alta_tara_e46fa5">În altă țară</string>
     <!-- iOS: În codul de jos al documentului scrie: %@ -->
     <string name="app_in_codul_de_jos_al_documentului_6a096c">În codul de jos al documentului scrie: %1$s</string>
@@ -1682,6 +1709,8 @@
     <string name="app_in_istoricul_x_e_una_cu_acelasi_9d49bb">În istoricul „%1$s” e una cu același număr, din %2$s. Dacă e aceeași factură, o actualizez, iar poza asta devine copia ei nouă.</string>
     <string name="app_in_medie_pe_factura_fd5543">În medie, pe factură</string>
     <string name="app_in_moldova_sau_in_balcanii_de_7ead8d">În Moldova sau în Balcanii de Vest</string>
+    <string name="app_in_prima_zi_a_lunii_aa12e8">în prima zi a lunii</string>
+    <string name="app_in_prima_zi_a_lunii_db07e9">În prima zi a lunii</string>
     <string name="app_in_randul_de_aplicatii_care_694508">În rândul de aplicații care apare, alege Dosar cu Șină.</string>
     <string name="app_in_randul_de_aplicatii_trage_cu_38d926">În rândul de aplicații, trage cu degetul spre stânga până la capăt.</string>
     <string name="app_in_total_a1c0a1">În total</string>
@@ -1796,6 +1825,8 @@
     <string name="app_la_x_x_spune_ca_se_repeta_dar_se_98c4a1">La „%1$s”, „%2$s” spune că se repetă, dar se închide când îl bifezi: documentul nou are termenul lui. Opresc repetarea?</string>
     <!-- iOS: La „%@”, factura din %@ spune că indexul %@ e estimat. Îl marchez ca estimare? -->
     <string name="app_la_x_factura_din_x_spune_ca_8f111d">La „%1$s”, factura din %2$s spune că indexul %3$s e estimat. Îl marchez ca estimare?</string>
+    <!-- iOS: La „%@”, trusa medicală și stingătorul au acum termene separate. Adaug „Stingător”, tot în %@? Poți schimba apoi data fiecăruia. -->
+    <string name="app_la_x_trusa_medicala_si_6a3f37">La „%1$s”, trusa medicală și stingătorul au acum termene separate. Adaug „Stingător”, tot în %2$s? Poți schimba apoi data fiecăruia.</string>
     <!-- iOS: La %@, „%@” -->
     <string name="app_la_x_x_4b629a">La %1$s, „%2$s”</string>
     <!-- iOS: La %@, „%@” e de la asigurarea facultativă, dar stă la PAD. O mut la asigurarea facultativă, cu asigurătorul și telefonul de daune? -->
@@ -1875,6 +1906,12 @@
     <string name="app_lucrarile_raman_in_istoric_doar_31dfdd">Lucrările rămân în istoric, doar fără numele lui.</string>
     <string name="app_lucruri_cumparate_cu_garantia_459295">Lucruri cumpărate, cu garanția lor.</string>
     <string name="app_lucrurile_stricate_6141c6">Lucrurile stricate</string>
+    <string name="app_luna_9d77a2">Luna</string>
+    <string name="app_luna_323917">Lună</string>
+    <!-- iOS: Luna aceasta: %@ -->
+    <string name="app_luna_aceasta_x_cbc275">Luna aceasta: %1$s</string>
+    <!-- iOS: Luna viitoare: %@ -->
+    <string name="app_luna_viitoare_x_a71941">Luna viitoare: %1$s</string>
     <string name="app_lunar_c5e787">Lunar</string>
     <string name="app_luni_6ebd00">luni</string>
     <string name="app_magazin_6b1a64">Magazin</string>
@@ -2235,6 +2272,8 @@
     <string name="app_pana_alegi_din_nou_toate_a9fe61">Până alegi din nou, toate secțiunile cer %1$s. Păstrează protecțiile, apoi oprește-le pe cele pe care nu le vrei.</string>
     <!-- iOS: până la %@ -->
     <string name="app_pana_la_x_e36ffc">până la %1$s</string>
+    <!-- iOS: Până la sfârșitul lui %@ -->
+    <string name="app_pana_la_sfarsitul_lui_x_45a74d">Până la sfârșitul lui %1$s</string>
     <!-- iOS: Până pe %@ -->
     <string name="app_pana_pe_x_9aa2ff">Până pe %1$s</string>
     <string name="app_paraziti_2e0ca9">Paraziți</string>
@@ -2447,6 +2486,8 @@
     <string name="app_primit_ieri_la_x_a158e7">Primit ieri la %1$s</string>
     <!-- iOS: Primit pe %@ -->
     <string name="app_primit_pe_x_457c16">Primit pe %1$s</string>
+    <!-- iOS: Primul în %@ -->
+    <string name="app_primul_in_x_d0a1af">Primul în %1$s</string>
     <!-- iOS: Primul pe %@ -->
     <string name="app_primul_pe_x_464f9f">Primul pe %1$s</string>
     <string name="app_proba_35b602">Probă</string>
@@ -2664,6 +2705,7 @@
     <string name="app_se_sterge_si_citirea_de_x_notata_02c0d2">Se șterge și citirea de %1$s notată aici.</string>
     <string name="app_se_termina_contractul_8ab570">Se termină contractul</string>
     <string name="app_se_termina_contractul_de_2ea79d">Se termină contractul de închiriere</string>
+    <string name="app_se_termina_in_f1e576">Se termină în</string>
     <string name="app_se_termina_pe_a80396">Se termină pe</string>
     <string name="app_se_termina_perioada_minima_9e6682">Se termină perioada minimă</string>
     <string name="app_se_vede_doar_documentul_2ab903">Se vede doar documentul</string>
@@ -2775,6 +2817,7 @@
     <string name="app_stergi_categoria_x_569b83">Ștergi categoria „%1$s”?</string>
     <string name="app_stergi_copia_e38c3e">Ștergi copia?</string>
     <string name="app_stergi_documentul_072b71">Ștergi documentul?</string>
+    <string name="app_stingator_8cb3d2">Stingător</string>
     <string name="app_stocare_online_bc0933">Stocare online</string>
     <string name="app_stomatolog_523a87">Stomatolog</string>
     <string name="app_strada_numar_localitate_0a7363">Stradă, număr, localitate</string>
@@ -2839,10 +2882,14 @@
     <string name="app_termenul_f55f00">termenul</string>
     <string name="app_termenul_a_fost_bifat_intre_timp_7923cc">Termenul a fost bifat între timp, dintr-o notificare, din widget sau de pe alt dispozitiv. N-am salvat nimic, iar următorul termen a rămas cum era.</string>
     <string name="app_termenul_cere_o_data_noua_sau_54a328">Termenul cere o dată nouă sau documentul nou. Deschide-l în Dosar cu Șină și apasă „Am rezolvat” ca să-l bifezi.</string>
+    <!-- iOS: Termenul de acum rămâne în %@. Regula nouă se aplică după ce îl bifezi. -->
+    <string name="app_termenul_de_acum_ramane_in_x_1391c7">Termenul de acum rămâne în %1$s. Regula nouă se aplică după ce îl bifezi.</string>
     <!-- iOS: Termenul de acum rămâne pe %@. Regula nouă se aplică după ce îl bifezi. -->
     <string name="app_termenul_de_acum_ramane_pe_x_01eb93">Termenul de acum rămâne pe %1$s. Regula nouă se aplică după ce îl bifezi.</string>
     <!-- iOS: Termenul de aici e deja pe %@, așa că rămâne așa. -->
     <string name="app_termenul_de_aici_e_deja_pe_x_asa_dce0e6">Termenul de aici e deja pe %1$s, așa că rămâne așa.</string>
+    <!-- iOS: Termenul e acum în %@. -->
+    <string name="app_termenul_e_acum_in_x_0a23c8">Termenul e acum în %1$s.</string>
     <!-- iOS: Termenul e acum pe %@. -->
     <string name="app_termenul_e_acum_pe_x_3b43af">Termenul e acum pe %1$s.</string>
     <!-- iOS: Termenul e într-o categorie protejată. Deschide-l în Dosar cu Șină și confirmă cu Face ID ca să-l bifezi. · Android says it differently: Android unlocks with the fingerprint, the face or the phone's PIN, and has no Face ID: „deblocarea telefonului” covers all three (the owner's choice, 26 November 2026). -->
@@ -2923,7 +2970,8 @@
     <string name="app_trimite_o_factura_din_alta_e14f21">Trimite o factură din altă aplicație</string>
     <string name="app_trimite_poza_63b5f0">Trimite poza</string>
     <string name="app_trimite_o_doar_cuiva_in_care_ai_6949b9">Trimite-o doar cuiva în care ai încredere. Banca nu îți cere niciodată poza cardului.</string>
-    <string name="app_trusa_medicala_si_stingator_fad48e">Trusă medicală și stingător</string>
+    <string name="app_trusa_medicala_c57864">Trusă medicală</string>
+    <string name="app_trusa_medicala_si_stingatorul_e58b42">Trusa medicală și stingătorul</string>
     <string name="app_udat_c91471">Udat</string>
     <string name="app_udat_fertilizat_si_schimbat_3d379e">Udat, fertilizat și schimbat ghiveciul.</string>
     <string name="app_uita_7e34a4">Uită</string>
@@ -2989,6 +3037,8 @@
     <string name="app_urmatorul_e_la_x_dupa_termen_nu_f8e8f0">Următorul e la %1$s după termen, nu după rezolvare.</string>
     <!-- iOS: Următorul termen: %@. -->
     <string name="app_urmatorul_termen_x_d8ce34">Următorul termen: %1$s.</string>
+    <!-- iOS: Următorul: %@, în %@. -->
+    <string name="app_urmatorul_x_in_x_c2fb8c">Următorul: %1$s, în %2$s.</string>
     <!-- iOS: Următorul: %@, pe %@. -->
     <string name="app_urmatorul_x_pe_x_e256c1">Următorul: %1$s, pe %2$s.</string>
     <string name="app_urmeaza_bf414a">Urmează</string>

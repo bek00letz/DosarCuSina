@@ -29,8 +29,8 @@
     }
   },
   {
-    "createdAt" : "2026-11-25T21:59:16Z",
-    "id" : "195c4519-0bdd-40cc-92c1-7bdba5c1fb78",
+    "createdAt" : "2026-12-20T22:08:33Z",
+    "id" : "320bf8d5-67ae-45cb-a269-103d089dd5fe",
     "isExample" : false,
     "name" : "Ana",
     "templateKey" : "member",
@@ -45,8 +45,8 @@
     }
   },
   {
-    "createdAt" : "2026-11-25T21:59:16Z",
-    "id" : "ec988d77-ec5f-4604-be39-b9efc5a841a5",
+    "createdAt" : "2026-12-20T22:08:33Z",
+    "id" : "745c553f-56a5-4be7-9448-6c1fd40c5125",
     "isExample" : false,
     "name" : "Mihai",
     "templateKey" : "member",
@@ -61,11 +61,11 @@
     }
   },
   {
-    "createdAt" : "2026-11-25T21:59:16Z",
-    "id" : "d18f09a5-1718-490d-bc68-161b0166d75f",
+    "createdAt" : "2026-12-20T22:08:33Z",
+    "id" : "756897ae-0bad-4329-81f0-a72d814f97c9",
     "isExample" : false,
     "name" : "Carte de identitate – Ana",
-    "parentId" : "195c4519-0bdd-40cc-92c1-7bdba5c1fb78",
+    "parentId" : "320bf8d5-67ae-45cb-a269-103d089dd5fe",
     "templateKey" : "documents",
     "updatedAt" : "2026-11-20T08:04:00Z",
     "values" : {
@@ -96,11 +96,11 @@
     }
   },
   {
-    "createdAt" : "2026-11-25T21:59:16Z",
-    "id" : "038c6cef-a824-46a4-a416-0e864764e587",
+    "createdAt" : "2026-12-20T22:08:33Z",
+    "id" : "5b7d59db-3741-4459-bf66-a2541e8961fc",
     "isExample" : false,
     "name" : "VW Golf 2018",
-    "photoPath" : "vault/photos/038c6cef-a824-46a4-a416-0e864764e587.jpg",
+    "photoPath" : "vault/photos/5b7d59db-3741-4459-bf66-a2541e8961fc.jpg",
     "templateKey" : "vehicle",
     "updatedAt" : "2026-11-20T08:07:00Z",
     "values" : {
@@ -135,8 +135,8 @@
     }
   },
   {
-    "createdAt" : "2026-11-25T21:59:16Z",
-    "id" : "bcc847d8-03d4-4bb5-9e9a-8253e8120968",
+    "createdAt" : "2026-12-20T22:08:33Z",
+    "id" : "0c317f67-3945-46c2-9163-b4e552bf7ff5",
     "isExample" : false,
     "name" : "Apartament",
     "templateKey" : "home",
@@ -153,11 +153,11 @@
     }
   },
   {
-    "createdAt" : "2026-11-25T21:59:16Z",
-    "id" : "31432ef9-3d87-42e2-99eb-04d6117c9f98",
+    "createdAt" : "2026-12-20T22:08:33Z",
+    "id" : "9d8d92d3-0f6a-442f-91f2-1f2c48044c1a",
     "isExample" : false,
     "name" : "Închiriere apartament",
-    "parentId" : "bcc847d8-03d4-4bb5-9e9a-8253e8120968",
+    "parentId" : "0c317f67-3945-46c2-9163-b4e552bf7ff5",
     "templateKey" : "tenancy",
     "updatedAt" : "2026-11-20T08:23:00Z",
     "values" : {
@@ -186,11 +186,11 @@
     }
   },
   {
-    "createdAt" : "2026-11-25T21:59:16Z",
-    "id" : "321386b1-219b-4fad-bf68-03a288106dae",
+    "createdAt" : "2026-12-20T22:08:33Z",
+    "id" : "9eac1bf9-4982-4aca-bec1-be79f19004d6",
     "isExample" : false,
     "name" : "Curent",
-    "parentId" : "bcc847d8-03d4-4bb5-9e9a-8253e8120968",
+    "parentId" : "0c317f67-3945-46c2-9163-b4e552bf7ff5",
     "templateKey" : "subscription",
     "updatedAt" : "2026-11-20T08:25:00Z",
     "values" : {
@@ -218,11 +218,11 @@
     }
   },
   {
-    "createdAt" : "2026-11-25T21:59:17Z",
-    "id" : "a8b6e745-d49f-457b-ae27-20bff9e0b746",
+    "createdAt" : "2026-12-20T22:08:33Z",
+    "id" : "2f9d76ea-407a-4d80-96d3-36876d7ec7b3",
     "isExample" : false,
     "name" : "Mașină de spălat",
-    "parentId" : "bcc847d8-03d4-4bb5-9e9a-8253e8120968",
+    "parentId" : "0c317f67-3945-46c2-9163-b4e552bf7ff5",
     "templateKey" : "purchase",
     "updatedAt" : "2026-11-20T08:29:00Z",
     "values" : {
@@ -254,8 +254,8 @@
     }
   },
   {
-    "createdAt" : "2026-11-25T21:59:17Z",
-    "id" : "08dab900-9b94-48d6-95d4-66710071a1c3",
+    "createdAt" : "2026-12-20T22:08:33Z",
+    "id" : "58904b8f-2eaf-4472-96a6-fbf80b42bb10",
     "isExample" : false,
     "name" : "Profil medical Ana",
     "templateKey" : "health",
@@ -272,18 +272,18 @@
     }
   },
   {
-    "createdAt" : "2026-11-25T21:59:17Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "customFacts" : [
       {
-        "id" : "dc5241cb-7545-40a8-bef5-f1708f94989f",
+        "id" : "c75e2496-cfc9-4c6e-aac1-16bdf918ed27",
         "label" : "Loc în port",
         "value" : "Ponton 3, locul 12"
       }
     ],
-    "id" : "2fa81057-daf1-4b98-b058-460e70bec58b",
+    "id" : "1b77c47e-5b8c-4656-889f-961fca2e3e3b",
     "isExample" : false,
     "name" : "Barca de pe lac",
-    "templateKey" : "custom.88cb5599-ebd1-4a58-a1d2-709ea68f6fa6",
+    "templateKey" : "custom.01a24594-c3c2-4248-bb2e-74b2b9fc4bb3",
     "updatedAt" : "2026-11-20T08:35:00Z",
     "values" : {
       "custom.counter.h" : {

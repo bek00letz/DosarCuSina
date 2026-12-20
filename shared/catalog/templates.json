@@ -189,6 +189,7 @@
       },
       {
         "completion" : "safetyKit",
+        "duePrecision" : "month",
         "firstDue" : {
           "type" : "ask"
         },
@@ -204,11 +205,35 @@
           "followUpAfterLapse" : true,
           "graceDays" : 0,
           "leadDays" : [
-            14,
+            7,
             0
           ]
         },
-        "title" : "Trusă medicală și stingător"
+        "title" : "Trusă medicală"
+      },
+      {
+        "completion" : "safetyKit",
+        "duePrecision" : "month",
+        "firstDue" : {
+          "type" : "ask"
+        },
+        "isSuggested" : false,
+        "key" : "vehicle.extinguisher",
+        "kind" : "legal",
+        "note" : "Data expirării e pe eticheta stingătorului.",
+        "recurrence" : {
+          "type" : "none"
+        },
+        "reminders" : {
+          "consequence" : "legal",
+          "followUpAfterLapse" : true,
+          "graceDays" : 0,
+          "leadDays" : [
+            7,
+            0
+          ]
+        },
+        "title" : "Stingător"
       }
     ],
     "components" : [
@@ -730,7 +755,7 @@
     "summary" : "ITP, RCA, rovinietă și revizii, cu kilometrajul la zi.",
     "symbol" : "car.fill",
     "tint" : "blue",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -1257,7 +1282,7 @@
     "summary" : "Centrală, gaze, asigurare, impozit și contoare.",
     "symbol" : "house.fill",
     "tint" : "orange",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -1859,7 +1884,7 @@
     "summary" : "Îți amintesc din timp să le reînnoiești.",
     "symbol" : "person.text.rectangle.fill",
     "tint" : "indigo",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -2211,7 +2236,7 @@
     "summary" : "Vaccinuri, deparazitări, greutate și veterinar.",
     "symbol" : "pawprint.fill",
     "tint" : "brown",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -2482,7 +2507,7 @@
     "summary" : "Analize, controale, vaccinuri și date de urgență.",
     "symbol" : "heart.text.square.fill",
     "tint" : "pink",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -2642,7 +2667,7 @@
     "summary" : "Ce ai cumpărat, cât a costat și până când e în garanție.",
     "symbol" : "shield.lefthalf.filled",
     "tint" : "teal",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -3204,7 +3229,7 @@
     "summary" : "Telefon, internet, gaze și curent: facturile și contractele lor.",
     "symbol" : "creditcard.fill",
     "tint" : "purple",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -3302,7 +3327,7 @@
     "summary" : "Orice altceva, cu termenele tale.",
     "symbol" : "square.grid.2x2.fill",
     "tint" : "gray",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -3566,7 +3591,7 @@
     "summary" : "Lanț, frâne și service, după kilometri.",
     "symbol" : "bicycle",
     "tint" : "green",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -3704,7 +3729,7 @@
     "summary" : "Udat, fertilizat și schimbat ghiveciul.",
     "symbol" : "leaf.fill",
     "tint" : "mint",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -3816,7 +3841,7 @@
     "summary" : "Contractul, chiria, garanția și indexurile la mutare.",
     "symbol" : "person.2.fill",
     "tint" : "cyan",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -5555,7 +5580,7 @@
     "summary" : "Actele fiecărei persoane, la un loc.",
     "symbol" : "person.crop.circle",
     "tint" : "indigo",
-    "version" : 27
+    "version" : 28
   },
   {
     "behavior" : {
@@ -5765,6 +5790,6 @@
     "summary" : "Curățare, decalcifiere și filtre, după numărul de cafele.",
     "symbol" : "cup.and.saucer.fill",
     "tint" : "brown",
-    "version" : 27
+    "version" : 28
   }
 ]
