@@ -20,7 +20,8 @@ object WaitingSteps {
     val kitAndExtinguisher = WaitingStep(
         id = DataRepairStepId.KIT_AND_EXTINGUISHER,
         group = DataRepairGroup.KIT_AND_EXTINGUISHER,
-        waitsFor = "the catalog's month-only deadlines (duePrecision) and the extinguisher's blueprint, ported with the kit's split",
+        waitsFor = "the catalog's month-only deadlines (duePrecision) and the extinguisher's blueprint, " +
+            "ported with the kit's split",
         isSuggestion = true,
         applyVerb = ApplyVerb.ADD,
     )
