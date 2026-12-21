@@ -106,7 +106,7 @@ private fun SettingsHub(onOpenPage: (SettingsPage) -> Unit) {
     ) {
         SettingsHubStatus(
             systemAllowed = permissionStatus?.let { it == ReminderAuthorization.AUTHORIZED }
-                ?: ReminderChannels.remindersOn(context),
+                ?: ReminderChannels.appMayNotify(context),
             notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true,
             minuteOfDay = (prefs[PREF_REMINDER_MINUTE] as? JsonPrimitive)?.intOrNull
                 ?: ReminderClock.DEFAULT_MINUTE_OF_DAY,

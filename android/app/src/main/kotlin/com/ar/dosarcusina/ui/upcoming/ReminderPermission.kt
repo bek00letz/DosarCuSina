@@ -131,7 +131,7 @@ fun ProvideReminderPermission(graph: AppGraph, binder: OpenBinder, content: @Com
     val question = remember { SystemQuestion() }
     val made = remember(graph, context) {
         ReminderPermission(
-            notificationsEnabled = { ReminderChannels.remindersOn(context) },
+            notificationsEnabled = { ReminderChannels.appMayNotify(context) },
             asked = { (graph.preferences[PREF_NOTIFICATIONS_ASKED] as? JsonPrimitive)?.booleanOrNull == true },
             systemAsks = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
             askTheSystem = {
@@ -310,6 +310,15 @@ enum class ReminderPermissionNoticeKind {
 fun openNotificationSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
         putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    }
+    context.startActivity(intent)
+}
+
+/** Opens the phone's settings page of one of the app's notification channels ([ReminderChannels]). */
+fun openChannelSettings(context: Context, channelId: String) {
+    val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
     }
     context.startActivity(intent)
 }
