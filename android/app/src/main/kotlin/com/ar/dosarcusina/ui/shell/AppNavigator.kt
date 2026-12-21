@@ -25,10 +25,6 @@ class AppNavigator(private val isAppLocked: () -> Boolean = { false }) {
     var pendingBackup: String? by mutableStateOf(null)
         private set
 
-    /** Another app opened a file the app can't open: said once the lock lets it ([dismissUnopenedFile]). */
-    var hasUnopenedFile: Boolean by mutableStateOf(false)
-        private set
-
     /** Whether the app lock holds routes back now. */
     val isLocked: Boolean get() = isAppLocked()
 
@@ -71,16 +67,6 @@ class AppNavigator(private val isAppLocked: () -> Boolean = { false }) {
         val backup = pendingBackup
         pendingBackup = null
         return backup
-    }
-
-    /** Another app opened a file that is neither a backup nor anything De verificat takes. */
-    fun cannotOpenFile() {
-        hasUnopenedFile = true
-    }
-
-    /** The message about a file the app can't open was read. */
-    fun dismissUnopenedFile() {
-        hasUnopenedFile = false
     }
 
     /** The pending route, once, cleared as it is handed out; null while the app is locked. */

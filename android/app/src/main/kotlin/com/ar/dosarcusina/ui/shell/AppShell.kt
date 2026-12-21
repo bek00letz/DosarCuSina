@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import com.ar.dosarcusina.app.share.OpenedFile
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSControl
@@ -88,15 +87,6 @@ fun AppShell(
             LocalOpenBinder.current.repairs,
             router,
             isAllowed = !router.sheets.isBusy && !navigator.isLocked,
-        )
-        // A file another app opened that the app can't open: said once the lock lets it.
-        DSDialog(
-            visible = navigator.hasUnopenedFile && !navigator.isLocked,
-            title = OpenedFile.title,
-            message = OpenedFile.message,
-            confirmTitle = Word.app("Închide").written(),
-            onConfirm = navigator::dismissUnopenedFile,
-            onDismissRequest = navigator::dismissUnopenedFile,
         )
     }
 }

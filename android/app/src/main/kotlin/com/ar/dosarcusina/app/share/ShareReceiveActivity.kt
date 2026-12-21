@@ -1,7 +1,6 @@
 package com.ar.dosarcusina.app.share
 
 import android.app.Application
-import android.content.ClipData
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
@@ -43,6 +42,11 @@ import java.io.InputStream
  * the person reviews it in De verificat. No database, no recognition here, so it stays light. A
  * backup shared alone isn't copied here: the app opens it in „Pune înapoi o copie” ([OpenedFile]).
  *
+ * It is also where a file another app opens with the app arrives (a tap in Files, an attachment, a
+ * download): the one way in for another app's files. It opens in the sender's task and closes there,
+ * and hands a backup to the app's own task ([MainActivity.openBackupIntent]), so the binder's screens
+ * never open inside the app that sent it.
+ *
  * The confirmation stays until „Închide”; while copying, „Renunță” (or back) stops the share and the
  * screen closes once what it staged is gone. The share keeps running across a turn of the phone
  * ([ShareReceiveModel]).
@@ -77,24 +81,6 @@ class ShareReceiveActivity : ComponentActivity() {
         }
     }
 
-    companion object {
-        /**
-         * Shares [uri] into De verificat, as another app's share does: for a photo, a PDF or text
-         * another app opened with the app ([com.ar.dosarcusina.app.MainActivity]), read with the
-         * grant it came with.
-         */
-        fun receiving(context: Context, uri: Uri, mimeType: String?): Intent =
-            Intent(Intent.ACTION_SEND).apply {
-                setClass(context, ShareReceiveActivity::class.java)
-                setType(mimeType ?: STREAM_TYPE)
-                putExtra(Intent.EXTRA_STREAM, uri)
-                clipData = ClipData.newRawUri(null, uri)
-                flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-
-        private const val STREAM_TYPE = "application/octet-stream"
-    }
-
     /** „Renunță”: the share stops at once, and the screen closes once what it staged is gone. */
     private fun stop() {
         model.stop { finish() }
@@ -124,7 +110,7 @@ class ShareReceiveModel(application: Application) : AndroidViewModel(application
     val handedOver: StateFlow<Boolean> = handOver.asStateFlow()
 
     /**
-     * Receives [items]. A file shared alone is first known by its first bytes ([OpenedFile]): a
+     * Receives [items]. A file shared or opened alone is first known by its first bytes ([OpenedFile]): a
      * backup goes to the app, which opens it in Setări's „Pune înapoi o copie” as it opens one from
      * Files; anything else is delivered into De verificat as always, and a file that is neither a
      * backup nor anything De verificat takes is said plainly ([ShareConfirmation.Phase.Unopenable]).
@@ -142,7 +128,7 @@ class ShareReceiveModel(application: Application) : AndroidViewModel(application
             }
             if (alone != null && destination == OpenedFile.Destination.RESTORE) {
                 if (!cancellation.isStopped) {
-                    app.startActivity(MainActivity.openFileIntent(app, alone.uri))
+                    app.startActivity(MainActivity.openBackupIntent(app, alone.uri))
                     handOver.value = true
                 }
                 return@launch
@@ -188,8 +174,9 @@ class ShareReceiveModel(application: Application) : AndroidViewModel(application
 /** What a share's intent holds, as the items the inbox receives. */
 internal object SharedIntent {
     /**
-     * The items of a share: each file it hands over (`EXTRA_STREAM`, one or several), else the text it
-     * carries (`EXTRA_TEXT`). Only another app's files are taken: never one of this app's own.
+     * The items of a share: each file it hands over (`EXTRA_STREAM`, one or several), or the file
+     * another app opened with the app (its data), else the text it carries (`EXTRA_TEXT`). Only another
+     * app's files are taken: never one of this app's own.
      */
     fun items(intent: Intent?, resolver: ContentResolver, packageName: String, dataDir: String?): List<IncomingItem> {
         intent ?: return emptyList()
@@ -200,6 +187,7 @@ internal object SharedIntent {
                 IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
                     .orEmpty()
                     .filterNotNull()
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
             else -> emptyList()
         }
         if (streams.isNotEmpty()) {

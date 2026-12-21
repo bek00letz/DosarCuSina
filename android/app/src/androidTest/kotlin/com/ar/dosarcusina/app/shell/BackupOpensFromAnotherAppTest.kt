@@ -1,58 +1,106 @@
 package com.ar.dosarcusina.app.shell
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Activity
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import com.ar.dosarcusina.app.MainActivity
 import com.ar.dosarcusina.app.appGraph
 import com.ar.dosarcusina.app.graph.BinderState
-import com.ar.dosarcusina.app.phone.ShareFileProvider
 import com.ar.dosarcusina.ui.settings.BackupOperations
 import com.ar.dosarcusina.ui.shell.PREF_ONBOARDING_DONE
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
  * A backup another app opens with the app (a tap in Files, an attachment) lands straight in Setări's
  * „Pune înapoi o copie”: copied in, read, and offered to add or to replace, as one picked there is.
+ * The other app opens it as Files does, from its own task without asking for a new one, and the
+ * binder's screens still open in the app's own task, never a second copy inside the sender's.
  */
 @RunWith(AndroidJUnit4::class)
 class BackupOpensFromAnotherAppTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
     @Test
     fun aBackupOpenedFromAnotherAppShowsWhatItHolds() {
         waitFor("the binder to open") { context.appGraph.binder.value is BinderState.Ready }
         // Past onboarding, so the shell takes the route (onboarding holds routes back).
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        instrumentation.runOnMainSync {
             context.appGraph.preferences[PREF_ONBOARDING_DONE] = JsonPrimitive(true)
         }
         val binder = (context.appGraph.binder.value as BinderState.Ready).binder
         val backup = runBlocking { BackupOperations.exportToBackupsCache(binder, context.appGraph.places, null) }
             .getOrThrow()
+        // In Downloads, as a file another app hands over: the app never takes one of its own files.
+        val download = downloaded(backup.readBytes())
+        backup.delete()
+        val another = Intent(instrumentation.context, AnotherAppActivity::class.java)
         try {
-            val uri = ShareFileProvider.uriFor(context, BackupOperations.BACKUPS_PROVIDER_BUCKET, backup.name)
-            val opened = Intent(Intent.ACTION_VIEW).apply {
-                setClass(context, MainActivity::class.java)
-                setDataAndType(uri, BackupOperations.EXPORT_MIME_TYPE)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            ActivityScenario.launch<MainActivity>(opened).use {
+            ActivityScenario.launch<AnotherAppActivity>(another).use { scenario ->
+                var sendersTask = -1
+                scenario.onActivity { sender ->
+                    sendersTask = sender.taskId
+                    sender.startActivity(
+                        Intent(Intent.ACTION_VIEW).apply {
+                            setPackage(context.packageName)
+                            setDataAndType(download, BackupOperations.EXPORT_MIME_TYPE)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        },
+                    )
+                }
                 waitFor("the backup's summary, offered to put back", { shownTexts().joinToString(" | ") }) {
                     showsText(QUESTION)
                 }
+                val binderScreens = resumed<MainActivity>()
+                checkNotNull(binderScreens) { "The binder's screens aren't in front" }
+                assertNotEquals("Opened inside the sender's task", sendersTask, binderScreens.taskId)
+                instrumentation.runOnMainSync { binderScreens.finish() }
             }
         } finally {
-            backup.delete()
+            context.contentResolver.delete(download, null, null)
         }
+    }
+
+    /** [bytes] saved in Downloads as a `.dosar`, as a browser or an email app keeps one. */
+    private fun downloaded(bytes: ByteArray): Uri {
+        val resolver = context.contentResolver
+        val details = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "copie-test-${SystemClock.elapsedRealtime()}.dosar")
+            put(MediaStore.MediaColumns.MIME_TYPE, BackupOperations.EXPORT_MIME_TYPE)
+        }
+        val uri = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, details)) {
+            "Downloads took no file"
+        }
+        checkNotNull(resolver.openOutputStream(uri)) { "Downloads' file can't be written" }.use { it.write(bytes) }
+        return uri
+    }
+
+    /** The activity of type [T] in front, if one is. */
+    private inline fun <reified T : Activity> resumed(): T? {
+        var found: T? = null
+        instrumentation.runOnMainSync {
+            found = ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance<T>()
+                .firstOrNull()
+        }
+        return found
     }
 
     /**
@@ -63,7 +111,7 @@ class BackupOpensFromAnotherAppTest {
 
     /** Every text and description the windows on the screen show, the sheets' included. */
     private fun shownTexts(): List<String> {
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val automation = instrumentation.uiAutomation
         automation.serviceInfo = automation.serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }

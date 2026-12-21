@@ -81,7 +81,6 @@ class OpenedFileTest {
 
     @Test
     fun `the message says the file isn't a backup and what the app takes`() {
-        assertEquals("Nu pot deschide fișierul", OpenedFile.title)
         assertTrue(OpenedFile.message.contains(".dosar"), OpenedFile.message)
         assertTrue(OpenedFile.message.contains("PDF"), OpenedFile.message)
     }

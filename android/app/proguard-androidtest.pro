@@ -18,8 +18,6 @@
 -keep class com.ar.dosarcusina.app.graph.BinderState { *; }
 -keep class com.ar.dosarcusina.app.graph.BinderState$* { *; }
 -keep class com.ar.dosarcusina.app.phone.PhonePreferences { *; }
--keep class com.ar.dosarcusina.app.phone.ShareFileProvider { *; }
--keep class com.ar.dosarcusina.app.phone.ShareFileProvider$* { *; }
 -keep class com.ar.dosarcusina.app.graph.OpenBinder { *; }
 -keep class com.ar.dosarcusina.app.graph.AppPlaces { *; }
 -keep class com.ar.dosarcusina.ui.settings.BackupOperations { *; }

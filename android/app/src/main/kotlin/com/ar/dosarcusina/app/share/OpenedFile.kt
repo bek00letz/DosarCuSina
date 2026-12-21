@@ -11,9 +11,8 @@ import java.io.InputStream
  * or text into De verificat, as the share always took them; anything else is said plainly, with what
  * the app can open.
  *
- * [MainActivity][com.ar.dosarcusina.app.MainActivity] decides for a file opened,
- * [ShareReceiveActivity] for a file shared alone; neither reads more than [headerLength] bytes to
- * decide. A backup's bytes are then copied by the restore itself, a piece at a time.
+ * [ShareReceiveActivity] decides, for a file opened and a file shared alone alike, reading no more
+ * than [headerLength] bytes. A backup's bytes are then copied by the restore itself, a piece at a time.
  */
 object OpenedFile {
     /** Where a file goes. */
@@ -27,7 +26,7 @@ object OpenedFile {
         /** Nothing the app opens: said plainly, with what it can open. */
         CANNOT_OPEN,
 
-        /** Its first bytes couldn't be read: the way it came in says why when it reads it whole. */
+        /** Its first bytes couldn't be read: the share says why, as for any file it can't read. */
         UNREAD,
     }
 
@@ -69,9 +68,6 @@ object OpenedFile {
             buffer.copyOf(filled)
         }
     }.getOrNull()
-
-    /** What the app says of a file it can't open, as the title of its message. */
-    val title: String get() = Word.shared("Nu pot deschide cele %lld fișiere", Word.count(1)).written()
 
     /**
      * What the app says of one file it can't open, opened or shared: that it isn't a backup, and

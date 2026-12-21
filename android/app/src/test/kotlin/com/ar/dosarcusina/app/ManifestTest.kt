@@ -111,17 +111,24 @@ class ManifestTest {
     }
 
     @Test
-    fun `the app opens a backup from another app, never every type of file`() {
+    fun `another app's file opens in the share, never in the binder's screens, and never for every type`() {
         val activities = document.getElementsByTagName("activity")
-        val main = (0 until activities.length).map { activities.item(it) as Element }
-            .single { it.getAttribute("android:name") == ".MainActivity" }
-        val filters = main.getElementsByTagName("intent-filter").let { list ->
+        val byName = (0 until activities.length).map { activities.item(it) as Element }
+            .associateBy { it.getAttribute("android:name") }
+        fun Element.filters(): List<Element> = getElementsByTagName("intent-filter").let { list ->
             (0 until list.length).map { list.item(it) as Element }
         }
         fun Element.values(tag: String, attribute: String): List<String> = getElementsByTagName(tag).let { list ->
             (0 until list.length).map { (list.item(it) as Element).getAttribute(attribute) }.filter(String::isNotEmpty)
         }
-        val files = filters.filter { "content" in it.values("data", "android:scheme") }
+        // The binder's screens take only the app's own links: a file opened there without a task of its
+        // own would open a second copy of them inside the app that sent it.
+        val main = byName.getValue(".MainActivity").filters()
+        assertTrue(main.none { "content" in it.values("data", "android:scheme") })
+        assertTrue(main.flatMap { it.values("data", "android:mimeType") }.isEmpty())
+
+        val files = byName.getValue(".share.ShareReceiveActivity").filters()
+            .filter { "android.intent.action.VIEW" in it.values("action", "android:name") }
         assertEquals(2, files.size)
         for (filter in files) {
             assertEquals(listOf("android.intent.action.VIEW"), filter.values("action", "android:name"))
@@ -135,7 +142,8 @@ class ManifestTest {
         assertTrue(files[1].values("data", "android:mimeType").isEmpty())
         val patterns = files[1].values("data", "android:pathPattern")
         assertTrue(patterns.isNotEmpty() && patterns.all { it.endsWith("\\.dosar") }, patterns.toString())
-        assertTrue("*/*" !in filters.flatMap { it.values("data", "android:mimeType") })
+        val everyType = byName.values.flatMap { it.filters() }.flatMap { it.values("data", "android:mimeType") }
+        assertTrue("*/*" !in everyType)
     }
 
     @Test
