@@ -115,4 +115,29 @@ class ShellPlacesTest {
         assertEquals(places, keeper.places)
         assertEquals(ShellPlaces.START, ShellKeeper().places)
     }
+
+    @Test
+    fun `a backup another app opened waits through the places, and only an address another app gives`() {
+        val backup = "content://com.example.files/document/copie%20dosar.dosar"
+        val places = ShellPlaces(sheet = ShellSheet.Settings(SettingsSection.BACKUP), waitingBackup = backup)
+        assertEquals(places, ShellPlaces.read(places.lines))
+        val keeper = ShellKeeper(places)
+        assertEquals(backup, keeper.navigator.pendingBackup)
+        assertEquals(places, keeper.places)
+        assertNull(ShellPlaces.read(listOf("backup https://example.com/copie.dosar")).waitingBackup)
+    }
+
+    @Test
+    fun `a backup opened from another app opens Setari's restore, and waits while the app is locked`() {
+        var locked = true
+        val navigator = AppNavigator { locked }
+        navigator.openBackup("content://com.example.files/document/1")
+        assertEquals(AppRoute.Settings(SettingsSection.BACKUP), navigator.pendingRoute)
+        assertNull(navigator.consumeBackup(), "nothing is handed out behind the lock")
+        assertNull(navigator.consume())
+        locked = false
+        assertEquals(AppRoute.Settings(SettingsSection.BACKUP), navigator.consume())
+        assertEquals("content://com.example.files/document/1", navigator.consumeBackup())
+        assertNull(navigator.consumeBackup(), "handed out once")
+    }
 }

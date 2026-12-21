@@ -5,7 +5,8 @@ import java.util.UUID
 /**
  * Where the person is in the shell, written down so it comes back when Android closes the app in
  * the background and the person returns to it: the tab showing, each tab's pushed screens, the
- * shell's sheet and a route still waiting to be opened ([AppNavigator.pendingRoute]).
+ * shell's sheet, a route still waiting to be opened ([AppNavigator.pendingRoute]) and a backup another
+ * app opened, still waiting for „Pune înapoi o copie” ([AppNavigator.pendingBackup]).
  *
  * Every route is kept as its `dosarcusina://` link ([DeepLink]), the one written form of a route; a
  * sheet a route opens is kept as that route's link ([ShellRouting.plan] gives it back), and only the
@@ -17,6 +18,8 @@ data class ShellPlaces(
     val stacks: Map<AppTab, List<AppRoute>> = emptyMap(),
     val sheet: ShellSheet? = null,
     val waitingRoute: AppRoute? = null,
+    /** A backup another app opened, still waiting for „Pune înapoi o copie” ([AppNavigator.pendingBackup]). */
+    val waitingBackup: String? = null,
 ) {
     /** [tab]'s pushed screens, none when it has none. */
     fun stack(tab: AppTab): List<AppRoute> = stacks[tab].orEmpty()
@@ -28,6 +31,7 @@ data class ShellPlaces(
             AppTab.entries.forEach { tab -> stack(tab).forEach { add("$PUSH ${tab.name} ${DeepLink.url(it)}") } }
             sheet?.let { add("$SHEET ${written(it)}") }
             waitingRoute?.let { add("$WAITING ${DeepLink.url(it)}") }
+            waitingBackup?.let { add("$BACKUP $it") }
         }
 
     companion object {
@@ -38,12 +42,16 @@ data class ShellPlaces(
         private const val PUSH = "push"
         private const val SHEET = "sheet"
         private const val WAITING = "waiting"
+        private const val BACKUP = "backup"
 
         private const val ROUTE_SHEET = "route"
         private const val ADD_SECTION = "add-section"
         private const val ADD_PERSONAL_DOCUMENT = "add-personal-document"
         private const val ADD_DOCUMENT = "add-document"
         private const val NONE = "-"
+
+        /** The only kind of address a backup waits under: a file another app hands over. */
+        private const val CONTENT_ADDRESS = "content://"
 
         /**
          * The places [lines] wrote. A stack keeps its screens up to the first one that can't be read
@@ -58,8 +66,10 @@ data class ShellPlaces(
             private val broken = mutableSetOf<AppTab>()
             private var sheet: ShellSheet? = null
             private var waiting: AppRoute? = null
+            private var backup: String? = null
 
-            val places: ShellPlaces get() = ShellPlaces(tab, stacks.mapValues { it.value.toList() }, sheet, waiting)
+            val places: ShellPlaces
+                get() = ShellPlaces(tab, stacks.mapValues { it.value.toList() }, sheet, waiting, backup)
 
             fun line(line: String) {
                 val (kind, rest) = halves(line)
@@ -68,6 +78,7 @@ data class ShellPlaces(
                     PUSH -> push(rest)
                     SHEET -> sheet = sheetWritten(rest)
                     WAITING -> waiting = DeepLink.route(rest)
+                    BACKUP -> backup = rest.takeIf { it.startsWith(CONTENT_ADDRESS) }
                 }
             }
 

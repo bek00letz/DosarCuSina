@@ -168,6 +168,21 @@ struct ParentLinksTests {
         #expect(try TemplateStore(context: context).templatesByKey()[LostRecordsStep.categoryKey]?.isCustom == true)
     }
 
+    @Test("What lost its section still names it, and still reaches „Recuperate”, however often it is saved since")
+    func whatLostItsSectionStillNamesItWhenSavedAgain() throws {
+        let (context, carID) = try carDeletedElsewhere()
+        let itp = try #require(try context.fetch(FetchDescriptor<Obligation>()).first)
+        let visit = try #require(try context.fetch(FetchDescriptor<HistoryEntry>()).first)
+        try UnitOfWork.perform(in: context) {
+            itp.notes = "Programare la 9"
+            visit.note = "Plăcuțe față"
+            try UnitOfWork.save(context)
+        }
+        #expect(itp.assetID == carID)
+        #expect(visit.assetID == carID)
+        #expect(try LostRecordsStep.lost(in: context).count == 4)
+    }
+
     @Test func nothingIsOfferedWhileTheBinderIsArriving() throws {
         let (context, _) = try carDeletedElsewhere()
         CloudArrival.awaitFirstDownload(in: context.container)

@@ -3,6 +3,7 @@ package com.ar.dosarcusina.app
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -117,8 +118,13 @@ class MainActivity : ComponentActivity() {
                 return
             }
         }
-        val raw = intent.dataString ?: return
-        DeepLink.route(raw)?.let(navigator::open)
+        val data = intent.data
+        when {
+            // A backup another app handed over, known by the share (ShareReceiveActivity): Setări's
+            // „Pune înapoi o copie” reads it, behind the app lock as every route is.
+            intent.action == ACTION_OPEN_BACKUP && data != null -> navigator.openBackup(data.toString())
+            else -> intent.dataString?.let(DeepLink::route)?.let(navigator::open)
+        }
     }
 
     companion object {
@@ -128,6 +134,23 @@ class MainActivity : ComponentActivity() {
         const val ACTION_COMPLETE_PROTECTED: String = "com.ar.dosarcusina.action.COMPLETE_PROTECTED"
         private const val EXTRA_OBLIGATION_ID = "dosar.complete.obligationId"
         private const val EXTRA_CYCLE_ISO = "dosar.complete.cycleIso"
+
+        /** A backup another app handed over, for „Pune înapoi o copie” ([openBackupIntent]). */
+        const val ACTION_OPEN_BACKUP: String = "com.ar.dosarcusina.action.OPEN_BACKUP"
+
+        /**
+         * Opens the app's own task (or brings it to the front) on Setări's „Pune înapoi o copie” with
+         * a backup another app shared or opened ([uri], read with the grant it came with): how the
+         * share ([com.ar.dosarcusina.app.share.ShareReceiveActivity]) hands one over, so the binder's
+         * screens never open inside the app that sent it.
+         */
+        fun openBackupIntent(context: Context, uri: Uri): Intent =
+            Intent(ACTION_OPEN_BACKUP, uri, context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
 
         fun completeProtectedIntent(context: Context, obligationId: UUID, cycle: CalendarDay): Intent =
             Intent(context, MainActivity::class.java).apply {

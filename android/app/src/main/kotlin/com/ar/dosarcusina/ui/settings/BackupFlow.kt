@@ -3,6 +3,7 @@ package com.ar.dosarcusina.ui.settings
 import com.ar.dosarcusina.app.BuildConfig
 import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.share.ShareInbox
 import com.ar.dosarcusina.app.wording.AppFieldFormatter
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.ArchiveEncryption
@@ -11,6 +12,7 @@ import com.ar.dosarcusina.archive.ArchiveFileSource
 import com.ar.dosarcusina.archive.ArchiveImportMode
 import com.ar.dosarcusina.archive.ArchiveImportResult
 import com.ar.dosarcusina.archive.ArchiveSummary
+import com.ar.dosarcusina.archive.DosarArchiveFormat
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
@@ -18,6 +20,8 @@ import com.ar.dosarcusina.ui.ds.DSValidation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.InputStream
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
@@ -158,6 +162,7 @@ object BackupOperations {
     /** How long a copy made for saving or sending is kept for the person's choice of where it goes. */
     val EXPORT_KEPT_FOR: Duration = Duration.ofHours(1)
     private const val EXPORT_PREFIX = "export-"
+    private const val IMPORT_PREFIX = "import-"
     private const val EXPORT_SUFFIX = ".dosar"
 
     suspend fun exportToBackupsCache(
@@ -237,11 +242,31 @@ object BackupOperations {
         }
     }
 
+    /**
+     * Copies a backup to be read from [open] (the file picked in Setări, or one another app opened)
+     * into the backups folder, a piece at a time ([ShareInbox.copyStreaming]): never whole into
+     * memory, and never more than a backup can be ([DosarArchiveFormat.largestFile]); a file larger
+     * is no backup, said as the reader says it of any other. The copy goes when the flow ends:
+     * read in vain, put back, or left with „Nu acum”.
+     */
+    suspend fun stageBackup(places: AppPlaces, open: () -> InputStream?): Result<File> =
+        copyIntoStaging(places) { staged ->
+            val input = open() ?: throw FileNotFoundException("The file wasn't handed over")
+            try {
+                input.use { ShareInbox.copyStreaming(it, staged, DosarArchiveFormat.largestFile) }
+            } catch (
+                // Larger than any backup: said as the reader says it of any other file that isn't one.
+                @Suppress("SwallowedException") tooLarge: ShareInbox.TooLarge,
+            ) {
+                throw ArchiveError.NotADossier
+            }
+        }
+
     suspend fun copyIntoStaging(places: AppPlaces, copyBlock: (File) -> Unit): Result<File> =
         withContext(Dispatchers.IO) {
             runCatching {
                 places.backups.mkdirs()
-                val staged = File(places.backups, "import-${UUID.randomUUID()}.dosar")
+                val staged = File(places.backups, "$IMPORT_PREFIX${UUID.randomUUID()}$EXPORT_SUFFIX")
                 var succeeded = false
                 try {
                     copyBlock(staged)

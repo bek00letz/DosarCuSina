@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -24,8 +25,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import com.ar.dosarcusina.app.graph.AppGraph
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.phone.ShareFileProvider
@@ -62,6 +65,7 @@ import com.ar.dosarcusina.ui.locks.UnlockSession
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
+import com.ar.dosarcusina.ui.shell.LocalAppNavigator
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import com.ar.dosarcusina.ui.shell.rememberBinderView
@@ -128,18 +132,17 @@ private class BackupScreenState(
         }
     }
 
+    /**
+     * A backup to put back, picked here or opened from another app
+     * ([com.ar.dosarcusina.ui.shell.AppNavigator.pendingBackup]):
+     * copied in a piece at a time ([BackupOperations.stageBackup]), then read, asking for its
+     * password if it has one, and offered to add or to replace, as every backup is.
+     */
     fun handlePickedUri(uri: Uri?) {
         if (uri == null) return
         scope.launch {
             work = BackupWorkKind.READING
-            val unreadableMessage = Word.app(
-                "Fișierul nu e o copie de siguranță Dosar cu Șină. Alege fișierul .dosar făcut din Setări.",
-            ).written()
-            val staged = BackupOperations.copyIntoStaging(graph.places) { dst ->
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    dst.outputStream().use { out -> input.copyTo(out) }
-                } ?: error(unreadableMessage)
-            }
+            val staged = BackupOperations.stageBackup(graph.places) { context.contentResolver.openInputStream(uri) }
             work = null
             staged.onSuccess { file -> inspectFile(file, password = null) }
                 .onFailure { failed(it, makingACopy = false) }
@@ -306,6 +309,15 @@ fun BackupSettingsSection() {
         state::handlePickedUri,
     )
     val keptFiles = remember(state.keptRefreshTick, state.resultText) { KeptCopies.list(graph.places.keptCopies) }
+    // A backup another app opened lands here, as one picked with „Pune înapoi o copie”, once the app
+    // lock lets it: the navigator hands nothing out while it is closed.
+    val navigator = LocalAppNavigator.current
+    LaunchedEffect(navigator, state) {
+        snapshotFlow { navigator.pendingBackup.takeIf { !navigator.isLocked } }
+            .collect { waiting ->
+                if (waiting != null) navigator.consumeBackup()?.let { state.handlePickedUri(it.toUri()) }
+            }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.l)) {
         BackupMainCard(

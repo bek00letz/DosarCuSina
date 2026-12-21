@@ -325,15 +325,67 @@ extension Asset {
 }
 
 extension Obligation {
-    /// Whether this deadline's section is behind Face ID on this device, read now (the one answer,
-    /// `Asset.isSensitive(template:)`, with its category's record from `context`): what closing it
-    /// asks (`DeadlineChange`), never a copy kept from earlier, such as a snapshot read before a
-    /// lock was turned on. A deadline of the whole household has no section, so no lock.
+    /// Whether it is a deadline of the whole household's, which no section holds (a household
+    /// rule's, a chore of the whole home): one with no section that names none by its id either,
+    /// never one that has only lost its section (`ParentLinks`: its id still names it).
+    var isTheHouseholds: Bool {
+        asset == nil && assetID == nil
+    }
+
+    /// The lock its page, its sheets and every surface that names it are behind: its section's; none
+    /// for a deadline of the whole household's (`isTheHouseholds`); `RouteLock.unknownSection` for
+    /// one whose section can't be found (another device deleted it), whose own lock can't be known,
+    /// so it is locked while anything of the binder is (locks fail closed).
+    var lock: RouteLock {
+        if let asset { return .section(asset.id) }
+        return isTheHouseholds ? .open : .unknownSection
+    }
+
+    /// Whether this deadline is behind Face ID on this device, by its lock (`lock`): its section's
+    /// category by the one answer (`Asset.isSensitive(among:)`); a section that can't be found by
+    /// the whole binder's (`binder`, read only then).
+    func isSensitive(among templates: [String: CategoryTemplate], binder: () -> BinderLocks) -> Bool {
+        switch lock {
+        case .open, .drawnByItsScreen: false
+        case .section: asset?.isSensitive(among: templates) ?? true
+        case .unknownSection: binder().anySectionLocked
+        }
+    }
+
+    /// The same answer, read now from `context`: what closing it asks (`DeadlineChange`), never a
+    /// copy kept from earlier, such as a snapshot read before a lock was turned on.
     @MainActor
     func isSensitive(in context: ModelContext) -> Bool {
-        guard let asset else { return false }
-        let template = (try? TemplateStore(context: context).template(forKey: asset.templateKey)) ?? nil
-        return asset.isSensitive(template: template)
+        switch lock {
+        case .open, .drawnByItsScreen:
+            return false
+        case .section:
+            guard let asset else { return true }
+            let template = (try? TemplateStore(context: context).template(forKey: asset.templateKey)) ?? nil
+            return asset.isSensitive(template: template)
+        case .unknownSection:
+            return BinderLocks.read(in: context).anySectionLocked
+        }
+    }
+}
+
+extension HistoryEntry {
+    /// The lock its page, its sheets and every surface that names it are behind: its section's; for
+    /// one whose section can't be found (`ParentLinks`: its id still names it), `RouteLock.unknownSection`
+    /// (locks fail closed); with none, its deadline's (a household deadline's completion is open).
+    var lock: RouteLock {
+        if let asset { return .section(asset.id) }
+        if assetID != nil { return .unknownSection }
+        return obligation?.lock ?? .open
+    }
+
+    /// Whether this record is behind Face ID on this device, by its lock (`lock`), as a deadline's.
+    func isSensitive(among templates: [String: CategoryTemplate], binder: () -> BinderLocks) -> Bool {
+        switch lock {
+        case .open, .drawnByItsScreen: false
+        case .section: (asset ?? obligation?.asset)?.isSensitive(among: templates) ?? true
+        case .unknownSection: binder().anySectionLocked
+        }
     }
 }
 
@@ -350,14 +402,19 @@ extension Attachment {
     /// The lock the document's page is drawn behind, by the one answer for each section it belongs
     /// to: a section whose category is locked if it has one (so the page is locked if any of them
     /// is), else its first section. A document of the whole household's (a household deadline's
-    /// paper) is open; one that names nothing that can be found is `RouteLock.unknownSection`,
-    /// locked while anything of the binder is (locks fail closed).
+    /// paper, `Obligation.isTheHouseholds`) is open; one that names nothing that can be found is
+    /// `RouteLock.unknownSection`, locked while anything of the binder is (locks fail closed).
     func lock(among templates: [String: CategoryTemplate]) -> RouteLock {
         let sections = sections
         if let locked = sections.first(where: { $0.isSensitive(among: templates) }) { return .section(locked.id) }
+        // A section it lost (another device deleted it, `ParentLinks`) can't be read: it is
+        // locked while anything of the binder is.
+        if asset == nil, assetID != nil { return .unknownSection }
         if let first = sections.first { return .section(first.id) }
-        let belongsToTheHousehold = obligation != nil || historyEntry != nil
-        return belongsToTheHousehold ? .open : .unknownSection
+        // The whole household's only when what holds it is (a household deadline, its record):
+        // a deadline or a record that lost its section doesn't open its papers.
+        let holders = [obligation?.lock, historyEntry?.lock].compactMap { $0 }
+        return !holders.isEmpty && holders.allSatisfy { $0 == .open } ? .open : .unknownSection
     }
 
     /// Whether the document is behind Face ID on this device where it is named away from its page

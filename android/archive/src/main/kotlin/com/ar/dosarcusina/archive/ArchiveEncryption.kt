@@ -79,7 +79,11 @@ object ArchiveEncryption {
 
     /** Whether the source is a password-protected archive. */
     fun isEncrypted(source: ArchiveByteSource): Boolean =
-        source.size >= MAGIC.size && source.read(0, MAGIC.size).contentEquals(MAGIC)
+        source.size >= MAGIC.size && isEncrypted(source.read(0, MAGIC.size))
+
+    /** Whether a file's first bytes ([header], at least the magic's length) start a protected archive. */
+    fun isEncrypted(header: ByteArray): Boolean =
+        header.size >= MAGIC.size && header.copyOf(MAGIC.size).contentEquals(MAGIC)
 
     // Writing
 
