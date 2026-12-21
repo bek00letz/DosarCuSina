@@ -511,6 +511,88 @@ struct LockedSectionsEverywhereTests {
         #expect(BinderLocks.read(in: context).anySectionLocked, "With a lock on, it waits for Face ID")
     }
 
+    // MARK: What lost its section
+
+    /// The car of `household(locked: false)` deleted as another device's deletion arrives: on the
+    /// context, outside the app's steps. Its ITP, a visit and the visit's invoice stay, each still
+    /// naming the car by its id (`ParentLinks`).
+    private func carDeletedElsewhere(_ home: Household) throws -> (visit: HistoryEntry, invoice: DosarCuSina.Attachment) {
+        let context = home.container.mainContext
+        let visit = HistoryEntry(kind: .repair, title: "Reparație", occurredAt: noon("2026-11-20"))
+        let invoice = DosarCuSina.Attachment(fileName: "factura.pdf", contentType: "com.adobe.pdf", data: nil)
+        context.insert(visit)
+        context.insert(invoice)
+        visit.asset = home.car
+        invoice.asset = home.car
+        invoice.historyEntry = visit
+        try UnitOfWork.save(context)
+        context.delete(home.car)
+        try context.save()
+        return (visit, invoice)
+    }
+
+    @Test("A deadline, a record and a document whose section can't be found are locked while anything of the binder is, on every surface")
+    func whatLostItsSectionIsLockedWhileAnythingIs() async throws {
+        let home = try await household(locked: false, now: noon("2026-12-03"))
+        let (visit, invoice) = try carDeletedElsewhere(home)
+        let context = home.container.mainContext
+        let templates = try TemplateStore(context: context).templatesByKey()
+        #expect(BinderLocks.read(in: context).anySectionLocked, "Acte and Sănătate are locked by default")
+
+        #expect(home.itp.lock == .unknownSection)
+        #expect(visit.lock == .unknownSection)
+        #expect(invoice.lock(among: templates) == .unknownSection)
+        #expect(home.itp.isSensitive(in: context), "What closing it asks, from Urmează, a reminder, the widget and Siri")
+        #expect(ObligationScreen.sheetLock(for: home.itp) == .unknownSection, "Its page's sheets, „Am rezolvat” among them")
+        // Urmează, reminders, the badge, the widget, Siri and Spotlight read the snapshot.
+        #expect(try ObligationSnapshot.fetchAll(in: context).first { $0.id == home.itp.id }?.isSensitive == true)
+        // Caută.
+        let index = try SearchIndexBuilder(context: context).build()
+        for route in [AppRoute.obligation(home.itp.id), .historyEntry(visit.id), .document(invoice.id)] {
+            #expect(index.documents.first { $0.route == route }?.isSensitive == true, "\(route)")
+        }
+
+        // With nothing of the binder locked, they are open.
+        let nothingLocked = BinderLocks(templates: [], naming: [String](), in: nil)
+        #expect(!home.itp.isSensitive(among: templates) { nothingLocked })
+        #expect(!visit.isSensitive(among: templates) { nothingLocked })
+        #expect(!invoice.isSensitive(among: templates) { nothingLocked })
+    }
+
+    @Test("Closing a deadline whose section can't be found asks for Face ID first, from every way in", arguments: OutsideSurface.allCases)
+    func closingWhatLostItsSectionAsksFaceIDFirst(surface: OutsideSurface) async throws {
+        let now = noon("2026-12-03")
+        let home = try await household(locked: false, now: now)
+        _ = try carDeletedElsewhere(home)
+        let refused = Prompts(.cancelled)
+        await send(OutsideRequest(obligationId: home.itp.id, cycle: CalendarDay("2026-12-05"), action: .complete, surface: surface),
+                   to: home, prompts: refused, now: now)
+        #expect(home.itp.status == .active)
+        #expect(home.itp.dueDay == CalendarDay("2026-12-05"))
+        #expect(refused.count == (surface.canAskFaceID ? 1 : 0))
+    }
+
+    @Test("A deadline of the whole household, its record and its paper stay open")
+    func theWholeHouseholdsDeadlineStaysOpen() async throws {
+        let home = try await household(locked: false, now: noon("2026-12-03"))
+        let context = home.container.mainContext
+        let templates = try TemplateStore(context: context).templatesByKey()
+        let chore = try ObligationActions(context: context, calendar: calendar).create(title: "Gunoi", kind: .routine, dueDay: CalendarDay("2026-12-05"), for: nil)
+        let done = HistoryEntry(kind: .maintenance, title: "Gunoi", occurredAt: noon("2026-11-28"))
+        let paper = DosarCuSina.Attachment(fileName: "document.pdf", contentType: "com.adobe.pdf", data: nil)
+        context.insert(done)
+        context.insert(paper)
+        done.obligation = chore
+        paper.obligation = chore
+        try UnitOfWork.save(context)
+        #expect(BinderLocks.read(in: context).anySectionLocked)
+
+        #expect(chore.isTheHouseholds && chore.lock == .open && done.lock == .open)
+        #expect(paper.lock(among: templates) == .open)
+        #expect(!chore.isSensitive(in: context))
+        #expect(try ObligationSnapshot.fetchAll(in: context).first { $0.id == chore.id }?.isSensitive == false)
+    }
+
     @Test func theKeyboardGoesAsTheCoverGoesUp() throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first, "The tests run inside the app")
         let appWindow = UIWindow(windowScene: scene)

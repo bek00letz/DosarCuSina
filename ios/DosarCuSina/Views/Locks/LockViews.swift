@@ -68,6 +68,13 @@ struct LockedSectionView: View {
                           reason: String(localized: "Deschide actul protejat.", comment: "Face ID reason for opening a document behind Face ID whose section isn't known."))
     }
 
+    /// A deadline or a record whose section can't be found (`RouteLock.unknownSection`): it names
+    /// nothing, not even what it is.
+    static var unnamedSection: LockedSectionView {
+        LockedSectionView(heading: Text(verbatim: LockedWording.section), purpose: .contents,
+                          reason: String(localized: "Deschide secțiunea protejată."))
+    }
+
     private var message: Text {
         switch purpose {
         case .contents: Text("Deschide cu \(vault.biometryName) ca să vezi ce e înăuntru.", comment: "Message on a locked section.")

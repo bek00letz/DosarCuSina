@@ -148,6 +148,17 @@ public struct StoredProperty<Model: PersistentModel> {
         }, bytes: nil, meet: newerValue(keyPath))
     }
 
+    /// A moment that only moves later (when a category was last locked on any device): when
+    /// two copies meet, the later of the two stays, whichever copy is newer, so what one device
+    /// set is never lost to a copy that changed something else since or never had it.
+    static func later(_ name: String, _ keyPath: ReferenceWritableKeyPath<Model, Date?>) -> Self {
+        let plain = value(name, keyPath)
+        return Self(name: name, isOwn: plain.isOwn, isLink: false, read: plain.read, write: plain.write, bytes: nil, meet: { kept, other, _ in
+            guard let theirs = other[keyPath: keyPath], kept[keyPath: keyPath].map({ $0 < theirs }) ?? true else { return }
+            kept[keyPath: keyPath] = theirs
+        })
+    }
+
     /// The newer copy's value, written only where it differs.
     private static func newerValue<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<Model, Value>) -> (Model, Model, RecordJoin) -> Void {
         { kept, other, join in
@@ -563,7 +574,7 @@ extension CategoryTemplate: UndoableRecord {
             .attribute("key", \.key), .attribute("copyID", \.copyID), .attribute("name", \.name), .attribute("summary", \.summary), .attribute("symbol", \.symbol),
             .attribute("tintRaw", \.tintRaw), .attribute("heroStyleRaw", \.heroStyleRaw), .attribute("isBuiltIn", \.isBuiltIn),
             .attribute("builtInVersion", \.builtInVersion), .attribute("homeOrder", \.homeOrder), .attribute("isOnHome", \.isOnHome),
-            .attribute("boxGroupingRaw", \.boxGroupingRaw), .attribute("lockedEverywhereAt", \.lockedEverywhereAt), .attribute("sectionsData", \.sectionsData),
+            .attribute("boxGroupingRaw", \.boxGroupingRaw), .later("lockedEverywhereAt", \.lockedEverywhereAt), .attribute("sectionsData", \.sectionsData),
             .attribute("blueprintsData", \.blueprintsData), .attribute("componentsData", \.componentsData),
             .attribute("pocketsRaw", \.pocketsRaw), .attribute("behaviorData", \.behaviorData),
             .attribute("createdAt", \.createdAt), .attribute("updatedAt", \.updatedAt),
