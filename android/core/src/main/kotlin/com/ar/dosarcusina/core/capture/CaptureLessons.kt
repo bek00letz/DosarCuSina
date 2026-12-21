@@ -66,7 +66,8 @@ data class CaptureLesson(
     val folded: String get() = RomanianText.fold(label)
 
     /** Deterministic UUID (v5-layout SHA-256) matching iOS `CaptureLesson.id` ([NameBasedId]). */
-    val id: UUID get() = NameBasedId.make("issuer-lesson", listOf(issuer.rawValue, kind.raw, field, folded))
+    val id: UUID
+        get() = NameBasedId.make("issuer-lesson", listOf(issuer.rawValue, kind.raw, this.field, folded))
 
     fun contradicts(other: CaptureLesson): Boolean =
         issuer == other.issuer && kind == other.kind && field != other.field && folded == other.folded
