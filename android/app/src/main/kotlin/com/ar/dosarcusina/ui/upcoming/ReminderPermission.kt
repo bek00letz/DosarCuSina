@@ -244,6 +244,14 @@ class ReminderPermissionGate internal constructor(
         private set
 
     /**
+     * The switches as they were when the held save's sheet opened, when the stay-active step shows in
+     * it; null when it doesn't. Kept for the sheet's lifetime, so the step neither appears nor goes
+     * while it is open (coming back from the phone's settings reads them again only for Setări's line).
+     */
+    internal var stayActiveShown: AppStaysActive? by mutableStateOf(null)
+        private set
+
+    /**
      * Runs [save] at once when there is nothing to show first ([ReminderPermission.stepBeforeSaving]),
      * or when the save [reminds] of nothing; otherwise first shows the step, then saves and, after
      * the explanation, the system asks.
@@ -251,8 +259,10 @@ class ReminderPermissionGate internal constructor(
     fun beforeSaving(reminds: Boolean = true, save: () -> Unit) {
         val known = permission
         if (!reminds || known == null) return save()
-        val first = known.stepBeforeSaving(stayActive?.state) ?: return save()
+        val switches = stayActive?.state
+        val first = known.stepBeforeSaving(switches) ?: return save()
         step = first
+        stayActiveShown = switches?.takeIf { it.mayBePutToSleep }
         waiting = save
     }
 
@@ -276,10 +286,10 @@ fun rememberReminderPermissionGate(): ReminderPermissionGate {
 /**
  * What [gate] shows while it holds a save ([ExplanationStep]). The explanation: the one sentence
  * before the system asks about notifications, and in the same step the request to let the app stay
- * active while Android may put it to sleep ([StayActiveStep], read before the sheet opens so nothing
- * pops in). On Android 12 the stay-active step alone, in a small sheet. Its only way on is
- * „Continuă” (on the iPhone it can't be swiped away): closing it any other way continues too. It
- * must be answered before a route lands.
+ * active while Android may put it to sleep ([StayActiveStep], decided as the sheet opens and held
+ * until it closes, so nothing appears or goes while it is open). On Android 12 the stay-active step
+ * alone, in a small sheet. Its only way on is „Continuă” (on the iPhone it can't be swiped away):
+ * closing it any other way continues too. It must be answered before a route lands.
  */
 @Composable
 fun ReminderPermissionExplanation(gate: ReminderPermissionGate) {
@@ -298,10 +308,12 @@ fun ReminderPermissionExplanation(gate: ReminderPermissionGate) {
                     modifier = Modifier.fillMaxWidth().padding(DSSpace.xl),
                     verticalArrangement = Arrangement.spacedBy(DSSpace.l),
                 ) {
-                    if (gate.step == ExplanationStep.STAY_ACTIVE) {
-                        gate.stayActive?.let { StayActiveStep(it) }
-                    } else {
-                        NotificationsExplanation(gate.stayActive)
+                    val stayActive = gate.stayActive
+                    val shown = gate.stayActiveShown
+                    if (gate.step != ExplanationStep.STAY_ACTIVE) {
+                        NotificationsExplanation(shown, stayActive)
+                    } else if (shown != null && stayActive != null) {
+                        StayActiveStep(shown, stayActive)
                     }
                 }
             }
@@ -312,7 +324,7 @@ fun ReminderPermissionExplanation(gate: ReminderPermissionGate) {
 /** The explanation before the system asks about notifications, with the stay-active step under it. */
 @Suppress("MaxLineLength")
 @Composable
-private fun NotificationsExplanation(stayActive: StayActiveHolder?) {
+private fun NotificationsExplanation(shown: AppStaysActive?, stayActive: StayActiveHolder?) {
     DSIcon(DSSymbol.REMINDERS, DS.colors.accent, size = DSIconSize.hero)
     DSText(
         Word.app("Te anunț pe telefon").written(),
@@ -325,7 +337,7 @@ private fun NotificationsExplanation(stayActive: StayActiveHolder?) {
         ).written(),
         DSTextStyle.BODY,
     )
-    stayActive?.let { StayActiveStep(it) }
+    if (shown != null && stayActive != null) StayActiveStep(shown, stayActive)
     DSText(
         Word.app("Poți schimba oricând din Setări.").written(),
         DSTextStyle.FOOTNOTE,

@@ -40,9 +40,9 @@ internal class StayActiveHolder(state: AppStaysActive?, private val open: (AppSt
     var state: AppStaysActive? by mutableStateOf(state)
         internal set
 
-    /** „Deschide setările aplicației”: the page where the switches are. */
-    fun openSettings() {
-        open(state?.page ?: AppStaysActive.Page.APP_DETAILS)
+    /** „Deschide setările aplicației”: the page where the switches are, as [shown] says, else as read now. */
+    fun openSettings(shown: AppStaysActive? = null) {
+        open((shown ?: state)?.page ?: AppStaysActive.Page.APP_DETAILS)
     }
 }
 
@@ -79,13 +79,13 @@ internal fun rememberAppStaysActive(): StayActiveHolder {
 /**
  * The reminders' explanation asks to let the app stay active, under the notification sentence: what
  * Android does, the switches to change on the app's page (the pause one only where the phone has it),
- * and the way there. Nothing once both let the app stay, or before the phone has answered.
+ * and the way there. Drawn from [state], what the switches were as its sheet opened
+ * ([ReminderPermissionGate.stayActiveShown]), so it stays as it is until the sheet closes, whatever
+ * the person changes meanwhile; [holder] opens the page.
  */
 @Suppress("MaxLineLength")
 @Composable
-internal fun StayActiveStep(holder: StayActiveHolder) {
-    val state = holder.state ?: return
-    if (!state.mayBePutToSleep) return
+internal fun StayActiveStep(state: AppStaysActive, holder: StayActiveHolder) {
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
         DSText(
             Word.app("Lasă aplicația activă").written(),
@@ -114,7 +114,10 @@ internal fun StayActiveStep(holder: StayActiveHolder) {
             }.written(),
             DSTextStyle.BODY,
         )
-        DSLinkButton(title = Word.app("Deschide setările aplicației").written(), onClick = holder::openSettings)
+        DSLinkButton(
+            title = Word.app("Deschide setările aplicației").written(),
+            onClick = { holder.openSettings(state) },
+        )
     }
 }
 

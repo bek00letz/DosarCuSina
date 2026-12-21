@@ -207,6 +207,36 @@ class ReminderPermissionTest {
         assertEquals(false, undecided.stayActiveShown)
     }
 
+    @Test
+    fun `the step is decided as its sheet opens and held until it closes`() {
+        // Android 12's sheet of its own, and Android 13's explanation, alike.
+        for (phone in listOf(android12(), Phone())) {
+            val holder = StayActiveHolder(PAUSES) {}
+            val gate = ReminderPermissionGate(phone.permission, holder)
+            gate.beforeSaving {}
+            assertEquals(PAUSES, gate.stayActiveShown)
+
+            // The person changes both switches and comes back: the open sheet keeps its step.
+            holder.state = LETS_IT_STAY
+            assertEquals(PAUSES, gate.stayActiveShown)
+            gate.proceed()
+            assertEquals(PAUSES, gate.stayActiveShown)
+        }
+    }
+
+    @Test
+    fun `an explanation opened with nothing holding the app back has no step, even if a switch turns on`() {
+        for (read in listOf(LETS_IT_STAY, null)) {
+            val holder = StayActiveHolder(read) {}
+            val gate = ReminderPermissionGate(Phone().permission, holder)
+            gate.beforeSaving {}
+            assertEquals(ExplanationStep.NOTIFICATIONS, gate.step)
+            assertNull(gate.stayActiveShown)
+            holder.state = PAUSES
+            assertNull(gate.stayActiveShown)
+        }
+    }
+
     private companion object {
         const val ANDROID_11 = 30
         const val ANDROID_12 = 31
