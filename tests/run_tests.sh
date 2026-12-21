@@ -83,9 +83,9 @@ trap 'rm -rf "$SCRATCH"' EXIT
 
 RESULTS="${RESULTS_DIR:-$SCRATCH}"
 mkdir -p "$RESULTS"
-LOG="$RESULTS/test.log"
+BUILD_LOG="$RESULTS/build.log"
+TEST_LOG="$RESULTS/test.log"
 RESULT_BUNDLE="$RESULTS/DosarCuSinaTests.xcresult"
-rm -rf "$RESULT_BUNDLE"
 # GoldenArchiveTests leaves the golden archives as they should be here when the committed
 # ones are out of date, CatalogExportTests the built-in catalog (shared/catalog/),
 # TravelExportTests the travel rules (shared/travel/), and a shared-case suite that
@@ -99,89 +99,65 @@ if [[ -n "${RESULTS_DIR:-}" ]]; then
     export TEST_RUNNER_VECTORS_OUT="$RESULTS/test-vectors"
 fi
 
-# A test that never ends would hold the run until the job's own limit stops it, with
-# nothing to show for it. xcodebuild writes to its log the whole time it works (each file it
-# compiles, each test as it starts and ends), so a log that stops growing for STALL_MINUTES
-# means something hangs: the watchdog says which tests started and never ended, keeps the
-# stacks of this simulator's test host in the results, and stops the run, which then fails.
-STALL_MINUTES="${STALL_MINUTES:-10}"
-STALLED="$SCRATCH/stalled"
+# The build and the tests run apart (build-for-testing, then test-without-building), so each
+# is watched for what can go wrong in it: the watchdog (tests/stall-watchdog.sh) stops a build
+# whose log stays quiet for STALL_MINUTES, however long it takes while it writes, and tests
+# whose log stays quiet, or that stop moving, for STALL_MINUTES, or whose first test doesn't
+# begin within FIRST_TEST_MINUTES of their start; it says which test hung, and never waits
+# for a run that won't stop. (STALL_SECONDS and FIRST_TEST_SECONDS, in seconds, are for its
+# test, tests/test-run-guards-test.sh.)
+STALL_SECONDS="${STALL_SECONDS:-$(( ${STALL_MINUTES:-10} * 60 ))}"
+FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-$(( ${FIRST_TEST_MINUTES:-10} * 60 ))}"
+# shellcheck source=tests/stall-watchdog.sh
+source "$REPO_ROOT/tests/stall-watchdog.sh"
 
-# Swift Testing's "◇ Test x() started." with no "✔/✘/➜ Test x() passed/failed/skipped" after it.
-unfinished_tests() {
-    awk '
-        /^◇ Test .* started\.$/ { name = $0; sub(/^◇ /, "", name); sub(/ started\.$/, "", name); open[name] = 1; next }
-        /^(✔|✘|➜) Test / {
-            for (name in open) {
-                if (index($0, name " passed") || index($0, name " failed") || index($0, name " skipped")) delete open[name]
-            }
-        }
-        END { found = 0; for (name in open) { print "  " name; found = 1 } if (!found) print "  (none: no test was running)" }
-    ' "$1"
+# Run only through run_watched, which starts it in a process of its own: exec makes that
+# process xcodebuild itself, so the watchdog's signals and its "still running" reach xcodebuild.
+xcodebuild_for() {
+    exec xcodebuild "$1" \
+        -project "$PROJECT" \
+        -scheme DosarCuSina \
+        -destination "id=$DEVICE" \
+        -derivedDataPath "$DERIVED_DATA" \
+        "${@:2}" \
+        CODE_SIGNING_ALLOWED=NO
 }
-
-report_stall() {
-    echo "Nothing new in the test log for $STALL_MINUTES min, so something hangs. Stopping the run." >&2
-    echo "Tests that started and never ended:" >&2
-    unfinished_tests "$LOG" >&2
-    echo "The last lines of the log:" >&2
-    tail -n 30 "$LOG" >&2 || true
-    # Only this run's simulator: its test host runs from that device's own folder.
-    local pid
-    for pid in $(pgrep -f "$DEVICE/.*DosarCuSina\.app/DosarCuSina" || true); do
-        sample "$pid" 5 -file "$RESULTS/hang-stacks-$pid.txt" >/dev/null 2>&1 || continue
-        echo "Where the test host (process $pid) is, kept in $RESULTS/hang-stacks-$pid.txt:" >&2
-        sed -n '/^Call graph:/,/^Total number in stack/p' "$RESULTS/hang-stacks-$pid.txt" | head -n 150 >&2
-    done
-}
-
-watch_for_stall() {
-    local build=$1 last=-1 quiet=0 size
-    while kill -0 "$build" 2>/dev/null; do
-        sleep 30
-        size=$(stat -f %z "$LOG" 2>/dev/null || echo 0)
-        if [[ "$size" == "$last" ]]; then quiet=$((quiet + 30)); else quiet=0; last=$size; fi
-        if (( quiet >= STALL_MINUTES * 60 )); then
-            touch "$STALLED"
-            report_stall || true
-            pkill -TERM -P "$build" 2>/dev/null || true
-            kill -TERM "$build" 2>/dev/null || true
-            sleep 30
-            pkill -KILL -P "$build" 2>/dev/null || true
-            kill -KILL "$build" 2>/dev/null || true
-            return 0
-        fi
-    done
+run_the_tests() {
+    rm -rf "$RESULT_BUNDLE"
+    run_watched tests xcodebuild_for test-without-building \
+        -resultBundlePath "$RESULT_BUNDLE" \
+        -parallel-testing-enabled NO
 }
 
 echo "iOS tests on $DESCRIPTION"
 set +e
-xcodebuild test \
-    -project "$PROJECT" \
-    -scheme DosarCuSina \
-    -destination "id=$DEVICE" \
-    -derivedDataPath "$DERIVED_DATA" \
-    -resultBundlePath "$RESULT_BUNDLE" \
-    -parallel-testing-enabled NO \
-    CODE_SIGNING_ALLOWED=NO > "$LOG" 2>&1 &
-BUILD=$!
-watch_for_stall "$BUILD" &
-WATCHDOG=$!
-# A script's background work doesn't get Ctrl-C or the runner's stop: pass them on.
-trap 'kill "$BUILD" "$WATCHDOG" 2>/dev/null; exit 130' INT TERM
-wait "$BUILD"
-STATUS=$?
-kill "$WATCHDOG" 2>/dev/null
-pkill -P "$WATCHDOG" 2>/dev/null
-wait "$WATCHDOG" 2>/dev/null
-trap - INT TERM
-if [[ -f "$STALLED" && $STATUS -eq 0 ]]; then
-    STATUS=1
+LOG="$BUILD_LOG"
+run_watched build xcodebuild_for build-for-testing
+STATUS=$WATCHED_STATUS
+if [[ $STATUS -eq 0 ]]; then
+    LOG="$TEST_LOG"
+    run_the_tests
+    # A simulator that never started the tests is started afresh and given one more try; the
+    # build is done, so the second try is the tests alone.
+    if [[ $STALL_KIND == never-started && $STALL_LEFT_BEHIND == false ]]; then
+        echo "Starting the simulator afresh and trying once more." >&2
+        mv "$TEST_LOG" "$RESULTS/test-first-try.log"
+        xcrun simctl shutdown "$DEVICE" >/dev/null 2>&1
+        run_the_tests
+    fi
+    STATUS=$WATCHED_STATUS
 fi
 set -e
+if [[ $STALL_LEFT_BEHIND == true ]]; then
+    # Something of the run is still there; nothing after it can be trusted to finish.
+    grep -E "^✘ |^↳ " "$LOG" || true
+    echo "iOS tests stopped: something hung for $(stall_minutes) and didn't stop when asked (which test is said above)." >&2
+    [[ -n "${RESULTS_DIR:-}" ]] && echo "The full log is $LOG." >&2
+    exit 1
+fi
 # Build errors and warnings, each failed test with what it expected, and the verdict.
-grep -E "failed on|error:|warning:|\*\* TEST" "$LOG" | sort -u || true
-grep -E "^✘ |^↳ " "$LOG" || true
+grep -hE "failed on|error:|warning:|\*\* (TEST|BUILD)" "$BUILD_LOG" "$TEST_LOG" 2>/dev/null | sort -u || true
+grep -E "^✘ |^↳ " "$TEST_LOG" 2>/dev/null || true
 
 # Every string is in its String Catalog, and every counted one has plural forms.
 # The build wrote each file's localizable strings, integers marked, to DerivedData;
@@ -189,7 +165,7 @@ grep -E "^✘ |^↳ " "$LOG" || true
 CATALOGS=0
 PLURALS=0
 WARNINGS=0
-"$REPO_ROOT/scripts/warnings-check.sh" "$LOG" || WARNINGS=$?
+"$REPO_ROOT/scripts/warnings-check.sh" "$BUILD_LOG" || WARNINGS=$?
 if [[ -d "$DERIVED_DATA/Build/Intermediates.noindex" ]]; then
     python3 "$REPO_ROOT/scripts/catalog-check.py" "$DERIVED_DATA" \
         ${RESULTS_DIR:+--write-to "$RESULTS/string-catalogs"} || CATALOGS=$?
@@ -197,12 +173,12 @@ if [[ -d "$DERIVED_DATA/Build/Intermediates.noindex" ]]; then
 fi
 
 if [[ $STATUS -ne 0 ]]; then
-    if [[ -f "$STALLED" ]]; then
-        echo "iOS tests stopped: something hung for $STALL_MINUTES min (which test is said above)." >&2
+    if [[ $STALL_REPORTED == true ]]; then
+        echo "iOS tests stopped: something hung for $(stall_minutes) (which test is said above)." >&2
     else
         echo "iOS tests failed (exit $STATUS)." >&2
     fi
-    [[ -n "${RESULTS_DIR:-}" ]] && echo "The full log is $LOG, the result bundle $RESULT_BUNDLE." >&2
+    [[ -n "${RESULTS_DIR:-}" ]] && echo "The full logs are $BUILD_LOG and $TEST_LOG, the result bundle $RESULT_BUNDLE." >&2
     if [[ -d "$RESULTS/golden-archives" ]]; then
         echo "The golden archives are out of date; made afresh in $RESULTS/golden-archives (copy over shared/fixtures/golden/ios/ and review the diff of expected/)." >&2
     fi
