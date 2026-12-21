@@ -12,7 +12,7 @@ class SettingsPagesSavedTest {
     }
 
     @Test
-    fun `the open pages read back in their order`() {
+    fun `the open pages read back in their order, none open too`() {
         val saver = SettingsPage.openPagesSaver
         val cases = listOf(
             emptyList(),
@@ -27,7 +27,7 @@ class SettingsPagesSavedTest {
 
     @Test
     fun `a page this build doesn't know is left out`() {
-        val restored = SettingsPage.openPagesSaver.restore(listOf("SOMEWHERE_NEW", SettingsPage.AI.name))
+        val restored = SettingsPage.openPagesSaver.restore(arrayListOf("SOMEWHERE_NEW", SettingsPage.AI.name))
         assertEquals(listOf(SettingsPage.AI), restored?.toList())
     }
 }
