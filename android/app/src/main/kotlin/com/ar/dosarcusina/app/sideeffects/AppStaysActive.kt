@@ -56,7 +56,12 @@ enum class UnusedAppRestrictions {
  * later), and its battery use. People open the app rarely, so reminders keep coming only while both
  * let it stay active. The one rule for what the reminders' explanation and Setări say about it.
  */
-data class AppStaysActive(val pauseWhenUnused: Switch, val battery: Switch) {
+data class AppStaysActive(
+    val pauseWhenUnused: Switch,
+    val battery: Switch,
+    /** What the battery switch is set to, in the words this Android version shows. */
+    val batteryChoice: BatteryChoice = BatteryChoice.UNRESTRICTED,
+) {
     /** One of the two switches. */
     enum class Switch {
         /** This phone has no such switch, or nothing it does stops reminders. */
@@ -67,6 +72,15 @@ data class AppStaysActive(val pauseWhenUnused: Switch, val battery: Switch) {
 
         /** Changed as reminders need. */
         LETS_IT_STAY,
+    }
+
+    /** The battery setting that lets the app stay, as Android names it. */
+    enum class BatteryChoice {
+        /** „Fără restricții”, from Android 12. */
+        UNRESTRICTED,
+
+        /** „Neoptimizată”, Android 11's battery optimization list. */
+        NOT_OPTIMIZED,
     }
 
     /** Which page „Deschide setările aplicației” opens. */
@@ -97,7 +111,7 @@ data class AppStaysActive(val pauseWhenUnused: Switch, val battery: Switch) {
          * Android can't say, it is there but not counted as on, so nothing is said for a guess). On
          * Android 11 an unused app only loses its permissions, which stop no reminder, so it isn't
          * asked about there. The battery switch restricts unless the app is left out of battery
-         * optimization.
+         * optimization, which Android 11 calls „Neoptimizată” and later ones „Fără restricții”.
          */
         fun of(
             unusedAppRestrictions: UnusedAppRestrictions,
@@ -113,6 +127,11 @@ data class AppStaysActive(val pauseWhenUnused: Switch, val battery: Switch) {
                     else -> Switch.ABSENT
                 },
                 battery = if (ignoringBatteryOptimizations) Switch.LETS_IT_STAY else Switch.RESTRICTS,
+                batteryChoice = if (sdk < FIRST_TO_PUT_APPS_TO_SLEEP) {
+                    BatteryChoice.NOT_OPTIMIZED
+                } else {
+                    BatteryChoice.UNRESTRICTED
+                },
             )
 
         /** [of] as the phone says now; read whenever the app comes back to the front. */

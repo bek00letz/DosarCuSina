@@ -107,7 +107,13 @@ internal fun StayActiveStep(holder: StayActiveHolder) {
         if (state.namesPauseWhenUnused) {
             DSText(Word.app("Oprește întreruperea aplicației când nu e folosită.").written(), DSTextStyle.BODY)
         }
-        DSText(Word.app("La baterie, alege «Fără restricții».").written(), DSTextStyle.BODY)
+        DSText(
+            when (state.batteryChoice) {
+                AppStaysActive.BatteryChoice.UNRESTRICTED -> Word.app("La baterie, alege «Fără restricții».")
+                AppStaysActive.BatteryChoice.NOT_OPTIMIZED -> Word.app("La baterie, alege «Neoptimizată».")
+            }.written(),
+            DSTextStyle.BODY,
+        )
         DSLinkButton(title = Word.app("Deschide setările aplicației").written(), onClick = holder::openSettings)
     }
 }

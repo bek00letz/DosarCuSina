@@ -3135,6 +3135,8 @@
     <string name="app_deschide_setarile_aplicatiei_b6f82d">Deschide setările aplicației</string>
     <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
     <string name="app_la_baterie_alege_fara_restrictii_a71779">La baterie, alege «Fără restricții».</string>
+    <!-- Android's own, said on no iPhone screen: The same line on Android 11, whose battery setting for an app is the optimization list, where leaving it out reads „Neoptimizată” (the owner's choice, 21 December 2026). -->
+    <string name="app_la_baterie_alege_neoptimizata_a2abc7">La baterie, alege «Neoptimizată».</string>
     <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
     <string name="app_lasa_aplicatia_activa_02c3e2">Lasă aplicația activă</string>
     <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->

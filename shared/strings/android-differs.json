@@ -187,6 +187,13 @@
       "android": "Notificările se pot opri dacă Android pune aplicația în repaus.",
       "own": true,
       "why": "Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "La baterie, alege «Neoptimizată».",
+      "android": "La baterie, alege «Neoptimizată».",
+      "own": true,
+      "why": "The same line on Android 11, whose battery setting for an app is the optimization list, where leaving it out reads „Neoptimizată” (the owner's choice, 21 December 2026)."
     }
   ]
 }

@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.app.sideeffects
 
 import androidx.core.content.UnusedAppRestrictionsConstants
+import com.ar.dosarcusina.app.sideeffects.AppStaysActive.BatteryChoice
 import com.ar.dosarcusina.app.sideeffects.AppStaysActive.Page
 import com.ar.dosarcusina.app.sideeffects.AppStaysActive.Switch
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -31,8 +32,9 @@ class AppStaysActiveTest {
                 for (ignoring in listOf(true, false)) {
                     val pause = if (sdk == ANDROID_11) Switch.ABSENT else pauseFromAndroid12.getValue(status)
                     val battery = if (ignoring) Switch.LETS_IT_STAY else Switch.RESTRICTS
+                    val choice = if (sdk == ANDROID_11) BatteryChoice.NOT_OPTIMIZED else BatteryChoice.UNRESTRICTED
                     assertEquals(
-                        AppStaysActive(pause, battery),
+                        AppStaysActive(pause, battery, choice),
                         AppStaysActive.of(status, ignoring, sdk),
                         "Android $sdk, $status, battery left out: $ignoring",
                     )
@@ -50,6 +52,19 @@ class AppStaysActiveTest {
             assertEquals(Page.APP_DETAILS, restricted.page, "$status")
             val unrestricted = AppStaysActive.of(status, ignoringBatteryOptimizations = true, sdk = ANDROID_11)
             assertEquals(false, unrestricted.mayBePutToSleep, "$status")
+        }
+    }
+
+    @Test
+    fun `the battery line names Android 11's „Neoptimizata” and later Androids' „Fara restrictii”`() {
+        for (sdk in listOf(ANDROID_11, ANDROID_12, ANDROID_12L, RECENT_ANDROID)) {
+            for (status in UnusedAppRestrictions.entries) {
+                assertEquals(
+                    if (sdk == ANDROID_11) BatteryChoice.NOT_OPTIMIZED else BatteryChoice.UNRESTRICTED,
+                    AppStaysActive.of(status, ignoringBatteryOptimizations = false, sdk = sdk).batteryChoice,
+                    "Android $sdk, $status",
+                )
+            }
         }
     }
 
@@ -103,6 +118,7 @@ class AppStaysActiveTest {
     private companion object {
         const val ANDROID_11 = 30
         const val ANDROID_12 = 31
+        const val ANDROID_12L = 32
         const val RECENT_ANDROID = 36
         const val UNKNOWN_ANSWER = 99
     }
