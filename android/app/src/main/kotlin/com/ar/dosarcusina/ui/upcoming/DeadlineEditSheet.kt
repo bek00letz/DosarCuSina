@@ -123,7 +123,7 @@ private fun LoadedDeadlineEditSheet(
             result.onSuccess { receipt ->
                 if (receipt != null) {
                     val msg = if (draft.dueDay != start.dueDay) {
-                        CompletionWording.rescheduledToast(draft.dueDay, precision)
+                        DueWording.rescheduled(draft.dueDay, precision)
                     } else {
                         Word.app("Am salvat „%@”.", Word.text(draft.title.trim())).written()
                     }

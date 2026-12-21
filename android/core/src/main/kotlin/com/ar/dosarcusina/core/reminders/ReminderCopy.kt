@@ -67,22 +67,38 @@ object ReminderCopy {
      * „În mai 2028: Trusă medicală”. Never a count of days to a last day nobody printed.
      */
     internal fun monthTitle(title: String, due: CalendarDay, day: CalendarDay): String =
-        when (monthsBetween(day, due)) {
-            in Int.MIN_VALUE..0 -> Word.app("Luna aceasta: %@", Word.text(title)).written()
-            1 -> Word.app("Luna viitoare: %@", Word.text(title)).written()
-            else -> Word.app("În %@: %@", Word.text(DosarFormat.monthYear(due)), Word.text(title)).written()
+        when (DueMonth.of(due, day)) {
+            DueMonth.THIS -> Word.app("Luna aceasta: %@", Word.text(title)).written()
+            DueMonth.NEXT -> Word.app("Luna viitoare: %@", Word.text(title)).written()
+            DueMonth.LATER -> Word.app("În %@: %@", Word.text(DosarFormat.monthYear(due)), Word.text(title)).written()
         }
 
     /** The same for a protected category, naming nothing: „Ai un termen luna aceasta”. */
-    internal fun genericMonthTitle(due: CalendarDay, day: CalendarDay): String = when (monthsBetween(day, due)) {
-        in Int.MIN_VALUE..0 -> Word.app("Ai un termen luna aceasta").written()
-        1 -> Word.app("Ai un termen luna viitoare").written()
-        else -> Word.app("Ai un termen în %@", Word.text(DosarFormat.monthYear(due))).written()
+    internal fun genericMonthTitle(due: CalendarDay, day: CalendarDay): String = when (DueMonth.of(due, day)) {
+        DueMonth.THIS -> Word.app("Ai un termen luna aceasta").written()
+        DueMonth.NEXT -> Word.app("Ai un termen luna viitoare").written()
+        DueMonth.LATER -> Word.app("Ai un termen în %@", Word.text(DosarFormat.monthYear(due))).written()
     }
 
-    /** Whole calendar months from [day]'s month to [due]'s: 0 in the same month, 1 the month before. */
-    internal fun monthsBetween(day: CalendarDay, due: CalendarDay): Int =
-        (due.year - day.year) * MONTHS_IN_YEAR + (due.month - day.month)
+    /** Which month a month-only deadline falls in, read on a day: its own (or one gone by), the next, or later. */
+    internal enum class DueMonth {
+        THIS,
+        NEXT,
+        LATER,
+        ;
+
+        companion object {
+            fun of(due: CalendarDay, day: CalendarDay): DueMonth {
+                val thisMonth = day.firstDayOfMonth
+                val dueMonth = due.firstDayOfMonth
+                return when {
+                    dueMonth <= thisMonth -> THIS
+                    dueMonth == thisMonth.addingMonths(1) -> NEXT
+                    else -> LATER
+                }
+            }
+        }
+    }
 
     /**
      * A reminder's body: „VW Golf · până pe 7 noiembrie”, or for a deadline known only by its month
@@ -109,8 +125,6 @@ object ReminderCopy {
             }
         }
     }
-
-    private const val MONTHS_IN_YEAR = 12
 
     /**
      * What a reminder says when its deadline can't be read as it fires (the binder didn't open): a

@@ -110,19 +110,6 @@ object CompletionWording {
             .written()
     }
 
-    /**
-     * Toast once a deadline's day was moved: „Termenul e acum pe 7 noiembrie 2027.”, or „… în mai 2028.”
-     * for one known only by its month, written as it is stored ([DuePrecision.storedDay]).
-     */
-    fun rescheduledToast(day: CalendarDay, precision: DuePrecision): String {
-        val written = DosarFormat.longDay(precision.storedDay(day), precision)
-        return if (precision == DuePrecision.MONTH) {
-            Word.app("Termenul e acum în %@.", Word.text(written)).written()
-        } else {
-            Word.app("Termenul e acum pe %@.", Word.text(written)).written()
-        }
-    }
-
     /** Footnote showing the calculated next cycle date when completing a repeating deadline. */
     fun nextCycleFootnote(nextDue: CalendarDay?, precision: DuePrecision = DuePrecision.DAY): String? =
         nextDue?.let {

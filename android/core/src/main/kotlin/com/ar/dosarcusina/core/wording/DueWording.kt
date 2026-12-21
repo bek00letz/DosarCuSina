@@ -54,6 +54,19 @@ object DueWording {
         "${verb(line.verb, line.isLate)} ${relative(line.daysRemaining, today)} · ${date(line.date)}"
 
     /** The due line of a deadline of [kind] due on [due], its day known with [precision], on [today]. */
+    /**
+     * Once a deadline's day was moved: „Termenul e acum pe 7 noiembrie 2027.”, or „… în mai 2028.” for
+     * one known only by its month, written as it is stored ([DuePrecision.storedDay]).
+     */
+    fun rescheduled(day: CalendarDay, precision: DuePrecision): String {
+        val written = DosarFormat.longDay(precision.storedDay(day), precision)
+        return if (precision == DuePrecision.MONTH) {
+            Word.app("Termenul e acum în %@.", Word.text(written)).written()
+        } else {
+            Word.app("Termenul e acum pe %@.", Word.text(written)).written()
+        }
+    }
+
     fun line(kind: ObligationKind, due: CalendarDay, today: CalendarDay, precision: DuePrecision): String =
         line(DueLine.of(kind, due, today, precision), today)
 

@@ -20,6 +20,7 @@ import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.core.wording.DayCount
 import com.ar.dosarcusina.core.wording.DosarFormat
+import com.ar.dosarcusina.core.wording.DueWording
 import com.ar.dosarcusina.core.wording.DurationWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
@@ -298,7 +299,7 @@ internal fun ObligationModalsHost(
     DSSheet(visible = activeModal == ObligationModal.RESCHEDULE, onDismissRequest = onDismissModal) {
         RescheduleSheet(title = obligation.title, initialDay = dueDay, precision = precision, onSaveDay = { day ->
             onDismissModal()
-            val msg = CompletionWording.rescheduledToast(day, precision)
+            val msg = DueWording.rescheduled(day, precision)
             onAction(msg, false) { obligations.reschedule(obligation, day) }
         })
     }

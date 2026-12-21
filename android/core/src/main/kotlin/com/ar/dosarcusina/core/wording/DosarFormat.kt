@@ -48,33 +48,24 @@ object DosarFormat {
     private const val MINUTES_IN_HOUR = 60
     private const val CENTURY = 100
 
-    /** „14 mar. 2025” */
-    fun day(day: CalendarDay): String = write(day, DateStyle.DAY)
+    // A deadline's day is written with how exactly it is known ([DuePrecision]): one known only by
+    // its month (a first-aid kit's „EXP 05/2028”) is written „mai 2028” in every shape, its year
+    // included, since „mai” alone could be any May.
 
-    /** „14 martie 2025” */
-    fun longDay(day: CalendarDay): String = write(day, DateStyle.LONG_DAY)
+    /** „14 mar. 2025”, or „mai 2028” for a month-only deadline. */
+    fun day(day: CalendarDay, precision: DuePrecision = DuePrecision.DAY): String =
+        write(day, if (precision == DuePrecision.MONTH) DateStyle.MONTH_YEAR else DateStyle.DAY)
 
-    /** „14 martie” */
-    fun dayMonth(day: CalendarDay): String = write(day, DateStyle.DAY_MONTH)
+    /** „14 martie 2025”, or „mai 2028” for a month-only deadline. */
+    fun longDay(day: CalendarDay, precision: DuePrecision = DuePrecision.DAY): String =
+        write(day, if (precision == DuePrecision.MONTH) DateStyle.MONTH_YEAR else DateStyle.LONG_DAY)
+
+    /** „14 martie”, or „mai 2028” for a month-only deadline. */
+    fun dayMonth(day: CalendarDay, precision: DuePrecision = DuePrecision.DAY): String =
+        write(day, if (precision == DuePrecision.MONTH) DateStyle.MONTH_YEAR else DateStyle.DAY_MONTH)
 
     /** „martie 2025” */
     fun monthYear(day: CalendarDay): String = write(day, DateStyle.MONTH_YEAR)
-
-    // A deadline's day is written with how exactly it is known: one known only by its month
-    // (DuePrecision.MONTH, a first-aid kit's „EXP 05/2028”) is written „mai 2028” in every shape,
-    // its year included, since „mai” alone could be any May.
-
-    /** „14 mar. 2025”, or „mai 2028” for a month-only deadline. */
-    fun day(day: CalendarDay, precision: DuePrecision): String =
-        if (precision == DuePrecision.MONTH) monthYear(day) else day(day)
-
-    /** „14 martie 2025”, or „mai 2028” for a month-only deadline. */
-    fun longDay(day: CalendarDay, precision: DuePrecision): String =
-        if (precision == DuePrecision.MONTH) monthYear(day) else longDay(day)
-
-    /** „14 martie”, or „mai 2028” for a month-only deadline. */
-    fun dayMonth(day: CalendarDay, precision: DuePrecision): String =
-        if (precision == DuePrecision.MONTH) monthYear(day) else dayMonth(day)
 
     /** „martie”: a month's name alone ([month] 1 to 12), for a picker of months. */
     fun monthName(month: Int): String = RomanianMonths.wide(month.coerceIn(1, RomanianMonths.COUNT))

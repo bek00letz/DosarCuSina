@@ -112,6 +112,11 @@ class DuePrecisionTest {
         val title = "Trusă medicală"
         assertEquals("Luna aceasta: Trusă medicală", ReminderCopy.monthTitle(title, due, day("2027-02-01")))
         assertEquals("Luna viitoare: Trusă medicală", ReminderCopy.monthTitle(title, due, day("2027-01-25")))
+        // Across a year's end, and once the month has gone by.
+        val january = day("2028-01-31")
+        assertEquals("Luna viitoare: Trusă medicală", ReminderCopy.monthTitle(title, january, day("2027-12-25")))
+        assertEquals("Luna aceasta: Trusă medicală", ReminderCopy.monthTitle(title, due, day("2027-03-02")))
+        assertEquals("În februarie 2027: Trusă medicală", ReminderCopy.monthTitle(title, due, day("2026-12-20")))
         val body = ReminderCopy.dueBody(due, DuePrecision.MONTH, "VW Golf 2018")
         assertTrue(body.contains("până la sfârșitul lui februarie 2027"), body)
         assertFalse(body.contains("28 februarie"), body)

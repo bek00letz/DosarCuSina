@@ -92,8 +92,7 @@ object KitAndExtinguisherStep : DataRepairStep {
         }
         val today = CalendarDay.of(context.now, context.zone)
         // Checked again: still open, and still no extinguisher on the car.
-        for (found in candidates(step)) {
-            if (found.kit.id !in approved) continue
+        for (found in candidates(step).filter { it.kit.id in approved }) {
             val kit = step.row(Tables.obligations, found.kit.pk) ?: continue
             val values = found.car.keptValues.value
             var renamed = kit.copy(title = found.kitBlueprint.title)
