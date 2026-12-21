@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import com.ar.dosarcusina.app.graph.AppGraph
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.phone.ShareFileProvider
@@ -305,7 +306,7 @@ fun BackupSettingsSection() {
     LaunchedEffect(navigator, state) {
         snapshotFlow { navigator.pendingBackup.takeIf { !navigator.isLocked } }
             .collect { waiting ->
-                if (waiting != null) navigator.consumeBackup()?.let { state.handlePickedUri(Uri.parse(it)) }
+                if (waiting != null) navigator.consumeBackup()?.let { state.handlePickedUri(it.toUri()) }
             }
     }
 
