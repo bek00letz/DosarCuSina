@@ -324,11 +324,18 @@ fun openNotificationSettings(context: Context, toasts: DSToastCenter?) {
     OtherApps.open(context, toasts, OtherAppTask.PHONE_SETTINGS, notifications, app)
 }
 
-/** Opens the phone's settings page of one of the app's notification channels ([ReminderChannels]). */
-fun openChannelSettings(context: Context, channelId: String) {
-    val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+/**
+ * Opens the phone's settings page of one of the app's notification channels ([ReminderChannels]); the
+ * app's notification settings, then its settings page, where a phone has no such page.
+ */
+fun openChannelSettings(context: Context, toasts: DSToastCenter?, channelId: String) {
+    val channel = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
         putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
     }
-    context.startActivity(intent)
+    val notifications = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    }
+    val app = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    OtherApps.open(context, toasts, OtherAppTask.PHONE_SETTINGS, channel, notifications, app)
 }

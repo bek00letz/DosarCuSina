@@ -22,6 +22,7 @@ import com.ar.dosarcusina.ui.ds.DSLinkButton
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.upcoming.openChannelSettings
 
 /**
@@ -66,6 +67,7 @@ internal data class NotificationSettingsLayout(val block: Block, val channelsOff
 @Composable
 internal fun ChannelOffRow(channelId: String) {
     val context = LocalContext.current
+    val toasts = LocalToastCenter.current
     Column(
         modifier = Modifier.padding(vertical = DSSpace.xs),
         verticalArrangement = Arrangement.spacedBy(DSSpace.xs),
@@ -78,7 +80,7 @@ internal fun ChannelOffRow(channelId: String) {
         )
         DSLinkButton(
             title = Word.app("Deschide Configurări").written(),
-            onClick = { openChannelSettings(context, channelId) },
+            onClick = { openChannelSettings(context, toasts, channelId) },
         )
     }
 }
