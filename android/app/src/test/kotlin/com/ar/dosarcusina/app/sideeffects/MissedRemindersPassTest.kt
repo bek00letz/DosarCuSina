@@ -189,24 +189,24 @@ class MissedRemindersPassTest {
         val first = at(due, 9)
         val moment = ShownMoment("obligation.$rcaId.d0", due)
         log.shown(moment, first)
-        assertNull(log.last())
+        assertNull(log.lastPass())
 
         val termeneOff = ReminderChannels.Allowed(
             appMayNotify = true,
             remindersChannelOn = true,
             timeSensitiveChannelOn = false,
         )
-        log.record(first, termeneOff)
+        log.recordPass(first, termeneOff)
         log.shown(moment, first.plusSeconds(60))
-        val read = ReminderPassLog(file, PhoneLog {}).last()
+        val read = ReminderPassLog(file, PhoneLog {}).lastPass()
         assertEquals(first, read?.at)
         assertEquals(true, read?.reminders)
         assertEquals(false, read?.timeSensitive)
         assertEquals(setOf(moment), read?.shownMoments)
 
         // A later pass keeps only what was shown after it.
-        log.record(first.plusSeconds(120), ReminderChannels.Allowed.ALL)
-        assertEquals(emptySet<ShownMoment>(), log.last()?.shownMoments)
+        log.recordPass(first.plusSeconds(120), ReminderChannels.Allowed.ALL)
+        assertEquals(emptySet<ShownMoment>(), log.lastPass()?.shownMoments)
     }
 
     @Test

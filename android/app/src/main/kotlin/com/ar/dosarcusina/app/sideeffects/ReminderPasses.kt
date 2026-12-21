@@ -62,13 +62,12 @@ data class ReminderPass(
 class ReminderPassLog(
     private val file: File,
     private val log: PersistenceLog,
-) {
+) : ReminderPasses {
     private val lock = Any()
 
-    fun last(): ReminderPass? = synchronized(lock) { read() }
+    override fun lastPass(): ReminderPass? = synchronized(lock) { read() }
 
-    /** A pass planned the reminders [at], with what [allowed] let show. */
-    fun record(at: Instant, allowed: ReminderChannels.Allowed) = synchronized(lock) {
+    override fun recordPass(at: Instant, allowed: ReminderChannels.Allowed) = synchronized(lock) {
         write(ReminderPass.made(at, allowed, read()))
     }
 

@@ -23,7 +23,6 @@ import com.ar.dosarcusina.core.values.StoredDay
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.PersistenceLog
 import java.io.File
-import java.time.Instant
 import java.util.UUID
 
 /**
@@ -35,7 +34,9 @@ class AndroidNotificationClient(
     private val context: Context,
     remindersDir: File,
     log: PersistenceLog,
-) : NotificationClient {
+    /** When this phone last planned its reminders, beside the alarms' ledger. */
+    private val passes: ReminderPassLog = ReminderPassLog(File(remindersDir, ReminderPassLog.FILE_NAME), log),
+) : NotificationClient, ReminderPasses by passes {
     private val ledger = ScheduledReminderLedger(
         File(remindersDir, ScheduledReminderLedger.FILE_NAME),
         log,
@@ -49,14 +50,9 @@ class AndroidNotificationClient(
             ) != null
         },
     )
-    private val passes = ReminderPassLog(File(remindersDir, ReminderPassLog.FILE_NAME), log)
     private val stateLock = Any()
 
     override fun allowedReminders(): ReminderChannels.Allowed = ReminderChannels.allowed(context)
-
-    override fun lastPass(): ReminderPass? = passes.last()
-
-    override fun recordPass(at: Instant, allowed: ReminderChannels.Allowed) = passes.record(at, allowed)
 
     override fun pendingIdentifiers(): Set<String> = synchronized(stateLock) { ledger.pending().keys }
 

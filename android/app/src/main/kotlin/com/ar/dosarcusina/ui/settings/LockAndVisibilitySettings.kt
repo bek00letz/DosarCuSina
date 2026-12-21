@@ -63,7 +63,6 @@ import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.upcoming.LocalReminderPermission
 import com.ar.dosarcusina.ui.upcoming.ReminderAuthorization
-import com.ar.dosarcusina.ui.upcoming.openChannelSettings
 import com.ar.dosarcusina.ui.upcoming.openNotificationSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -114,14 +113,7 @@ fun NotificationsSettingsSection() {
                 onOpenSystemSettings = { openNotificationSettings(context) },
             )
             // The „Termene” channel turned off in the phone's settings stops only its own reminders.
-            val channels = rememberReminderChannels(context)
-            if (permission.systemAllowed && notificationsOn && !channels.timeSensitiveChannelOn) {
-                SettingsRowDivider()
-                ChannelOffBlock(
-                    title = Word.app("Termene").written(),
-                    onOpenChannelSettings = { openChannelSettings(context, ReminderChannels.TIME_SENSITIVE) },
-                )
-            }
+            if (permission.systemAllowed && notificationsOn) TimeSensitiveChannelOff()
             SettingsRowDivider()
             DSReminderTimeField(
                 minuteOfDay = minuteOfDay,
@@ -140,38 +132,6 @@ fun NotificationsSettingsSection() {
  * app's one [com.ar.dosarcusina.ui.upcoming.ReminderPermission], as the explanation before a save does.
  */
 private const val SETTINGS_ASKS_BY_ITSELF = false
-
-/** Which kinds of reminder the phone lets show, read again whenever the app comes back to the front. */
-@Composable
-private fun rememberReminderChannels(context: Context): ReminderChannels.Allowed {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var allowed by remember(context) { mutableStateOf(ReminderChannels.allowed(context)) }
-    DisposableEffect(lifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) allowed = ReminderChannels.allowed(context)
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    return allowed
-}
-
-/** One of the app's notification channels, turned off in the phone's settings, and the way to its page there. */
-@Composable
-private fun ChannelOffBlock(title: String, onOpenChannelSettings: () -> Unit) {
-    Column(
-        modifier = Modifier.padding(vertical = DSSpace.xs),
-        verticalArrangement = Arrangement.spacedBy(DSSpace.xs),
-    ) {
-        DSText(title, DSTextStyle.BODY)
-        DSText(
-            Word.app("Oprite din Configurări").written(),
-            DSTextStyle.FOOTNOTE,
-            color = DS.colors.secondaryLabel,
-        )
-        DSLinkButton(Word.app("Deschide Configurări").written(), onOpenChannelSettings)
-    }
-}
 
 private class NotificationPermissionState(
     val systemAllowed: Boolean,

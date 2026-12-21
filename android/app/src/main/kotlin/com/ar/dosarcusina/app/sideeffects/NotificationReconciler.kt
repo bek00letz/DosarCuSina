@@ -23,8 +23,11 @@ data class ScheduledReminder(
     val fingerprint: String,
 )
 
+/** When reminders were last planned, and what was shown since ([ReminderPass]). */
+interface ReminderPasses {}
+
 /** Abstract notification & alarm surface so [NotificationReconciler] is testable on the JVM. */
-interface NotificationClient {
+interface NotificationClient : ReminderPasses {
     /** Which kinds of reminder may show now: the app's permission and each kind's channel. */
     fun allowedReminders(): ReminderChannels.Allowed
     fun pendingIdentifiers(): Set<String>
