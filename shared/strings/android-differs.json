@@ -132,6 +132,55 @@
       "key": "Protecțiile de aici folosesc codul telefonului. Până pui unul în Configurări, totul se deschide fără să întreb.",
       "android": "Protecțiile de aici folosesc blocarea ecranului. Până o pornești din setările telefonului, totul se deschide fără să întreb.",
       "why": "Android calls it the screen lock, set in the phone's settings, which the button under the note opens."
+    },
+    {
+      "book": "app",
+      "key": "Lasă aplicația activă",
+      "android": "Lasă aplicația activă",
+      "own": true,
+      "why": "Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă două lucruri în setările aplicației:",
+      "android": "Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă două lucruri în setările aplicației:",
+      "own": true,
+      "why": "Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă un lucru în setările aplicației:",
+      "android": "Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă un lucru în setările aplicației:",
+      "own": true,
+      "why": "The same sentence on Android 11, which has only the battery switch: an unused app there loses its permissions, which stops no reminder."
+    },
+    {
+      "book": "app",
+      "key": "Oprește întreruperea aplicației când nu e folosită.",
+      "android": "Oprește întreruperea aplicației când nu e folosită.",
+      "own": true,
+      "why": "Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "La baterie, alege «Fără restricții».",
+      "android": "La baterie, alege «Fără restricții».",
+      "own": true,
+      "why": "Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Deschide setările aplicației",
+      "android": "Deschide setările aplicației",
+      "own": true,
+      "why": "Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Notificările se pot opri dacă Android pune aplicația în repaus.",
+      "android": "Notificările se pot opri dacă Android pune aplicația în repaus.",
+      "own": true,
+      "why": "Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026)."
     }
   ]
 }

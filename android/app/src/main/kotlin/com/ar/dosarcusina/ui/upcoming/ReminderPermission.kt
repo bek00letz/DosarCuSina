@@ -207,11 +207,14 @@ fun rememberReminderPermissionGate(): ReminderPermissionGate {
 /**
  * The one sentence before the system asks about notifications, while [gate] holds a save. Its only
  * way on is „Continuă” (on the iPhone it can't be swiped away): closing it any other way continues
- * too. It must be answered before a route lands.
+ * too. It must be answered before a route lands. In the same step it asks to let the app stay
+ * active while Android may put it to sleep ([StayActiveStep]), read before the sheet opens so
+ * nothing pops in.
  */
 @Suppress("MaxLineLength")
 @Composable
 fun ReminderPermissionExplanation(gate: ReminderPermissionGate) {
+    val stayActive = rememberAppStaysActive()
     DSSheet(visible = gate.waiting != null, onDismissRequest = gate::proceed, keepsRoutesWaiting = true) {
         DSPinnedActionScaffold(
             action = {
@@ -239,6 +242,7 @@ fun ReminderPermissionExplanation(gate: ReminderPermissionGate) {
                         ).written(),
                         DSTextStyle.BODY,
                     )
+                    StayActiveStep(stayActive)
                     DSText(
                         Word.app("Poți schimba oricând din Setări.").written(),
                         DSTextStyle.FOOTNOTE,

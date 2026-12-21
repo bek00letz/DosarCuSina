@@ -3126,6 +3126,20 @@
     <string name="app_vulcanizare_abdeb2">Vulcanizare</string>
     <string name="app_zilnic_6eafff">Zilnic</string>
     <string name="app_ziua_de_plata_e69ade">Ziua de plată</string>
+    <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
+    <string name="app_android_opreste_notificarile_0163be">Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă două lucruri în setările aplicației:</string>
+    <!-- Android's own, said on no iPhone screen: The same sentence on Android 11, which has only the battery switch: an unused app there loses its permissions, which stops no reminder. -->
+    <string name="app_android_opreste_notificarile_87022b">Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă un lucru în setările aplicației:</string>
+    <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
+    <string name="app_deschide_setarile_aplicatiei_b6f82d">Deschide setările aplicației</string>
+    <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
+    <string name="app_la_baterie_alege_fara_restrictii_a71779">La baterie, alege «Fără restricții».</string>
+    <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
+    <string name="app_lasa_aplicatia_activa_02c3e2">Lasă aplicația activă</string>
+    <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
+    <string name="app_notificarile_se_pot_opri_daca_e0e818">Notificările se pot opri dacă Android pune aplicația în repaus.</string>
+    <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
+    <string name="app_opreste_intreruperea_aplicatiei_c09658">Oprește întreruperea aplicației când nu e folosită.</string>
     <!-- shared -->
     <!-- iOS: %@ și %@ -->
     <string name="shared_x_si_x_495641">%1$s și %2$s</string>

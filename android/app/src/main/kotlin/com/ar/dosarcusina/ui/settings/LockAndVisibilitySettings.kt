@@ -63,7 +63,9 @@ import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.upcoming.LocalReminderPermission
 import com.ar.dosarcusina.ui.upcoming.ReminderAuthorization
+import com.ar.dosarcusina.ui.upcoming.StayActiveRow
 import com.ar.dosarcusina.ui.upcoming.openNotificationSettings
+import com.ar.dosarcusina.ui.upcoming.rememberAppStaysActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -107,7 +109,14 @@ fun NotificationsSettingsSection() {
             // The big notice only when the app may not notify at all; a channel turned off in the phone's
             // settings stops only its own kind, and gets a quiet row of its own.
             val channels = rememberReminderChannels(context)
-            val layout = NotificationSettingsLayout.of(permission.systemAllowed, canRequest, notificationsOn, channels)
+            val stayActive = rememberAppStaysActive()
+            val layout = NotificationSettingsLayout.of(
+                appMayNotify = permission.systemAllowed,
+                canAsk = canRequest,
+                notificationsOn = notificationsOn,
+                channels = channels,
+                staysActive = stayActive.state,
+            )
             NotificationPermissionBlock(
                 block = layout.block,
                 notificationsOn = notificationsOn,
@@ -118,6 +127,10 @@ fun NotificationsSettingsSection() {
             for (channel in layout.channelsOff) {
                 SettingsRowDivider()
                 ChannelOffRow(channel)
+            }
+            if (layout.mayBePutToSleep) {
+                SettingsRowDivider()
+                StayActiveRow(stayActive)
             }
             SettingsRowDivider()
             DSReminderTimeField(
