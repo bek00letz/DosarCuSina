@@ -114,6 +114,14 @@ extension ObligationSnapshot {
             sortBy: [Obligation.byDueDay]
         ))
         let templates = try TemplateStore(context: context).templatesByKey()
+        // The whole binder's locks, read once and only for a deadline whose section can't be found.
+        var binder: BinderLocks?
+        let binderLocks: () -> BinderLocks = {
+            if let binder { return binder }
+            let read = BinderLocks.read(in: context)
+            binder = read
+            return read
+        }
         return obligations.map { obligation in
             let asset = obligation.asset
             let template = asset.flatMap { templates[$0.templateKey] }
@@ -132,7 +140,7 @@ extension ObligationSnapshot {
                 templateKey: asset?.templateKey,
                 symbol: asset?.symbolOverride ?? template?.symbol ?? "checklist",
                 tint: asset?.tintOverride ?? template?.tint ?? .gray,
-                isSensitive: asset?.isSensitive(template: template) ?? false,
+                isSensitive: obligation.isSensitive(among: templates, binder: binderLocks),
                 isExample: obligation.isExample,
                 cycleKnownSince: obligation.cycleKnownSince,
                 completion: obligation.completionKind(template: template?.definition)

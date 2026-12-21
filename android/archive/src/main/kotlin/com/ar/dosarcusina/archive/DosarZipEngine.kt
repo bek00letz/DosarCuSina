@@ -115,6 +115,13 @@ object DosarZipEngine {
      */
     internal fun pathKey(path: String): String = Normalizer.normalize(path, Normalizer.Form.NFC)
 
+    /**
+     * Whether a file's first bytes ([header]) start a zip: a file's local header, as every archive
+     * the writer makes begins, or the end record of a zip with no file in it.
+     */
+    fun startsLikeZip(header: ByteArray): Boolean =
+        header.size >= Int.SIZE_BYTES && header.u32(0).let { it == LOCAL_SIGNATURE || it == END_SIGNATURE }
+
     // Checksums and compression
 
     /** IEEE 802.3 CRC-32 of [data]. */

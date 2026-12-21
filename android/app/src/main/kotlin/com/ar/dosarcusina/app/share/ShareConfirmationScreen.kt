@@ -52,7 +52,10 @@ fun ShareConfirmationScreen(
     LaunchedEffect(phase) {
         when (phase) {
             is ShareConfirmation.Phase.Saved -> haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            is ShareConfirmation.Phase.Failed, ShareConfirmation.Phase.Unsupported ->
+            is ShareConfirmation.Phase.Failed,
+            ShareConfirmation.Phase.Unsupported,
+            ShareConfirmation.Phase.Unopenable,
+            ->
                 haptics.performHapticFeedback(HapticFeedbackType.Reject)
             ShareConfirmation.Phase.Working -> Unit
         }

@@ -51,6 +51,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <!-- The app's own links (dosarcusina://) from other apps: no screen, it hands them to
+             MainActivity in the app's own task and closes, so the binder's screens open there,
+             whoever opened the link. The app's notifications and widget open MainActivity by name. -->
+        <activity
+            android:name=".LinkEntryActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -59,9 +71,11 @@
             </intent-filter>
         </activity>
 
-        <!-- "Dosar cu Șină" in the share sheet: photos, PDFs and text from other apps go into
-             De verificat. Its own task, out of the recent apps, so it closes back into the app it
-             was shared from. -->
+        <!-- "Dosar cu Șină" for a file from another app, shared or opened: photos, PDFs and text go
+             into De verificat, and a backup into „Pune înapoi o copie” (zips and files whose type says
+             nothing are known by their first bytes, OpenedFile), which it hands to the app's own task.
+             It is the one way in for another app's files, so the binder's screens never open inside
+             the app that sent one. Out of the recent apps, so it closes back into that app. -->
         <activity
             android:name=".share.ShareReceiveActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|fontScale|keyboard|keyboardHidden|navigation|touchscreen"
@@ -77,6 +91,33 @@
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="text/plain" />
                 <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
+            <!-- A backup opened from Files, an email or a download goes straight into „Pune înapoi o
+                 copie”, as on the iPhone. Android knows no type for a .dosar: the files whose type says
+                 nothing, and zips, are offered to the app, and its first bytes decide (OpenedFile): a
+                 backup to the restore, a photo, a PDF or text to De verificat, anything else said
+                 plainly. Never every type (*/*). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
+            <!-- A .dosar whose sender gives it no type at all, known by its name where the address
+                 carries one (Android's patterns stop at the first dot they meet, hence one per depth). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:host="*" />
+                <data android:pathPattern=".*\\.dosar" />
+                <data android:pathPattern=".*\\..*\\.dosar" />
+                <data android:pathPattern=".*\\..*\\..*\\.dosar" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.dosar" />
             </intent-filter>
         </activity>
 

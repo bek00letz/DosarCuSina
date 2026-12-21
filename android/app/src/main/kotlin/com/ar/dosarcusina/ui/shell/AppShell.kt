@@ -37,6 +37,14 @@ import com.ar.dosarcusina.ui.settings.DataRepairPrompt
 val LocalShellRouter = staticCompositionLocalOf<ShellRouter> { error("No ShellRouter: screens draw inside AppShell") }
 
 /**
+ * What arrived from outside the screens ([AppNavigator]), for a screen that takes its part of it:
+ * Setări's „Pune înapoi o copie” takes a backup another app opened. Provided by [AppShell].
+ */
+val LocalAppNavigator = staticCompositionLocalOf<AppNavigator> {
+    error("No AppNavigator: screens draw inside AppShell")
+}
+
+/**
  * The app once the store is open, as the iPhone app's `AppShell`: four labelled tabs, each with its
  * own back stack, every route through one [router], the shell's sheet over them (never stacked, the
  * next waiting for the last's dismissal), and a toast above the navigation bar that outlives the
@@ -59,6 +67,7 @@ fun AppShell(
     }
     CompositionLocalProvider(
         LocalShellRouter provides router,
+        LocalAppNavigator provides navigator,
         LocalShellSheets provides router.sheets,
         LocalLockGate provides lockGate,
         LocalToastCenter provides toasts,

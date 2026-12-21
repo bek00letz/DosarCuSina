@@ -112,6 +112,15 @@ Newest first. Copy this template:
 - **Decisions:** entries added to or questioned in DECISIONS.md, or "none".
 ```
 
+### 2026-12-21 — owner (with Claude) — `claude/locks-when-copies-meet`
+- **Did:** two lock rules, for the next App Store build:
+  - a category locked on any device stays locked when iCloud joins two copies of it: when it was last locked anywhere (`lockedEverywhereAt`) keeps the later of the two dates, whichever copy is newer, a lock sent up by `LockPublishing` included (`StoredProperty.later`);
+  - a deadline, a record in Istoric or a document whose section another device deleted is locked while anything of the binder is, as a document that names no section already was: one answer, `Obligation.lock` and `HistoryEntry.lock` (`.unknownSection`), read by its page and sheets, Urmează, reminders, the widget, Siri, Spotlight and Caută; only a deadline that never had a section is the whole household's and open (`Obligation.isTheHouseholds`). A save keeps the id of a section that is gone (`ParentLinks.stamp`), so such a record still reaches „Recuperate”.
+- **Tests:** `RecordsMeetTests` (lock dates meeting in both orders), `LockedSectionsEverywhereTests` (what lost its section, on every surface; the household's deadline stays open), `ParentLinksTests` (the id kept through a later save); every check on GitHub.
+- **Left open:** not seen on a phone: the locked state of a deadline's or a record's page whose section is gone (it says „Secțiune protejată”).
+- **Next:** none.
+- **Decisions:** none.
+
 ### 2026-12-21 — owner (with Claude) — `claude/kit-and-extinguisher`, then `claude/android-kit-and-extinguisher`
 - **Did:** the car's first-aid kit and extinguisher are two deadlines, each known only by its month (DECISIONS 2026-12-20), on both phones:
   - iOS (pull request `#233`, catalog 28): „Trusă medicală” keeps the key `vehicle.kit` and „Stingător” is `vehicle.extinguisher`, neither suggested, each with its own date, note and „Am rezolvat”;

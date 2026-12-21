@@ -22,7 +22,9 @@ struct HistoryEntryScreen: View {
             if let asset = entry.asset {
                 LockGate(asset: asset) { HistoryEntryContent(entry: entry) }
             } else {
-                HistoryEntryContent(entry: entry)
+                // Its deadline's lock, or the whole binder's for a record whose section can't be
+                // found (`HistoryEntry.lock`); a household deadline's record is open.
+                RouteLockGate(entry.lock, unnamed: .unnamedSection) { HistoryEntryContent(entry: entry) }
             }
         } else {
             MissingRecordView()

@@ -7,11 +7,15 @@ import SwiftUI
 struct RouteLockGate<Content: View>: View {
     let lock: RouteLock
     var inSheet = false
+    /// What the locked state says of a record whose section can't be found: a document, or a
+    /// deadline's or a record's section.
+    var unnamed: LockedSectionView = .unnamedDocument
     @ViewBuilder var content: Content
 
-    init(_ lock: RouteLock, inSheet: Bool = false, @ViewBuilder content: () -> Content) {
+    init(_ lock: RouteLock, inSheet: Bool = false, unnamed: LockedSectionView = .unnamedDocument, @ViewBuilder content: () -> Content) {
         self.lock = lock
         self.inSheet = inSheet
+        self.unnamed = unnamed
         self.content = content()
     }
 
@@ -22,7 +26,7 @@ struct RouteLockGate<Content: View>: View {
         case .section(let id):
             SectionIDLockGate(assetID: id, inSheet: inSheet) { content }
         case .unknownSection:
-            UnknownSectionLockGate(inSheet: inSheet) { content }
+            UnknownSectionLockGate(inSheet: inSheet, unnamed: unnamed) { content }
         }
     }
 }
@@ -52,6 +56,7 @@ extension View {
 /// session is open (`BinderLocks`, which counts a section whose category hasn't arrived).
 private struct UnknownSectionLockGate<Content: View>: View {
     let inSheet: Bool
+    let unnamed: LockedSectionView
     @ViewBuilder var content: Content
     @Environment(BiometricVaultManager.self) private var vault
     @Environment(\.dismiss) private var dismiss
@@ -59,8 +64,9 @@ private struct UnknownSectionLockGate<Content: View>: View {
     @Query(BinderLocks.sections) private var sections: [Asset]
     @Environment(\.modelContext) private var context
 
-    init(inSheet: Bool, @ViewBuilder content: () -> Content) {
+    init(inSheet: Bool, unnamed: LockedSectionView, @ViewBuilder content: () -> Content) {
         self.inSheet = inSheet
+        self.unnamed = unnamed
         self.content = content()
     }
 
@@ -69,7 +75,7 @@ private struct UnknownSectionLockGate<Content: View>: View {
         if vault.isLocked(sectionIsSensitive: locks.anySectionLocked) {
             if inSheet {
                 NavigationStack {
-                    LockedSectionView.unnamedDocument
+                    unnamed
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button("Închide") { dismiss() }
@@ -77,7 +83,7 @@ private struct UnknownSectionLockGate<Content: View>: View {
                         }
                 }
             } else {
-                LockedSectionView.unnamedDocument
+                unnamed
             }
         } else {
             content

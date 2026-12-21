@@ -102,8 +102,8 @@ public struct SearchIndexBuilder {
             attachments += (asset.measurements ?? []).flatMap { $0.attachments ?? [] }
             result.formUnion(attachments.map(\.persistentModelID))
             // A section whose category hasn't arrived is locked (`BinderLocks`), so it can change
-            // whether anything of the binder is: what the documents that name no section read.
-            if try !categoryIsHere(asset.templateKey) { result.formUnion(try documentsNamingNoSection()) }
+            // whether anything of the binder is: what the records that name no section read.
+            if try !categoryIsHere(asset.templateKey) { result.formUnion(try recordsNamingNoSection()) }
         case Self.entity(Obligation.self):
             result.insert(id)
             result.formUnion((try fetch(Obligation.self, id)?.attachments ?? []).map(\.persistentModelID))
@@ -139,21 +139,28 @@ public struct SearchIndexBuilder {
     /// The records whose documents show something of a deleted record, beside its own documents,
     /// which go with it. `nil` when the deletion can reach any record (a category), so everything
     /// is read again. A section gone may have been the one whose category hadn't arrived, the
-    /// last thing of the binder that read as locked: the documents that name no section read again.
+    /// last thing of the binder that read as locked, or the one its deadlines, records and documents
+    /// were in: the records that name no section read again.
     public func recordsShowingDeleted(_ id: PersistentIdentifier) throws -> Set<PersistentIdentifier>? {
         switch id.entityName {
         case Self.entity(CategoryTemplate.self): nil
-        case Self.entity(Asset.self): try documentsNamingNoSection()
+        case Self.entity(Asset.self): try recordsNamingNoSection()
         default: []
         }
     }
 
-    /// The documents that name no section that can be found (`RouteLock.unknownSection`), whose
-    /// lock is the whole binder's (`Attachment.isSensitive(among:binder:)`).
-    func documentsNamingNoSection() throws -> Set<PersistentIdentifier> {
-        let unfiled = try context.fetch(FetchDescriptor<Attachment>(predicate: #Predicate { $0.asset == nil }))
-        // Which section a document names never depends on the categories, only on its links.
-        return Set(unfiled.filter { $0.lock(among: [:]) == .unknownSection }.map(\.persistentModelID))
+    /// The deadlines, records and documents that name no section that can be found
+    /// (`RouteLock.unknownSection`), whose lock is the whole binder's (`Obligation.isSensitive(among:binder:)`,
+    /// `HistoryEntry`'s and `Attachment`'s).
+    func recordsNamingNoSection() throws -> Set<PersistentIdentifier> {
+        // Which section a record names never depends on the categories, only on its links.
+        let obligations = try context.fetch(FetchDescriptor<Obligation>(predicate: #Predicate { $0.asset == nil }))
+            .filter { $0.lock == .unknownSection }.map(\.persistentModelID)
+        let history = try context.fetch(FetchDescriptor<HistoryEntry>(predicate: #Predicate { $0.asset == nil }))
+            .filter { $0.lock == .unknownSection }.map(\.persistentModelID)
+        let documents = try context.fetch(FetchDescriptor<Attachment>(predicate: #Predicate { $0.asset == nil }))
+            .filter { $0.lock(among: [:]) == .unknownSection }.map(\.persistentModelID)
+        return Set(obligations + history + documents)
     }
 
     /// Whether the category `key` has its record here.
@@ -213,11 +220,6 @@ public struct SearchIndexBuilder {
     // MARK: Documents
 
     private func id(_ kind: SearchResultKind, _ uuid: UUID) -> String { "\(kind.rawValue):\(uuid.uuidString)" }
-
-    private func isSensitive(_ asset: Asset?, _ templates: [String: CategoryTemplate]) -> Bool {
-        // A record filed under no section has no lock.
-        asset.map { $0.isSensitive(among: templates) } ?? false
-    }
 
     private func assetDocument(_ asset: Asset, template: CategoryTemplate?) -> SearchDocument {
         var fields = [SearchField(asset.name, weight: SearchField.Weight.title), SearchField(template?.name, weight: SearchField.Weight.label)]
@@ -288,7 +290,7 @@ public struct SearchIndexBuilder {
                 SearchField(obligation.asset?.name, weight: SearchField.Weight.label),
                 SearchField(obligation.notes, weight: SearchField.Weight.note),
             ],
-            date: obligation.dueDay.noonDate(in: calendar), isSensitive: isSensitive(obligation.asset, templates)
+            date: obligation.dueDay.noonDate(in: calendar), isSensitive: obligation.isSensitive(among: templates) { BinderLocks.read(in: context) }
         )
     }
 
@@ -308,7 +310,7 @@ public struct SearchIndexBuilder {
                 SearchField(entry.note, weight: SearchField.Weight.note),
                 SearchField(entry.reference, weight: SearchField.Weight.value),
             ],
-            date: entry.occurredAt, isSensitive: isSensitive(entry.asset, templates)
+            date: entry.occurredAt, isSensitive: entry.isSensitive(among: templates) { BinderLocks.read(in: context) }
         )
     }
 
