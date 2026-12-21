@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -204,8 +205,10 @@ fun PhotoFirstCaptureHost(
         startFiles: () -> Unit,
     ) -> Unit,
 ) {
+    // The camera's sheet comes back when Android closes the app in the background, so the photo being
+    // taken there still arrives.
     var showSourceSheet by remember { mutableStateOf(false) }
-    var showCameraSheet by remember { mutableStateOf(false) }
+    var showCameraSheet by rememberSaveable { mutableStateOf(false) }
     var activeInput by remember { mutableStateOf<CaptureFlowInput?>(null) }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -342,8 +345,10 @@ fun InlinePaperCaptureHost(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // The camera's sheet comes back when Android closes the app in the background, so the photo being
+    // taken there still arrives.
     var showSourceSheet by remember { mutableStateOf(false) }
-    var showCameraSheet by remember { mutableStateOf(false) }
+    var showCameraSheet by rememberSaveable { mutableStateOf(false) }
     var isReading by remember { mutableStateOf(false) }
     val failedReadingMessage = Word.app("Nu am putut citi documentul").written()
 

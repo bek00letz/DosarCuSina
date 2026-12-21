@@ -20,8 +20,9 @@
 #   - with --base, a line that is new or allows more than before fails unless
 #     ARCHITECTURE_EXCEPTIONS_APPROVED=true (the owner's label on the pull request).
 #
-# It reads app code only: ios/DosarCuSina, ios/DosarCuSinaWidgets,
-# ios/DosarCuSinaShare and ios/Shared. Tests and ios/Legacy are left alone, and
+# It reads app code: ios/DosarCuSina, ios/DosarCuSinaWidgets, ios/DosarCuSinaShare
+# and ios/Shared. The tests (ios/DosarCuSinaTests, ios/DosarCuSinaScreenshots) are read
+# only by the rules that name them (unbounded-wait-in-test), ios/Legacy never, and
 # comments never count.
 #
 # Written for the bash 3.2 and awk that ship with macOS, and for Linux runners.
@@ -334,6 +335,16 @@ rule guessed-pause '^ios/(DosarCuSina|DosarCuSinaWidgets|DosarCuSinaShare|Shared
     '(Task\.sleep|asyncAfter|Thread\.sleep|usleep|\.delay|scheduledTimer|Timer\.publish)[[:space:]]*\(.*[^A-Za-z0-9_][0-9]' - \
     "Wait for the event this needs (a dismissal, a layout, an answer, an animation's completion), never a set time. A pause that only lets motion finish comes from DS.Motion; a debounce, a backoff before a retry, or how long something stays, is a named duration that says why."
 
+# A test waits for something another task does only through waitUntil (ios/DosarCuSinaTests/
+# Support/Waiting.swift), which fails the test with what it waited for once its time is up. A
+# loop of a test's own that yields or sleeps until something holds (while x == nil { await
+# Task.yield() }) never ends when it never holds, and holds the whole run until the job's limit
+# stops it with nothing to say. A count of turns (for _ in 0..<100 where …) guesses how long the
+# wait takes. Any loop whose body yields or sleeps is one, on one line or several.
+tests='^ios/(DosarCuSinaTests|DosarCuSinaScreenshots)/'
+rule unbounded-wait-in-test "$tests" '^ios/DosarCuSinaTests/Support/Waiting\.swift$' '-' - \
+    "Wait with waitUntil(\"what it waits for\") { condition }: it gives up after a set time and fails the test there, saying what never came. Never a loop of the test's own that yields or sleeps until something holds."
+
 # One meaning per word (docs/COPY_GUIDE.md, "Words with one meaning"). Three words are one
 # thing each, and each has one home in code: "Anulează" takes back the step just taken, only
 # on the undo toast (DSToast); "Gata" marks a deadline done, from the kind's completion wording
@@ -632,6 +643,38 @@ scan() {
         END { settle() }
     ' "$rules" "$map" $files
 
+    # A loop in a test whose body yields or sleeps (unbounded-wait-in-test): from a line that
+    # opens a while, repeat or for loop to the brace that closes it, on one line or several.
+    # Strings and comments are left out before braces are counted.
+    # shellcheck disable=SC2086
+    awk -F'\t' -v rules_file="$rules" -v map_file="$map" '
+        function code_of(line) {
+            if (line ~ /^[[:space:]]*(\/\/|\/\*|\*)/) return ""
+            sub(/(^|[[:space:]])\/\/.*$/, "", line)
+            gsub(/"([^"\\]|\\.)*"/, "\"\"", line)
+            return line
+        }
+        FILENAME == rules_file { inc[$1] = $2; exc[$1] = $3; next }
+        FILENAME == map_file { path_of[$2] = $1; next }
+        FNR == 1 {
+            path = path_of[FILENAME]; depth = 0; loops = 0
+            covered = path ~ inc["unbounded-wait-in-test"] && !(exc["unbounded-wait-in-test"] != "-" && path ~ exc["unbounded-wait-in-test"])
+        }
+        !covered { next }
+        {
+            code = code_of($0)
+            if (code == "") next
+            if (code ~ /(^|[^A-Za-z0-9_.])(while|repeat|for)[[:space:]{]/ && code ~ /\{/) {
+                loops++; loop_depth[loops] = depth; loop_line[loops] = FNR; reported[loops] = 0
+            }
+            if (loops > 0 && !reported[loops] && code ~ /Task\.(yield|sleep)[[:space:]]*\(/) {
+                print path "\tunbounded-wait-in-test\t" loop_line[loops]; reported[loops] = 1
+            }
+            depth += gsub(/\{/, "{", code) - gsub(/\}/, "}", code)
+            while (loops > 0 && depth <= loop_depth[loops]) loops--
+        }
+    ' "$rules" "$map" $files
+
     # Tab roots: the first view inside each NavigationStack(path:) in the shell.
     local roots
     # shellcheck disable=SC2086
@@ -666,10 +709,12 @@ scan() {
     ' "$map" $files
 }
 
-# Every Swift file the rules cover, as "path<TAB>file on disk".
+# Every Swift file the rules cover, as "path<TAB>file on disk": the app's, and the tests' for
+# the rules that name them.
 app_paths() {
     git ls-files "$@" -- 'ios/DosarCuSina/*.swift' 'ios/DosarCuSinaWidgets/*.swift' \
-        'ios/DosarCuSinaShare/*.swift' 'ios/Shared/*.swift' | sort -u
+        'ios/DosarCuSinaShare/*.swift' 'ios/Shared/*.swift' \
+        'ios/DosarCuSinaTests/*.swift' 'ios/DosarCuSinaScreenshots/*.swift' | sort -u
 }
 
 # --- Self-test ---------------------------------------------------------------

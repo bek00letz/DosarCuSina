@@ -3,9 +3,14 @@
      everything the app keeps, except:
      - the ledger of this phone's alarms: the new phone has none of them, and its reminders are
        set from the binder when the app first opens there;
+     - when this phone last planned its reminders (passes.json): on a new phone nothing from
+       before counts as a reminder it missed;
      - the AI providers' keys (dosar_ai_keys_encrypted, AIKeyStore.kt): they are sealed with a key
        of this phone's Keystore, which never moves, so the new phone couldn't open them; it asks
-       for the key again instead.
+       for the key again instead;
+     - the personal copy waiting to be taken off the clipboard (dosar_personal_copy,
+       ClipboardAndroid.kt): it belongs to this phone's clipboard, and its digest to this phone's
+       Keystore.
      The sealed codes (PINs, alarm codes) go with the binder, but their key stays here too: the
      new phone says so where the code is (SecretReveal) and the person writes it again. -->
 <data-extraction-rules>
@@ -24,6 +29,8 @@
         <include domain="root" path="." />
         <include domain="device_root" path="." />
         <exclude domain="root" path="files/reminders/scheduled.json" />
+        <exclude domain="root" path="files/reminders/passes.json" />
         <exclude domain="root" path="shared_prefs/dosar_ai_keys_encrypted.xml" />
+        <exclude domain="root" path="shared_prefs/dosar_personal_copy.xml" />
     </device-transfer>
 </data-extraction-rules>

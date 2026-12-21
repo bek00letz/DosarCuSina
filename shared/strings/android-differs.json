@@ -21,6 +21,12 @@
     },
     {
       "book": "app",
+      "key": "Copiat. Se șterge singur din memorie într-un minut.",
+      "android": "Copiat. Se șterge din memorie când revii în aplicație.",
+      "why": "Android can't give a copy an expiry, and lets an app read the clipboard only while it is in front: the app takes the copy off when the person comes back to it (or after a minute while they stay), only if the clipboard still holds it (PersonalCopies)."
+    },
+    {
+      "book": "app",
       "key": "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân.",
       "android": "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › Copie de siguranță. Codurile PIN de pe acest telefon rămân.",
       "why": "Android has no iCloud sync (DECISIONS, 25 November 2026); the backup page in Setări is called „Copie de siguranță”."
