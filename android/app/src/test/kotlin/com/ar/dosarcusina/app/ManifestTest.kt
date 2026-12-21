@@ -147,6 +147,27 @@ class ManifestTest {
     }
 
     @Test
+    fun `the app's links from another app arrive through a screenless entry in a task of its own`() {
+        val activities = document.getElementsByTagName("activity")
+        val byName = (0 until activities.length).map { activities.item(it) as Element }
+            .associateBy { it.getAttribute("android:name") }
+        fun Element.schemes(): List<String> = getElementsByTagName("data").let { list ->
+            (0 until list.length).map { (list.item(it) as Element).getAttribute("android:scheme") }
+        }
+        // Never on the binder's screens: a link opened there without a task of its own would open a
+        // second copy of them inside the app that sent it.
+        assertTrue("dosarcusina" !in byName.getValue(".MainActivity").schemes())
+        val entry = byName.getValue(".LinkEntryActivity")
+        assertEquals(listOf("dosarcusina"), entry.schemes())
+        assertEquals("true", entry.getAttribute("android:exported"))
+        assertEquals("true", entry.getAttribute("android:excludeFromRecents"))
+        assertEquals("true", entry.getAttribute("android:noHistory"))
+        assertTrue(entry.hasAttribute("android:taskAffinity"))
+        assertEquals("", entry.getAttribute("android:taskAffinity"))
+        assertEquals("@android:style/Theme.NoDisplay", entry.getAttribute("android:theme"))
+    }
+
+    @Test
     fun `the day changing is heard through the midnight alarm, never the manifest's date broadcast`() {
         val receivers = document.getElementsByTagName("receiver")
         val all = (0 until receivers.length).map { receivers.item(it) as Element }

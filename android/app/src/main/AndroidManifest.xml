@@ -51,6 +51,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <!-- The app's own links (dosarcusina://) from other apps: no screen, it hands them to
+             MainActivity in the app's own task and closes, so the binder's screens open there,
+             whoever opened the link. The app's notifications and widget open MainActivity by name. -->
+        <activity
+            android:name=".LinkEntryActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
