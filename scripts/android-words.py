@@ -14,6 +14,10 @@ app's, the Shared table and the widgets') becomes:
 Both are written from the same reading of the catalogs, never edited by hand. The only words
 of Android's own are the short list in shared/strings/android-differs.json: an iOS key, the
 words Android says instead, and why. An entry there whose key no catalog has any more fails.
+The same list holds Android's own sentences, the ones no iPhone screen says (`"own": true`):
+its key is the Romanian text itself, its words the same text, with its book and why. It is
+written after its book's catalog entries, and fails when a catalog has its key (then it is
+no sentence of Android's own: drop `own`) or when no Kotlin file under android/ says it.
 
 How a catalog's entry becomes Android's:
 
@@ -50,6 +54,8 @@ from string_catalogs import android_books, load_catalog
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIFFERS = "shared/strings/android-differs.json"
+# Where Android's code says its own sentences: a word of Android's own no file here says fails.
+ANDROID_SOURCES = "android"
 STRINGS_XML = "android/app/src/main/res/values/strings.xml"
 WORDS_JSON = "android/core/src/main/resources/com/ar/dosarcusina/core/wording/words.json"
 OUTPUTS = (STRINGS_XML, WORDS_JSON)
@@ -204,20 +210,55 @@ def romanian(key, entry, where):
 
 
 def read_differs(path):
-    """shared/strings/android-differs.json as {(book, key): (Android's words, why)}."""
+    """shared/strings/android-differs.json as ({(book, key): (Android's words, why)}, {(book,
+    key): why}): the words Android says in place of a catalog's, and Android's own sentences."""
     if not os.path.exists(path):
-        return {}
+        return {}, {}
     document = json.load(open(path, encoding="utf-8"))
-    found = {}
+    found, own = {}, {}
     for index, item in enumerate(document.get("words", [])):
         where = f"{DIFFERS} #{index + 1}"
         book, key, words, why = item.get("book"), item.get("key"), item.get("android"), item.get("why")
         if not book or key is None or words is None or not (why or "").strip():
             raise WordsError(f"{where}: needs a book, a key, Android's words and why")
-        if (book, key) in found:
+        if (book, key) in found or (book, key) in own:
             raise WordsError(f"{where}: „{key}” is listed twice")
-        found[(book, key)] = (words, why)
-    return found
+        if item.get("own", False) is True:
+            if words != key:
+                raise WordsError(f"{where}: a sentence of Android's own is its key, so its words are the key itself")
+            own[(book, key)] = why
+        elif "own" in item:
+            raise WordsError(f"{where}: „own” is true, or left out")
+        else:
+            found[(book, key)] = (words, why)
+    return found, own
+
+
+def kotlin_literal(text):
+    """`text` as a Kotlin string literal, as Android's code writes a word's key."""
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("\n", "\\n")
+    return f'"{escaped}"'
+
+
+def kotlin_sources(root):
+    """Every Kotlin file of Android's code, its text, leaving out what a build writes."""
+    base = os.path.join(root, ANDROID_SOURCES)
+    for folder, folders, files in os.walk(base):
+        folders[:] = sorted(f for f in folders if f not in ("build", ".gradle"))
+        for name in sorted(files):
+            if name.endswith(".kt"):
+                yield open(os.path.join(folder, name), encoding="utf-8").read()
+
+
+def unsaid(own, root):
+    """The sentences of Android's own that no Kotlin file under android/ says."""
+    literals = {key: kotlin_literal(key) for _, key in own}
+    left = set(literals)
+    for text in kotlin_sources(root):
+        left = {key for key in left if literals[key] not in text}
+        if not left:
+            break
+    return sorted(left)
 
 
 def with_differs(said, android, where):
@@ -235,16 +276,23 @@ def with_differs(said, android, where):
 
 
 def words(root):
-    """Every word Android has, as [(book, key, name, args, said, differs why or None)], in the
-    catalogs' order; `said` in Android's specifiers."""
-    differs = read_differs(os.path.join(root, DIFFERS))
+    """Every word Android has, as [(book, key, name, args, said, why or None, own)], in the
+    catalogs' order, each book's own sentences after its catalog's; `said` in Android's
+    specifiers, `why` the reason Android says it differently or says it alone."""
+    differs, own = read_differs(os.path.join(root, DIFFERS))
     used, names, result = set(), {}, []
     for book, path in android_books(root):
-        for key, entry in load_catalog(path).items():
-            where = f"{os.path.relpath(path, root)} „{key}”"
+        catalog = load_catalog(path)
+        for key in sorted(key for b, key in own if b == book and key in catalog):
+            raise WordsError(f"{DIFFERS}: „{key}” ({book}) is in its catalog, so it is no sentence of Android's own")
+        mine = [(key, {}, True) for key in sorted(key for b, key in own if b == book)]
+        for key, entry, is_own in [(k, e, False) for k, e in catalog.items()] + mine:
+            where = f"{DIFFERS} „{key}” ({book})" if is_own else f"{os.path.relpath(path, root)} „{key}”"
             args = signature(key, where)
             said = romanian(key, entry, where)
-            why = None
+            why = own[(book, key)] if is_own else None
+            if is_own and "count" in args:
+                raise WordsError(f"{where}: a counted sentence of Android's own needs plural forms; teach {SCRIPT} how")
             if (book, key) in differs:
                 android, why = differs[(book, key)]
                 used.add((book, key))
@@ -259,9 +307,16 @@ def words(root):
             if name in names:
                 raise WordsError(f"{where}: its name {name} is also „{names[name]}”'s")
             names[name] = key
-            result.append((book, key, name, args, said, why))
+            result.append((book, key, name, args, said, why, is_own))
     for book, key in sorted(set(differs) - used):
         raise WordsError(f"{DIFFERS}: „{key}” ({book}) is in no catalog any more; take it out or follow its new key")
+    known = {book for book, _ in android_books(root)}
+    for book, key in sorted(own):
+        if book not in known:
+            raise WordsError(f"{DIFFERS}: „{key}” names a book Android has no catalog for: {book}")
+    for key in unsaid(own, root):
+        raise WordsError(f"{DIFFERS}: „{key}” is a sentence of Android's own that no Kotlin file under "
+                         f"{ANDROID_SOURCES}/ says; take it out")
     return result
 
 
@@ -322,11 +377,13 @@ HEADER = """<?xml version="1.0" encoding="utf-8"?>
 def strings_xml(entries):
     lines = [HEADER.format(script=SCRIPT, differs=DIFFERS)]
     book_now = None
-    for book, key, name, _, said, why in entries:
+    for book, key, name, _, said, why, is_own in entries:
         if book != book_now:
             lines.append(f"    <!-- {book} -->\n")
             book_now = book
-        if why:
+        if is_own:
+            lines.append(f"    <!-- Android's own, said on no iPhone screen: {comment_text(why)} -->\n")
+        elif why:
             lines.append(f"    <!-- iOS: {comment_text(key)} · Android says it differently: {comment_text(why)} -->\n")
         elif said[0] != "text" or said[1] != key:
             lines.append(f"    <!-- iOS: {comment_text(key)} -->\n")
@@ -343,7 +400,7 @@ def strings_xml(entries):
 
 def words_json(entries):
     books = {}
-    for book, key, name, args, said, _ in entries:
+    for book, key, name, args, said, _, _ in entries:
         entry = {"name": name, "args": args}
         if said[0] == "text":
             entry["text"] = said[1]
@@ -490,7 +547,42 @@ def self_test():
         refuses("one text for plural forms", lambda: outputs(root))
         say([{"book": "shared", "key": "în %@", "android": "în %lld", "why": "y"}])
         refuses("another argument", lambda: outputs(root))
-        say([])
+
+        # Android's own sentences: said only by Android's code, written after their book's catalog.
+        code = os.path.join(root, ANDROID_SOURCES, "app", "src", "main", "kotlin", "Screen.kt")
+        os.makedirs(os.path.dirname(code))
+        open(code, "w", encoding="utf-8").write(
+            'val a = Word.app("Lasă aplicația activă")\nval b = Word.shared("Doar pe %@ \\"acum\\"")\n')
+        mine = {"book": "app", "key": "Lasă aplicația activă", "android": "Lasă aplicația activă",
+                "own": True, "why": "only Android puts apps to sleep"}
+        say([mine, {"book": "shared", "key": 'Doar pe %@ "acum"', "android": 'Doar pe %@ "acum"', "own": True,
+                    "why": "y"}])
+        files = outputs(root)
+        xml, book = files[STRINGS_XML], json.loads(files[WORDS_JSON])["books"]
+        expect("own sentence", book["app"]["Lasă aplicația activă"]["text"], "Lasă aplicația activă")
+        expect("own after the catalog", list(book["app"])[-1], "Lasă aplicația activă")
+        expect("own with an argument", book["shared"]['Doar pe %@ "acum"']["text"], 'Doar pe %1$s "acum"')
+        expect("own in xml", "<!-- Android's own, said on no iPhone screen: only Android puts apps to sleep -->"
+               in xml, True)
+        say([{**mine, "key": "Lipit", "android": "Lipit"}])
+        refuses("own, but in its catalog", lambda: outputs(root))
+        say([{**mine, "android": "Altceva"}])
+        refuses("own, with other words than its key", lambda: outputs(root))
+        say([{**mine, "key": "Nespus", "android": "Nespus"}])
+        refuses("own, said by no Kotlin file", lambda: outputs(root))
+        say([{**mine, "book": "watch"}])
+        refuses("own, in a book Android has no catalog for", lambda: outputs(root))
+        say([{**mine, "own": False}])
+        refuses("own, neither true nor left out", lambda: outputs(root))
+        say([{**mine, "own": "yes"}])
+        refuses("own, as text", lambda: outputs(root))
+        say([mine, mine])
+        refuses("own, listed twice", lambda: outputs(root))
+        open(code, "a", encoding="utf-8").write('val c = Word.app("%lld acte")\n')
+        say([{**mine, "key": "%lld acte", "android": "%lld acte"}])
+        refuses("own, counted", lambda: outputs(root))
+
+        say([mine])
         write(outputs(root), root)
         expect("up to date", check(root), 0)
 

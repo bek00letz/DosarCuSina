@@ -143,3 +143,6 @@ private const val INDICATOR_TINT = 0.14f
 
 /** Preference tracking whether the user has been asked Android 13+ notification permission yet. */
 const val PREF_NOTIFICATIONS_ASKED: String = "notifications.asked"
+
+/** Preference keeping that Android 12's own sheet asking to let the app stay active was shown, so it shows once. */
+const val PREF_STAY_ACTIVE_SHOWN: String = "notifications.stayActiveShown"

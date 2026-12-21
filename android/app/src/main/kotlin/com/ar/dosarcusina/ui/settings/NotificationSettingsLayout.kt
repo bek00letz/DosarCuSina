@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.ar.dosarcusina.app.sideeffects.AppStaysActive
 import com.ar.dosarcusina.app.sideeffects.ReminderChannels
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.ds.DS
@@ -28,9 +29,14 @@ import com.ar.dosarcusina.ui.upcoming.openChannelSettings
  * What Setări's „Notificări” shows above the reminder time, by one rule: the big notice only while
  * the app may not notify at all (still to ask, or refused on the phone); otherwise the app's own
  * switch, and under it, while that switch is on, one quiet row for each reminder channel turned off
- * in the phone's settings, since each stops only its own kind ([ReminderChannels.Allowed]).
+ * in the phone's settings, since each stops only its own kind ([ReminderChannels.Allowed]), and one
+ * quiet line while Android may still put the app to sleep and stop its reminders ([AppStaysActive]).
  */
-internal data class NotificationSettingsLayout(val block: Block, val channelsOff: List<String>) {
+internal data class NotificationSettingsLayout(
+    val block: Block,
+    val channelsOff: List<String>,
+    val mayBePutToSleep: Boolean = false,
+) {
     enum class Block {
         /** The app's „Notificări” switch: the phone lets the app notify. */
         SWITCH,
@@ -48,14 +54,20 @@ internal data class NotificationSettingsLayout(val block: Block, val channelsOff
             canAsk: Boolean,
             notificationsOn: Boolean,
             channels: ReminderChannels.Allowed,
-        ): NotificationSettingsLayout = NotificationSettingsLayout(
-            block = when {
-                appMayNotify -> Block.SWITCH
-                canAsk -> Block.ASK
-                else -> Block.TURNED_OFF_ON_THE_PHONE
-            },
-            channelsOff = if (appMayNotify && notificationsOn) channels.channelsOff else emptyList(),
-        )
+            /** Null until the phone has answered: nothing is said then. */
+            staysActive: AppStaysActive?,
+        ): NotificationSettingsLayout {
+            val remindersOn = appMayNotify && notificationsOn
+            return NotificationSettingsLayout(
+                block = when {
+                    appMayNotify -> Block.SWITCH
+                    canAsk -> Block.ASK
+                    else -> Block.TURNED_OFF_ON_THE_PHONE
+                },
+                channelsOff = if (remindersOn) channels.channelsOff else emptyList(),
+                mayBePutToSleep = remindersOn && staysActive?.mayBePutToSleep == true,
+            )
+        }
     }
 }
 
