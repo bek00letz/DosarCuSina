@@ -236,6 +236,48 @@ struct RecordsMeetTests {
         #expect(kept.builtInVersion == definition.version)
     }
 
+    /// The two copies of one category, older (mine) and newer (theirs), with when each was last
+    /// locked anywhere; the one that stays.
+    private func meetLocks(mine lockedMine: Date?, theirs lockedTheirs: Date?, theirsStays: Bool) throws -> CategoryTemplate {
+        let context = try makeContext()
+        let key = BuiltInTemplates.Key.health
+        let mine = try #require(try TemplateStore(context: context).template(forKey: key))
+        let definition = try #require(BuiltInTemplates.definition(for: key))
+        let theirs = CategoryTemplate(definition: definition, isBuiltIn: true, homeOrder: 9)
+        context.insert(theirs)
+        mine.copyID = theirsStays ? Self.high : Self.low
+        theirs.copyID = theirsStays ? Self.low : Self.high
+        mine.lockedEverywhereAt = lockedMine
+        theirs.lockedEverywhereAt = lockedTheirs
+        try context.save()
+        mine.updatedAt = ChangeTime.unknown
+        theirs.updatedAt = noon("2026-04-01")
+        try context.save()
+
+        try RecordsMeet.join(in: context)
+        let copies = try context.fetch(FetchDescriptor<CategoryTemplate>(predicate: #Predicate { $0.key == key }))
+        #expect(copies.count == 1)
+        return try #require(copies.first)
+    }
+
+    @Test("A category locked on any device stays locked when its copies meet, whichever copy is newer and whichever stays",
+          arguments: [false, true], [false, true])
+    func aLockStaysWhenCopiesMeet(lockedOnTheNewerCopy: Bool, theirsStays: Bool) throws {
+        // A lock sent up by the app's own step (`LockPublishing`) gives its copy no change time,
+        // so the copy that carries it may well be the older one.
+        let locked = noon("2026-03-01")
+        let kept = try meetLocks(mine: lockedOnTheNewerCopy ? nil : locked, theirs: lockedOnTheNewerCopy ? locked : nil, theirsStays: theirsStays)
+        #expect(kept.lockedEverywhereAt == locked)
+    }
+
+    @Test("When both copies of a category were locked, the later lock stays, whichever copy is newer",
+          arguments: [false, true], [false, true])
+    func theLaterLockStays(laterOnTheNewerCopy: Bool, theirsStays: Bool) throws {
+        let earlier = noon("2026-02-01"), later = noon("2026-03-01")
+        let kept = try meetLocks(mine: laterOnTheNewerCopy ? earlier : later, theirs: laterOnTheNewerCopy ? later : earlier, theirsStays: theirsStays)
+        #expect(kept.lockedEverywhereAt == later)
+    }
+
     // MARK: Built-in categories between two versions
 
     @Test("Two app versions never write each other's built-in categories back and forth")
