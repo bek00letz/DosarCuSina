@@ -29,7 +29,10 @@ class ShellKeeper(
     /** Whether the app lock is closed now, as the shell last said ([AppRoot]'s `onLockChanged`). */
     var appLocked: Boolean by mutableStateOf(false)
 
-    val navigator: AppNavigator = AppNavigator { appLocked }.apply { restored?.waitingRoute?.let { open(it) } }
+    val navigator: AppNavigator = AppNavigator { appLocked }.apply {
+        restored?.waitingRoute?.let { open(it) }
+        restored?.waitingBackup?.let { keepWaiting(it) }
+    }
 
     private var routerBinder: OpenBinder? = null
     private var kept: ShellRouter? = null
@@ -48,11 +51,12 @@ class ShellKeeper(
     }
 
     /**
-     * Where the person is now, with the route still waiting: the router's places, or the ones it
-     * will start from while the binder is still opening.
+     * Where the person is now, with the route and the backup still waiting: the router's places, or
+     * the ones it will start from while the binder is still opening.
      */
     val places: ShellPlaces
-        get() = (kept?.places ?: restored ?: ShellPlaces.START).copy(waitingRoute = navigator.pendingRoute)
+        get() = (kept?.places ?: restored ?: ShellPlaces.START)
+            .copy(waitingRoute = navigator.pendingRoute, waitingBackup = navigator.pendingBackup)
 
     companion object {
         private const val KEY = "dosar.shell"

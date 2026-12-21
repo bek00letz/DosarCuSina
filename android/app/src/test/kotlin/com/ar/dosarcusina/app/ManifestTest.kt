@@ -83,7 +83,7 @@ class ManifestTest {
     }
 
     @Test
-    fun `the share sheet offers the app for photos, PDFs and text, in a task of its own`() {
+    fun `the share sheet offers the app for photos, PDFs, text and backups, in a task of its own`() {
         val activities = document.getElementsByTagName("activity")
         val share = (0 until activities.length).map { activities.item(it) as Element }
             .single { it.getAttribute("android:name") == ".share.ShareReceiveActivity" }
@@ -99,11 +99,72 @@ class ManifestTest {
             (0 until actions.length).map { (actions.item(it) as Element).getAttribute("android:name") },
         )
         val types = filter.getElementsByTagName("data")
-        // Never every type („*/*”): a file the inbox can't take is left before it is copied.
+        // Never every type („*/*”): a file the inbox can't take is left before it is copied. Zips and
+        // files whose type says nothing are known by their first bytes (a backup is one or the other).
         assertEquals(
-            listOf("image/*", "application/pdf", "text/plain", "application/octet-stream"),
+            listOf(
+                "image/*", "application/pdf", "text/plain", "application/octet-stream",
+                "application/zip", "application/x-zip-compressed",
+            ),
             (0 until types.length).map { (types.item(it) as Element).getAttribute("android:mimeType") },
         )
+    }
+
+    @Test
+    fun `another app's file opens in the share, never in the binder's screens, and never for every type`() {
+        val activities = document.getElementsByTagName("activity")
+        val byName = (0 until activities.length).map { activities.item(it) as Element }
+            .associateBy { it.getAttribute("android:name") }
+        fun Element.filters(): List<Element> = getElementsByTagName("intent-filter").let { list ->
+            (0 until list.length).map { list.item(it) as Element }
+        }
+        fun Element.values(tag: String, attribute: String): List<String> = getElementsByTagName(tag).let { list ->
+            (0 until list.length).map { (list.item(it) as Element).getAttribute(attribute) }.filter(String::isNotEmpty)
+        }
+        // The binder's screens take only the app's own links: a file opened there without a task of its
+        // own would open a second copy of them inside the app that sent it.
+        val main = byName.getValue(".MainActivity").filters()
+        assertTrue(main.none { "content" in it.values("data", "android:scheme") })
+        assertTrue(main.flatMap { it.values("data", "android:mimeType") }.isEmpty())
+
+        val files = byName.getValue(".share.ShareReceiveActivity").filters()
+            .filter { "android.intent.action.VIEW" in it.values("action", "android:name") }
+        assertEquals(2, files.size)
+        for (filter in files) {
+            assertEquals(listOf("android.intent.action.VIEW"), filter.values("action", "android:name"))
+            assertEquals(listOf("content"), filter.values("data", "android:scheme"))
+        }
+        assertEquals(
+            listOf("application/octet-stream", "application/zip", "application/x-zip-compressed"),
+            files[0].values("data", "android:mimeType"),
+        )
+        // A file its sender gives no type at all, known by its name.
+        assertTrue(files[1].values("data", "android:mimeType").isEmpty())
+        val patterns = files[1].values("data", "android:pathPattern")
+        assertTrue(patterns.isNotEmpty() && patterns.all { it.endsWith("\\.dosar") }, patterns.toString())
+        val everyType = byName.values.flatMap { it.filters() }.flatMap { it.values("data", "android:mimeType") }
+        assertTrue("*/*" !in everyType)
+    }
+
+    @Test
+    fun `the app's links from another app arrive through a screenless entry in a task of its own`() {
+        val activities = document.getElementsByTagName("activity")
+        val byName = (0 until activities.length).map { activities.item(it) as Element }
+            .associateBy { it.getAttribute("android:name") }
+        fun Element.schemes(): List<String> = getElementsByTagName("data").let { list ->
+            (0 until list.length).map { (list.item(it) as Element).getAttribute("android:scheme") }
+        }
+        // Never on the binder's screens: a link opened there without a task of its own would open a
+        // second copy of them inside the app that sent it.
+        assertTrue("dosarcusina" !in byName.getValue(".MainActivity").schemes())
+        val entry = byName.getValue(".LinkEntryActivity")
+        assertEquals(listOf("dosarcusina"), entry.schemes())
+        assertEquals("true", entry.getAttribute("android:exported"))
+        assertEquals("true", entry.getAttribute("android:excludeFromRecents"))
+        assertEquals("true", entry.getAttribute("android:noHistory"))
+        assertTrue(entry.hasAttribute("android:taskAffinity"))
+        assertEquals("", entry.getAttribute("android:taskAffinity"))
+        assertEquals("@android:style/Theme.NoDisplay", entry.getAttribute("android:theme"))
     }
 
     @Test
