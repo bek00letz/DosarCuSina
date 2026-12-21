@@ -2,6 +2,7 @@ package com.ar.dosarcusina.core.reminders
 
 import com.ar.dosarcusina.core.urgency.AttentionUrgency
 import com.ar.dosarcusina.core.urgency.DeadlineSnapshot
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.DurationWording
@@ -41,26 +42,88 @@ object ReminderCopy {
             return describeTravel(deadline, fireDay, cutoff, isSensitive, route)
         }
         val daysBefore = fireDay.daysTo(deadline.dueDay)
+        val byMonth = deadline.duePrecision == DuePrecision.MONTH && daysBefore >= 0
         if (isSensitive) {
             return ReminderMessage(
-                title = genericTitle(daysBefore, fireDay),
+                title = if (byMonth) genericMonthTitle(deadline.dueDay, fireDay) else genericTitle(daysBefore, fireDay),
                 body = Word.app("Deschide Dosar cu Șină pentru detalii.").written(),
                 routePath = route,
             )
         }
-        val title = if (rule.urgency(deadline.dueDay, fireDay) == AttentionUrgency.WITHIN_GRACE) {
-            Word.app("Încă de făcut: %@", Word.text(deadline.title)).written()
-        } else {
-            specificTitle(deadline.title, daysBefore, fireDay)
+        val title = when {
+            // Still within the grace the person accepts, so the follow-up stays calm.
+            rule.urgency(deadline.dueDay, fireDay) == AttentionUrgency.WITHIN_GRACE ->
+                Word.app("Încă de făcut: %@", Word.text(deadline.title)).written()
+            byMonth -> monthTitle(deadline.title, deadline.dueDay, fireDay)
+            else -> specificTitle(deadline.title, daysBefore, fireDay)
         }
-        val dueText = DosarFormat.dayMonth(deadline.dueDay)
-        val sectionName = deadline.sectionName?.takeIf { it.isNotBlank() }
-        val body = if (sectionName != null) {
-            Word.app("%@ · până pe %@", Word.text(sectionName), Word.text(dueText)).written()
-        } else {
-            Word.app("Până pe %@", Word.text(dueText)).written()
-        }
+        val body = dueBody(deadline.dueDay, deadline.duePrecision, deadline.sectionName)
         return ReminderMessage(title = title, body = body, routePath = route)
+    }
+
+    /**
+     * A deadline known only by its month ([DuePrecision.MONTH]), by its month as the person reads it
+     * on [day]: „Luna aceasta: Trusă medicală”, „Luna viitoare: Trusă medicală”, further ahead
+     * „În mai 2028: Trusă medicală”. Never a count of days to a last day nobody printed.
+     */
+    internal fun monthTitle(title: String, due: CalendarDay, day: CalendarDay): String =
+        when (DueMonth.of(due, day)) {
+            DueMonth.THIS -> Word.app("Luna aceasta: %@", Word.text(title)).written()
+            DueMonth.NEXT -> Word.app("Luna viitoare: %@", Word.text(title)).written()
+            DueMonth.LATER -> Word.app("În %@: %@", Word.text(DosarFormat.monthYear(due)), Word.text(title)).written()
+        }
+
+    /** The same for a protected category, naming nothing: „Ai un termen luna aceasta”. */
+    internal fun genericMonthTitle(due: CalendarDay, day: CalendarDay): String = when (DueMonth.of(due, day)) {
+        DueMonth.THIS -> Word.app("Ai un termen luna aceasta").written()
+        DueMonth.NEXT -> Word.app("Ai un termen luna viitoare").written()
+        DueMonth.LATER -> Word.app("Ai un termen în %@", Word.text(DosarFormat.monthYear(due))).written()
+    }
+
+    /** Which month a month-only deadline falls in, read on a day: its own (or one gone by), the next, or later. */
+    internal enum class DueMonth {
+        THIS,
+        NEXT,
+        LATER,
+        ;
+
+        companion object {
+            fun of(due: CalendarDay, day: CalendarDay): DueMonth {
+                val thisMonth = day.firstDayOfMonth
+                val dueMonth = due.firstDayOfMonth
+                return when {
+                    dueMonth <= thisMonth -> THIS
+                    dueMonth == thisMonth.addingMonths(1) -> NEXT
+                    else -> LATER
+                }
+            }
+        }
+    }
+
+    /**
+     * A reminder's body: „VW Golf · până pe 7 noiembrie”, or for a deadline known only by its month
+     * „VW Golf · până la sfârșitul lui mai 2028”, good through the month's last day.
+     */
+    internal fun dueBody(due: CalendarDay, precision: DuePrecision, sectionName: String?): String {
+        val named = sectionName?.takeIf { it.isNotBlank() }
+        return when (precision) {
+            DuePrecision.DAY -> {
+                val dueText = DosarFormat.dayMonth(due, precision)
+                if (named != null) {
+                    Word.app("%@ · până pe %@", Word.text(named), Word.text(dueText)).written()
+                } else {
+                    Word.app("Până pe %@", Word.text(dueText)).written()
+                }
+            }
+            DuePrecision.MONTH -> {
+                val month = DosarFormat.monthYear(due)
+                if (named != null) {
+                    Word.app("%@ · până la sfârșitul lui %@", Word.text(named), Word.text(month)).written()
+                } else {
+                    Word.app("Până la sfârșitul lui %@", Word.text(month)).written()
+                }
+            }
+        }
     }
 
     /**

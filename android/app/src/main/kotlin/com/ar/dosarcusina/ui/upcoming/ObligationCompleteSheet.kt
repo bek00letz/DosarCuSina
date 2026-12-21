@@ -73,12 +73,12 @@ import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.shell.showUndo
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Shaped completion form for one deadline (`Am rezolvat`), driven by its [CompletionKind] and
@@ -123,8 +123,10 @@ private fun LoadedCompletionSheet(
     val asset = remember(snap, obligation.asset) { obligation.asset?.let { snap.row(Tables.assets, it) } }
     val kind = remember(snap, obligation) { DeadlineCategory.completionKind(snap, obligation) }
     val dueDay = remember(obligation, zone) { obligation.dueDay(zone) }
+    // How exactly its day is known: a month-only one's new end is picked as a month.
+    val precision = remember(snap, obligation) { DeadlineCategory.duePrecision(snap, obligation) }
     var draft by remember(obligation.id, dueDay) {
-        mutableStateOf(CompletionDraft(kind.shape, dueDay, obligation.recurrence, today))
+        mutableStateOf(CompletionDraft(kind.shape, dueDay, obligation.recurrence, today, precision = precision))
     }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
     var isSaving by remember { mutableStateOf(false) }
@@ -264,7 +266,7 @@ private fun CompletionFormBody(
             )
         },
         note = {
-            CompletionWording.nextCycleFootnote(nextDue)?.let { DSText(it, DSTextStyle.FOOTNOTE) }
+            CompletionWording.nextCycleFootnote(nextDue, draft.precision)?.let { DSText(it, DSTextStyle.FOOTNOTE) }
         },
     ) { padding ->
         DSRevealsValidation(reveal) {
@@ -320,7 +322,7 @@ private fun CompletionFieldsCard(
             }
             draft.shape.newEnd?.let { newEnd ->
                 DSDateField(
-                    title = CompletionWording.newEndTitle(newEnd),
+                    title = CompletionWording.newEndTitle(newEnd, draft.precision),
                     day = draft.newEndDay,
                     onDayChange = { onDraftChange(draft.copy(newEndDay = it)) },
                     minDay = today.addingDays(1),
@@ -330,6 +332,7 @@ private fun CompletionFieldsCard(
                         val problem = draft.copy(newEndDay = day).newDayProblem(today)
                         if (problem != null) DSValidation.Invalid(problem) else DSValidation.Valid
                     },
+                    precision = draft.precision,
                 )
             }
             draft.shape.cost?.let { costKind ->
@@ -420,7 +423,9 @@ private fun launchCompletion(
         res.onSuccess { undone ->
             val nextDue = draft.previewNextDue()
             toastCenter?.showUndo(
-                CompletionWording.doneToast(obligation.title, nextDue), undone.receipt, DSToastTone.DONE,
+                CompletionWording.doneToast(obligation.title, nextDue, draft.precision),
+                undone.receipt,
+                DSToastTone.DONE,
             )
             onCompleted(nextDue)
         }.onFailure { err ->

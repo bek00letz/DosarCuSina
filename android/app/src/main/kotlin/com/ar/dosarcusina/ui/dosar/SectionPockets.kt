@@ -23,6 +23,7 @@ import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.core.wording.formattedCompact
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.locks.BinderLocks
+import com.ar.dosarcusina.store.obligations.DeadlineCategory
 import com.ar.dosarcusina.store.obligations.dueDay
 import com.ar.dosarcusina.store.obligations.status
 import com.ar.dosarcusina.store.obligations.urgencyRule
@@ -174,7 +175,7 @@ private fun UpcomingPocketBody(asset: Asset, snap: BinderSnapshot, emptyText: St
     }
     items.take(POCKET_LIMIT).forEachIndexed { idx, obligation ->
         if (idx > 0) DSRowSeparator()
-        ObligationPocketRow(obligation, today) { router.push(AppRoute.Obligation(obligation.id)) }
+        ObligationPocketRow(obligation, snap, today) { router.push(AppRoute.Obligation(obligation.id)) }
     }
     if (items.size > POCKET_LIMIT) {
         DSRowSeparator()
@@ -378,19 +379,22 @@ private fun SectionAddMenuCard(additions: List<PocketAddition>, onAdd: (PocketAd
 @Composable
 fun ObligationPocketRow(
     obligation: Obligation,
+    snap: BinderSnapshot,
     today: com.ar.dosarcusina.core.values.CalendarDay,
     onClick: () -> Unit,
 ) {
     val due = obligation.dueDay(LocalToday.current.zone)
-    val rule = obligation.urgencyRule(LocalToday.current.zone)
+    // How exactly its day is known: a month-only one is written and counted as its month.
+    val precision = remember(snap, obligation) { DeadlineCategory.duePrecision(snap, obligation) }
+    val rule = obligation.urgencyRule(LocalToday.current.zone, precision)
     val isDone = obligation.status == ObligationStatus.DONE
     DSListRow(
         title = obligation.title,
-        subtitle = DosarFormat.day(due),
+        subtitle = DosarFormat.day(due, precision),
         showsChevron = true,
         modifier = Modifier.clickable(onClick = onClick),
         trailing = if (!isDone) {
-            { DSDueBadge(rule.urgency(due, today), today.daysTo(due), today = today) }
+            { DSDueBadge(rule.urgency(due, today), today.daysTo(due), today = today, due = due, precision = precision) }
         } else {
             null
         },

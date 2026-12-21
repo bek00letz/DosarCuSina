@@ -4,12 +4,15 @@ import com.ar.dosarcusina.core.attention.AttentionModel
 import com.ar.dosarcusina.core.deadlines.DeadlineChange
 import com.ar.dosarcusina.core.urgency.AttentionUrgency
 import com.ar.dosarcusina.core.urgency.DeadlineSnapshot
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.urgency.UrgencyRule
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.MachineText
 import com.ar.dosarcusina.core.values.StoredDay
 import com.ar.dosarcusina.core.wording.WhenWording
 import com.ar.dosarcusina.core.wording.Word
+import java.time.Instant
+import java.util.UUID
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -19,8 +22,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import java.time.Instant
-import java.util.UUID
 
 /** One widget „Gata” completion that has not yet been drained into the store, or recorded as done. */
 data class WidgetCompletion(
@@ -171,6 +172,10 @@ data class WidgetFeed(
                         put("firstLeadDays", JsonPrimitive(rule.firstLeadDays))
                         put("maxWindowDays", JsonPrimitive(rule.maxWindowDays))
                         put("travelMarginDays", JsonPrimitive(rule.travelMarginDays))
+                        // Written only for a month-only deadline, so every other rule reads as before.
+                        if (rule.duePrecision != DuePrecision.DAY) {
+                            put("duePrecision", JsonPrimitive(rule.duePrecision.stored))
+                        }
                     },
                 )
             }
@@ -211,6 +216,7 @@ data class WidgetFeed(
             firstLeadDays = u["firstLeadDays"]?.jsonPrimitive?.intOrNull ?: 0,
             maxWindowDays = u["maxWindowDays"]?.jsonPrimitive?.intOrNull ?: 0,
             travelMarginDays = u["travelMarginDays"]?.jsonPrimitive?.intOrNull ?: 0,
+            duePrecision = DuePrecision.stored((u["duePrecision"] as? JsonPrimitive)?.takeIf { it.isString }?.content),
         )
 
         private fun parseUuid(raw: String?): UUID? = if (raw == null) null else try {
@@ -245,7 +251,9 @@ object WidgetContent {
                 tint = item.tint,
                 daysRemaining = days,
                 urgency = urgency,
-                whenText = WhenWording.standalone(urgency, days, today),
+                whenText = WhenWording.standalone(
+                    urgency, days, today, item.dueDate, item.urgency?.duePrecision ?: DuePrecision.DAY,
+                ),
                 dueDay = item.dueDate,
                 deepLink = item.deepLink,
                 // A widget can't ask to unlock (DeadlineChange, the one rule), nor a new day or a document.

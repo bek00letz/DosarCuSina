@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.ar.dosarcusina.core.deadlines.CompletionShape
 import com.ar.dosarcusina.core.urgency.Consequence
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.urgency.UrgencyRule
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.ObligationKind
@@ -120,6 +121,8 @@ private fun ObligationDetailContent(snap: BinderSnapshot, obligation: Obligation
     val facts = remember(snap, obligation, zone) { DeadlinePageFacts.of(snap, obligation, zone) }
     val requirements = remember(snap, obligation) { ObligationRequirements.list(snap, obligation) }
     val dueDay = remember(obligation, zone) { obligation.dueDay(zone) }
+    // How exactly its day is known: a month-only one (a first-aid kit) is written, counted and picked as its month.
+    val precision = remember(snap, obligation) { DeadlineCategory.duePrecision(snap, obligation) }
     val showReplacement = remember(snap, obligation, kind.shape) {
         obligation.status == ObligationStatus.DONE &&
             kind.shape.replacement?.let { !ObligationRequirements.hasSuccessor(snap, obligation, it) } == true
@@ -144,13 +147,13 @@ private fun ObligationDetailContent(snap: BinderSnapshot, obligation: Obligation
         },
     )
     ObligationModalsHost(
-        obligation, activeModal, confirmDelete, dueDay, today, binder.obligations,
+        obligation, activeModal, confirmDelete, dueDay, precision, today, binder.obligations,
         { activeModal = null }, { confirmDelete = false }, runAction,
     )
     Column(modifier = Modifier.fillMaxSize()) {
         DSTopBar(title = obligation.title, onBack = { router.pop() }, trailing = { DSMoreActionsToolbar(actions) })
         ObligationDetailBody(
-            obligation, asset, dueDay, today, usualMinute, facts, requirements, kind.shape, showReplacement,
+            obligation, asset, dueDay, precision, today, usualMinute, facts, requirements, kind.shape, showReplacement,
             onCompleteClick = { activeModal = ObligationModal.COMPLETE },
             onResumeClick = {
                 val msg = Word.app("Am readus %@ în Urmează.", Word.text(obligation.title)).written()
@@ -170,6 +173,7 @@ private fun ObligationDetailBody(
     obligation: Obligation,
     asset: Asset?,
     dueDay: CalendarDay,
+    precision: DuePrecision,
     today: CalendarDay,
     usualMinute: Int,
     facts: DeadlinePageFacts,
@@ -194,13 +198,13 @@ private fun ObligationDetailBody(
             },
         ) { padding ->
             ObligationDetailSections(
-                padding, obligation, asset, dueDay, today, usualMinute,
+                padding, obligation, asset, dueDay, precision, today, usualMinute,
                 facts, requirements, shape, showReplacementCard, onAddReplacement, onOpenAsset,
             )
         }
     } else {
         ObligationDetailSections(
-            PaddingValues(), obligation, asset, dueDay, today, usualMinute,
+            PaddingValues(), obligation, asset, dueDay, precision, today, usualMinute,
             facts, requirements, shape, showReplacementCard, onAddReplacement, onOpenAsset,
         )
     }
@@ -212,6 +216,7 @@ private fun ObligationDetailSections(
     obligation: Obligation,
     asset: Asset?,
     dueDay: CalendarDay,
+    precision: DuePrecision,
     today: CalendarDay,
     usualMinute: Int,
     facts: DeadlinePageFacts,
@@ -226,11 +231,11 @@ private fun ObligationDetailSections(
             modifier = Modifier.fillMaxWidth().padding(DSSpace.m),
             verticalArrangement = Arrangement.spacedBy(DSSpace.l),
         ) {
-            ObligationHeaderCard(obligation = obligation, dueDay = dueDay, today = today, shape = shape)
+            ObligationHeaderCard(obligation, dueDay, precision, today, shape)
             if (showReplacementCard) DocumentReplacementCard(onAddNewDocument = onAddReplacement)
             // How it repeats and when it reminds: while it runs, as on the iPhone.
             if (obligation.status == ObligationStatus.ACTIVE) {
-                ObligationScheduleCard(obligation = obligation, usualMinute = usualMinute)
+                ObligationScheduleCard(obligation = obligation, precision = precision, usualMinute = usualMinute)
             }
             facts.lastCompletion?.let { LastCompletionCard(it) }
             PolicyAndDocumentsCard(facts = facts)
@@ -244,19 +249,20 @@ private fun ObligationDetailSections(
 private fun ObligationHeaderCard(
     obligation: Obligation,
     dueDay: CalendarDay,
+    precision: DuePrecision,
     today: CalendarDay,
     shape: CompletionShape,
 ) {
-    val rule = obligation.urgencyRule(LocalToday.current.zone)
+    val rule = obligation.urgencyRule(LocalToday.current.zone, precision)
     val travelLines = DueWording.travelLines(dueDay, rule, today)
     val snoozedUntil = obligation.snoozedUntil?.takeIf { it > today }
     DSCard {
         Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
-            ObligationStatusHeaderBadge(obligation, dueDay, today, rule)
+            ObligationStatusHeaderBadge(obligation, dueDay, precision, today, rule)
             if (travelLines != null) {
                 travelLines.forEach { DSText(it, DSTextStyle.BODY) }
             } else {
-                DSText(DueWording.line(obligation.kind, dueDay, today), DSTextStyle.BODY)
+                DSText(DueWording.line(obligation.kind, dueDay, today, precision), DSTextStyle.BODY)
             }
             DSText(DueWording.consequence(Consequence.stored(obligation.reminders.consequence)), DSTextStyle.FOOTNOTE)
             if (obligation.status == ObligationStatus.PAUSED) {
@@ -279,6 +285,7 @@ private fun ObligationHeaderCard(
 private fun ObligationStatusHeaderBadge(
     obligation: Obligation,
     dueDay: CalendarDay,
+    precision: DuePrecision,
     today: CalendarDay,
     rule: UrgencyRule,
 ) {
@@ -288,7 +295,7 @@ private fun ObligationStatusHeaderBadge(
         ObligationStatus.ACTIVE -> if (obligation.kind == ObligationKind.RENEWAL) {
             DSExpiryBadge(urgency = urgency, daysRemaining = daysRemaining, today = today)
         } else {
-            DSDueBadge(urgency = urgency, daysRemaining = daysRemaining, today = today)
+            DSDueBadge(urgency, daysRemaining, today = today, due = dueDay, precision = precision)
         }
         ObligationStatus.PAUSED -> DSStatusBadge(DSStatus.SOON, Word.app("Pe pauză").written())
         ObligationStatus.DONE -> DSStatusBadge(DSStatus.DONE, Word.app("Rezolvat").written())
@@ -297,7 +304,7 @@ private fun ObligationStatusHeaderBadge(
 }
 
 @Composable
-private fun ObligationScheduleCard(obligation: Obligation, usualMinute: Int) {
+private fun ObligationScheduleCard(obligation: Obligation, precision: DuePrecision, usualMinute: Int) {
     val spring = obligation.reminderMinuteOfDay?.let { ReminderWording.springForward(it) }
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
         DSSectionHeader(title = Word.app("Cum se repetă și când te anunț").written())
@@ -307,7 +314,9 @@ private fun ObligationScheduleCard(obligation: Obligation, usualMinute: Int) {
             Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
                 DSText(RepeatWording.sentence(obligation.recurrence), DSTextStyle.BODY)
                 DSText(
-                    ReminderWording.sentence(obligation.reminders, obligation.reminderMinuteOfDay, usualMinute),
+                    ReminderWording.sentence(
+                        obligation.reminders, obligation.reminderMinuteOfDay, usualMinute, precision,
+                    ),
                     DSTextStyle.SUBHEADLINE,
                 )
                 spring?.let { DSText(it, DSTextStyle.FOOTNOTE) }

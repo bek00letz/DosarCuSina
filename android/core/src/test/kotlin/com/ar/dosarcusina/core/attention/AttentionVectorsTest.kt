@@ -7,6 +7,7 @@ import com.ar.dosarcusina.core.subscriptions.interval
 import com.ar.dosarcusina.core.subscriptions.money
 import com.ar.dosarcusina.core.subscriptions.optionalText
 import com.ar.dosarcusina.core.subscriptions.uuid
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.urgency.day
 import com.ar.dosarcusina.core.urgency.dayOrNull
 import com.ar.dosarcusina.core.urgency.normalized
@@ -124,7 +125,7 @@ class AttentionVectorsTest {
             val today = day(case.text("today"))
             val due = day(case.text("due"))
             if (case.containsKey("kind")) {
-                val line = DueLine.of(ObligationKind.stored(case.text("kind")), due, today)
+                val line = DueLine.of(ObligationKind.stored(case.text("kind")), due, today, DuePrecision.DAY)
                 val expected = case.obj("line")
                 assertEquals(expected.text("verb"), line.verb.name.lowercase())
                 assertEquals(expected.bool("isLate"), line.isLate)

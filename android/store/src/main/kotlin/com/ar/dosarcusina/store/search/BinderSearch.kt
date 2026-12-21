@@ -25,6 +25,7 @@ import com.ar.dosarcusina.store.locks.DocumentLock
 import com.ar.dosarcusina.store.locks.DocumentSections
 import com.ar.dosarcusina.store.locks.isLocked
 import com.ar.dosarcusina.store.locks.lock
+import com.ar.dosarcusina.store.obligations.DeadlineCategory
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.Attachment
 import com.ar.dosarcusina.store.schema.CategoryTemplate
@@ -200,6 +201,7 @@ class BinderSearch(
             reference = obligation.reference, provider = obligation.provider,
             notes = obligation.notes, dueDay = obligation.dueDay ?: DosarCalendar.day(obligation.createdAt, zone),
             sectionName = section?.name, isLocked = isLocked(obligation.asset, section), keptWhole = kept(section),
+            duePrecision = DeadlineCategory.duePrecision(view, obligation),
         )
     }
 

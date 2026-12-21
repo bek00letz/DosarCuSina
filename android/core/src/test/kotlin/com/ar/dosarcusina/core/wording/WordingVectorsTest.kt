@@ -3,6 +3,7 @@ package com.ar.dosarcusina.core.wording
 import com.ar.dosarcusina.core.attention.AttentionVectors
 import com.ar.dosarcusina.core.urgency.AttentionUrgency
 import com.ar.dosarcusina.core.urgency.Consequence
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.urgency.day
 import com.ar.dosarcusina.core.urgency.obj
 import com.ar.dosarcusina.core.urgency.profile
@@ -18,13 +19,13 @@ import com.ar.dosarcusina.core.values.long
 import com.ar.dosarcusina.core.values.text
 import com.ar.dosarcusina.core.values.textOrNull
 import com.ar.dosarcusina.core.values.texts
+import java.time.Instant
+import java.time.ZoneId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
-import java.time.Instant
-import java.time.ZoneId
 
 /**
  * The app's words, the iOS app's answers in shared/test-vectors/wording/, by
@@ -146,7 +147,8 @@ class WordingVectorsTest {
                 return@tests
             }
             val kind = ObligationKind.stored(case.text("kind"))
-            assertEquals(case.text("text"), DueWording.line(kind, day(case.text("due")), day(case.text("today"))))
+            val line = DueWording.line(kind, day(case.text("due")), day(case.text("today")), DuePrecision.DAY)
+            assertEquals(case.text("text"), line)
         }
 
     @TestFactory
@@ -155,7 +157,8 @@ class WordingVectorsTest {
             val today = day(case.text("today"))
             val due = day(case.text("due"))
             if (case.containsKey("kind")) {
-                assertEquals(case.text("text"), DueWording.line(ObligationKind.stored(case.text("kind")), due, today))
+                val line = DueWording.line(ObligationKind.stored(case.text("kind")), due, today, DuePrecision.DAY)
+                assertEquals(case.text("text"), line)
                 return@tests
             }
             val lines = DueWording.travelLines(due, profile(case.obj("reminders")).urgencyRule, today)

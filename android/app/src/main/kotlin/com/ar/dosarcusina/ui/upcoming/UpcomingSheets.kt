@@ -32,10 +32,10 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSToast
 import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.shell.showUndo
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
 /**
  * Full list modal sheet for „Mai târziu” or „Amânate” (snoozed and paused deadlines).
@@ -113,7 +113,10 @@ private fun FullListRow(
                     val text = Word.app("Până pe %@", Word.text(DosarFormat.dayMonth(until))).written()
                     DSStatusBadge(DSStatus.DONE, text)
                 }
-                else -> DSDueBadge(entry.urgency, entry.daysRemaining, today = today)
+                else -> DSDueBadge(
+                    entry.urgency, entry.daysRemaining, today = today,
+                    due = entry.deadline.dueDay, precision = entry.deadline.duePrecision,
+                )
             }
         },
         modifier = Modifier.clickable(onClick = onClick),

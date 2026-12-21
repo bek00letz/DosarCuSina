@@ -77,6 +77,7 @@ Nothing at the moment.
 - **Document pictures, what's left.** Nothing seen by eye yet: the cut-out on real photos of cards and A4 pages, the viewer's buttons at the accessibility sizes and with VoiceOver, the sharpening of a zoomed PDF, the share sheet from a sheet on iPad. Documents filed before version 6 aren't cut out (no repair step). A scanned PDF's pages aren't tried other ways up when they read poorly. "Trimite" isn't in the review before saving.
 - **The document page, what's left.** Not seen on a phone at all: the picture's size and the *Fața* / *Spatele* choice at the accessibility sizes and with VoiceOver, "Trimite" and "Rotește" side by side on a narrow phone, the reading note in the edit sheet. The section page for a personal document and the old document screen are switched off, not removed (`DocumentPageLayout.isOn`); remove them once the owner has used the new page and agrees. *Citește din nou* on a PDF reads its pages but never adds any. Adding the back to a card read before version 6 reads both, but the front stays shown whole.
 - **On the App Store since 2026-12-03 (version 1.0).** Left for the owner: App Store Connect's privacy policy URL becomes `https://atelierul.de/apps/dosarcusina/confidentialitate/` and the support URL `https://atelierul.de/apps/dosarcusina/ajutor/` (DECISIONS 2026-12-14; the earlier GitHub Pages addresses redirect there meanwhile). The display name „Dosar cu Șină” may be cut short under the icon on a small Home Screen; not checked on a phone.
+- **Month-only deadlines, not seen on a phone.** The kit's and the extinguisher's month (catalog 28): the month-and-year picker on both phones at the accessibility sizes and with a screen reader, a reminder on the first of the month, the suggestion for cars that had the one deadline.
 - **Rows checked by measuring, not by eye.** `DSAdaptiveStack`, wrapping badges and chips, and the 44 pt targets are pinned by tests that measure the layout; nobody has looked at them in the simulator at the accessibility sizes yet.
 
 ## Questions for the owner
@@ -110,6 +111,17 @@ Newest first. Copy this template:
 - **Next:** the most useful next step.
 - **Decisions:** entries added to or questioned in DECISIONS.md, or "none".
 ```
+
+### 2026-12-21 — owner (with Claude) — `claude/kit-and-extinguisher`, then `claude/android-kit-and-extinguisher`
+- **Did:** the car's first-aid kit and extinguisher are two deadlines, each known only by its month (DECISIONS 2026-12-20), on both phones:
+  - iOS (pull request `#233`, catalog 28): „Trusă medicală” keeps the key `vehicle.kit` and „Stingător” is `vehicle.extinguisher`, neither suggested, each with its own date, note and „Am rezolvat”;
+  - a month-only deadline is declared on its blueprint (`ObligationBlueprint.duePrecision`): kept as the month's last day, picked as a month and a year (`DSMonthYearPicker`), written as „mai 2028” everywhere (pages, Urmează, the widget, search, reminders), reminded a week before the month starts and on its first day, late only after its last day;
+  - cars that had the one deadline get a suggestion, one per car, in Urmează › Din timp (`KitAndExtinguisherStep`): „Stingător” on the kit's date, with an id worked out from the kit's (`NameBasedID`), so two devices that each add it keep one;
+  - Android (the pull request after it): the same rules in `core` (`DuePrecision`, the urgency rule's anchor, the wordings, the reminder plan and its words, the widget feed), every action storing through the precision, the month-and-year picker in `DSDateField` (a year stepper and the twelve months), and the real `KitAndExtinguisherStep` in place of the waiting one, with the same id and the same extinguisher id as iOS (`NameBasedId`, which capture's lesson ids now use too).
+- **Tests:** iOS `KitAndExtinguisherTests`; Android `DuePrecisionTest`, `KitAndExtinguisherStepTest`, `DSMonthYearTest`; every check on GitHub.
+- **Left open:** not seen on a phone: the month-and-year picker at the accessibility sizes and with VoiceOver or TalkBack, a kit's reminder on the first of its month, the suggestion's note and its button. Android's picker (a year stepper above the twelve months, in a sheet) is this pull request's choice, for the owner to look at.
+- **Next:** on each phone, take a car with the old deadline, accept the suggestion and change the extinguisher's month.
+- **Decisions:** 2026-12-20: the kit and the extinguisher apart, known by their month.
 
 ### 2026-12-15 — owner (with Claude) — `claude/icloud-layout-deployed`
 - **Did:** brought "Known gaps" up to date: the iPhone app has been on the App Store since 2026-12-03, and the iCloud layout up to database version 19 is in production.

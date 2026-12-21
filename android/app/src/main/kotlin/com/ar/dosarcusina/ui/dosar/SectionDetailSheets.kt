@@ -93,8 +93,8 @@ import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.showUndo
-import kotlinx.coroutines.launch
 import java.util.UUID
+import kotlinx.coroutines.launch
 
 private const val TYPE_TOGGLE = "toggle"
 private const val TYPE_DATE = "date"
@@ -729,7 +729,7 @@ private fun PocketUpcomingFullCard(asset: Asset, snap: BinderSnapshot, onDismiss
     DSCard(padding = DSSpace.xs) {
         items.forEachIndexed { idx, ob ->
             if (idx > 0) DSRowSeparator()
-            ObligationPocketRow(ob, today) {
+            ObligationPocketRow(ob, snap, today) {
                 onDismiss()
                 router.push(AppRoute.Obligation(ob.id))
             }

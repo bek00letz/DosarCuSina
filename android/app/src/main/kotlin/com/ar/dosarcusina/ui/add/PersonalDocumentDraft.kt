@@ -6,7 +6,7 @@ import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.catalog.FieldRules
 import com.ar.dosarcusina.catalog.PlannedObligation
 import com.ar.dosarcusina.catalog.Role
-import com.ar.dosarcusina.catalog.remindersFor
+import com.ar.dosarcusina.catalog.dueRemindersFor
 import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.ObligationStatus
@@ -130,7 +130,7 @@ data class PersonalDocumentDraft(
         ): String? {
             val expiry = expiryDay(values, template) ?: return null
             val bp = template.keptBlueprints.items.firstOrNull() ?: return null
-            val profile = bp.remindersFor(values).rule
+            val profile = bp.dueRemindersFor(values)
             val types = DocumentTypeCatalog.builtIn
             val months = types.validityMonths(
                 values[types.typeField]?.textValue,

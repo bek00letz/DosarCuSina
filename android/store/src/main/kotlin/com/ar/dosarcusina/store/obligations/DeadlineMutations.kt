@@ -1,18 +1,20 @@
 package com.ar.dosarcusina.store.obligations
 
-import com.ar.dosarcusina.core.deadlines.missedCyclesStayOwed
 import com.ar.dosarcusina.archive.binder.BuiltIns
 import com.ar.dosarcusina.archive.v3.FieldDefinition
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.archive.v3.ObligationBlueprint
 import com.ar.dosarcusina.archive.v3.RecurrenceRule
+import com.ar.dosarcusina.archive.v3.ReminderProfile as StoredReminders
 import com.ar.dosarcusina.catalog.CategorySwitches
 import com.ar.dosarcusina.catalog.RecurrenceContext
 import com.ar.dosarcusina.catalog.RecurrenceEngine
 import com.ar.dosarcusina.catalog.SeriesStep
+import com.ar.dosarcusina.catalog.precision
 import com.ar.dosarcusina.catalog.recurrenceRule
 import com.ar.dosarcusina.catalog.remindersFor
 import com.ar.dosarcusina.core.deadlines.CompletionShape
+import com.ar.dosarcusina.core.deadlines.missedCyclesStayOwed
 import com.ar.dosarcusina.core.readings.ReadingSource
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.KeptObject
@@ -35,7 +37,6 @@ import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.schema.withKeptRecurrence
 import com.ar.dosarcusina.store.schema.withKeptReminders
-import com.ar.dosarcusina.archive.v3.ReminderProfile as StoredReminders
 import java.time.Instant
 import java.time.ZoneId
 
@@ -110,7 +111,8 @@ object DeadlineMutations {
     ): Obligation = Obligation(
         title = blueprint.title,
         kindRaw = blueprint.kind,
-        dueDayISO = StoredDay.text(due),
+        // A month-only deadline is due on its month's last day (DuePrecision.storedDay).
+        dueDayISO = StoredDay.text(blueprint.precision.storedDay(due)),
         dueMetric = dueMetric,
         blueprintKey = blueprint.key,
         notes = blueprint.note.takeUnless { CategorySwitches.isServiceBlueprint(blueprint.key) },

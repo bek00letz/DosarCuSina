@@ -126,7 +126,15 @@ object DataRepairWording {
             Word.text(codeLabel(subject.to)),
         ).written()
         is DataRepairSubject.Citizenships -> citizenshipsMessage(subject)
+        is DataRepairSubject.KitAndExtinguisher -> kitAndExtinguisherMessage(subject)
     }
+
+    @Suppress("MaxLineLength") // One sentence, as the catalog keeps it.
+    private fun kitAndExtinguisherMessage(subject: DataRepairSubject.KitAndExtinguisher): String = Word.app(
+        "La „%@”, trusa medicală și stingătorul au acum termene separate. Adaug „Stingător”, tot în %@? Poți schimba apoi data fiecăruia.",
+        Word.text(subject.car),
+        Word.text(DosarFormat.day(subject.due, subject.precision)),
+    ).written()
 
     private fun citizenshipsMessage(subject: DataRepairSubject.Citizenships): String = Word.app(
         "Actele din „%@” arată și cetățenia: %@. O păstrez lângă celelalte?",

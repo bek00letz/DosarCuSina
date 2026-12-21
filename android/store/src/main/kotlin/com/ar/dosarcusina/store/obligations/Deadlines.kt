@@ -1,29 +1,31 @@
 package com.ar.dosarcusina.store.obligations
 
-import com.ar.dosarcusina.core.values.ObligationKind
 import com.ar.dosarcusina.archive.v3.ObligationBlueprint
 import com.ar.dosarcusina.archive.v3.RecurrenceRule
 import com.ar.dosarcusina.catalog.Catalog
 import com.ar.dosarcusina.catalog.RecurrenceEngine
 import com.ar.dosarcusina.catalog.completionKind
+import com.ar.dosarcusina.catalog.precision
 import com.ar.dosarcusina.core.deadlines.CompletionKind
 import com.ar.dosarcusina.core.deadlines.CompletionShape
 import com.ar.dosarcusina.core.deadlines.DueDayValidity
 import com.ar.dosarcusina.core.deadlines.HistoryKind
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.urgency.ReminderProfile
 import com.ar.dosarcusina.core.urgency.UrgencyRule
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.MeasurementUnit
+import com.ar.dosarcusina.core.values.ObligationKind
 import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.store.BinderView
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.schema.Obligation
+import com.ar.dosarcusina.store.schema.dueDay as storedDueDay
 import com.ar.dosarcusina.store.schema.keptBlueprints
 import com.ar.dosarcusina.store.schema.keptRecurrence
 import com.ar.dosarcusina.store.schema.reminders
 import java.time.ZoneId
-import com.ar.dosarcusina.store.schema.dueDay as storedDueDay
 
 // A deadline as the rules read it, over its stored columns (schema/KeptValues.kt), as the iOS
 // `Obligation`'s computed properties (ObligationModel.swift, DeadlineCompletion.swift,
@@ -59,17 +61,32 @@ val Obligation.metricUnit: MeasurementUnit?
 fun Obligation.isValid(day: CalendarDay, zone: ZoneId): Boolean = DueDayValidity.isValid(dueDay(zone), day)
 
 /**
- * Its reminders as this cycle uses them ([ReminderProfile.forCycle]: a lead longer than how it repeats is
- * left out): what reminders, urgency, Urmează, the widget and the page read. The stored profile
- * ([reminders]) is what the person edits.
+ * How exactly its day is known, found once for every screen and surface, as the iOS app's
+ * `Obligation.duePrecision(template:)` (ios/DosarCuSina/Services/Obligations/DeadlinePrecision.swift):
+ * what its blueprint declares, in its section's category's [blueprints] or the household's
+ * ([household]); a day for a deadline of one's own. Never decided from its key.
  */
-fun Obligation.cycleReminders(zone: ZoneId): ReminderProfile {
-    val due = dueDay(zone)
-    return reminders.rule.forCycle(RecurrenceEngine.cycleStart(due, recurrence), due)
+fun Obligation.duePrecision(
+    blueprints: List<ObligationBlueprint>,
+    household: List<ObligationBlueprint> = Catalog.builtIn.household.blueprints,
+): DuePrecision {
+    val key = blueprintKey ?: return DuePrecision.DAY
+    return (blueprints + household).firstOrNull { it.key == key }?.precision ?: DuePrecision.DAY
 }
 
-/** The one urgency rule for this deadline, from the reminders of its cycle. */
-fun Obligation.urgencyRule(zone: ZoneId): UrgencyRule = cycleReminders(zone).urgencyRule
+/**
+ * Its reminders as this cycle uses them ([ReminderProfile.forCycle]: a lead longer than how it repeats is
+ * left out), read for a day known with [precision] (its blueprint's, [duePrecision]): what reminders,
+ * urgency, Urmează, the widget and the page read. The stored profile ([reminders]) is what the person edits.
+ */
+fun Obligation.cycleReminders(zone: ZoneId, precision: DuePrecision): ReminderProfile {
+    val due = dueDay(zone)
+    return reminders.rule.reading(precision).forCycle(RecurrenceEngine.cycleStart(due, recurrence), due)
+}
+
+/** The one urgency rule for this deadline, from the reminders of its cycle, its day known with [precision]. */
+fun Obligation.urgencyRule(zone: ZoneId, precision: DuePrecision): UrgencyRule =
+    cycleReminders(zone, precision).urgencyRule
 
 /**
  * What completing one deadline asks, found once for every screen that completes it, as the iOS app's
@@ -117,6 +134,10 @@ object DeadlineCategory {
         val key = obligation.blueprintKey ?: return null
         return blueprints(view, obligation).firstOrNull { it.key == key }
     }
+
+    /** How exactly [obligation]'s day is known ([Obligation.duePrecision]), its category read from [view]. */
+    fun duePrecision(view: BinderView, obligation: Obligation): DuePrecision =
+        obligation.duePrecision(blueprints(view, obligation))
 
     /** What completing [obligation] asks, its category read from [view]. */
     fun completionKind(view: BinderView, obligation: Obligation): CompletionKind =

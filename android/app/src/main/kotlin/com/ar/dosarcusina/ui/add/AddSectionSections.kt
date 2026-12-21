@@ -14,6 +14,8 @@ import com.ar.dosarcusina.catalog.BinderLayout
 import com.ar.dosarcusina.catalog.PlannedObligation
 import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.catalog.SectionOffers
+import com.ar.dosarcusina.catalog.precision
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
@@ -309,7 +311,9 @@ private fun SectionPlannedObligations(
         Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
             for (plan in planned) {
                 val key = plan.blueprint.key
-                val subtitle = plan.firstDue?.let(DosarFormat::day)
+                // A month-only deadline (a first-aid kit) is written and picked as its month.
+                val precision = plan.blueprint.precision
+                val subtitle = plan.firstDue?.let { DosarFormat.day(it, precision) }
                     ?: Word.app("Alege data primului termen.").written()
                 val needsDatePicker = plan.firstDue == null || draft.obligationFirstDates[key] != null
                 DSCheckRow(
@@ -322,7 +326,11 @@ private fun SectionPlannedObligations(
                     detail = if (plan.isSelected && needsDatePicker) {
                         {
                             DSDateField(
-                                title = Word.app("Data").written(),
+                                title = if (precision == DuePrecision.MONTH) {
+                                    Word.app("Luna").written()
+                                } else {
+                                    Word.app("Data").written()
+                                },
                                 day = plan.firstDue,
                                 onDayChange = { day ->
                                     val nextMap = if (day == null) {
@@ -333,6 +341,7 @@ private fun SectionPlannedObligations(
                                     onDraftChange(draft.copy(obligationFirstDates = nextMap))
                                 },
                                 isRequired = true,
+                                precision = precision,
                             )
                         }
                     } else {

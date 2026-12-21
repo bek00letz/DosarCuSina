@@ -9,9 +9,9 @@ import com.ar.dosarcusina.store.ChangeOrigin
 import com.ar.dosarcusina.store.DeviceLocks
 import com.ar.dosarcusina.store.Step
 import com.ar.dosarcusina.store.UnitOfWork
-import kotlinx.coroutines.runBlocking
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.runBlocking
 
 /**
  * The repair list: data an earlier version saved wrongly, found by an ordered registry of steps and
@@ -120,7 +120,7 @@ class DataRepairs(
             LabourPartsStep,
             LostRecordsStep,
             DecimalDoublesStep,
-            WaitingSteps.kitAndExtinguisher,
+            KitAndExtinguisherStep,
         )
 
         private val byId: Map<DataRepairStepId, DataRepairStep> = steps.associateBy { it.id }

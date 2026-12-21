@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.core.wording
 
 import com.ar.dosarcusina.core.urgency.AttentionUrgency
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.urgency.ReminderLead
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarLocale
@@ -127,6 +128,31 @@ object WhenWording {
     /** The same words starting a line on their own: „Azi”, „În 5 zile”, „Depășit de 3 zile”. */
     fun standalone(urgency: AttentionUrgency, daysRemaining: Int, today: CalendarDay): String =
         startingSentence(phrase(urgency, daysRemaining, today))
+
+    /**
+     * When a deadline due on [due] is: as above, but one known only by its month ([DuePrecision.MONTH])
+     * says its month until its last day has come, „în mai 2028”, since counting days to a day nobody
+     * chose would say more than is known. Every surface that says when a deadline is, says it so.
+     */
+    fun phrase(
+        urgency: AttentionUrgency,
+        daysRemaining: Int,
+        today: CalendarDay,
+        due: CalendarDay,
+        precision: DuePrecision,
+    ): String {
+        if (precision != DuePrecision.MONTH || daysRemaining <= 0) return phrase(urgency, daysRemaining, today)
+        return Word.shared("în %@", Word.text(DosarFormat.monthYear(due))).written()
+    }
+
+    /** The same words starting a line on their own: „În mai 2028”, „Azi”, „Depășit de 3 zile”. */
+    fun standalone(
+        urgency: AttentionUrgency,
+        daysRemaining: Int,
+        today: CalendarDay,
+        due: CalendarDay,
+        precision: DuePrecision,
+    ): String = startingSentence(phrase(urgency, daysRemaining, today, due, precision))
 }
 
 /** [text] with its first letter a capital, as Romanian writes it. */

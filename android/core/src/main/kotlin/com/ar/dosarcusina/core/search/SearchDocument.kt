@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.core.search
 
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import java.time.Instant
 import java.util.UUID
@@ -45,8 +46,11 @@ sealed interface SearchDetail {
     /** Words of the binder's: a section's name, its category's, the values its row shows. */
     data class Text(val text: String) : SearchDetail
 
-    /** A day: a deadline's, or the one a record of history happened on. */
-    data class Day(val day: CalendarDay) : SearchDetail
+    /**
+     * A day: a deadline's, or the one a record of history happened on; a deadline known only by its
+     * month ([precision]) is written as its month („mai 2028”).
+     */
+    data class Day(val day: CalendarDay, val precision: DuePrecision = DuePrecision.DAY) : SearchDetail
 
     /** A firm's trades, by key (`ProviderTrade`), said as one list. */
     data class Trades(val keys: List<String>) : SearchDetail

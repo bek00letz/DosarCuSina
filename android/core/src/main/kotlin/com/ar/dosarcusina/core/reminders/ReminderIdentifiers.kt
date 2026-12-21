@@ -17,7 +17,10 @@ object ReminderIdentifiers {
     /** The prefix of a lead's suffix: `d` before the due day. */
     const val DUE_LEAD: String = "d"
 
-    /** The prefix of a lead's suffix before a travel cut-off: never read back as a due day. */
+    /**
+     * The prefix of a lead's suffix before another day its leads count from, a travel cut-off or a
+     * month-only deadline's first day of the month: never read back as a due day.
+     */
     const val TRAVEL_LEAD: String = "t"
 
     /** The identifier of a reminder of [obligationId]: `obligation.<id>.<suffix>`. */

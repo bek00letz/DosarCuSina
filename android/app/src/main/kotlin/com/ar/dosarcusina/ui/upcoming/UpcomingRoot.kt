@@ -52,8 +52,8 @@ import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import kotlinx.coroutines.launch
 import java.util.UUID
+import kotlinx.coroutines.launch
 
 /**
  * The Urmează tab root: shows what needs attention now („Acum”), near-term deadlines grouped by
@@ -346,7 +346,10 @@ private fun SoonSection(
                             if (hasMasked) {
                                 DSStatusBadge(DSStatus.SOON, Word.app("Termen protejat").written())
                             } else {
-                                DSDueBadge(entry.urgency, entry.daysRemaining, today = today)
+                                DSDueBadge(
+                                    entry.urgency, entry.daysRemaining, today = today,
+                                    due = entry.deadline.dueDay, precision = entry.deadline.duePrecision,
+                                )
                             }
                         }
                     },

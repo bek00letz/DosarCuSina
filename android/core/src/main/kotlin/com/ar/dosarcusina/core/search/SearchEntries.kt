@@ -35,7 +35,10 @@ class SearchEntries(private val wording: SearchWording, private val zone: ZoneId
             id = id(SearchResultKind.OBLIGATION, deadline.id),
             kind = SearchResultKind.OBLIGATION,
             title = deadline.title,
-            subtitle = listOfNotNull(deadline.sectionName?.let(SearchDetail::Text), SearchDetail.Day(deadline.dueDay)),
+            subtitle = listOfNotNull(
+                deadline.sectionName?.let(SearchDetail::Text),
+                SearchDetail.Day(deadline.dueDay, deadline.duePrecision),
+            ),
             route = SearchRoute.Deadline(deadline.id),
             fields = listOf(
                 SearchField(deadline.title, SearchField.Weight.TITLE),

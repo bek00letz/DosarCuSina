@@ -14,15 +14,5 @@ class WaitingStep internal constructor(
     override val applyVerb: ApplyVerb = ApplyVerb.CORRECT,
 ) : DataRepairStep
 
-/** The iOS steps this app doesn't run yet. */
-object WaitingSteps {
-    /** A car's kit deadline offered its extinguisher (iOS `KitAndExtinguisherStep`). */
-    val kitAndExtinguisher = WaitingStep(
-        id = DataRepairStepId.KIT_AND_EXTINGUISHER,
-        group = DataRepairGroup.KIT_AND_EXTINGUISHER,
-        waitsFor = "the catalog's month-only deadlines (duePrecision) and the extinguisher's blueprint, " +
-            "ported with the kit's split",
-        isSuggestion = true,
-        applyVerb = ApplyVerb.ADD,
-    )
-}
+/** No repair steps remain waiting. */
+object WaitingSteps

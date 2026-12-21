@@ -18,7 +18,7 @@ object AppSearchWording : BinderSearchWording {
     override fun line(details: List<SearchDetail>): String = details.mapNotNull { detail ->
         when (detail) {
             is SearchDetail.Text -> detail.text.takeIf { it.isNotEmpty() }
-            is SearchDetail.Day -> DosarFormat.day(detail.day)
+            is SearchDetail.Day -> DosarFormat.day(detail.day, detail.precision)
             is SearchDetail.Trades -> AppFieldFormatter.formatList(detail.keys.map(::trade)).takeIf { it.isNotEmpty() }
             SearchDetail.Archived -> Word.app("arhivat").written()
         }

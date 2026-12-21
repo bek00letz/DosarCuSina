@@ -15,10 +15,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.deadlines.CompletionShape
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.core.wording.DayCount
 import com.ar.dosarcusina.core.wording.DosarFormat
+import com.ar.dosarcusina.core.wording.DueWording
 import com.ar.dosarcusina.core.wording.DurationWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
@@ -59,11 +61,11 @@ import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.ShellRouter
 import com.ar.dosarcusina.ui.shell.showUndo
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
 private val SNOOZE_PRESET_DAYS = listOf(1, 3, 7, 14)
 
@@ -172,6 +174,7 @@ fun RescheduleSheet(
     title: String,
     initialDay: CalendarDay,
     onSaveDay: (CalendarDay) -> Unit,
+    precision: DuePrecision = DuePrecision.DAY,
 ) {
     var pickedDay by remember(initialDay) { mutableStateOf(initialDay) }
     Column(modifier = Modifier.fillMaxSize()) {
@@ -192,11 +195,16 @@ fun RescheduleSheet(
                 ) {
                     DSCard {
                         DSDateField(
-                            title = Word.app("Când e termenul").written(),
+                            title = if (precision == DuePrecision.MONTH) {
+                                Word.app("Luna").written()
+                            } else {
+                                Word.app("Când e termenul").written()
+                            },
                             day = pickedDay,
                             onDayChange = { day -> day?.let { pickedDay = it } },
                             isRequired = true,
                             allowsClearing = false,
+                            precision = precision,
                         )
                     }
                 }
@@ -248,6 +256,7 @@ internal fun ObligationModalsHost(
     activeModal: ObligationModal?,
     confirmDelete: Boolean,
     dueDay: CalendarDay,
+    precision: DuePrecision,
     today: CalendarDay,
     obligations: ObligationActions,
     onDismissModal: () -> Unit,
@@ -288,11 +297,11 @@ internal fun ObligationModalsHost(
         )
     }
     DSSheet(visible = activeModal == ObligationModal.RESCHEDULE, onDismissRequest = onDismissModal) {
-        RescheduleSheet(title = obligation.title, initialDay = dueDay) { day ->
+        RescheduleSheet(title = obligation.title, initialDay = dueDay, precision = precision, onSaveDay = { day ->
             onDismissModal()
-            val msg = Word.app("Termenul e acum pe %@.", Word.text(DosarFormat.longDay(day))).written()
+            val msg = DueWording.rescheduled(day, precision)
             onAction(msg, false) { obligations.reschedule(obligation, day) }
-        }
+        })
     }
     DSDialog(
         visible = confirmDelete,

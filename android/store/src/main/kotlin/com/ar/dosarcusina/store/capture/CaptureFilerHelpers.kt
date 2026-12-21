@@ -13,6 +13,8 @@ import com.ar.dosarcusina.catalog.FieldRules
 import com.ar.dosarcusina.catalog.MemberFields
 import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.catalog.SubscriptionFields
+import com.ar.dosarcusina.catalog.drivingField
+import com.ar.dosarcusina.catalog.recurrenceRule
 import com.ar.dosarcusina.core.capture.CaptureDocumentKind
 import com.ar.dosarcusina.core.capture.CaptureFieldKeys
 import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
@@ -21,34 +23,33 @@ import com.ar.dosarcusina.core.subscriptions.BillReminders
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.KeptList
 import com.ar.dosarcusina.core.values.KeptObject
-import com.ar.dosarcusina.core.values.ObligationStatus
-import com.ar.dosarcusina.catalog.drivingField
-import com.ar.dosarcusina.catalog.recurrenceRule
 import com.ar.dosarcusina.core.values.Money
+import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.store.BinderView
+import com.ar.dosarcusina.store.Step
+import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.obligations.DeadlineCategory
+import com.ar.dosarcusina.store.obligations.DeadlineMutations
+import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.obligations.dueDay
 import com.ar.dosarcusina.store.obligations.recurrence
 import com.ar.dosarcusina.store.obligations.status
-import com.ar.dosarcusina.store.schema.HistoryEntry
-import com.ar.dosarcusina.store.schema.keptBlueprints
-import com.ar.dosarcusina.store.sections.AssetActions
-import com.ar.dosarcusina.store.sections.SectionEditStart
-import com.ar.dosarcusina.store.templates.behavior
-import com.ar.dosarcusina.store.Step
-import com.ar.dosarcusina.store.Tables
-import com.ar.dosarcusina.store.obligations.DeadlineMutations
-import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
+import com.ar.dosarcusina.store.schema.HistoryEntry
 import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.schema.Provider
 import com.ar.dosarcusina.store.schema.dueDay
+import com.ar.dosarcusina.store.schema.keptBlueprints
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.schema.withDefinition
 import com.ar.dosarcusina.store.schema.withKeptValues
+import com.ar.dosarcusina.store.sections.AssetActions
+import com.ar.dosarcusina.store.sections.SectionEditStart
 import com.ar.dosarcusina.store.sections.SubscriptionNaming
 import com.ar.dosarcusina.store.security.SecretFields
 import com.ar.dosarcusina.store.security.SecretSealer
+import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.store.templates.byKey
 import java.time.Instant
 import java.time.ZoneId
@@ -274,13 +275,15 @@ internal object CaptureFilerHelpers {
         obligations: ObligationActions,
         assets: AssetActions,
         obligation: Obligation,
-        day: CalendarDay,
+        printed: CalendarDay,
         cost: Money?,
         now: Instant,
         zone: ZoneId,
         catalog: Catalog,
     ): HistoryEntry? {
         val row = step.row(Tables.obligations, obligation.pk) ?: return null
+        // A month-only deadline goes on from the month's last day, whatever day the paper prints.
+        val day = DeadlineCategory.duePrecision(step, row).storedDay(printed)
         if (day <= row.dueDay(zone)) return null
         val field = fieldDrivingDueDate(step, row, catalog)
         var entry: HistoryEntry? = null

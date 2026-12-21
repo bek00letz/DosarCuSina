@@ -1,9 +1,8 @@
 package com.ar.dosarcusina.core.capture
 
+import com.ar.dosarcusina.core.values.NameBasedId
 import com.ar.dosarcusina.core.values.ProviderTaxID
 import com.ar.dosarcusina.core.values.RomanianText
-import java.nio.ByteBuffer
-import java.security.MessageDigest
 import java.util.UUID
 
 /** Known Romanian utility/telecom providers backed by `providers.json` in [CaptureCatalog]. */
@@ -66,34 +65,12 @@ data class CaptureLesson(
 ) {
     val folded: String get() = RomanianText.fold(label)
 
-    /** Deterministic UUID (v5-layout SHA-256) matching iOS `CaptureLesson.id`. */
-    val id: UUID get() = computeId()
-
-    private fun computeId(): UUID {
-        val name = listOf(issuer.rawValue, kind.raw, field, folded).joinToString(FIELD_SEPARATOR)
-        val hash = MessageDigest.getInstance("SHA-256")
-            .digest((ID_NAMESPACE + name).toByteArray(Charsets.UTF_8))
-            .copyOf(UUID_BYTE_COUNT)
-        hash[VERSION_INDEX] = ((hash[VERSION_INDEX].toInt() and VERSION_CLEAR) or VERSION_FIVE).toByte()
-        hash[VARIANT_INDEX] = ((hash[VARIANT_INDEX].toInt() and VARIANT_CLEAR) or VARIANT_RFC4122).toByte()
-        val buffer = ByteBuffer.wrap(hash)
-        return UUID(buffer.getLong(), buffer.getLong())
-    }
+    /** Deterministic UUID (v5-layout SHA-256) matching iOS `CaptureLesson.id` ([NameBasedId]). */
+    val id: UUID
+        get() = NameBasedId.make("issuer-lesson", listOf(issuer.rawValue, kind.raw, this.field, folded))
 
     fun contradicts(other: CaptureLesson): Boolean =
         issuer == other.issuer && kind == other.kind && field != other.field && folded == other.folded
-
-    private companion object {
-        const val FIELD_SEPARATOR = "\u001F"
-        const val ID_NAMESPACE = "issuer-lesson\u001F"
-        const val UUID_BYTE_COUNT = 16
-        const val VERSION_INDEX = 6
-        const val VARIANT_INDEX = 8
-        const val VERSION_CLEAR = 0x0F
-        const val VERSION_FIVE = 0x50
-        const val VARIANT_CLEAR = 0x3F
-        const val VARIANT_RFC4122 = 0x80
-    }
 }
 
 /** All learned lessons known to a capture run. */
