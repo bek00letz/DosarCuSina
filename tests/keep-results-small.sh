@@ -5,8 +5,8 @@
 #
 #   tests/keep-results-small.sh <results folder>
 #
-#   - test.log over LOG_KEEP_MB (default 50) keeps its first LOG_HEAD_MB (default 5) and its
-#     end, with a line saying how much was left out between them;
+#   - a log (build.log, test.log, …) over LOG_KEEP_MB (default 50) keeps its first LOG_HEAD_MB
+#     (default 5) and its end, with a line saying how much was left out between them;
 #   - the result bundle over BUNDLE_KEEP_MB (default 300) is left out, with a note saying so;
 #   - everything else (the stacks of a hang, catalogs and golden archives made afresh) is kept.
 #
@@ -21,8 +21,8 @@ mb=$((1024 * 1024))
 
 [[ -d "$results" ]] || exit 0
 
-log="$results/test.log"
-if [[ -f "$log" ]]; then
+for log in "$results"/*.log; do
+    [[ -f "$log" ]] || continue
     size=$(wc -c <"$log" | tr -d ' ')
     keep=$((LOG_KEEP_MB * mb))
     if (( size > keep )); then
@@ -35,9 +35,9 @@ if [[ -f "$log" ]]; then
             tail -c "$tail_bytes" "$log"
         } >"$log.small"
         mv "$log.small" "$log"
-        echo "The test log was $((size / mb)) MB: kept its first $LOG_HEAD_MB MB and its last $((tail_bytes / mb)) MB."
+        echo "$(basename "$log") was $((size / mb)) MB: kept its first $LOG_HEAD_MB MB and its last $((tail_bytes / mb)) MB."
     fi
-fi
+done
 
 for bundle in "$results"/*.xcresult; do
     [[ -d "$bundle" ]] || continue

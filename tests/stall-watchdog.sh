@@ -4,34 +4,36 @@
 # A test that never ends would hold the run until the job's own limit stops it, with
 # nothing to show for it. xcodebuild writes to its log the whole time it works (each file it
 # compiles, each test as it starts and ends), so any of these means something hangs:
-#   - the log stops growing for STALL_SECONDS;
-#   - once tests have started, no test starts or ends for STALL_SECONDS, though the log may
-#     keep growing (a test or the simulator writing the same thing over and over);
-#   - xcodebuild said "Testing started" and no test began within STALL_SECONDS, or no test
-#     began within FIRST_TEST_SECONDS of the start at all (the simulator never started them).
+#   - the log stops growing for STALL_SECONDS, in the build or in the tests;
+#   - in the tests (xcodebuild test-without-building, the build already done), no test begins
+#     within FIRST_TEST_SECONDS, however much is written (the simulator never started them);
+#   - once tests have begun, no test starts or ends for STALL_SECONDS, though the log may keep
+#     growing (a test or the simulator writing the same thing over and over).
+# A build is never held to when a test begins: it takes as long as it takes while it writes.
 # The watchdog then says which tests started and never ended, keeps the stacks of this
 # simulator's test host in the results, and stops the run. A run that
 # outlives every signal it is sent (a process stuck inside the system) is left behind: the
 # watchdog stops waiting for it, so the step still ends and its log is still kept.
 #
-#   run_watched <command…>   runs the command with its output in $LOG, sets WATCHED_STATUS
-#                            (non-zero when the watchdog stopped it), STALL_REPORTED,
-#                            STALL_LEFT_BEHIND and STALL_KIND (log, tests, or never-started:
-#                            stopped before any test began)
+#   run_watched build|tests <command…>
+#                            runs the command with its output in $LOG, watched as a build or
+#                            as the tests, and sets WATCHED_STATUS (non-zero when the watchdog
+#                            stopped it), STALL_REPORTED, STALL_LEFT_BEHIND and STALL_KIND
+#                            (build, log, tests, or never-started: no test began)
 #
 # Read from the caller:
 #   LOG                the log the command writes, the one watched
 #   RESULTS            where stacks are kept
 #   DEVICE             the simulator whose test host is sampled ("" for none)
 #   STALL_SECONDS      how long a quiet log, or tests that stop moving, mean a hang (default 600)
-#   FIRST_TEST_SECONDS how long after the start the first test must begin (default 1200)
+#   FIRST_TEST_SECONDS how long after the tests' start the first test must begin (default 600)
 #   STALL_LOOK_EVERY   seconds between two looks at the log (default 30)
 #   STALL_GRACE        seconds each stop signal is given (default 30)
 #   STALL_SIGNALS      the signals sent, in order (default "TERM KILL"; a test that stands for a
 #                      process KILL can't end leaves KILL out, since no process can ignore it)
 
 STALL_SECONDS="${STALL_SECONDS:-600}"
-FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-1200}"
+FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-600}"
 STALL_LOOK_EVERY="${STALL_LOOK_EVERY:-30}"
 STALL_GRACE="${STALL_GRACE:-30}"
 STALL_SIGNALS="${STALL_SIGNALS:-TERM KILL}"
@@ -64,15 +66,13 @@ lines_in() {
 }
 # Swift Testing's lines for a test or a suite starting or ending.
 test_events='^(◇|✔|✘|➜) (Test|Suite) '
-# xcodebuild's line once the build is done and the test runner is being started.
-testing_started='^Testing started'
 
 report_stall() {
     case "$1" in
         tests) echo "No test started or ended for $(stall_minutes), though the log kept growing, so something hangs. Stopping the run." >&2 ;;
-        ready) echo "Testing started, but no test began within $(stall_minutes): the simulator never started the tests. Stopping the run." >&2 ;;
-        first) echo "No test began within $(minutes_of "$FIRST_TEST_SECONDS") of the start: the build or the simulator never got to the tests. Stopping the run." >&2 ;;
-        quiet-before-tests) echo "Nothing new in the test log for $(stall_minutes), and no test had begun: the build or the simulator hangs. Stopping the run." >&2 ;;
+        first) echo "No test began within $(minutes_of "$FIRST_TEST_SECONDS") of the tests' start: the simulator never started the tests. Stopping the run." >&2 ;;
+        quiet-before-tests) echo "Nothing new in the test log for $(stall_minutes), and no test had begun: the simulator never started the tests. Stopping the run." >&2 ;;
+        build) echo "Nothing new in the build log for $(stall_minutes), so the build hangs. Stopping it." >&2 ;;
         *) echo "Nothing new in the test log for $(stall_minutes), so something hangs. Stopping the run." >&2 ;;
     esac
     echo "Tests that started and never ended:" >&2
@@ -92,24 +92,28 @@ report_stall() {
 # Watches $LOG while the run ($1) lives. On a hang: reports, sends each signal with its grace,
 # and if the run is still there after the last, tells the waiting script ($2) to stop waiting.
 watch_for_stall() {
-    local run=$1 waiting=$2 last=0 quiet=0 testing=false still=0 ready=false since_ready=0 elapsed=0
-    local size gained signal why kind
+    local phase=$1 run=$2 waiting=$3 last=0 quiet=0 testing=false still=0 elapsed=0
+    local size signal why kind
     while kill -0 "$run" 2>/dev/null; do
         sleep "$STALL_LOOK_EVERY"
         elapsed=$((elapsed + STALL_LOOK_EVERY))
-        [[ $ready == true ]] && since_ready=$((since_ready + STALL_LOOK_EVERY))
         size=$(wc -c <"$LOG" 2>/dev/null | tr -d ' ' || echo 0)
         if (( size > last )); then
             quiet=0
-            gained=$((size - last))
-            if (( $(lines_in "$last" "$gained" "$test_events") > 0 )); then testing=true; still=0; else still=$((still + STALL_LOOK_EVERY)); fi
-            if [[ $ready == false ]] && (( $(lines_in "$last" "$gained" "$testing_started") > 0 )); then ready=true; fi
+            if [[ $phase == tests ]] && (( $(lines_in "$last" "$((size - last))" "$test_events") > 0 )); then
+                testing=true; still=0
+            else
+                still=$((still + STALL_LOOK_EVERY))
+            fi
             last=$size
         else
             quiet=$((quiet + STALL_LOOK_EVERY))
             still=$((still + STALL_LOOK_EVERY))
         fi
-        if [[ $testing == true ]]; then
+        if [[ $phase == build ]]; then
+            (( quiet >= STALL_SECONDS )) || continue
+            why=build; kind=build
+        elif [[ $testing == true ]]; then
             if (( quiet >= STALL_SECONDS )); then why=log
             elif (( still >= STALL_SECONDS )); then why=tests
             else continue
@@ -117,7 +121,6 @@ watch_for_stall() {
             kind=$why
         else
             if (( quiet >= STALL_SECONDS )); then why=quiet-before-tests
-            elif [[ $ready == true ]] && (( since_ready >= STALL_SECONDS )); then why=ready
             elif (( elapsed >= FIRST_TEST_SECONDS )); then why=first
             else continue
             fi
@@ -142,9 +145,10 @@ run_watched() {
     STALL_MARK="$(mktemp "${TMPDIR:-/tmp}/stall-mark.XXXXXX")"
     STALL_ABANDONED="$STALL_MARK.abandoned"
     rm -f "$STALL_MARK" "$STALL_ABANDONED"
+    local phase=$1; shift
     "$@" >"$LOG" 2>&1 &
     local run=$!
-    watch_for_stall "$run" "$$" &
+    watch_for_stall "$phase" "$run" "$$" &
     local watchdog=$!
     # A script's background work doesn't get Ctrl-C or the runner's stop: pass them on.
     trap 'kill "$run" "$watchdog" 2>/dev/null; exit 130' INT TERM

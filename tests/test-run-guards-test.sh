@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # Pins what guards the iPhone test run on GitHub, with made-up runs in seconds instead of
 # minutes. The watchdog (tests/stall-watchdog.sh):
-#   - a run that ends by itself, or fails by itself, is left alone, however long its build
-#     writes before any test starts;
+#   - a run that ends by itself, or fails by itself, is left alone, and so is a build that
+#     writes for longer than the tests' first test is given;
 #   - a run whose log stops growing is stopped, failing, with the test that never ended named;
+#     so is a build whose log stops growing;
 #   - so is one whose log keeps growing while no test starts or ends;
-#   - so is one whose tests never begin: after "Testing started", or from the start at all,
-#     however much it writes, and it says the simulator never started them;
+#   - so are tests that never begin, however much they write, or that go quiet before one
+#     begins, saying the simulator never started them;
 #   - a run that outlives every signal it is sent is left behind, and the script that waits
 #     for it goes on at once, failing, so the step ends and its log is kept.
-# The test script (tests/run_tests.sh), with a stand-in xcodebuild and xcrun: a run whose tests
-# never began is tried once more with the simulator started afresh, and only once.
+# The test script (tests/run_tests.sh), with a stand-in xcodebuild and xcrun: a long build, then
+# tests, passes; tests that never began are tried once more with the simulator started afresh,
+# without building again, and only once.
 # Keeping the results small (tests/keep-results-small.sh): a huge log keeps its start and its
 # end, a huge result bundle is left out with a note, and small ones are kept as they are.
 #
@@ -36,7 +38,7 @@ if [[ "${1:-}" == --scenario ]]; then
     source "$REPO_ROOT/tests/stall-watchdog.sh"
     started=$SECONDS
     set +e
-    run_watched "$@"
+    run_watched "${PHASE:-tests}" "$@"
     set -e
     echo "status=$WATCHED_STATUS reported=$STALL_REPORTED left=$STALL_LEFT_BEHIND kind=$STALL_KIND seconds=$((SECONDS - started))"
     exit 0
@@ -107,10 +109,21 @@ echo "A run that fails by itself"
 out=$(scenario fails bash -c 'echo "✘ Test broken() failed after 0.1 seconds."; exit 3')
 check "keeps its own status" "status=3 reported=false left=false" "$out"
 
-echo "A build that writes for a while before any test starts, then tests that keep moving"
-out=$(scenario builds bash -c 'for i in 1 2 3 4 5; do echo "Compiling file $i"; sleep 1; done
-    for i in 1 2 3 4 5; do echo "◇ Test t$i() started."; echo "some output"; sleep 1; echo "✔ Test t$i() passed after 1 seconds."; done')
+echo "A build that writes for longer than the first test is given"
+out=$(PHASE=build scenario long-build bash -c 'for i in $(seq 1 12); do echo "Compiling file $i"; sleep 1; done')
 check "is left alone" "status=0 reported=false left=false" "$out"
+within "and runs its whole time" 15 "$(seconds_of "$out")"
+
+echo "Tests that write for a while before the first one, then keep moving"
+out=$(scenario tests-move bash -c 'for i in 1 2 3; do echo "Installing the app"; sleep 1; done
+    for i in 1 2 3 4 5; do echo "◇ Test t$i() started."; echo "some output"; sleep 1; echo "✔ Test t$i() passed after 1 seconds."; done')
+check "are left alone" "status=0 reported=false left=false" "$out"
+
+echo "A build that goes quiet"
+out=$(PHASE=build scenario build-hangs bash -c "echo 'Compiling the app'; exec sleep 600 # $marker")
+check "is stopped as a build" "reported=true left=false kind=build" "$out"
+fails "$out"
+check "says the build hangs" "the build hangs" "$(cat "$work/build-hangs.log.report")"
 
 echo "A run that hangs"
 out=$(scenario hangs bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker")
@@ -127,22 +140,16 @@ check "says the tests stopped moving" "No test started or ended" "$(cat "$work/s
 check "names the test that never ended" "Test spams()" "$(cat "$work/spams.log.report")"
 within "within the quiet time, a few looks and one signal" 10 "$(seconds_of "$out")"
 
-echo "A run whose build is done but whose tests never begin, though it keeps writing"
-out=$(scenario never-begins bash -c "echo 'Compiling the app'; echo 'Testing started'; while :; do echo 'connecting to the simulator again'; sleep 0.3; done # $marker")
-check "is stopped as never started" "reported=true left=false kind=never-started" "$out"
+echo "Tests that never begin, though they keep writing"
+out=$(scenario never-begins bash -c "while :; do echo 'connecting to the simulator again'; sleep 0.3; done # $marker")
+check "are stopped as never started" "reported=true left=false kind=never-started" "$out"
 fails "$out"
 check "says the simulator never started the tests" "the simulator never started the tests" "$(cat "$work/never-begins.log.report")"
-within "within the quiet time after Testing started" 10 "$(seconds_of "$out")"
+within "within the time the first test has, one look and one signal" 12 "$(seconds_of "$out")"
 
-echo "A run that never gets to its tests at all"
-out=$(scenario never-gets-there bash -c "while :; do echo 'Compiling again'; sleep 0.3; done # $marker")
-check "is stopped as never started" "reported=true left=false kind=never-started" "$out"
-check "says the tests were never reached" "never got to the tests" "$(cat "$work/never-gets-there.log.report")"
-within "within the time the first test has" 14 "$(seconds_of "$out")"
-
-echo "A run that goes quiet before any test begins"
-out=$(scenario quiet-before bash -c "echo 'Compiling the app'; echo 'Testing started'; exec sleep 600 # $marker")
-check "is stopped as never started" "reported=true left=false kind=never-started" "$out"
+echo "Tests that go quiet before one begins"
+out=$(scenario quiet-before bash -c "echo 'Installing the app'; exec sleep 600 # $marker")
+check "are stopped as never started" "reported=true left=false kind=never-started" "$out"
 check "says no test had begun" "no test had begun" "$(cat "$work/quiet-before.log.report")"
 
 echo "A run that outlives every signal it is sent"
@@ -156,15 +163,22 @@ check "names the test that never ended" "Test wontStop()" "$(cat "$work/wont-sto
 within "the waiting script goes on at once" 10 "$(seconds_of "$out")"
 check "is still running when the script goes on" "yes" "$(pgrep -f "$marker" >/dev/null && echo yes || echo no)"
 
-echo "The test script tries once more when the tests never began"
+echo "The test script: a long build, then tests; a second try when the tests never began"
 fake="$work/fake-bin"
 mkdir -p "$fake"
 cat >"$fake/xcodebuild" <<'FAKE'
 #!/bin/bash
-# Stands in for xcodebuild: each call is counted; FAKE_NEVER_BEGINS calls never start a test.
+# Stands in for xcodebuild. build-for-testing writes for longer than the first test is given;
+# each test-without-building is counted, and the first FAKE_NEVER_BEGINS never start a test.
+if [[ $1 == build-for-testing ]]; then
+    echo build >>"$FAKE_STATE/builds"
+    for i in $(seq 1 12); do echo "Compiling file $i"; sleep 1; done
+    echo "** TEST BUILD SUCCEEDED **"
+    exit 0
+fi
+[[ $1 == test-without-building ]] || { echo "unexpected: $1" >&2; exit 64; }
 count=$(( $(cat "$FAKE_STATE/calls" 2>/dev/null || echo 0) + 1 ))
 echo "$count" >"$FAKE_STATE/calls"
-echo "Testing started"
 if (( count <= FAKE_NEVER_BEGINS )); then
     while :; do echo "connecting to the simulator again"; sleep 0.3; done
 fi
@@ -183,15 +197,19 @@ test_script() {
     set +e
     out=$(PATH="$fake:$PATH" FAKE_STATE="$state" FAKE_NEVER_BEGINS="$never" SIMULATOR_ID=FAKE-DEVICE \
         RESULTS_DIR="$state/results" STALL_SECONDS=2 STALL_LOOK_EVERY=1 STALL_GRACE=1 FIRST_TEST_SECONDS=8 \
-        bounded 60 bash -c '"$0"/tests/run_tests.sh >"$1/stdout" 2>"$1/stderr"; echo "exit=$?"' "$REPO_ROOT" "$state")
+        bounded 75 bash -c '"$0"/tests/run_tests.sh >"$1/stdout" 2>"$1/stderr"; echo "exit=$?"' "$REPO_ROOT" "$state")
     set -e
 }
+test_script first 0
+check "a build longer than the first test is given, then tests, passes" "exit=0" "$out"
+check "the tests ran once" "1" "$(cat "$work/first/calls")"
 test_script once 1
 check "the second try passes" "exit=0" "$out"
+check "without building again" "1" "$(grep -c build "$work/once/builds")"
 check "with the simulator started afresh" "simctl shutdown FAKE-DEVICE" "$(cat "$work/once/xcrun" 2>/dev/null)"
 check "saying so" "trying once more" "$(cat "$work/once/stderr")"
 check "keeping the first try's log" "connecting to the simulator again" "$(cat "$work/once/results/test-first-try.log" 2>/dev/null)"
-check "xcodebuild ran twice" "2" "$(cat "$work/once/calls")"
+check "the tests ran twice" "2" "$(cat "$work/once/calls")"
 test_script twice 2
 check "two tries that never begin fail" "failed" "$([[ $out == exit=0 || $out == "never ended" ]] && echo "not failed: $out" || echo failed)"
 check "and there is no third" "2" "$(cat "$work/twice/calls")"

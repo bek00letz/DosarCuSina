@@ -83,7 +83,8 @@ trap 'rm -rf "$SCRATCH"' EXIT
 
 RESULTS="${RESULTS_DIR:-$SCRATCH}"
 mkdir -p "$RESULTS"
-LOG="$RESULTS/test.log"
+BUILD_LOG="$RESULTS/build.log"
+TEST_LOG="$RESULTS/test.log"
 RESULT_BUNDLE="$RESULTS/DosarCuSinaTests.xcresult"
 # GoldenArchiveTests leaves the golden archives as they should be here when the committed
 # ones are out of date, CatalogExportTests the built-in catalog (shared/catalog/),
@@ -98,38 +99,54 @@ if [[ -n "${RESULTS_DIR:-}" ]]; then
     export TEST_RUNNER_VECTORS_OUT="$RESULTS/test-vectors"
 fi
 
-# The watchdog (tests/stall-watchdog.sh) stops a run whose log stays quiet, or whose tests stop
-# moving, for STALL_MINUTES, or whose tests never begin, says which test hung, and never waits
+# The build and the tests run apart (build-for-testing, then test-without-building), so each
+# is watched for what can go wrong in it: the watchdog (tests/stall-watchdog.sh) stops a build
+# whose log stays quiet for STALL_MINUTES, however long it takes while it writes, and tests
+# whose log stays quiet, or that stop moving, for STALL_MINUTES, or whose first test doesn't
+# begin within FIRST_TEST_MINUTES of their start; it says which test hung, and never waits
 # for a run that won't stop. (STALL_SECONDS and FIRST_TEST_SECONDS, in seconds, are for its
 # test, tests/test-run-guards-test.sh.)
 STALL_SECONDS="${STALL_SECONDS:-$(( ${STALL_MINUTES:-10} * 60 ))}"
+FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-$(( ${FIRST_TEST_MINUTES:-10} * 60 ))}"
 # shellcheck source=tests/stall-watchdog.sh
 source "$REPO_ROOT/tests/stall-watchdog.sh"
 
-run_the_tests() {
-    rm -rf "$RESULT_BUNDLE"
-    run_watched xcodebuild test \
+# Run only through run_watched, which starts it in a process of its own: exec makes that
+# process xcodebuild itself, so the watchdog's signals and its "still running" reach xcodebuild.
+xcodebuild_for() {
+    exec xcodebuild "$1" \
         -project "$PROJECT" \
         -scheme DosarCuSina \
         -destination "id=$DEVICE" \
         -derivedDataPath "$DERIVED_DATA" \
-        -resultBundlePath "$RESULT_BUNDLE" \
-        -parallel-testing-enabled NO \
+        "${@:2}" \
         CODE_SIGNING_ALLOWED=NO
+}
+run_the_tests() {
+    rm -rf "$RESULT_BUNDLE"
+    run_watched tests xcodebuild_for test-without-building \
+        -resultBundlePath "$RESULT_BUNDLE" \
+        -parallel-testing-enabled NO
 }
 
 echo "iOS tests on $DESCRIPTION"
 set +e
-run_the_tests
-# A simulator that never started the tests is started afresh and given one more try; the
-# build is already done, so the second try goes straight to the tests.
-if [[ $STALL_KIND == never-started && $STALL_LEFT_BEHIND == false ]]; then
-    echo "Starting the simulator afresh and trying once more." >&2
-    mv "$LOG" "$RESULTS/test-first-try.log"
-    xcrun simctl shutdown "$DEVICE" >/dev/null 2>&1
-    run_the_tests
-fi
+LOG="$BUILD_LOG"
+run_watched build xcodebuild_for build-for-testing
 STATUS=$WATCHED_STATUS
+if [[ $STATUS -eq 0 ]]; then
+    LOG="$TEST_LOG"
+    run_the_tests
+    # A simulator that never started the tests is started afresh and given one more try; the
+    # build is done, so the second try is the tests alone.
+    if [[ $STALL_KIND == never-started && $STALL_LEFT_BEHIND == false ]]; then
+        echo "Starting the simulator afresh and trying once more." >&2
+        mv "$TEST_LOG" "$RESULTS/test-first-try.log"
+        xcrun simctl shutdown "$DEVICE" >/dev/null 2>&1
+        run_the_tests
+    fi
+    STATUS=$WATCHED_STATUS
+fi
 set -e
 if [[ $STALL_LEFT_BEHIND == true ]]; then
     # Something of the run is still there; nothing after it can be trusted to finish.
@@ -139,8 +156,8 @@ if [[ $STALL_LEFT_BEHIND == true ]]; then
     exit 1
 fi
 # Build errors and warnings, each failed test with what it expected, and the verdict.
-grep -E "failed on|error:|warning:|\*\* TEST" "$LOG" | sort -u || true
-grep -E "^✘ |^↳ " "$LOG" || true
+grep -hE "failed on|error:|warning:|\*\* (TEST|BUILD)" "$BUILD_LOG" "$TEST_LOG" 2>/dev/null | sort -u || true
+grep -E "^✘ |^↳ " "$TEST_LOG" 2>/dev/null || true
 
 # Every string is in its String Catalog, and every counted one has plural forms.
 # The build wrote each file's localizable strings, integers marked, to DerivedData;
@@ -148,7 +165,7 @@ grep -E "^✘ |^↳ " "$LOG" || true
 CATALOGS=0
 PLURALS=0
 WARNINGS=0
-"$REPO_ROOT/scripts/warnings-check.sh" "$LOG" || WARNINGS=$?
+"$REPO_ROOT/scripts/warnings-check.sh" "$BUILD_LOG" || WARNINGS=$?
 if [[ -d "$DERIVED_DATA/Build/Intermediates.noindex" ]]; then
     python3 "$REPO_ROOT/scripts/catalog-check.py" "$DERIVED_DATA" \
         ${RESULTS_DIR:+--write-to "$RESULTS/string-catalogs"} || CATALOGS=$?
@@ -161,7 +178,7 @@ if [[ $STATUS -ne 0 ]]; then
     else
         echo "iOS tests failed (exit $STATUS)." >&2
     fi
-    [[ -n "${RESULTS_DIR:-}" ]] && echo "The full log is $LOG, the result bundle $RESULT_BUNDLE." >&2
+    [[ -n "${RESULTS_DIR:-}" ]] && echo "The full logs are $BUILD_LOG and $TEST_LOG, the result bundle $RESULT_BUNDLE." >&2
     if [[ -d "$RESULTS/golden-archives" ]]; then
         echo "The golden archives are out of date; made afresh in $RESULTS/golden-archives (copy over shared/fixtures/golden/ios/ and review the diff of expected/)." >&2
     fi
