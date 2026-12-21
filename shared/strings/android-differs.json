@@ -1,5 +1,5 @@
 {
-  "about": "The words Android says differently from the iOS String Catalogs, and why. scripts/android-words.py puts each in place of the catalog's words in Android's strings.xml and core's words.json, and fails for a key no catalog has any more. Each entry: the catalog's book (app, shared, widgets), the iOS key as the catalog has it, Android's words in the catalog's own specifiers (%@, %lld; for a plural key, its one, few and other forms), and why. An entry with \"onlyAndroid\": true is a sentence only Android says, for something the iPhone never meets: its key is its words, it has no \"android\", and it fails once a catalog has the same key. Keep it short: a word belongs here only when Android truly can't say what iOS says.",
+  "about": "The words Android says differently from the iOS String Catalogs, and why. scripts/android-words.py puts each in place of the catalog's words in Android's strings.xml and core's words.json, and fails for a key no catalog has any more. Each entry: the catalog's book (app, shared, widgets), the iOS key as the catalog has it, Android's words in the catalog's own specifiers (%@, %lld; for a plural key, its one, few and other forms), and why. Keep it short: a word belongs here only when Android truly can't say what iOS says.",
   "words": [
     {
       "book": "app",
@@ -138,48 +138,6 @@
       "key": "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.",
       "android": "Merge doar o adresă https://, și pe rețeaua de acasă.",
       "why": "Android connects only over https (its default for the whole app since Android 9), a server on the home network included, so the iPhone's promise of http:// at home isn't true here."
-    },
-    {
-      "book": "app",
-      "key": "Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon.",
-      "onlyAndroid": true,
-      "why": "A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place."
-    },
-    {
-      "book": "app",
-      "key": "Pe acest dispozitiv nu am găsit o aplicație pentru mesaje. Copiază numărul și scrie de pe telefon.",
-      "onlyAndroid": true,
-      "why": "A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place."
-    },
-    {
-      "book": "app",
-      "key": "Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv.",
-      "onlyAndroid": true,
-      "why": "A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place."
-    },
-    {
-      "book": "app",
-      "key": "Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi încearcă din nou.",
-      "onlyAndroid": true,
-      "why": "A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place."
-    },
-    {
-      "book": "app",
-      "key": "Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou.",
-      "onlyAndroid": true,
-      "why": "A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place."
-    },
-    {
-      "book": "app",
-      "key": "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.",
-      "onlyAndroid": true,
-      "why": "A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place."
-    },
-    {
-      "book": "app",
-      "key": "Scrie adresa cu https://. Pe Android, http:// nu merge.",
-      "onlyAndroid": true,
-      "why": "The iPhone connects to a server on the home network over http://; Android only over https, so only Android refuses an http:// address under the field."
     }
   ]
 }

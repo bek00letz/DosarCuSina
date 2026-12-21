@@ -2478,14 +2478,7 @@
    "Vreau să văd cu exemple": {"name": "app_vreau_sa_vad_cu_exemple_f0e298", "args": [], "text": "Vreau să văd cu exemple"},
    "Vulcanizare": {"name": "app_vulcanizare_abdeb2", "args": [], "text": "Vulcanizare"},
    "Zilnic": {"name": "app_zilnic_6eafff", "args": [], "text": "Zilnic"},
-   "Ziua de plată": {"name": "app_ziua_de_plata_e69ade", "args": [], "text": "Ziua de plată"},
-   "Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon.": {"name": "app_pe_acest_dispozitiv_nu_am_gasit_5ad820", "args": [], "text": "Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon."},
-   "Pe acest dispozitiv nu am găsit o aplicație pentru mesaje. Copiază numărul și scrie de pe telefon.": {"name": "app_pe_acest_dispozitiv_nu_am_gasit_2ba1c6", "args": [], "text": "Pe acest dispozitiv nu am găsit o aplicație pentru mesaje. Copiază numărul și scrie de pe telefon."},
-   "Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv.": {"name": "app_nu_am_gasit_o_aplicatie_care_sa_9628e6", "args": [], "text": "Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv."},
-   "Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi încearcă din nou.": {"name": "app_nu_am_gasit_o_aplicatie_prin_dbb899", "args": [], "text": "Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi încearcă din nou."},
-   "Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou.": {"name": "app_nu_am_gasit_o_aplicatie_de_28f8da", "args": [], "text": "Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou."},
-   "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.": {"name": "app_nu_am_putut_deschide_setarile_012c28", "args": [], "text": "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații."},
-   "Scrie adresa cu https://. Pe Android, http:// nu merge.": {"name": "app_scrie_adresa_cu_https_pe_android_18c1e6", "args": [], "text": "Scrie adresa cu https://. Pe Android, http:// nu merge."}
+   "Ziua de plată": {"name": "app_ziua_de_plata_e69ade", "args": [], "text": "Ziua de plată"}
   },
   "shared": {
    "%@ și %@": {"name": "shared_x_si_x_495641", "args": ["text", "text"], "text": "%1$s și %2$s"},

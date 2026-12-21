@@ -3127,20 +3127,6 @@
     <string name="app_vulcanizare_abdeb2">Vulcanizare</string>
     <string name="app_zilnic_6eafff">Zilnic</string>
     <string name="app_ziua_de_plata_e69ade">Ziua de plată</string>
-    <!-- Only Android says it: A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place. -->
-    <string name="app_pe_acest_dispozitiv_nu_am_gasit_5ad820">Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon.</string>
-    <!-- Only Android says it: A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place. -->
-    <string name="app_pe_acest_dispozitiv_nu_am_gasit_2ba1c6">Pe acest dispozitiv nu am găsit o aplicație pentru mesaje. Copiază numărul și scrie de pe telefon.</string>
-    <!-- Only Android says it: A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place. -->
-    <string name="app_nu_am_gasit_o_aplicatie_care_sa_9628e6">Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv.</string>
-    <!-- Only Android says it: A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place. -->
-    <string name="app_nu_am_gasit_o_aplicatie_prin_dbb899">Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi încearcă din nou.</string>
-    <!-- Only Android says it: A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place. -->
-    <string name="app_nu_am_gasit_o_aplicatie_de_28f8da">Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou.</string>
-    <!-- Only Android says it: A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place. -->
-    <string name="app_nu_am_putut_deschide_setarile_012c28">Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.</string>
-    <!-- Only Android says it: The iPhone connects to a server on the home network over http://; Android only over https, so only Android refuses an http:// address under the field. -->
-    <string name="app_scrie_adresa_cu_https_pe_android_18c1e6">Scrie adresa cu https://. Pe Android, http:// nu merge.</string>
     <!-- shared -->
     <!-- iOS: %@ și %@ -->
     <string name="shared_x_si_x_495641">%1$s și %2$s</string>

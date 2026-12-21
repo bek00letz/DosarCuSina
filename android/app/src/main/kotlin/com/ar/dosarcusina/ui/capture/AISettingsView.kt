@@ -78,9 +78,17 @@ object AIKeyWording {
         }
     }
 
-    /** An `http://` address is refused under the field: Android connects to the service only over https. */
+    /**
+     * The line under the service's address. Android connects only over https, a home server included
+     * (android-differs.json words this key so on Android: „Merge doar o adresă https://, și pe rețeaua
+     * de acasă.”); an `http://` address shows it as the field's problem.
+     */
+    val addressFootnote: String
+        get() = Word.app("Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.").written()
+
+    /** An `http://` address is refused under the field, in the footnote's words. */
     fun addressValidation(address: String): DSValidation = if (AISettingsStore.isClearText(address)) {
-        DSValidation.Invalid(Word.app("Scrie adresa cu https://. Pe Android, http:// nu merge.").written())
+        DSValidation.Invalid(addressFootnote)
     } else {
         DSValidation.Valid
     }
@@ -208,9 +216,7 @@ fun AISettingsContent(
                         },
                         validation = AIKeyWording.addressValidation(baseURL),
                         placeholder = Word.app("https://…/v1").written(),
-                        footnote = Word.app(
-                            "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.",
-                        ).written(),
+                        footnote = AIKeyWording.addressFootnote,
                     )
                 }
 
