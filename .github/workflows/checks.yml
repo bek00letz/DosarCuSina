@@ -50,6 +50,11 @@ jobs:
       - name: Check the project file is in Xcode's form
         run: python3 scripts/project-check.py
 
+      # The iPhone tests' watchdog, with made-up runs in seconds: it stops a run that hangs,
+      # and never waits for one that won't stop.
+      - name: Check the test run's watchdog
+        run: tests/stall-watchdog-test.sh
+
       - name: Check the code
         env:
           GH_TOKEN: ${{ github.token }}
