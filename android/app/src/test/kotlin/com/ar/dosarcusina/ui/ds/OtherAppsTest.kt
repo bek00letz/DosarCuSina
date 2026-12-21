@@ -97,8 +97,9 @@ class OtherAppsTest {
         assertEquals("Am copiat numărul", OtherAppWording.copied(OtherAppTask.CALL, Clipboard.Kind.ORDINARY))
         assertEquals("Copiat", OtherAppWording.copied(OtherAppTask.WEB_PAGE, Clipboard.Kind.ORDINARY))
         assertEquals(
-            "Copiat. Se șterge singur din memorie într-un minut.",
+            "Copiat. Se șterge din memorie când revii în aplicație.",
             OtherAppWording.copied(OtherAppTask.CALL, Clipboard.Kind.PERSONAL),
+            "a personal copy is said as every personal copy is on Android (PersonalCopies)",
         )
     }
 
