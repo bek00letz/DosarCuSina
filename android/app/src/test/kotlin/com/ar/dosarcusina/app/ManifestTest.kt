@@ -83,7 +83,7 @@ class ManifestTest {
     }
 
     @Test
-    fun `the share sheet offers the app for photos, PDFs and text, in a task of its own`() {
+    fun `the share sheet offers the app for photos, PDFs, text and backups, in a task of its own`() {
         val activities = document.getElementsByTagName("activity")
         val share = (0 until activities.length).map { activities.item(it) as Element }
             .single { it.getAttribute("android:name") == ".share.ShareReceiveActivity" }
@@ -99,11 +99,43 @@ class ManifestTest {
             (0 until actions.length).map { (actions.item(it) as Element).getAttribute("android:name") },
         )
         val types = filter.getElementsByTagName("data")
-        // Never every type („*/*”): a file the inbox can't take is left before it is copied.
+        // Never every type („*/*”): a file the inbox can't take is left before it is copied. Zips and
+        // files whose type says nothing are known by their first bytes (a backup is one or the other).
         assertEquals(
-            listOf("image/*", "application/pdf", "text/plain", "application/octet-stream"),
+            listOf(
+                "image/*", "application/pdf", "text/plain", "application/octet-stream",
+                "application/zip", "application/x-zip-compressed",
+            ),
             (0 until types.length).map { (types.item(it) as Element).getAttribute("android:mimeType") },
         )
+    }
+
+    @Test
+    fun `the app opens a backup from another app, never every type of file`() {
+        val activities = document.getElementsByTagName("activity")
+        val main = (0 until activities.length).map { activities.item(it) as Element }
+            .single { it.getAttribute("android:name") == ".MainActivity" }
+        val filters = main.getElementsByTagName("intent-filter").let { list ->
+            (0 until list.length).map { list.item(it) as Element }
+        }
+        fun Element.values(tag: String, attribute: String): List<String> = getElementsByTagName(tag).let { list ->
+            (0 until list.length).map { (list.item(it) as Element).getAttribute(attribute) }.filter(String::isNotEmpty)
+        }
+        val files = filters.filter { "content" in it.values("data", "android:scheme") }
+        assertEquals(2, files.size)
+        for (filter in files) {
+            assertEquals(listOf("android.intent.action.VIEW"), filter.values("action", "android:name"))
+            assertEquals(listOf("content"), filter.values("data", "android:scheme"))
+        }
+        assertEquals(
+            listOf("application/octet-stream", "application/zip", "application/x-zip-compressed"),
+            files[0].values("data", "android:mimeType"),
+        )
+        // A file its sender gives no type at all, known by its name.
+        assertTrue(files[1].values("data", "android:mimeType").isEmpty())
+        val patterns = files[1].values("data", "android:pathPattern")
+        assertTrue(patterns.isNotEmpty() && patterns.all { it.endsWith("\\.dosar") }, patterns.toString())
+        assertTrue("*/*" !in filters.flatMap { it.values("data", "android:mimeType") })
     }
 
     @Test
