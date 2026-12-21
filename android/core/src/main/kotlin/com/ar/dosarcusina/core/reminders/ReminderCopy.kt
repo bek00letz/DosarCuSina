@@ -2,6 +2,7 @@ package com.ar.dosarcusina.core.reminders
 
 import com.ar.dosarcusina.core.urgency.AttentionUrgency
 import com.ar.dosarcusina.core.urgency.DeadlineSnapshot
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.DurationWording
@@ -41,27 +42,75 @@ object ReminderCopy {
             return describeTravel(deadline, fireDay, cutoff, isSensitive, route)
         }
         val daysBefore = fireDay.daysTo(deadline.dueDay)
+        val byMonth = deadline.duePrecision == DuePrecision.MONTH && daysBefore >= 0
         if (isSensitive) {
             return ReminderMessage(
-                title = genericTitle(daysBefore, fireDay),
+                title = if (byMonth) genericMonthTitle(deadline.dueDay, fireDay) else genericTitle(daysBefore, fireDay),
                 body = Word.app("Deschide Dosar cu Șină pentru detalii.").written(),
                 routePath = route,
             )
         }
-        val title = if (rule.urgency(deadline.dueDay, fireDay) == AttentionUrgency.WITHIN_GRACE) {
-            Word.app("Încă de făcut: %@", Word.text(deadline.title)).written()
-        } else {
-            specificTitle(deadline.title, daysBefore, fireDay)
+        val title = when {
+            // Still within the grace the person accepts, so the follow-up stays calm.
+            rule.urgency(deadline.dueDay, fireDay) == AttentionUrgency.WITHIN_GRACE ->
+                Word.app("Încă de făcut: %@", Word.text(deadline.title)).written()
+            byMonth -> monthTitle(deadline.title, deadline.dueDay, fireDay)
+            else -> specificTitle(deadline.title, daysBefore, fireDay)
         }
-        val dueText = DosarFormat.dayMonth(deadline.dueDay)
-        val sectionName = deadline.sectionName?.takeIf { it.isNotBlank() }
-        val body = if (sectionName != null) {
-            Word.app("%@ · până pe %@", Word.text(sectionName), Word.text(dueText)).written()
-        } else {
-            Word.app("Până pe %@", Word.text(dueText)).written()
-        }
+        val body = dueBody(deadline.dueDay, deadline.duePrecision, deadline.sectionName)
         return ReminderMessage(title = title, body = body, routePath = route)
     }
+
+    /**
+     * A deadline known only by its month ([DuePrecision.MONTH]), by its month as the person reads it
+     * on [day]: „Luna aceasta: Trusă medicală”, „Luna viitoare: Trusă medicală”, further ahead
+     * „În mai 2028: Trusă medicală”. Never a count of days to a last day nobody printed.
+     */
+    internal fun monthTitle(title: String, due: CalendarDay, day: CalendarDay): String =
+        when (monthsBetween(day, due)) {
+            in Int.MIN_VALUE..0 -> Word.app("Luna aceasta: %@", Word.text(title)).written()
+            1 -> Word.app("Luna viitoare: %@", Word.text(title)).written()
+            else -> Word.app("În %@: %@", Word.text(DosarFormat.monthYear(due)), Word.text(title)).written()
+        }
+
+    /** The same for a protected category, naming nothing: „Ai un termen luna aceasta”. */
+    internal fun genericMonthTitle(due: CalendarDay, day: CalendarDay): String = when (monthsBetween(day, due)) {
+        in Int.MIN_VALUE..0 -> Word.app("Ai un termen luna aceasta").written()
+        1 -> Word.app("Ai un termen luna viitoare").written()
+        else -> Word.app("Ai un termen în %@", Word.text(DosarFormat.monthYear(due))).written()
+    }
+
+    /** Whole calendar months from [day]'s month to [due]'s: 0 in the same month, 1 the month before. */
+    internal fun monthsBetween(day: CalendarDay, due: CalendarDay): Int =
+        (due.year - day.year) * MONTHS_IN_YEAR + (due.month - day.month)
+
+    /**
+     * A reminder's body: „VW Golf · până pe 7 noiembrie”, or for a deadline known only by its month
+     * „VW Golf · până la sfârșitul lui mai 2028”, good through the month's last day.
+     */
+    internal fun dueBody(due: CalendarDay, precision: DuePrecision, sectionName: String?): String {
+        val named = sectionName?.takeIf { it.isNotBlank() }
+        return when (precision) {
+            DuePrecision.DAY -> {
+                val dueText = DosarFormat.dayMonth(due, precision)
+                if (named != null) {
+                    Word.app("%@ · până pe %@", Word.text(named), Word.text(dueText)).written()
+                } else {
+                    Word.app("Până pe %@", Word.text(dueText)).written()
+                }
+            }
+            DuePrecision.MONTH -> {
+                val month = DosarFormat.monthYear(due)
+                if (named != null) {
+                    Word.app("%@ · până la sfârșitul lui %@", Word.text(named), Word.text(month)).written()
+                } else {
+                    Word.app("Până la sfârșitul lui %@", Word.text(month)).written()
+                }
+            }
+        }
+    }
+
+    private const val MONTHS_IN_YEAR = 12
 
     /**
      * What a reminder says when its deadline can't be read as it fires (the binder didn't open): a

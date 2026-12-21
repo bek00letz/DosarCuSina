@@ -37,6 +37,15 @@ data class CalendarDay(val year: Int, val month: Int, val day: Int) : Comparable
     /** How many days this day's month has: 28 or 29 for February, 30 or 31 for the others. */
     fun daysInMonth(): Int = normalized(year, month, 1).lengthOfMonth()
 
+    /** The first day of this day's month. */
+    val firstDayOfMonth: CalendarDay get() = CalendarDay(year, month, 1)
+
+    /**
+     * The last day of this day's month: 28 or 29 February, 30 or 31 for the others ([daysInMonth]).
+     * What a day known only by its month is stored as (`DuePrecision.MONTH`).
+     */
+    val lastDayOfMonth: CalendarDay get() = CalendarDay(year, month, daysInMonth())
+
     /**
      * The same day [months] calendar months away (a year is twelve), or that month's last day
      * when it is shorter: 31 January and one month is 28 or 29 February.

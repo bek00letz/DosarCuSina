@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.core.wording
 
 import com.ar.dosarcusina.core.reminders.ReminderClock
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
 import java.time.Instant
@@ -58,6 +59,25 @@ object DosarFormat {
 
     /** „martie 2025” */
     fun monthYear(day: CalendarDay): String = write(day, DateStyle.MONTH_YEAR)
+
+    // A deadline's day is written with how exactly it is known: one known only by its month
+    // (DuePrecision.MONTH, a first-aid kit's „EXP 05/2028”) is written „mai 2028” in every shape,
+    // its year included, since „mai” alone could be any May.
+
+    /** „14 mar. 2025”, or „mai 2028” for a month-only deadline. */
+    fun day(day: CalendarDay, precision: DuePrecision): String =
+        if (precision == DuePrecision.MONTH) monthYear(day) else day(day)
+
+    /** „14 martie 2025”, or „mai 2028” for a month-only deadline. */
+    fun longDay(day: CalendarDay, precision: DuePrecision): String =
+        if (precision == DuePrecision.MONTH) monthYear(day) else longDay(day)
+
+    /** „14 martie”, or „mai 2028” for a month-only deadline. */
+    fun dayMonth(day: CalendarDay, precision: DuePrecision): String =
+        if (precision == DuePrecision.MONTH) monthYear(day) else dayMonth(day)
+
+    /** „martie”: a month's name alone ([month] 1 to 12), for a picker of months. */
+    fun monthName(month: Int): String = RomanianMonths.wide(month.coerceIn(1, RomanianMonths.COUNT))
 
     /** [day] in [style]: a day past its month's end keeps its own number; a month past 12 goes on to the next year. */
     fun write(day: CalendarDay, style: DateStyle): String {

@@ -43,10 +43,10 @@ import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.schema.snoozedUntil
 import com.ar.dosarcusina.store.templates.keys
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 import java.time.ZoneId
 import java.util.UUID
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 internal enum class UpcomingListKind { LATER, HIDDEN }
 
@@ -84,7 +84,7 @@ data class UpcomingRowMeta(
     /** Due or travel line shown beneath the row title; hidden while locked. */
     fun displaySubtitle(isUnlocked: Boolean, today: CalendarDay): String? =
         if (isMasked(isUnlocked)) null
-        else DueWording.line(kind, snapshot.dueDay, today)
+        else DueWording.line(kind, snapshot.dueDay, today, snapshot.duePrecision)
 }
 
 /**
@@ -180,7 +180,7 @@ object UpcomingSnapshotBuilder {
             status = obligation.status,
             dueDay = obligation.dueDay(zone),
             snoozedUntil = obligation.snoozedUntil,
-            reminders = obligation.cycleReminders(zone),
+            reminders = obligation.cycleReminders(zone, DeadlineCategory.duePrecision(view, obligation)),
             reminderMinuteOfDay = obligation.reminderMinuteOfDay,
             isSensitive = templateKey != null && locks.isLocked(templateKey),
             isExample = obligation.isExample,
@@ -286,7 +286,7 @@ object UpcomingWording {
     /** Subtitle for „Mai târziu” showing the next day and/or estimated totals. */
     fun laterSubtitle(later: AttentionLaterSummary): String? {
         val nextDayText = later.nextDay?.let {
-            Word.app("Următorul termen: %@.", Word.text(DosarFormat.dayMonth(it))).written()
+            Word.app("Următorul termen: %@.", Word.text(DosarFormat.dayMonth(it, later.nextPrecision))).written()
         }
         val costsText = later.estimatedCost.byCurrency
             .filterValues { it.signum() > 0 }

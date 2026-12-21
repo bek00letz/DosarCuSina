@@ -37,7 +37,10 @@ object BoxLineWording {
         BoxLine.AllGood -> Word.app("Totul e în regulă").written()
         is BoxLine.Pending -> {
             val subject = if (line.showsTitle) line.entry.deadline.title else Word.app("Un termen").written()
-            val whenText = WhenWording.phrase(line.entry.urgency, line.entry.daysRemaining, today)
+            val deadline = line.entry.deadline
+            val whenText = WhenWording.phrase(
+                line.entry.urgency, line.entry.daysRemaining, today, deadline.dueDay, deadline.duePrecision,
+            )
             Word.app("%@ · %@", Word.text(subject), Word.text(whenText)).written()
         }
     }

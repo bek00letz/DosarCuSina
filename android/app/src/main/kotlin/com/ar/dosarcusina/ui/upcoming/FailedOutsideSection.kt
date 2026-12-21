@@ -113,7 +113,10 @@ internal fun UpcomingDeadlineRow(
                 if (masked) {
                     DSStatusBadge(DSStatus.SOON, Word.app("Termen protejat").written())
                 } else {
-                    DSDueBadge(entry.urgency, entry.daysRemaining, today = today)
+                    DSDueBadge(
+                        entry.urgency, entry.daysRemaining, today = today,
+                        due = entry.deadline.dueDay, precision = entry.deadline.duePrecision,
+                    )
                 }
             },
             modifier = Modifier.clickable(onClick = onOpen),

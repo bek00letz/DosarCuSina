@@ -22,7 +22,9 @@ import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.archive.v3.ObligationBlueprint
 import com.ar.dosarcusina.catalog.RecurrenceEngine
+import com.ar.dosarcusina.catalog.precision
 import com.ar.dosarcusina.core.reminders.ReminderClock
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
@@ -56,10 +58,10 @@ import com.ar.dosarcusina.ui.shell.LocalScreenSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.upcoming.ReminderPermissionExplanation
 import com.ar.dosarcusina.ui.upcoming.rememberReminderPermissionGate
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
 private sealed interface DeadlineChoiceOption {
     data class FromBlueprint(val blueprint: ObligationBlueprint) : DeadlineChoiceOption
@@ -291,12 +293,15 @@ private fun DeadlineBodyFields(
         )
     }
     val autoDueKnown = selectedBlueprint != null && RecurrenceEngine.firstDue(selectedBlueprint, values, today) != null
+    // How exactly the chosen deadline's day is known: a month-only one (a first-aid kit) is picked as a month.
+    val precision = selectedBlueprint?.precision ?: DuePrecision.DAY
     DSDateField(
-        title = Word.app("Data").written(),
+        title = if (precision == DuePrecision.MONTH) Word.app("Luna").written() else Word.app("Data").written(),
         day = draft.dueDay,
         onDayChange = { onDraftChange(draft.copy(dueDay = it)) },
         isRequired = !autoDueKnown,
-        urgencyRule = profile.rule.urgencyRule,
+        urgencyRule = profile.rule.reading(precision).urgencyRule,
+        precision = precision,
     )
     if (selectedBlueprint == null) {
         OwnDeadlineFields(draft = draft, onDraftChange = onDraftChange)

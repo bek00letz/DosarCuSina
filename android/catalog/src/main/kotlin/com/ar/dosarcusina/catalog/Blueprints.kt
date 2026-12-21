@@ -1,16 +1,17 @@
 package com.ar.dosarcusina.catalog
 
-import com.ar.dosarcusina.core.deadlines.defaultProfile
-import com.ar.dosarcusina.core.values.ObligationKind
 import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.archive.v3.ObligationBlueprint
 import com.ar.dosarcusina.archive.v3.RecurrenceRule
 import com.ar.dosarcusina.archive.v3.ReminderProfile
 import com.ar.dosarcusina.core.deadlines.CompletionKind
+import com.ar.dosarcusina.core.deadlines.defaultProfile
 import com.ar.dosarcusina.core.urgency.Consequence
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.Money
+import com.ar.dosarcusina.core.values.ObligationKind
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -51,6 +52,21 @@ fun ObligationBlueprint.remindersFor(values: FieldValues): ReminderProfile {
     val profile = (variants["variants"] as? JsonObject)?.get(value) ?: return defaultReminders
     return ReminderProfile.codec.decode(profile) ?: defaultReminders
 }
+
+/**
+ * How exactly its day is known: a day, or only a month and a year for what is printed that way (a
+ * car's first-aid kit and extinguisher, „EXP 05/2028”). Every screen that picks, writes or reminds
+ * about one of its deadlines' days reads it, never its key; a precision a newer build wrote reads as a day.
+ */
+val ObligationBlueprint.precision: DuePrecision get() = DuePrecision.stored(duePrecision)
+
+/**
+ * How it reminds for a section with [values] as its deadlines read it: with how exactly their day is
+ * known ([precision]), for what a screen says of it before the deadline exists (its reminders'
+ * sentence, its urgency), as the iOS `dueReminders(for:)`.
+ */
+fun ObligationBlueprint.dueRemindersFor(values: FieldValues): com.ar.dosarcusina.core.urgency.ReminderProfile =
+    remindersFor(values).rule.reading(precision)
 
 /** Its day comes from a field of the section (a document's expiry), not from itself. */
 val ObligationBlueprint.isFieldDriven: Boolean get() = drivingField != null

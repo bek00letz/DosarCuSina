@@ -15,8 +15,9 @@ import java.time.ZoneId
  *
  * - Each lead of the profile reminds once, at the reminder time. A lead of whole months is
  *   calendar months ([ReminderLead]).
- * - A document with a travel cut-off (a passport) counts its leads back from the cut-off. The
- *   follow-up after it lapses stays the day after it expires.
+ * - A document with a travel cut-off (a passport) counts its leads back from the cut-off, and a
+ *   deadline known only by its month (a first-aid kit) from its month's first day. The follow-up
+ *   after it lapses stays the day after it is due.
  * - A deadline that became known after its warnings had passed gets one catch-up reminder at the
  *   next reminder time, so it is never silent.
  * - A snooze holds back every reminder before the day it ends, and reminds on that day.
@@ -118,12 +119,16 @@ object ReminderPlanner {
         return atMoment.values.toList()
     }
 
-    /** Each lead once, from the travel cut-off when there is one, while ahead and not held back by a snooze. */
+    /**
+     * Each lead once, from the day its leads count from (the travel cut-off when there is one, a
+     * month-only deadline's first day of the month), while ahead and not held back by a snooze.
+     */
     private fun leads(deadline: DeadlineSnapshot, clock: Clock): List<Wanted> {
-        val cutoff = deadline.reminders.urgencyRule.travelCutoff(deadline.dueDay)
+        val rule = deadline.reminders.urgencyRule
+        val cutoff = rule.travelCutoff(deadline.dueDay)
+        val anchor = rule.reminderAnchor(deadline.dueDay)
         val purpose = if (cutoff != null) ReminderPurpose.TRAVEL_LEAD else ReminderPurpose.LEAD
-        val prefix = if (cutoff != null) ReminderIdentifiers.TRAVEL_LEAD else ReminderIdentifiers.DUE_LEAD
-        val anchor = cutoff ?: deadline.dueDay
+        val prefix = if (anchor != deadline.dueDay) ReminderIdentifiers.TRAVEL_LEAD else ReminderIdentifiers.DUE_LEAD
         return deadline.reminders.leadDays
             .map { offset -> Wanted(purpose, ReminderLead.of(offset).dayBefore(anchor), prefix + offset) }
             .filter { clock.isAhead(it.day) && !clock.isHeld(it.day) }
@@ -192,7 +197,9 @@ object ReminderPlanner {
         if (!ReminderClock.moment(day, minuteOfDay, zone).isAfter(knownSince)) day = day.addingDays(1)
         val remindsOnTheDay = 0 in profile.leadDays
         val beforeAnchor = day < anchor || (day == anchor && !remindsOnTheDay)
-        // Past a travel cut-off the document still expires: one reminder by the day it does.
+        // Past a travel cut-off the document still expires, and a month-only deadline's month is
+        // still running: one reminder by its day (nothing reminds on it, the leads count from the
+        // cut-off or the month's first day).
         val beforeExpiry = anchor < deadline.dueDay && day <= deadline.dueDay
         return if (beforeAnchor || beforeExpiry) day else null
     }

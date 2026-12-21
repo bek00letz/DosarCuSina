@@ -26,6 +26,7 @@ import com.ar.dosarcusina.store.locks.lock
 import com.ar.dosarcusina.store.obligations.completion
 import com.ar.dosarcusina.store.obligations.cycleReminders
 import com.ar.dosarcusina.store.obligations.dueDay
+import com.ar.dosarcusina.store.obligations.duePrecision
 import com.ar.dosarcusina.store.obligations.status
 import com.ar.dosarcusina.store.readings.HeroMetric
 import com.ar.dosarcusina.store.readings.HouseholdReadings
@@ -103,7 +104,7 @@ object DosarSnapshotQueries {
                     status = obligation.status,
                     dueDay = obligation.dueDay(zone),
                     snoozedUntil = obligation.snoozedUntil,
-                    reminders = obligation.cycleReminders(zone),
+                    reminders = obligation.cycleReminders(zone, obligation.duePrecision(blueprints)),
                     reminderMinuteOfDay = obligation.reminderMinuteOfDay,
                     isSensitive = sensitive,
                     isExample = obligation.isExample,

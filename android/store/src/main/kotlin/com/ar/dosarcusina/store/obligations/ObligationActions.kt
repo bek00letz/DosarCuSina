@@ -135,7 +135,10 @@ class ObligationActions(
         val current = current(view, obligation)
         requireActive(current)
         requireOpen(current, cycle)
-        requireNewDay(continuingOn, zone)
+        // A month-only deadline goes on from its month's last day, whatever day was read or picked.
+        val precision = DeadlineCategory.duePrecision(view, current)
+        val newDay = continuingOn?.let(precision::storedDay)
+        requireNewDay(newDay, zone)
         val completedAt = on ?: now()
         // Every question first, before anything is written (`StepQuestion`).
         val reading = DeadlineMutations.plannedReading(view, metricReading, current, completedAt)
@@ -161,7 +164,7 @@ class ObligationActions(
             }
             // The new day the person gave wins over the one the rule works out; a one-off with one goes
             // on from it instead of closing.
-            val day = continuingOn ?: next?.day
+            val day = newDay ?: next?.day?.let(precision::storedDay)
             val moved = if (day != null) {
                 row.copy(dueDayISO = StoredDay.text(day), dueMetric = if (next != null) next.metric else row.dueMetric)
             } else {
@@ -247,7 +250,10 @@ class ObligationActions(
     }.receipt
 
     private fun reschedule(step: Step, obligation: Obligation, day: CalendarDay) {
-        step.update(fresh(step, obligation).copy(dueDayISO = StoredDay.text(day), snoozedUntilISO = null))
+        val row = fresh(step, obligation)
+        // A month-only deadline is due on its month's last day (DuePrecision.storedDay).
+        val stored = DeadlineCategory.duePrecision(step, row).storedDay(day)
+        step.update(row.copy(dueDayISO = StoredDay.text(stored), snoozedUntilISO = null))
     }
 
     /**

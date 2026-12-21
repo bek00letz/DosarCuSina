@@ -3,6 +3,7 @@ package com.ar.dosarcusina.ui.upcoming
 import com.ar.dosarcusina.archive.v3.RecurrenceRule
 import com.ar.dosarcusina.catalog.RecurrenceEngine
 import com.ar.dosarcusina.core.deadlines.CompletionShape
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.wording.Word
@@ -23,6 +24,11 @@ data class CompletionDraft(
     val counterReading: Double? = null,
     val newEndDay: CalendarDay? = null,
     val note: String = "",
+    /**
+     * How exactly the deadline's day is known: a month-only one's new end is picked as a month and
+     * kept as its last day, whatever day a paper prints ([DuePrecision.storedDay]).
+     */
+    val precision: DuePrecision = DuePrecision.DAY,
 ) {
     /** Whether the person changed anything in the completion sheet. */
     val hasChanges: Boolean
@@ -54,9 +60,11 @@ data class CompletionDraft(
     /** Preview of the next due day when completing on [doneDay] or with [newEndDay]. */
     fun previewNextDue(): CalendarDay? = when {
         shape.replacesDocument -> null
-        shape.asksNewExpiry -> newEndDay
+        shape.asksNewExpiry -> newEndDay?.let(precision::storedDay)
         recurrence is RecurrenceRule.Interval ->
-            RecurrenceEngine.nextDue(due = dueDay, completedOn = doneDay, rule = recurrence)?.day
+            RecurrenceEngine.nextDue(due = dueDay, completedOn = doneDay, rule = recurrence)
+                ?.day
+                ?.let(precision::storedDay)
         else -> null
     }
 }

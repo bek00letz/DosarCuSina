@@ -2,6 +2,7 @@ package com.ar.dosarcusina.core.search
 
 import com.ar.dosarcusina.core.history.HistoryItemSnapshot
 import com.ar.dosarcusina.core.text.PaymentCardNumbers.KeptWhole
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import java.time.Instant
 import java.util.UUID
@@ -94,6 +95,8 @@ data class SearchDeadline(
     val sectionName: String?,
     val isLocked: Boolean,
     val keptWhole: KeptWhole,
+    /** How exactly [dueDay] is known: one known only by its month is written as its month. */
+    val duePrecision: DuePrecision = DuePrecision.DAY,
 )
 
 /** A record of history: a visit, a repair, a purchase. */

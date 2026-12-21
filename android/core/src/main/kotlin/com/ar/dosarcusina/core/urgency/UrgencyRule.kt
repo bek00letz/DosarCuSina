@@ -18,7 +18,19 @@ import com.ar.dosarcusina.core.values.CalendarDay
  * Every surface (Urmează, boxes, badges, a deadline's page, the widget, reminders) asks this rule;
  * none compares a number of days with a threshold of its own.
  */
-class UrgencyRule(graceDays: Int, firstLeadDays: Int, maxWindowDays: Int, travelMarginDays: Int = 0) {
+class UrgencyRule(
+    graceDays: Int,
+    firstLeadDays: Int,
+    maxWindowDays: Int,
+    travelMarginDays: Int = 0,
+    /**
+     * How exactly the due day is known. A month-only one ([DuePrecision.MONTH], a first-aid kit) is
+     * due on its month's last day and its reminders count back from the month's first day
+     * ([reminderAnchor]), so it reminds before the month starts and as it starts, and is late only
+     * once the month is over. Declared by the deadline's blueprint.
+     */
+    val duePrecision: DuePrecision = DuePrecision.DAY,
+) {
     /** Days after the due day that are still fine. */
     val graceDays: Int = ReminderLead.bounded(graceDays)
 
@@ -45,19 +57,25 @@ class UrgencyRule(graceDays: Int, firstLeadDays: Int, maxWindowDays: Int, travel
     fun travelCutoff(due: CalendarDay): CalendarDay? =
         if (travelMarginDays > 0) ReminderLead.of(travelMarginDays).dayBefore(due) else null
 
-    /** The day its reminders count back from: the travel cut-off, else the due day. */
-    fun reminderAnchor(due: CalendarDay): CalendarDay = travelCutoff(due) ?: due
+    /**
+     * The day its reminders count back from: the travel cut-off, else the due day, or for a
+     * month-only deadline its month's first day ([DuePrecision.reminderAnchor]).
+     */
+    fun reminderAnchor(due: CalendarDay): CalendarDay = travelCutoff(due) ?: duePrecision.reminderAnchor(due)
 
     /**
      * The first day it needs the person: the later of its first reminder (at least the day
-     * before) and its consequence's window, and never later than its travel cut-off. A rule with
-     * no window and no cut-off starts on the due day.
+     * before) and its consequence's window, and never later than its travel cut-off. A month-only
+     * deadline is read as due on its month's first day for this, so it needs the person from its
+     * first reminder before the month starts, its window counted from that day. A rule with no
+     * window and no cut-off starts on the day its reminders count from.
      */
     fun attentionStart(due: CalendarDay): CalendarDay {
         val cutoff = travelCutoff(due)
-        if (maxWindowDays <= 0) return cutoff ?: due
-        val reminded = ReminderLead.of(maxOf(firstLeadDays, 1)).dayBefore(reminderAnchor(due))
-        val window = ReminderLead.of(maxWindowDays).dayBefore(due)
+        val anchor = reminderAnchor(due)
+        if (maxWindowDays <= 0) return anchor
+        val reminded = ReminderLead.of(maxOf(firstLeadDays, 1)).dayBefore(anchor)
+        val window = ReminderLead.of(maxWindowDays).dayBefore(if (cutoff == null) anchor else due)
         val capped = maxOf(reminded, window)
         return if (cutoff != null) minOf(capped, cutoff) else capped
     }
@@ -79,13 +97,15 @@ class UrgencyRule(graceDays: Int, firstLeadDays: Int, maxWindowDays: Int, travel
 
     override fun equals(other: Any?): Boolean =
         other is UrgencyRule && other.graceDays == graceDays && other.firstLeadDays == firstLeadDays &&
-            other.maxWindowDays == maxWindowDays && other.travelMarginDays == travelMarginDays
+            other.maxWindowDays == maxWindowDays && other.travelMarginDays == travelMarginDays &&
+            other.duePrecision == duePrecision
 
-    override fun hashCode(): Int = listOf(graceDays, firstLeadDays, maxWindowDays, travelMarginDays).hashCode()
+    override fun hashCode(): Int =
+        listOf(graceDays, firstLeadDays, maxWindowDays, travelMarginDays, duePrecision).hashCode()
 
     override fun toString(): String =
         "UrgencyRule(graceDays=$graceDays, firstLeadDays=$firstLeadDays, maxWindowDays=$maxWindowDays, " +
-            "travelMarginDays=$travelMarginDays)"
+            "travelMarginDays=$travelMarginDays, duePrecision=${duePrecision.stored})"
 
     companion object {
         /** What „Curând” covers: the next month. */

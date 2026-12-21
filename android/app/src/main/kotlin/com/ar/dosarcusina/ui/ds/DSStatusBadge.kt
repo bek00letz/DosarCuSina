@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ar.dosarcusina.core.urgency.AttentionUrgency
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.urgency.UrgencyTone
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.wording.DurationWording
@@ -64,8 +65,16 @@ fun DSDueBadge(
     daysRemaining: Int,
     modifier: Modifier = Modifier,
     today: CalendarDay = LocalToday.current.day,
+    /** The deadline's day, with how exactly it is known: „În mai 2028” for one known only by its month. */
+    due: CalendarDay? = null,
+    precision: DuePrecision = DuePrecision.DAY,
 ) {
-    DSStatusBadge(DSStatus.of(urgency.tone), DSDueText.due(urgency, daysRemaining, today), modifier)
+    val text = if (due != null) {
+        DSDueText.due(urgency, daysRemaining, today, due, precision)
+    } else {
+        DSDueText.due(urgency, daysRemaining, today)
+    }
+    DSStatusBadge(DSStatus.of(urgency.tone), text, modifier)
 }
 
 /** A badge for an expiry, drawn from its urgency: „Valabil” while nothing is needed yet, then how far it is. */
@@ -103,6 +112,15 @@ object DSDueText {
     /** „Azi”, „Mâine”, „În 5 zile”, „Întârziat cu 2 zile”, „Depășit de 3 zile”. */
     fun due(urgency: AttentionUrgency, daysRemaining: Int, today: CalendarDay): String =
         WhenWording.standalone(urgency, daysRemaining, today)
+
+    /** A deadline's badge: as above, „În mai 2028” for one known only by its month. */
+    fun due(
+        urgency: AttentionUrgency,
+        daysRemaining: Int,
+        today: CalendarDay,
+        due: CalendarDay,
+        precision: DuePrecision,
+    ): String = WhenWording.standalone(urgency, daysRemaining, today, due, precision)
 
     /**
      * „Valabil” until it needs the person, then „Expiră în 20 de zile”, „Expiră mâine”, „Expiră azi”,

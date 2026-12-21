@@ -20,6 +20,14 @@ class ReminderProfile(
     graceDays: Int = 0,
     followUpAfterLapse: Boolean? = null,
     travelMarginDays: Int = 0,
+    /**
+     * How exactly the day its leads count from is known, as its deadline is read: a month-only
+     * deadline's leads count from its month's first day ([UrgencyRule.duePrecision]). Not a setting
+     * and never stored or written out: the deadline's blueprint declares it and it is filled in where
+     * the deadline is read ([reading]). Two profiles that differ only in it are the same reminders
+     * ([equals]), so a profile read this way and saved back is never taken for the person's own.
+     */
+    val duePrecision: DuePrecision = DuePrecision.DAY,
 ) {
     /** Days before the due day to remind, largest first; 0 is the due day (or the travel cut-off). */
     val leadDays: List<Int> =
@@ -47,14 +55,19 @@ class ReminderProfile(
             firstLeadDays = leadDays.firstOrNull() ?: 0,
             maxWindowDays = consequence.maxAttentionWindowDays,
             travelMarginDays = travelMarginDays,
+            duePrecision = duePrecision,
         )
+
+    /** The same profile read for a deadline whose day is known with [precision]. */
+    fun reading(precision: DuePrecision): ReminderProfile =
+        ReminderProfile(leadDays, consequence, graceDays, followUpAfterLapse, travelMarginDays, precision)
 
     /** It stops being good for travel before it expires (a passport): its leads count from that day. */
     val hasTravelCutoff: Boolean get() = travelMarginDays > 0
 
-    /** The same profile with other leads, everything else kept (the travel margin included). */
+    /** The same profile with other leads, everything else kept (the travel margin and how its day is read included). */
     fun withLeadDays(leads: List<Int>): ReminderProfile =
-        ReminderProfile(leads, consequence, graceDays, followUpAfterLapse, travelMarginDays)
+        ReminderProfile(leads, consequence, graceDays, followUpAfterLapse, travelMarginDays, duePrecision)
 
     /**
      * The profile as the cycle that began on [cycleStart] and is due on [due] uses it, as the iOS
@@ -82,6 +95,7 @@ class ReminderProfile(
         return ReminderLead.of(days).dayBefore(urgencyRule.reminderAnchor(due)) > cycleStart
     }
 
+    /** The same reminders: the precision is how they are read, not what they are. */
     override fun equals(other: Any?): Boolean =
         other is ReminderProfile && other.leadDays == leadDays && other.consequence == consequence &&
             other.graceDays == graceDays && other.followUpAfterLapse == followUpAfterLapse &&

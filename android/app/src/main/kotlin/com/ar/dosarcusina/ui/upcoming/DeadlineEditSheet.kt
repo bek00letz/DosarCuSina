@@ -18,14 +18,15 @@ import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.v3.ReminderProfile
 import com.ar.dosarcusina.core.deadlines.defaultProfile
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.RecurrenceInterval
 import com.ar.dosarcusina.core.wording.DayCount
-import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.DueWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
+import com.ar.dosarcusina.store.obligations.DeadlineCategory
 import com.ar.dosarcusina.store.obligations.DeadlineChoice
 import com.ar.dosarcusina.store.obligations.DeadlineEdit
 import com.ar.dosarcusina.store.obligations.DeadlineReminders
@@ -64,10 +65,10 @@ import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.shell.showUndo
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
 private const val DEFAULT_CUSTOM_LEAD_DAYS = 10
 
@@ -101,6 +102,8 @@ private fun LoadedDeadlineEditSheet(
     // (`ObligationActions.edit` lays each changed part over what is stored then).
     val start = remember(obligation.id) { DeadlineEdit.of(snap, obligation, zone) }
     val restorable = remember(snap, obligation) { DeadlineReminders.restorable(snap, obligation) }
+    // How exactly its day is known: a month-only one (a first-aid kit) is picked and said as its month.
+    val precision = remember(snap, obligation) { DeadlineCategory.duePrecision(snap, obligation) }
     var draft by remember(obligation.id) { mutableStateOf(start) }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
     var isSaving by remember { mutableStateOf(false) }
@@ -120,7 +123,7 @@ private fun LoadedDeadlineEditSheet(
             result.onSuccess { receipt ->
                 if (receipt != null) {
                     val msg = if (draft.dueDay != start.dueDay) {
-                        Word.app("Termenul e acum pe %@.", Word.text(DosarFormat.longDay(draft.dueDay))).written()
+                        CompletionWording.rescheduledToast(draft.dueDay, precision)
                     } else {
                         Word.app("Am salvat „%@”.", Word.text(draft.title.trim())).written()
                     }
@@ -150,7 +153,9 @@ private fun LoadedDeadlineEditSheet(
 
     Column(modifier = Modifier.fillMaxSize()) {
         DSSheetTopBar(title = Word.app("Editează termenul").written())
-        DeadlineEditBody(draft, start, { draft = it }, restorable, usualMinute, reveal, isSaving, failure, saveEdit)
+        DeadlineEditBody(
+            draft, start, { draft = it }, restorable, precision, usualMinute, reveal, isSaving, failure, saveEdit,
+        )
     }
 }
 
@@ -160,6 +165,7 @@ private fun DeadlineEditBody(
     start: DeadlineEdit,
     onDraftChange: (DeadlineEdit) -> Unit,
     restorable: ReminderProfile?,
+    precision: DuePrecision,
     usualMinute: Int,
     reveal: DSValidationReveal,
     isSaving: Boolean,
@@ -182,9 +188,9 @@ private fun DeadlineEditBody(
                     verticalArrangement = Arrangement.spacedBy(DSSpace.m),
                 ) {
                     failure?.let { DSNotice(DSNoticeKind.ERROR, it) }
-                    IdentityAndScheduleCard(draft = draft, onDraftChange = onDraftChange)
+                    IdentityAndScheduleCard(draft = draft, precision = precision, onDraftChange = onDraftChange)
                     ReminderPermissionNotice()
-                    RemindersEditCard(draft, onDraftChange, restorable, usualMinute)
+                    RemindersEditCard(draft, onDraftChange, restorable, precision, usualMinute)
                     if (isSaving) DSDelayedProgress()
                 }
             }
@@ -195,6 +201,7 @@ private fun DeadlineEditBody(
 @Composable
 private fun IdentityAndScheduleCard(
     draft: DeadlineEdit,
+    precision: DuePrecision,
     onDraftChange: (DeadlineEdit) -> Unit,
 ) {
     DSCard {
@@ -223,11 +230,16 @@ private fun IdentityAndScheduleCard(
                 )
             }
             DSDateField(
-                title = Word.app("Când e termenul").written(),
+                title = if (precision == DuePrecision.MONTH) {
+                    Word.app("Luna").written()
+                } else {
+                    Word.app("Când e termenul").written()
+                },
                 day = draft.dueDay,
                 onDayChange = { picked -> picked?.let { onDraftChange(draft.copy(dueDay = it)) } },
                 isRequired = true,
                 allowsClearing = false,
+                precision = precision,
             )
             if (draft.offersRepeat) {
                 val repeatChoice = RepeatChoice.fromRule(draft.recurrence) ?: RepeatChoice.NEVER
@@ -245,6 +257,7 @@ private fun RemindersEditCard(
     draft: DeadlineEdit,
     onDraftChange: (DeadlineEdit) -> Unit,
     restorable: ReminderProfile?,
+    precision: DuePrecision,
     usualMinute: Int,
 ) {
     var addingCustomDay by remember { mutableStateOf(false) }
@@ -256,7 +269,7 @@ private fun RemindersEditCard(
             DSText(Word.app("Când te anunț").written(), DSTextStyle.HEADLINE)
             ReminderPreset.rows(draft.reminders.leadDays).forEach { day ->
                 DSCheckRow(
-                    title = ReminderWording.rowTitle(day),
+                    title = ReminderWording.rowTitle(day, precision),
                     isOn = day in draft.reminders.leadDays,
                     onToggle = {
                         val updated = ReminderPreset.toggling(day, draft.reminders.leadDays)
@@ -293,7 +306,7 @@ private fun RemindersEditCard(
                     title = Word.app("Revino la cele obișnuite").written(),
                     onClick = {
                         onDraftChange(draft.copy(reminders = restorable))
-                        restoredNote = ReminderWording.summary(restorable.leadDays)
+                        restoredNote = ReminderWording.summary(restorable.leadDays, precision)
                     },
                 )
             }

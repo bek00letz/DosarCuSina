@@ -4,6 +4,7 @@ package com.ar.dosarcusina.ui.add
 
 import com.ar.dosarcusina.app.wording.AppFieldFormatter
 import com.ar.dosarcusina.core.attention.DueDate
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.urgency.ReminderProfile
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.wording.CalendarCount
@@ -48,15 +49,23 @@ enum class ReminderPreset(val days: Int) {
  * Plain Romanian wording for reminder schedules, matching iOS `ReminderWording`.
  */
 object ReminderWording {
-    /** Anchor day from which a profile's leads count back. */
+    /**
+     * The day a profile's leads count back from, as the person reads it: the due day, for a document
+     * with a travel cut-off (a passport) the last day it is good for travel, and for a deadline known
+     * only by its month (a first-aid kit) the month's first day.
+     */
     enum class Anchor {
         DUE_DAY,
         TRAVEL_CUTOFF,
+        MONTH_START,
         ;
 
         companion object {
-            fun of(profile: ReminderProfile): Anchor =
-                if (profile.hasTravelCutoff) TRAVEL_CUTOFF else DUE_DAY
+            fun of(profile: ReminderProfile): Anchor = when {
+                profile.hasTravelCutoff -> TRAVEL_CUTOFF
+                profile.duePrecision == DuePrecision.MONTH -> MONTH_START
+                else -> DUE_DAY
+            }
         }
     }
 
@@ -69,6 +78,7 @@ object ReminderWording {
         return when (anchor) {
             Anchor.DUE_DAY -> Word.app("În ziua termenului").written()
             Anchor.TRAVEL_CUTOFF -> Word.app("În ultima zi bună de călătorit").written()
+            Anchor.MONTH_START -> Word.app("În prima zi a lunii").written()
         }
     }
 
@@ -97,12 +107,26 @@ object ReminderWording {
         today: CalendarDay,
         validityMonths: Int? = null,
     ): String {
-        val date = DueWording.date(DueDate.of(day, today))
         val passed = day < today
-        val opening = validityMonths?.let { validityOpening(day, it, today) } ?: if (passed) {
-            Word.app("A expirat pe %@.", Word.text(date)).written()
-        } else {
-            Word.app("Expiră pe %@.", Word.text(date)).written()
+        val opening = when {
+            validityMonths != null -> validityOpening(day, validityMonths, today)
+            // Known only by its month (a first-aid kit): „Expiră în mai 2028.”
+            profile.duePrecision == DuePrecision.MONTH -> {
+                val month = DueWording.date(DueDate.of(day, today, DuePrecision.MONTH))
+                if (passed) {
+                    Word.app("A expirat în %@.", Word.text(month)).written()
+                } else {
+                    Word.app("Expiră în %@.", Word.text(month)).written()
+                }
+            }
+            else -> {
+                val date = DueWording.date(DueDate.of(day, today))
+                if (passed) {
+                    Word.app("A expirat pe %@.", Word.text(date)).written()
+                } else {
+                    Word.app("Expiră pe %@.", Word.text(date)).written()
+                }
+            }
         }
         val tail = if (passed) alreadyLate else sentence(profile)
         return listOfNotNull(opening, travelLine(day, profile, today), tail).joinToString(" ")
@@ -133,10 +157,14 @@ object ReminderWording {
         val onTheDay = 0 in profile.leadDays
         val anchor = Anchor.of(profile)
         return if (before.isEmpty()) {
-            when {
-                !onTheDay -> null
-                anchor == Anchor.DUE_DAY -> Word.app("în ziua termenului").written()
-                else -> Word.app("în ultima zi bună de călătorit").written()
+            if (!onTheDay) {
+                null
+            } else {
+                when (anchor) {
+                    Anchor.DUE_DAY -> Word.app("în ziua termenului").written()
+                    Anchor.TRAVEL_CUTOFF -> Word.app("în ultima zi bună de călătorit").written()
+                    Anchor.MONTH_START -> Word.app("în prima zi a lunii").written()
+                }
             }
         } else {
             val list = AppFieldFormatter.formatList(before)
@@ -150,6 +178,11 @@ object ReminderWording {
                     Word.app("%@ înainte de ultima zi bună de călătorit și în ziua aceea", Word.text(list)).written()
                 } else {
                     Word.app("%@ înainte de ultima zi bună de călătorit", Word.text(list)).written()
+                }
+                Anchor.MONTH_START -> if (onTheDay) {
+                    Word.app("%@ înainte de începutul lunii și în prima ei zi", Word.text(list)).written()
+                } else {
+                    Word.app("%@ înainte de începutul lunii", Word.text(list)).written()
                 }
             }
         }

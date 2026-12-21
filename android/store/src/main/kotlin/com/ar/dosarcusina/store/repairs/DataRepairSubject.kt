@@ -3,6 +3,7 @@ package com.ar.dosarcusina.store.repairs
 import com.ar.dosarcusina.archive.v3.FieldDefinition
 import com.ar.dosarcusina.archive.v3.ReminderProfile
 import com.ar.dosarcusina.catalog.Role
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.store.BinderView
@@ -151,6 +152,18 @@ sealed interface DataRepairSubject {
         val section: String?,
         val parent: String?,
         val category: String,
+    ) : DataRepairSubject
+
+    /**
+     * A car's kit deadline is offered its extinguisher on the same date ([due], known with [precision]):
+     * La „[car]”, trusa medicală și stingătorul au acum termene separate. Adaug „Stingător”, tot în [due]?
+     * Poți schimba apoi data fiecăruia.
+     */
+    data class KitAndExtinguisher(
+        val kitId: UUID,
+        val car: String,
+        val due: CalendarDay,
+        val precision: DuePrecision,
     ) : DataRepairSubject
 
     /**

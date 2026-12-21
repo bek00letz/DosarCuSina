@@ -3,6 +3,7 @@ package com.ar.dosarcusina.core.attention
 import com.ar.dosarcusina.core.text.StandardOrder
 import com.ar.dosarcusina.core.urgency.AttentionUrgency
 import com.ar.dosarcusina.core.urgency.DeadlineSnapshot
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.urgency.NeedsAction
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.MoneyTotals
@@ -34,6 +35,9 @@ data class AttentionSectionGroup(
 ) {
     /** The day the first of them is due. */
     val nextDay: CalendarDay? get() = entries.firstOrNull()?.deadline?.dueDay
+
+    /** How exactly that day is known, as it is written („mai 2028” for one known only by its month). */
+    val nextPrecision: DuePrecision get() = entries.firstOrNull()?.deadline?.duePrecision ?: DuePrecision.DAY
 }
 
 /** Everything beyond „Curând”, said as counts instead of listed (the iOS app's `AttentionLaterSummary`). */
@@ -43,6 +47,8 @@ data class AttentionLaterSummary(
     val nextDay: CalendarDay?,
     /** What those with a cost of their own will cost, by currency. */
     val estimatedCost: MoneyTotals,
+    /** How exactly [nextDay] is known, as it is written („mai 2028” for one known only by its month). */
+    val nextPrecision: DuePrecision = DuePrecision.DAY,
 ) {
     companion object {
         val EMPTY: AttentionLaterSummary = AttentionLaterSummary(0, null, MoneyTotals.EMPTY)
@@ -124,13 +130,15 @@ object AttentionModel {
         val overflow = nowCandidates.drop(limits.maxNow)
         val soon = shown.entries.filter { it.urgency == AttentionUrgency.UPCOMING } + overflow
         val later = shown.entries.filter { it.urgency == AttentionUrgency.LATER }
+        val firstLater = later.minByOrNull { it.deadline.dueDay }?.deadline
         return AttentionDigest(
             now = nowEntries,
             soon = groups(soon, unassignedName),
             later = AttentionLaterSummary(
                 count = later.size,
-                nextDay = later.minOfOrNull { it.deadline.dueDay },
+                nextDay = firstLater?.dueDay,
                 estimatedCost = MoneyTotals.of(later.mapNotNull { it.deadline.estimatedCost }),
+                nextPrecision = firstLater?.duePrecision ?: DuePrecision.DAY,
             ),
             overflowCount = overflow.size,
             hiddenCount = shown.hidden,

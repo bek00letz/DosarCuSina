@@ -126,6 +126,11 @@ object DataRepairWording {
             Word.text(codeLabel(subject.to)),
         ).written()
         is DataRepairSubject.Citizenships -> citizenshipsMessage(subject)
+        is DataRepairSubject.KitAndExtinguisher -> Word.app(
+            "La „%@”, trusa medicală și stingătorul au acum termene separate. Adaug „Stingător”, tot în %@? Poți schimba apoi data fiecăruia.",
+            Word.text(subject.car),
+            Word.text(DosarFormat.day(subject.due, subject.precision)),
+        ).written()
     }
 
     private fun citizenshipsMessage(subject: DataRepairSubject.Citizenships): String = Word.app(

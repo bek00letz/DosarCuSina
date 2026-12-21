@@ -47,7 +47,7 @@ data class ExampleDue(val looks: AttentionUrgency, val marginDays: Int) {
         companion object {
             /** A deadline made from [blueprint] for a section with [values]. */
             fun of(blueprint: ObligationBlueprint, values: FieldValues): Timing {
-                val profile = blueprint.remindersFor(values).rule
+                val profile = blueprint.dueRemindersFor(values)
                 val recurrence = blueprint.recurrenceRule
                 val dates = (recurrence as? RecurrenceRule.FixedDates)?.dates.orEmpty()
                 val fallsOn: (CalendarDay) -> Boolean = if (dates.isEmpty()) {

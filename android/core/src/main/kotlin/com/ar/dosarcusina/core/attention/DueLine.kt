@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.core.attention
 
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.urgency.UrgencyRule
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.ObligationKind
@@ -53,10 +54,16 @@ enum class DueWhen {
     }
 }
 
-/** A day as a due line writes it: „7 noiembrie”, with its year when it isn't this year's. */
-data class DueDate(val day: CalendarDay, val showsYear: Boolean) {
+/**
+ * A day as a due line writes it: „7 noiembrie”, with its year when it isn't this year's; a
+ * deadline's day known only by its month ([DuePrecision.MONTH], a first-aid kit's „EXP 05/2028”) is
+ * written as its month, always with its year: „mai 2028”.
+ */
+data class DueDate(val day: CalendarDay, val showsYear: Boolean, val precision: DuePrecision = DuePrecision.DAY) {
     companion object {
-        fun of(day: CalendarDay, today: CalendarDay): DueDate = DueDate(day, showsYear = day.year != today.year)
+        /** [day] as written on [today]; a deadline's day with how exactly it is known ([precision]). */
+        fun of(day: CalendarDay, today: CalendarDay, precision: DuePrecision = DuePrecision.DAY): DueDate =
+            DueDate(day, showsYear = precision == DuePrecision.MONTH || day.year != today.year, precision)
     }
 }
 
@@ -71,10 +78,13 @@ data class DueLine(
     val date: DueDate,
 ) {
     companion object {
-        /** The line of a deadline of [kind] due on [due], on [today]. */
-        fun of(kind: ObligationKind, due: CalendarDay, today: CalendarDay): DueLine {
+        /**
+         * The line of a deadline of [kind] due on [due], its day known with [precision], on [today];
+         * a month-only one counted to its month's last day, the day it is stored as.
+         */
+        fun of(kind: ObligationKind, due: CalendarDay, today: CalendarDay, precision: DuePrecision): DueLine {
             val days = today.daysTo(due)
-            return DueLine(DueVerb.of(kind), days < 0, DueWhen.of(days), days, DueDate.of(due, today))
+            return DueLine(DueVerb.of(kind), days < 0, DueWhen.of(days), days, DueDate.of(due, today, precision))
         }
     }
 }

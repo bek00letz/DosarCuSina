@@ -26,8 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.urgency.UrgencyRule
 import com.ar.dosarcusina.core.values.CalendarDay
+import com.ar.dosarcusina.core.values.DosarLocale
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.shell.DSSheet
@@ -36,7 +38,9 @@ import java.time.ZoneOffset
 
 /**
  * A date field over [CalendarDay] (never a `Date`, so time zones never shift the chosen day),
- * opening Material 3's [DatePicker] inside a router-known [DSSheet].
+ * opening Material 3's [DatePicker] inside a router-known [DSSheet]. A date known only by its month
+ * ([precision] [DuePrecision.MONTH]: a first-aid kit's „EXP 05/2028”) is shown as „mai 2028” and
+ * picked as a month and a year ([DSMonthYear]), stored as the month's last day.
  */
 @Composable
 fun DSDateField(
@@ -51,6 +55,7 @@ fun DSDateField(
     urgencyRule: UrgencyRule? = null,
     footnote: String? = null,
     validator: ((CalendarDay) -> DSValidation)? = null,
+    precision: DuePrecision = DuePrecision.DAY,
 ) {
     val reveals = LocalRevealsValidation.current
     val validation = when {
@@ -66,6 +71,7 @@ fun DSDateField(
             today = today,
             urgencyRule = urgencyRule,
             allowsClearing = allowsClearing,
+            precision = precision,
             onPick = { isPicking = true },
             onClear = { onDayChange(null) },
             modifier = Modifier.dsValidationTarget((validation as? DSValidation.Invalid)?.message),
@@ -79,17 +85,29 @@ fun DSDateField(
         }
     }
     DSSheet(visible = isPicking, onDismissRequest = { isPicking = false }) {
-        DatePickerSheetContent(
-            title = title,
-            initialDay = day ?: clampedDay(today, minDay, maxDay),
-            minDay = minDay,
-            maxDay = maxDay,
-            onConfirm = { chosen ->
-                isPicking = false
-                onDayChange(chosen)
-            },
-            onCancel = { isPicking = false },
-        )
+        val onConfirm: (CalendarDay) -> Unit = { chosen ->
+            isPicking = false
+            onDayChange(chosen)
+        }
+        if (precision == DuePrecision.MONTH) {
+            MonthYearSheetContent(
+                title = title,
+                // A month starts as its last day, the day a month-only date is stored as.
+                initialDay = day ?: precision.storedDay(clampedDay(today, minDay, maxDay)),
+                today = today,
+                onConfirm = onConfirm,
+                onCancel = { isPicking = false },
+            )
+        } else {
+            DatePickerSheetContent(
+                title = title,
+                initialDay = day ?: clampedDay(today, minDay, maxDay),
+                minDay = minDay,
+                maxDay = maxDay,
+                onConfirm = onConfirm,
+                onCancel = { isPicking = false },
+            )
+        }
     }
 }
 
@@ -99,23 +117,25 @@ private fun DateRowContent(
     today: CalendarDay,
     urgencyRule: UrgencyRule?,
     allowsClearing: Boolean,
+    precision: DuePrecision,
     onPick: () -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = DS.colors
+    val pickLabel = if (precision == DuePrecision.MONTH) Word.app("Alege luna și anul.").written() else null
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = DSControl.minimumHitTarget)
-            .clickable(role = Role.Button, onClick = onPick)
+            .clickable(role = Role.Button, onClickLabel = pickLabel, onClick = onPick)
             .padding(vertical = DSSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(DSSpace.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (day != null) {
             DSIcon(DSSymbol.CALENDAR, colors.accent)
-            DSText(DosarFormat.longDay(day), DSTextStyle.BODY, Modifier.weight(1f), numeric = true)
+            DSText(DosarFormat.longDay(day, precision), DSTextStyle.BODY, Modifier.weight(1f), numeric = true)
             if (urgencyRule != null) {
                 val urgency = urgencyRule.urgency(day, today)
                 val remaining = today.daysTo(day)
@@ -187,11 +207,100 @@ private fun DatePickerSheetContent(
     }
 }
 
+/**
+ * A month and a year, for a date known only by its month: the year with `−` and `+`, then the twelve
+ * months, one pick out of twelve, the whole row the target. Salvează keeps what is chosen, pinned under
+ * the list so it shows at any text size.
+ */
+@Composable
+private fun MonthYearSheetContent(
+    title: String,
+    initialDay: CalendarDay,
+    today: CalendarDay,
+    onConfirm: (CalendarDay) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var day by remember { mutableStateOf(initialDay) }
+    val years = DSMonthYear.years(day, today)
+    DSPinnedActionScaffold(
+        action = { DSPrimaryButton(Word.app("Salvează").written(), onClick = { onConfirm(day) }) },
+        secondary = { DSSecondaryButton(Word.app("Renunță").written(), onClick = onCancel) },
+    ) { clearOfBar ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(clearOfBar)
+                .dsReadableWidth()
+                .padding(horizontal = DSSpace.m),
+            verticalArrangement = Arrangement.spacedBy(DSSpace.s),
+        ) {
+            DSText(title, DSTextStyle.HEADLINE)
+            DSText(Word.app("An").written(), DSTextStyle.SUBHEADLINE, color = DS.colors.secondaryLabel)
+            DSCard {
+                DSValueStepper(
+                    valueText = day.year.toString(),
+                    label = Word.app("An").written(),
+                    canStepDown = day.year > years.first,
+                    canStepUp = day.year < years.last,
+                    onStepDown = { day = DSMonthYear.picking(day.month, day.year - 1, day) },
+                    onStepUp = { day = DSMonthYear.picking(day.month, day.year + 1, day) },
+                )
+            }
+            DSText(Word.app("Lună").written(), DSTextStyle.SUBHEADLINE, color = DS.colors.secondaryLabel)
+            DSCard {
+                Column {
+                    for (month in 1..MONTHS_IN_YEAR) {
+                        if (month > 1) DSRowSeparator()
+                        DSCheckRow(
+                            title = DSMonthYear.monthTitle(month),
+                            isOn = day.month == month,
+                            onToggle = { day = DSMonthYear.picking(month, day.year, day) },
+                            isRadio = true,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The rules of the month-and-year picker, as the iOS app's `DSMonthYearPicker`: the years offered and
+ * the day a month picked is stored as.
+ */
+object DSMonthYear {
+    private const val YEARS_BACK = 5
+    private const val YEARS_AHEAD = 20
+
+    /**
+     * The years offered: from a few back (a date already passed) to well past any kit's life, and
+     * always the one shown.
+     */
+    fun years(around: CalendarDay, today: CalendarDay): IntRange =
+        minOf(around.year, today.year - YEARS_BACK)..maxOf(around.year, today.year + YEARS_AHEAD)
+
+    /**
+     * The day [month] of [year] is stored as: [current] when it is the same month (a day typed before
+     * the precision was declared is never moved later), else that month's last day.
+     */
+    fun picking(month: Int, year: Int, current: CalendarDay): CalendarDay {
+        val picked = DuePrecision.MONTH.storedDay(CalendarDay(year, month, 1))
+        return if (DuePrecision.MONTH.isSame(current, picked)) current else picked
+    }
+
+    /** A month's name as a row's title, in sentence case: „Mai”. */
+    fun monthTitle(month: Int): String =
+        DosarFormat.monthName(month).replaceFirstChar { it.titlecase(DosarLocale.locale) }
+}
+
 internal fun toUtcMillis(day: CalendarDay): Long =
     day.startOfDay(ZoneOffset.UTC).toEpochMilli()
 
 internal fun fromUtcMillis(millis: Long): CalendarDay =
     CalendarDay.of(Instant.ofEpochMilli(millis), ZoneOffset.UTC)
+
+private const val MONTHS_IN_YEAR = 12
 
 private fun clampedDay(day: CalendarDay, minDay: CalendarDay?, maxDay: CalendarDay?): CalendarDay {
     var result = day

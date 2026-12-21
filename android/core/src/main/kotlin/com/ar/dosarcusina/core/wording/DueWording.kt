@@ -6,6 +6,7 @@ import com.ar.dosarcusina.core.attention.DueVerb
 import com.ar.dosarcusina.core.attention.DueWhen
 import com.ar.dosarcusina.core.attention.TravelLines
 import com.ar.dosarcusina.core.urgency.Consequence
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.urgency.UrgencyRule
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.ObligationKind
@@ -25,9 +26,15 @@ object DueWording {
         DueWhen.INSIDE -> DurationWording.inside(DurationWording.distance(daysRemaining, today))
     }
 
-    /** „7 noiembrie”, with the year when it isn't this year: „7 noiembrie 2027”. */
-    fun date(date: DueDate): String =
-        if (date.showsYear) DosarFormat.longDay(date.day) else DosarFormat.dayMonth(date.day)
+    /**
+     * „7 noiembrie”, with the year when it isn't this year: „7 noiembrie 2027”; a deadline known only
+     * by its month, „mai 2028”, always with its year.
+     */
+    fun date(date: DueDate): String = when {
+        date.precision == DuePrecision.MONTH -> DosarFormat.monthYear(date.day)
+        date.showsYear -> DosarFormat.longDay(date.day)
+        else -> DosarFormat.dayMonth(date.day)
+    }
 
     /** The verb a line starts with: „Expiră”, „De plătit”, „De făcut”, or in the past once its day has passed. */
     fun verb(verb: DueVerb, isLate: Boolean): String = Word.app(
@@ -38,13 +45,17 @@ object DueWording {
         },
     ).written()
 
-    /** „Expiră în 5 zile · 7 noiembrie”, „De plătit azi · 2 noiembrie”, „A expirat acum 3 zile · 30 octombrie”. */
+    /**
+     * „Expiră în 5 zile · 7 noiembrie”, „De plătit azi · 2 noiembrie”,
+     * „A expirat acum 3 zile · 30 octombrie”;
+     * for a deadline known only by its month, counted to its month's last day: „Expiră în 5 luni · mai 2028”.
+     */
     fun line(line: DueLine, today: CalendarDay): String =
         "${verb(line.verb, line.isLate)} ${relative(line.daysRemaining, today)} · ${date(line.date)}"
 
-    /** The due line of a deadline of [kind] due on [due], on [today]. */
-    fun line(kind: ObligationKind, due: CalendarDay, today: CalendarDay): String =
-        line(DueLine.of(kind, due, today), today)
+    /** The due line of a deadline of [kind] due on [due], its day known with [precision], on [today]. */
+    fun line(kind: ObligationKind, due: CalendarDay, today: CalendarDay, precision: DuePrecision): String =
+        line(DueLine.of(kind, due, today, precision), today)
 
     /**
      * A passport's two lines instead of one due line: „Expiră pe 12 august 2027” and „Bun de

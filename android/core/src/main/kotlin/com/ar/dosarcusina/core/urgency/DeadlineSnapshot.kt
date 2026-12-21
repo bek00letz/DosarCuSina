@@ -64,6 +64,12 @@ data class DeadlineSnapshot(
     /** Stored obligation kind (`ObligationKind`), for widgets. */
     val kind: String = "routine",
 ) {
+    /**
+     * How exactly its due day is known (its reminders carry its blueprint's precision,
+     * [ReminderProfile.duePrecision]): what reminders, the widget and every line write it from.
+     */
+    val duePrecision: DuePrecision get() = reminders.duePrecision
+
     /** How urgent it is on every surface: its cycle's reminders' rule. */
     val urgencyRule: UrgencyRule get() = reminders.urgencyRule
 

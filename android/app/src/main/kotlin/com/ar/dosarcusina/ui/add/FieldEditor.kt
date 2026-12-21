@@ -19,7 +19,7 @@ import com.ar.dosarcusina.archive.v3.ObligationBlueprint
 import com.ar.dosarcusina.catalog.BlueprintRules
 import com.ar.dosarcusina.catalog.FieldRules
 import com.ar.dosarcusina.catalog.drivingField
-import com.ar.dosarcusina.catalog.remindersFor
+import com.ar.dosarcusina.catalog.dueRemindersFor
 import com.ar.dosarcusina.core.urgency.UrgencyRule
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.core.values.Money
@@ -136,7 +136,7 @@ object FieldValuesCheck {
         val blueprint = blueprints.firstOrNull {
             it.drivingField == fieldKey && BlueprintRules.applies(it, values)
         } ?: return UrgencyRule.NO_REMINDERS
-        return blueprint.remindersFor(values).rule.urgencyRule
+        return blueprint.dueRemindersFor(values).urgencyRule
     }
 }
 

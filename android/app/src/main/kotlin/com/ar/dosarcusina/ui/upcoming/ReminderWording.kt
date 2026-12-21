@@ -1,12 +1,13 @@
 package com.ar.dosarcusina.ui.upcoming
 
+import com.ar.dosarcusina.app.wording.AppFieldFormatter
 import com.ar.dosarcusina.archive.v3.ReminderProfile
 import com.ar.dosarcusina.core.reminders.ReminderClock
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.DurationWording
 import com.ar.dosarcusina.core.wording.Word
-import com.ar.dosarcusina.app.wording.AppFieldFormatter
 import java.time.Instant
 import java.time.ZoneId
 
@@ -51,39 +52,51 @@ object ReminderPreset {
  * matching iOS `ReminderWording`.
  */
 object ReminderWording {
-    /** One lead day row title: „În ziua termenului” for 0, or „Cu … înainte”. */
-    fun rowTitle(day: Int): String =
-        if (day == 0) Word.app("În ziua termenului").written()
-        else Word.app("Cu %@ înainte", Word.text(DurationWording.lead(day))).written()
+    /**
+     * One lead day row title: „În ziua termenului” for 0, or „Cu … înainte”. A deadline known only by
+     * its month ([precision]) is reminded from its month's first day: „În prima zi a lunii”.
+     */
+    fun rowTitle(day: Int, precision: DuePrecision = DuePrecision.DAY): String = when {
+        day != 0 -> Word.app("Cu %@ înainte", Word.text(DurationWording.lead(day))).written()
+        precision == DuePrecision.MONTH -> Word.app("În prima zi a lunii").written()
+        else -> Word.app("În ziua termenului").written()
+    }
 
     /** Short lead phrase inside a sentence: „7 zile”, „o lună”, or „în ziua termenului”. */
-    fun leadPhrase(day: Int): String =
-        if (day == 0) Word.app("în ziua termenului").written()
-        else DurationWording.lead(day)
+    fun leadPhrase(day: Int, precision: DuePrecision = DuePrecision.DAY): String = when {
+        day != 0 -> DurationWording.lead(day)
+        precision == DuePrecision.MONTH -> Word.app("în prima zi a lunii").written()
+        else -> Word.app("în ziua termenului").written()
+    }
 
-    /** Comma/și list of reminder leads: „o lună și 7 zile înainte și în ziua termenului”. */
-    fun summary(leadDays: List<Int>): String {
+    /**
+     * Comma/și list of reminder leads: „o lună și 7 zile înainte și în ziua termenului”; for a deadline
+     * known only by its month, „7 zile înainte de începutul lunii și în prima ei zi”.
+     */
+    fun summary(leadDays: List<Int>, precision: DuePrecision = DuePrecision.DAY): String {
         val sorted = leadDays.distinct().sortedDescending()
         val before = sorted.filter { it > 0 }.map { DurationWording.lead(it) }
         val hasOnDay = 0 in sorted
+        val list = Word.text(AppFieldFormatter.formatList(before))
+        val byMonth = precision == DuePrecision.MONTH
         return when {
-            before.isEmpty() && hasOnDay -> Word.app("În ziua termenului").written()
+            before.isEmpty() && hasOnDay -> rowTitle(0, precision)
             before.isEmpty() -> Word.app("Nu te anunț dinainte").written()
-            hasOnDay -> Word.app(
-                "%@ înainte și în ziua termenului",
-                Word.text(AppFieldFormatter.formatList(before)),
-            ).written()
-            else -> Word.app("%@ înainte", Word.text(AppFieldFormatter.formatList(before))).written()
+            byMonth && hasOnDay -> Word.app("%@ înainte de începutul lunii și în prima ei zi", list).written()
+            byMonth -> Word.app("%@ înainte de începutul lunii", list).written()
+            hasOnDay -> Word.app("%@ înainte și în ziua termenului", list).written()
+            else -> Word.app("%@ înainte", list).written()
         }
     }
 
-    /** Full sentence for a deadline's reminders and time of day. */
+    /** Full sentence for a deadline's reminders and time of day, its day known with [precision]. */
     fun sentence(
         profile: ReminderProfile,
         ownMinuteOfDay: Int?,
         usualMinuteOfDay: Int,
+        precision: DuePrecision = DuePrecision.DAY,
     ): String {
-        val leadsText = summary(profile.leadDays)
+        val leadsText = summary(profile.leadDays, precision)
         val hasReminders = profile.leadDays.isNotEmpty()
         val followUp = followUpNote(profile)
         val main = if (!hasReminders) {

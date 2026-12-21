@@ -2,6 +2,7 @@ package com.ar.dosarcusina.ui.upcoming
 
 import com.ar.dosarcusina.core.deadlines.CompletionKind
 import com.ar.dosarcusina.core.deadlines.CompletionShape
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.wording.DosarFormat
@@ -27,10 +28,18 @@ object CompletionWording {
         CompletionShape.Cost.PAID -> Word.app("Cât ai plătit").written()
     }
 
-    /** Field title for a renewed end date: „Expiră pe” or „Se termină pe”. */
-    fun newEndTitle(newEnd: CompletionShape.NewEnd): String = when (newEnd) {
-        CompletionShape.NewEnd.EXPIRES -> Word.app("Expiră pe").written()
-        CompletionShape.NewEnd.ENDS -> Word.app("Se termină pe").written()
+    /**
+     * Field title for a renewed end date: „Expiră pe” or „Se termină pe”, or „Expiră în” and
+     * „Se termină în” for one known only by its month (a first-aid kit's „mai 2028”).
+     */
+    fun newEndTitle(newEnd: CompletionShape.NewEnd, precision: DuePrecision = DuePrecision.DAY): String {
+        val byMonth = precision == DuePrecision.MONTH
+        return when (newEnd) {
+            CompletionShape.NewEnd.EXPIRES ->
+                if (byMonth) Word.app("Expiră în").written() else Word.app("Expiră pe").written()
+            CompletionShape.NewEnd.ENDS ->
+                if (byMonth) Word.app("Se termină în").written() else Word.app("Se termină pe").written()
+        }
     }
 
     /** Paper noun for a [CompletionKind]'s [CompletionShape.Paper]. */
@@ -86,16 +95,38 @@ object CompletionWording {
     /** Message shown when opening a completion sheet for a cycle that is already closed. */
     fun cycleClosedMessage(): String = Word.app("Termenul nu mai e activ. Poate l-ai bifat deja.").written()
 
-    /** Toast message after completing [title], mentioning [nextDue] when it repeats. */
-    fun doneToast(title: String, nextDue: CalendarDay?): String =
-        if (nextDue == null) {
-            Word.app("%@: gata.", Word.text(title)).written()
+    /**
+     * Toast message after completing [title], mentioning [nextDue] when it repeats: „… e pe 7 noiembrie.”,
+     * or „… e în mai 2028.” for a deadline known only by its month ([precision]).
+     */
+    fun doneToast(title: String, nextDue: CalendarDay?, precision: DuePrecision = DuePrecision.DAY): String = when {
+        nextDue == null -> Word.app("%@: gata.", Word.text(title)).written()
+        precision == DuePrecision.MONTH -> Word.app(
+            "%@: gata. Următorul termen e în %@.",
+            Word.text(title),
+            Word.text(DosarFormat.day(nextDue, precision)),
+        ).written()
+        else -> Word.app("%@: gata. Următorul termen e pe %@.", Word.text(title), Word.text(DosarFormat.day(nextDue)))
+            .written()
+    }
+
+    /**
+     * Toast once a deadline's day was moved: „Termenul e acum pe 7 noiembrie 2027.”, or „… în mai 2028.”
+     * for one known only by its month, written as it is stored ([DuePrecision.storedDay]).
+     */
+    fun rescheduledToast(day: CalendarDay, precision: DuePrecision): String {
+        val written = DosarFormat.longDay(precision.storedDay(day), precision)
+        return if (precision == DuePrecision.MONTH) {
+            Word.app("Termenul e acum în %@.", Word.text(written)).written()
         } else {
-            Word.app("%@: gata. Următorul termen e pe %@.", Word.text(title), Word.text(DosarFormat.day(nextDue)))
-                .written()
+            Word.app("Termenul e acum pe %@.", Word.text(written)).written()
         }
+    }
 
     /** Footnote showing the calculated next cycle date when completing a repeating deadline. */
-    fun nextCycleFootnote(nextDue: CalendarDay?): String? =
-        nextDue?.let { Word.app("Următorul termen: %@.", Word.text(DosarFormat.longDay(it))).written() }
+    fun nextCycleFootnote(nextDue: CalendarDay?, precision: DuePrecision = DuePrecision.DAY): String? =
+        nextDue?.let {
+            val written = DosarFormat.longDay(precision.storedDay(it), precision)
+            Word.app("Următorul termen: %@.", Word.text(written)).written()
+        }
 }

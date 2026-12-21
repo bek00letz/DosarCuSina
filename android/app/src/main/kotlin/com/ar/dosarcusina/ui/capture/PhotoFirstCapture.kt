@@ -49,11 +49,11 @@ import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.upcoming.CompletionDraft
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.UUID
 
 /**
  * Source chooser sheet offering camera scan (when camera hardware is available),
@@ -466,7 +466,8 @@ internal fun CaptureResult?.applyToCompletionDraft(
 private fun CompletionDraft.withScannedDates(done: CalendarDay?, newEnd: CalendarDay?): CompletionDraft =
     copy(
         doneDay = done?.takeIf { shape.asksDate && doneDay == initialDoneDay } ?: doneDay,
-        newEndDay = newEnd?.takeIf { shape.asksNewExpiry && newEndDay == null } ?: newEndDay,
+        // A month-only deadline's end is its month's last day, whatever day the paper prints.
+        newEndDay = newEnd?.let(precision::storedDay)?.takeIf { shape.asksNewExpiry && newEndDay == null } ?: newEndDay,
     )
 
 private fun CompletionDraft.withScannedCostAndReading(

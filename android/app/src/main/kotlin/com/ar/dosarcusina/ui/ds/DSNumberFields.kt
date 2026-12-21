@@ -204,6 +204,32 @@ fun DSStepsStepper(
     valueText: String,
     modifier: Modifier = Modifier,
 ) {
+    DSValueStepper(
+        valueText = valueText,
+        label = label,
+        canStepDown = value > range.first,
+        canStepUp = value < range.last,
+        onStepDown = { onValueChange(RepeatChoice.stepped(value, up = false, unit = unit, range = range)) },
+        onStepUp = { onValueChange(RepeatChoice.stepped(value, up = true, unit = unit, range = range)) },
+        modifier = modifier,
+    )
+}
+
+/**
+ * The row behind every `+` and `−` control: [valueText] with its two buttons, read as one by
+ * TalkBack („[label], [valueText]”). [DSStepsStepper] steps a count in its unit's steps; the
+ * month-and-year picker steps a year ([DSMonthYear]).
+ */
+@Composable
+internal fun DSValueStepper(
+    valueText: String,
+    label: String,
+    canStepDown: Boolean,
+    canStepUp: Boolean,
+    onStepDown: () -> Unit,
+    onStepUp: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = DS.colors
     val buttonColors = IconButtonDefaults.filledTonalIconButtonColors(
         containerColor = colors.fill,
@@ -218,18 +244,10 @@ fun DSStepsStepper(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DSText(valueText, DSTextStyle.HEADLINE, Modifier.weight(1f), numeric = true)
-        FilledTonalIconButton(
-            onClick = { onValueChange(RepeatChoice.stepped(value, up = false, unit = unit, range = range)) },
-            enabled = value > range.first,
-            colors = buttonColors,
-        ) {
+        FilledTonalIconButton(onClick = onStepDown, enabled = canStepDown, colors = buttonColors) {
             DSText("−", DSTextStyle.HEADLINE)
         }
-        FilledTonalIconButton(
-            onClick = { onValueChange(RepeatChoice.stepped(value, up = true, unit = unit, range = range)) },
-            enabled = value < range.last,
-            colors = buttonColors,
-        ) {
+        FilledTonalIconButton(onClick = onStepUp, enabled = canStepUp, colors = buttonColors) {
             DSIcon(DSSymbol.ADD, colors.accent)
         }
     }

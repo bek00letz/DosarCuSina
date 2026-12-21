@@ -20,7 +20,6 @@ import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.capture.CaptureDocumentStore
-import com.ar.dosarcusina.store.repairs.DataRepairStepId
 import com.ar.dosarcusina.store.repairs.DataRepairs
 import com.ar.dosarcusina.store.repairs.WaitingStep
 import com.ar.dosarcusina.ui.capture.CaptureDestination
@@ -75,9 +74,9 @@ class Phase5CaptureIntegrationTest {
     }
 
     @Test
-    fun `only the kit's split waits once Phase 5 store steps are active`() {
-        val waiting = DataRepairs.steps.filterIsInstance<WaitingStep>().map { it.id }
-        assertEquals(listOf(DataRepairStepId.KIT_AND_EXTINGUISHER), waiting, "Waiting steps: $waiting")
+    fun `waiting repair steps are empty once Phase 5 store steps are active`() {
+        val waiting = DataRepairs.steps.filterIsInstance<WaitingStep>()
+        assertTrue(waiting.isEmpty(), "Expected 0 waiting steps, found: $waiting")
         assertTrue(DataRepairs.steps.size >= 31)
     }
 
