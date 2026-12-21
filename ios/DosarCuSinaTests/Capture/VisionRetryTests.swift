@@ -33,7 +33,7 @@ struct VisionRetryTests {
         #expect(await tries.count == 2, "Once more, never a third time")
     }
 
-    @Test func aCancelledReadingIsNotTriedAgain() async {
+    @Test func aCancelledReadingIsNotTriedAgain() async throws {
         let tries = Tries()
         let reading = Task {
             await VisionCaptureRecognizer.attempt("test", pause: .seconds(60)) { () async throws -> String in
@@ -41,7 +41,7 @@ struct VisionRetryTests {
                 throw Failed()
             }
         }
-        while await tries.count == 0 { await Task.yield() }
+        try await waitUntil("the first try") { await tries.count > 0 }
         reading.cancel()
         #expect(await reading.value == nil)
         #expect(await tries.count == 1, "Cancelled during the backoff: no second try")
