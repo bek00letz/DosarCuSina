@@ -50,10 +50,11 @@ jobs:
       - name: Check the project file is in Xcode's form
         run: python3 scripts/project-check.py
 
-      # The iPhone tests' watchdog, with made-up runs in seconds: it stops a run that hangs,
-      # and never waits for one that won't stop.
-      - name: Check the test run's watchdog
-        run: tests/stall-watchdog-test.sh
+      # What guards the iPhone test run, with made-up runs in seconds: the watchdog stops a run
+      # that hangs and never waits for one that won't stop, and a failed run's results are
+      # kept small enough to upload.
+      - name: Check the test run's guards
+        run: tests/test-run-guards-test.sh
 
       - name: Check the code
         env:
@@ -100,15 +101,24 @@ jobs:
           key: modules-${{ steps.xcode.outputs.version }}-${{ hashFiles('ios/DosarCuSina.xcodeproj/project.pbxproj') }}
           restore-keys: modules-${{ steps.xcode.outputs.version }}-
 
-      # A whole run takes about 25 minutes. The script stops a run that hangs once its log
-      # has been quiet for 10 minutes and says which test; this limit only catches what that
-      # misses, early enough that the log and results below are still kept.
+      # A whole run takes about 25 minutes. The script stops a run that hangs (its log quiet,
+      # or no test starting or ending, for 10 minutes) and says which test; this limit only
+      # catches what that misses, early enough that the steps below still fit in the job's hour.
       - name: Build the app, widgets and share extension, and run the tests
-        timeout-minutes: 45
+        timeout-minutes: 40
         env:
           DERIVED_DATA_PATH: ${{ runner.temp }}/DerivedData
           RESULTS_DIR: ${{ runner.temp }}/results
         run: ./tests/run_tests.sh
+
+      # A run that was stopped may leave its simulator running and a log of gigabytes: stop the
+      # simulators so the machine is free again, and keep what is uploaded small.
+      - name: Stop the simulators and keep the results small
+        if: failure() || cancelled()
+        timeout-minutes: 3
+        run: |
+          xcrun simctl shutdown all || true
+          tests/keep-results-small.sh "$RUNNER_TEMP/results"
 
       # A change to what an iOS backup holds, or to the built-in catalog Android reads,
       # changes Android's golden archives too: they are the iOS golden household brought
@@ -151,6 +161,7 @@ jobs:
 
       - name: Keep the log and results of a failed run
         if: failure() || cancelled()
+        timeout-minutes: 8
         uses: actions/upload-artifact@v7
         with:
           name: test-results

@@ -1,11 +1,14 @@
 # The test run's watchdog, sourced by tests/run_tests.sh and pinned by
-# tests/stall-watchdog-test.sh. Written for bash 3.2 (macOS) and Linux.
+# tests/test-run-guards-test.sh. Written for bash 3.2 (macOS) and Linux.
 #
 # A test that never ends would hold the run until the job's own limit stops it, with
 # nothing to show for it. xcodebuild writes to its log the whole time it works (each file it
-# compiles, each test as it starts and ends), so a log that stops growing for STALL_SECONDS
-# means something hangs. The watchdog then says which tests started and never ended, keeps
-# the stacks of this simulator's test host in the results, and stops the run. A run that
+# compiles, each test as it starts and ends), so either of two things means something hangs:
+#   - the log stops growing for STALL_SECONDS;
+#   - once tests have started, no test starts or ends for STALL_SECONDS, though the log may
+#     keep growing (a test or the simulator writing the same thing over and over).
+# The watchdog then says which tests started and never ended, keeps the stacks of this
+# simulator's test host in the results, and stops the run. A run that
 # outlives every signal it is sent (a process stuck inside the system) is left behind: the
 # watchdog stops waiting for it, so the step still ends and its log is still kept.
 #
@@ -44,8 +47,18 @@ stall_minutes() {
     echo "$(( (STALL_SECONDS + 59) / 60 )) min"
 }
 
+# Swift Testing's lines for a test or a suite starting or ending, in what the log gained.
+test_events_in() {
+    local from=$1 count=$2
+    tail -c "+$((from + 1))" "$LOG" 2>/dev/null | head -c "$count" | grep -cE '^(◇|✔|✘|➜) (Test|Suite) ' || true
+}
+
 report_stall() {
-    echo "Nothing new in the test log for $(stall_minutes), so something hangs. Stopping the run." >&2
+    if [[ "${1:-}" == tests ]]; then
+        echo "No test started or ended for $(stall_minutes), though the log kept growing, so something hangs. Stopping the run." >&2
+    else
+        echo "Nothing new in the test log for $(stall_minutes), so something hangs. Stopping the run." >&2
+    fi
     echo "Tests that started and never ended:" >&2
     unfinished_tests "$LOG" >&2
     echo "The last lines of the log:" >&2
@@ -63,14 +76,28 @@ report_stall() {
 # Watches $LOG while the run ($1) lives. On a hang: reports, sends each signal with its grace,
 # and if the run is still there after the last, tells the waiting script ($2) to stop waiting.
 watch_for_stall() {
-    local run=$1 waiting=$2 last=-1 quiet=0 size signal
+    local run=$1 waiting=$2 last=0 quiet=0 testing=false still=0 size events signal why
     while kill -0 "$run" 2>/dev/null; do
         sleep "$STALL_LOOK_EVERY"
         size=$(wc -c <"$LOG" 2>/dev/null | tr -d ' ' || echo 0)
-        if [[ "$size" == "$last" ]]; then quiet=$((quiet + STALL_LOOK_EVERY)); else quiet=0; last=$size; fi
-        (( quiet >= STALL_SECONDS )) || continue
+        if (( size > last )); then
+            quiet=0
+            events=$(test_events_in "$last" "$((size - last))")
+            if (( events > 0 )); then testing=true; still=0; else still=$((still + STALL_LOOK_EVERY)); fi
+            last=$size
+        else
+            quiet=$((quiet + STALL_LOOK_EVERY))
+            still=$((still + STALL_LOOK_EVERY))
+        fi
+        if (( quiet >= STALL_SECONDS )); then
+            why=log
+        elif [[ $testing == true ]] && (( still >= STALL_SECONDS )); then
+            why=tests
+        else
+            continue
+        fi
         touch "$STALL_MARK"
-        report_stall || true
+        report_stall "$why" || true
         for signal in $STALL_SIGNALS; do
             pkill "-$signal" -P "$run" 2>/dev/null || true
             kill "-$signal" "$run" 2>/dev/null || true

@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# Pins the test run's watchdog (tests/stall-watchdog.sh) with made-up runs, in seconds
-# instead of minutes:
-#   - a run that ends by itself, or fails by itself, is left alone;
-#   - a run that hangs is stopped, failing, with the test that never ended named;
+# Pins what guards the iPhone test run on GitHub, with made-up runs in seconds instead of
+# minutes. The watchdog (tests/stall-watchdog.sh):
+#   - a run that ends by itself, or fails by itself, is left alone, however long its build
+#     writes before any test starts;
+#   - a run whose log stops growing is stopped, failing, with the test that never ended named;
+#   - so is one whose log keeps growing while no test starts or ends;
 #   - a run that outlives every signal it is sent is left behind, and the script that waits
 #     for it goes on at once, failing, so the step ends and its log is kept.
+# Keeping the results small (tests/keep-results-small.sh): a huge log keeps its start and its
+# end, a huge result bundle is left out with a note, and small ones are kept as they are.
 #
-#   tests/stall-watchdog-test.sh
+#   tests/test-run-guards-test.sh
 #
 # The architecture check's job runs it on every pull request. Written for bash 3.2 (macOS)
 # and Linux.
@@ -33,8 +37,8 @@ if [[ "${1:-}" == --scenario ]]; then
     exit 0
 fi
 
-work="$(mktemp -d "${TMPDIR:-/tmp}/stall-watchdog-test.XXXXXX")"
-marker="stall-watchdog-test-$$"
+work="$(mktemp -d "${TMPDIR:-/tmp}/test-run-guards-test.XXXXXX")"
+marker="test-run-guards-test-$$"
 cleanup() {
     pkill -KILL -f "$marker" 2>/dev/null || true
     rm -rf "$work"
@@ -58,11 +62,11 @@ fails() {
     if [[ -n "$status" && "$status" != 0 ]]; then echo "  ✔ fails (status $status)"; else echo "  ✘ fails: status ${status:-?}" >&2; failures=$((failures + 1)); fi
 }
 within() {
-    local name=$1 most=$2 taken=$3
+    local name=$1 most=$2 taken=$3 unit=${4:-s}
     if [[ -n "$taken" ]] && (( taken <= most )); then
-        echo "  ✔ $name ($taken s)"
+        echo "  ✔ $name ($taken $unit)"
     else
-        echo "  ✘ $name: took ${taken:-?} s, at most $most s" >&2
+        echo "  ✘ $name: ${taken:-?} $unit, at most $most $unit" >&2
         failures=$((failures + 1))
     fi
 }
@@ -90,12 +94,25 @@ echo "A run that fails by itself"
 out=$(scenario fails bash -c 'echo "✘ Test broken() failed after 0.1 seconds."; exit 3')
 check "keeps its own status" "status=3 reported=false left=false" "$out"
 
+echo "A build that writes for a while before any test starts, then tests that keep moving"
+out=$(scenario builds bash -c 'for i in 1 2 3 4 5; do echo "Compiling file $i"; sleep 1; done
+    for i in 1 2 3 4 5; do echo "◇ Test t$i() started."; echo "some output"; sleep 1; echo "✔ Test t$i() passed after 1 seconds."; done')
+check "is left alone" "status=0 reported=false left=false" "$out"
+
 echo "A run that hangs"
 out=$(scenario hangs bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker")
 check "is stopped, failing" "reported=true left=false" "$out"
 fails "$out"
 check "names the test that never ended" "Test hangs()" "$(cat "$work/hangs.log.report")"
 within "within the quiet time, one look and one signal" 8 "$(seconds_of "$out")"
+
+echo "A run that keeps writing while no test starts or ends"
+out=$(scenario spams bash -c "echo '◇ Test spams() started.'; while :; do echo 'the same line again'; sleep 0.2; done # $marker")
+check "is stopped" "reported=true left=false" "$out"
+fails "$out"
+check "says the tests stopped moving" "No test started or ended" "$(cat "$work/spams.log.report")"
+check "names the test that never ended" "Test spams()" "$(cat "$work/spams.log.report")"
+within "within the quiet time, a few looks and one signal" 10 "$(seconds_of "$out")"
 
 echo "A run that outlives every signal it is sent"
 # No process can ignore KILL; one stuck inside the system outlives it anyway. This run stands
@@ -108,8 +125,33 @@ check "names the test that never ended" "Test wontStop()" "$(cat "$work/wont-sto
 within "the waiting script goes on at once" 10 "$(seconds_of "$out")"
 check "is still running when the script goes on" "yes" "$(pgrep -f "$marker" >/dev/null && echo yes || echo no)"
 
+echo "Keeping the results small"
+keep="$REPO_ROOT/tests/keep-results-small.sh"
+mb=$((1024 * 1024))
+big="$work/big-results"
+mkdir -p "$big/Run.xcresult" "$big/golden-archives"
+{ echo "FIRST LINE"; head -c $((5 * mb)) /dev/zero | tr '\0' 'x'; echo; echo "LAST LINE"; } >"$big/test.log"
+head -c $((3 * mb)) /dev/zero >"$big/Run.xcresult/Data"
+echo "kept" >"$big/golden-archives/household.dosar"
+LOG_KEEP_MB=2 LOG_HEAD_MB=1 BUNDLE_KEEP_MB=1 "$keep" "$big" >/dev/null
+size=$(wc -c <"$big/test.log" | tr -d ' ')
+within "a huge log is cut to its limit" $((2 * 1024 + 1)) $((size / 1024)) KB
+check "it keeps its start" "FIRST LINE" "$(head -n 1 "$big/test.log")"
+check "and its end" "LAST LINE" "$(tail -n 1 "$big/test.log")"
+check "and says how much it left out" "MB of the log left out here" "$(cat "$big/test.log")"
+check "a huge result bundle is left out" "gone" "$([[ -d "$big/Run.xcresult" ]] && echo there || echo gone)"
+check "with a note" "left out" "$(cat "$big/result-bundle-left-out.txt" 2>/dev/null)"
+check "what else the run made is kept" "kept" "$(cat "$big/golden-archives/household.dosar")"
+small="$work/small-results"
+mkdir -p "$small/Run.xcresult"
+echo "a short log" >"$small/test.log"
+echo "small" >"$small/Run.xcresult/Data"
+"$keep" "$small" >/dev/null
+check "a small log is kept as it is" "a short log" "$(cat "$small/test.log")"
+check "a small result bundle is kept" "small" "$(cat "$small/Run.xcresult/Data" 2>/dev/null)"
+
 if (( failures > 0 )); then
-    echo "The watchdog's test failed ($failures)." >&2
+    echo "The test run's guards failed their test ($failures)." >&2
     exit 1
 fi
-echo "The watchdog's test passed."
+echo "The test run's guards passed their test."
