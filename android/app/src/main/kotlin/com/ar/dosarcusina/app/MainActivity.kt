@@ -116,12 +116,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         val data = intent.data
-        if (intent.action == Intent.ACTION_VIEW && data?.scheme == ContentResolver.SCHEME_CONTENT) {
-            openFile(data, intent.type)
-            return
+        when {
+            intent.action == Intent.ACTION_VIEW && data?.scheme == ContentResolver.SCHEME_CONTENT ->
+                openFile(data, intent.type)
+            else -> intent.dataString?.let(DeepLink::route)?.let(navigator::open)
         }
-        val raw = intent.dataString ?: return
-        DeepLink.route(raw)?.let(navigator::open)
     }
 
     /**
