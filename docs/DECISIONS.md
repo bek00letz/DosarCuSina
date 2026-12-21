@@ -6,6 +6,13 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ---
 
+## 2026-12-21
+
+### Android's own sentences live in android-differs.json (owner)
+- **Decided (owner, extends „Android's words are generated from the iOS String Catalogs”, 2026-11-26):** a sentence only Android says, one no iPhone screen says (such as asking to let the app stay active, which only Android needs), is an entry of `shared/strings/android-differs.json` marked `"own": true`: its key is the Romanian text itself, its words the same text, with its catalog's book and why. `scripts/android-words.py` writes it into `strings.xml` and `words.json` after its book's catalog entries, so the screens say it through `Word` by that key like any other word. The `android-lint` check fails for one a catalog has (then it is no sentence of Android's own) and for one no Kotlin file under `android/` says, as `catalog-check.py` does for an iOS entry no code uses.
+- **Why:** the iOS String Catalogs stay exactly what iOS uses, and every word Android says that iOS doesn't is in one list, each with its reason.
+- **Alternative not taken:** entries in the iOS catalog marked `"extractionState": "manual"` that no iOS code looks up. They would ship words the iPhone never shows and stretch what „manual” means (a key the code looks up at run time).
+
 ## 2026-12-20
 
 ### A car's first-aid kit and extinguisher are two deadlines, known by their month (owner)
