@@ -165,7 +165,7 @@ struct SecretKeyringTests {
 
         keychain.isLocked = false
         center.post(name: unlocked, object: nil)
-        for _ in 0..<100 where sharing.running == nil && sharing.isWaitingForUnlock { await Task.yield() }
+        try await waitUntil("the sharing to start again after the unlock") { sharing.running != nil || !sharing.isWaitingForUnlock }
         await sharing.running?.value
         #expect(keychain.synced[SecretKeyring.syncedAccount(for: old)] == old)
         #expect(!sharing.isWaitingForUnlock)

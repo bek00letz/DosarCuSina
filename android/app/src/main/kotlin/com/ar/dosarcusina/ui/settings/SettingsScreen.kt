@@ -17,6 +17,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.ar.dosarcusina.app.BuildConfig
@@ -55,7 +56,9 @@ import kotlinx.serialization.json.intOrNull
  */
 @Composable
 fun SettingsScreen(initialSection: SettingsSection?) {
-    val pages = remember(initialSection) {
+    // The pages open are kept with the sheet, so Setări comes back on the page the person left (and
+    // a picker opened there answers it) when Android closes the app in the background.
+    val pages = rememberSaveable(initialSection, saver = SettingsPage.openPagesSaver) {
         mutableStateListOf<SettingsPage>().apply {
             SettingsPage.of(initialSection)?.let(::add)
         }
@@ -103,7 +106,7 @@ private fun SettingsHub(onOpenPage: (SettingsPage) -> Unit) {
     ) {
         SettingsHubStatus(
             systemAllowed = permissionStatus?.let { it == ReminderAuthorization.AUTHORIZED }
-                ?: ReminderChannels.remindersOn(context),
+                ?: ReminderChannels.appMayNotify(context),
             notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true,
             minuteOfDay = (prefs[PREF_REMINDER_MINUTE] as? JsonPrimitive)?.intOrNull
                 ?: ReminderClock.DEFAULT_MINUTE_OF_DAY,

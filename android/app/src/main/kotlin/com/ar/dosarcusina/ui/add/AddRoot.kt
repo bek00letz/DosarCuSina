@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -133,7 +134,8 @@ fun AddRoot() {
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { ScreenshotStage.captureInput(context) }?.let { inboxCaptureInput = it }
     }
-    var manualMode by remember { mutableStateOf<ManualAddMode?>(null) }
+    // Comes back when Android closes the app in the background: a file being picked in it arrives.
+    var manualMode by rememberSaveable { mutableStateOf<ManualAddMode?>(null) }
     val unreadableFileMessage = Word.app(
         "Fișierul nu se poate deschide. Poate s-a trimis doar pe jumătate; trimite-l din nou.",
     ).written()

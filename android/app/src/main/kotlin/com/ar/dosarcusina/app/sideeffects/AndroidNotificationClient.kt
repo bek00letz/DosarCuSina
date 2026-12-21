@@ -17,6 +17,7 @@ import com.ar.dosarcusina.core.reminders.PlannedReminder
 import com.ar.dosarcusina.core.reminders.ReminderActions
 import com.ar.dosarcusina.core.reminders.ReminderIdentifiers
 import com.ar.dosarcusina.core.reminders.ReminderMessage
+import com.ar.dosarcusina.core.reminders.ShownMoment
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.StoredDay
 import com.ar.dosarcusina.core.wording.Word
@@ -33,7 +34,9 @@ class AndroidNotificationClient(
     private val context: Context,
     remindersDir: File,
     log: PersistenceLog,
-) : NotificationClient {
+    /** When this phone last planned its reminders, beside the alarms' ledger. */
+    private val passes: ReminderPassLog = ReminderPassLog(File(remindersDir, ReminderPassLog.FILE_NAME), log),
+) : NotificationClient, ReminderPasses by passes {
     private val ledger = ScheduledReminderLedger(
         File(remindersDir, ScheduledReminderLedger.FILE_NAME),
         log,
@@ -49,7 +52,7 @@ class AndroidNotificationClient(
     )
     private val stateLock = Any()
 
-    override fun areNotificationsEnabled(): Boolean = ReminderChannels.remindersOn(context)
+    override fun allowedReminders(): ReminderChannels.Allowed = ReminderChannels.allowed(context)
 
     override fun pendingIdentifiers(): Set<String> = synchronized(stateLock) { ledger.pending().keys }
 
@@ -139,7 +142,8 @@ class AndroidNotificationClient(
 
     @SuppressLint("MissingPermission")
     override fun showReminder(reminder: PlannedReminder, message: ReminderMessage) {
-        if (!areNotificationsEnabled()) return
+        // Only on a channel that may show it: one turned off stops its own kind alone.
+        if (!allowedReminders().allows(reminder.isTimeSensitive)) return
         ReminderChannels.ensure(context)
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
@@ -195,7 +199,7 @@ class AndroidNotificationClient(
                 notificationId(reminder.identifier),
                 builder.build(),
             )
-        }
+        }.onSuccess { passes.shown(ShownMoment(reminder.identifier, reminder.cycle), reminder.fireAt) }
     }
 
     private fun completeActionIntent(

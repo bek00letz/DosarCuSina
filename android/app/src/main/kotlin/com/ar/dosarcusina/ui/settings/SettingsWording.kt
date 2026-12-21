@@ -13,6 +13,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -80,6 +83,17 @@ enum class SettingsPage(val section: SettingsSection?) {
         }
 
     companion object {
+        /**
+         * The pages open in Setări, first opened first, kept by their names in the sheet's saved state;
+         * none open (the hub) is kept too, so the sheet never comes back on the page it was opened at.
+         */
+        val openPagesSaver: Saver<SnapshotStateList<SettingsPage>, ArrayList<String>> = Saver(
+            save = { pages -> ArrayList(pages.map { it.name }) },
+            restore = { names -> names.mapNotNull(::named).toMutableStateList() },
+        )
+
+        private fun named(name: String): SettingsPage? = entries.firstOrNull { it.name == name }
+
         fun of(section: SettingsSection?): SettingsPage? =
             section?.let { target -> entries.firstOrNull { it.section == target } }
 

@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.lifecycleScope
@@ -16,6 +17,7 @@ import com.ar.dosarcusina.app.locale.AppLocale
 import com.ar.dosarcusina.app.security.AndroidLockPrompt
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.StoredDay
+import com.ar.dosarcusina.ui.ds.Clipboard
 import com.ar.dosarcusina.ui.ds.DosarTheme
 import com.ar.dosarcusina.ui.locks.UnlockSession
 import com.ar.dosarcusina.ui.shell.AppNavigator
@@ -81,8 +83,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Clipboard.appStarted(this)
         val binder = (appGraph.binder.value as? BinderState.Ready)?.binder ?: return
         lifecycleScope.launch { appGraph.sideEffects.reconcileNow(binder) }
+    }
+
+    // Android hands the clipboard to the app only once its window has focus: a personal copy waiting
+    // since the person left is checked then (Clipboard, PersonalCopies).
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        Clipboard.windowFocusChanged(this, hasFocus)
     }
 
     override fun onDestroy() {
@@ -133,8 +143,9 @@ class MainActivity : ComponentActivity() {
 
 /**
  * What [MainActivity] keeps while it is made again: the shell's navigator, with any route not yet
- * opened, and the open binder's router. A new process starts with a new one.
+ * opened, and the open binder's router. A new process starts with a new one, from the places the
+ * activity's saved state kept ([ShellKeeper.keptIn]) when Android closed the app in the background.
  */
-class MainModel : ViewModel() {
-    val shell: ShellKeeper = ShellKeeper()
+class MainModel(handle: SavedStateHandle) : ViewModel() {
+    val shell: ShellKeeper = ShellKeeper.keptIn(handle)
 }
