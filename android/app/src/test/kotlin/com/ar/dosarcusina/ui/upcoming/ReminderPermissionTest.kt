@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.ui.upcoming
 
+import com.ar.dosarcusina.app.sideeffects.AppStaysActive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -12,7 +13,13 @@ import org.junit.jupiter.api.Test
  */
 class ReminderPermissionTest {
     /** A phone where the system asks (Android 13 and later), counting its questions. */
-    private class Phone(var enabled: Boolean = false, var asked: Boolean = false, systemAsks: Boolean = true) {
+    private class Phone(
+        var enabled: Boolean = false,
+        var asked: Boolean = false,
+        systemAsks: Boolean = true,
+        sdk: Int = RECENT_ANDROID,
+        var stayActiveShown: Boolean = false,
+    ) {
         var questions = 0
         val permission = ReminderPermission(
             notificationsEnabled = { enabled },
@@ -22,8 +29,17 @@ class ReminderPermissionTest {
                 asked = true
                 questions += 1
             },
+            sdk = sdk,
+            stayActiveShown = { stayActiveShown },
+            keepStayActiveShown = { stayActiveShown = true },
         )
     }
+
+    /** Android 12's phone: notifications allowed without a question, an unused app put to sleep. */
+    private fun android12(sdk: Int = ANDROID_12) = Phone(enabled = true, systemAsks = false, sdk = sdk)
+
+    private fun gate(phone: Phone, staysActive: AppStaysActive?) =
+        ReminderPermissionGate(phone.permission, StayActiveHolder(staysActive) {})
 
     @Test
     fun `the phone's answer in the app's terms`() {
@@ -112,5 +128,98 @@ class ReminderPermissionTest {
         assertNull(of(ReminderAuthorization.AUTHORIZED, true))
         assertNull(of(ReminderAuthorization.NOT_DETERMINED, true))
         assertNull(of(ReminderAuthorization.NOT_DETERMINED, false))
+    }
+
+    @Test
+    fun `what a save that reminds shows first, for each Android version`() {
+        val of = ExplanationStep.Companion::of
+        for (sdk in listOf(ANDROID_11, ANDROID_12, ANDROID_12L, ANDROID_13, RECENT_ANDROID)) {
+            for (shown in listOf(true, false)) {
+                for (staysActive in listOf(null, LETS_IT_STAY, PAUSES, BATTERY_ONLY)) {
+                    // Undecided about notifications (Android 13 and later): the explanation, always.
+                    assertEquals(ExplanationStep.NOTIFICATIONS, of(true, sdk, shown, staysActive))
+                    val restricting = staysActive?.mayBePutToSleep == true
+                    val alone = sdk in ANDROID_12..ANDROID_12L && !shown && restricting
+                    assertEquals(
+                        if (alone) ExplanationStep.STAY_ACTIVE else null,
+                        of(false, sdk, shown, staysActive),
+                        "Android $sdk, shown: $shown, $staysActive",
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `on Android 12 the stay-active sheet comes once, before the save, while a switch holds the app back`() {
+        for (sdk in listOf(ANDROID_12, ANDROID_12L)) {
+            val phone = android12(sdk)
+            val gate = gate(phone, PAUSES)
+            val saved = mutableListOf<String>()
+
+            gate.beforeSaving { saved += "ITP" }
+            assertEquals(ExplanationStep.STAY_ACTIVE, gate.step)
+            assertEquals(emptyList<String>(), saved)
+            assertEquals(true, phone.stayActiveShown)
+
+            gate.proceed()
+            assertEquals(listOf("ITP"), saved)
+            assertEquals(0, phone.questions)
+
+            // Shown once: the next save just saves, the switch still on.
+            gate.beforeSaving { saved += "RCA" }
+            assertEquals(listOf("ITP", "RCA"), saved)
+            assertNull(gate.waiting)
+        }
+    }
+
+    @Test
+    fun `on Android 12 nothing comes first once both switches let the app stay, or before the phone answers`() {
+        for (staysActive in listOf(LETS_IT_STAY, null)) {
+            val phone = android12()
+            val gate = gate(phone, staysActive)
+            var saved = 0
+            gate.beforeSaving { saved += 1 }
+            assertEquals(1, saved)
+            assertNull(gate.waiting)
+            assertEquals(false, phone.stayActiveShown)
+        }
+    }
+
+    @Test
+    fun `on Android 11 and from Android 13 the sheet of its own never comes`() {
+        val older = Phone(enabled = true, systemAsks = false, sdk = ANDROID_11)
+        var saved = 0
+        gate(older, BATTERY_ONLY).beforeSaving { saved += 1 }
+        assertEquals(1, saved)
+
+        // Android 13 and later, decided about notifications: the explanation has passed, nothing else comes.
+        val newer = Phone(enabled = true, asked = true)
+        gate(newer, PAUSES).beforeSaving { saved += 1 }
+        assertEquals(2, saved)
+        assertEquals(false, newer.stayActiveShown)
+
+        // Undecided: the explanation, with the stay-active step inside it.
+        val undecided = Phone()
+        val gate = gate(undecided, PAUSES)
+        gate.beforeSaving { saved += 1 }
+        assertEquals(ExplanationStep.NOTIFICATIONS, gate.step)
+        assertEquals(false, undecided.stayActiveShown)
+    }
+
+    private companion object {
+        const val ANDROID_11 = 30
+        const val ANDROID_12 = 31
+        const val ANDROID_12L = 32
+        const val ANDROID_13 = 33
+        const val RECENT_ANDROID = 36
+
+        val LETS_IT_STAY = AppStaysActive(AppStaysActive.Switch.LETS_IT_STAY, AppStaysActive.Switch.LETS_IT_STAY)
+        val PAUSES = AppStaysActive(AppStaysActive.Switch.RESTRICTS, AppStaysActive.Switch.LETS_IT_STAY)
+        val BATTERY_ONLY = AppStaysActive(
+            AppStaysActive.Switch.ABSENT,
+            AppStaysActive.Switch.RESTRICTS,
+            AppStaysActive.BatteryChoice.NOT_OPTIMIZED,
+        )
     }
 }

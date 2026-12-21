@@ -32,6 +32,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ar.dosarcusina.app.graph.AppGraph
 import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.sideeffects.AppStaysActive
 import com.ar.dosarcusina.app.sideeffects.ReminderChannels
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.ds.DS
@@ -50,6 +51,7 @@ import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ASKED
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
+import com.ar.dosarcusina.ui.shell.PREF_STAY_ACTIVE_SHOWN
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -93,6 +95,12 @@ class ReminderPermission(
     private val systemAsks: Boolean,
     /** Marks the question asked and has the system ask it. */
     private val askTheSystem: () -> Unit,
+    /** Android's version, which says whether the stay-active step has a sheet of its own ([ExplanationStep]). */
+    private val sdk: Int,
+    /** The stay-active step's own sheet was shown on this phone. */
+    private val stayActiveShown: () -> Boolean,
+    /** Keeps on this phone that the stay-active step's own sheet was shown. */
+    private val keepStayActiveShown: () -> Unit,
 ) {
     var status: ReminderAuthorization by mutableStateOf(current())
         private set
@@ -111,8 +119,52 @@ class ReminderPermission(
         if (needsExplanation) askTheSystem()
     }
 
+    /**
+     * What a save that reminds shows first, if anything ([ExplanationStep.of]); the stay-active
+     * step's own sheet is kept as shown as it opens, so it opens once.
+     */
+    internal fun stepBeforeSaving(staysActive: AppStaysActive?): ExplanationStep? {
+        refresh()
+        val step = ExplanationStep.of(needsExplanation, sdk, stayActiveShown(), staysActive)
+        if (step == ExplanationStep.STAY_ACTIVE) keepStayActiveShown()
+        return step
+    }
+
     private fun current(): ReminderAuthorization =
         ReminderAuthorization.of(notificationsEnabled(), systemAsks, asked())
+}
+
+/**
+ * What the first save that reminds shows before it saves. Android 13 and later ask about
+ * notifications, so the explanation comes before the system's question, with the stay-active step
+ * under it while a switch holds the app back. Android 12 never asks about notifications but can put
+ * an unused app to sleep, so there the stay-active step has a small sheet of its own, at the same
+ * moment, once, while a switch holds the app back. Android 11 has nothing to say there: Setări's
+ * line is enough.
+ */
+enum class ExplanationStep {
+    /** The notification sentence, then the stay-active step when a switch holds the app back. */
+    NOTIFICATIONS,
+
+    /** The stay-active step alone. */
+    STAY_ACTIVE,
+    ;
+
+    companion object {
+        /** Android 12 (12 and 12L): no notification question, but unused apps are put to sleep. */
+        private val ANDROID_12 = 31..32
+
+        fun of(
+            needsNotificationExplanation: Boolean,
+            sdk: Int,
+            stayActiveShown: Boolean,
+            staysActive: AppStaysActive?,
+        ): ExplanationStep? = when {
+            needsNotificationExplanation -> NOTIFICATIONS
+            sdk in ANDROID_12 && !stayActiveShown && staysActive?.mayBePutToSleep == true -> STAY_ACTIVE
+            else -> null
+        }
+    }
 }
 
 /** The app's [ReminderPermission], provided by [ProvideReminderPermission]; none outside the app (the gallery). */
@@ -139,6 +191,11 @@ fun ProvideReminderPermission(graph: AppGraph, binder: OpenBinder, content: @Com
                 graph.preferences[PREF_NOTIFICATIONS_ASKED] = JsonPrimitive(true)
                 question.ask()
             },
+            sdk = Build.VERSION.SDK_INT,
+            stayActiveShown = {
+                (graph.preferences[PREF_STAY_ACTIVE_SHOWN] as? JsonPrimitive)?.booleanOrNull == true
+            },
+            keepStayActiveShown = { graph.preferences[PREF_STAY_ACTIVE_SHOWN] = JsonPrimitive(true) },
         )
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -169,26 +226,37 @@ private class SystemQuestion {
 
 /**
  * A screen's save that reminds, held for the explanation while the person hasn't decided about
- * notifications, as the iPhone app's `reminderPermissionGate`. Draw its explanation with
- * [ReminderPermissionExplanation] on the same screen.
+ * notifications, as the iPhone app's `reminderPermissionGate`, or for the stay-active step's own
+ * sheet on Android 12 ([ExplanationStep]). Draw it with [ReminderPermissionExplanation] on the same
+ * screen.
  */
 @Stable
-class ReminderPermissionGate internal constructor(private val permission: ReminderPermission?) {
+class ReminderPermissionGate internal constructor(
+    private val permission: ReminderPermission?,
+    /** Whether Android may put the app to sleep, read before any save so nothing pops in. */
+    internal val stayActive: StayActiveHolder? = null,
+) {
     internal var waiting: (() -> Unit)? by mutableStateOf(null)
         private set
 
+    /** What the held save shows first. */
+    internal var step: ExplanationStep? by mutableStateOf(null)
+        private set
+
     /**
-     * Runs [save] at once when the person has decided about notifications, or when the save
-     * [reminds] of nothing; otherwise first shows the explanation, then saves and the system asks.
+     * Runs [save] at once when there is nothing to show first ([ReminderPermission.stepBeforeSaving]),
+     * or when the save [reminds] of nothing; otherwise first shows the step, then saves and, after
+     * the explanation, the system asks.
      */
     fun beforeSaving(reminds: Boolean = true, save: () -> Unit) {
         val known = permission
         if (!reminds || known == null) return save()
-        known.refresh()
-        if (known.needsExplanation) waiting = save else save()
+        val first = known.stepBeforeSaving(stayActive?.state) ?: return save()
+        step = first
+        waiting = save
     }
 
-    /** „Continuă”: the save runs, then the system asks. */
+    /** „Continuă”: the save runs, then the system asks while the person hasn't decided. */
     internal fun proceed() {
         val save = waiting ?: return
         waiting = null
@@ -201,20 +269,20 @@ class ReminderPermissionGate internal constructor(private val permission: Remind
 @Composable
 fun rememberReminderPermissionGate(): ReminderPermissionGate {
     val permission = LocalReminderPermission.current
-    return remember(permission) { ReminderPermissionGate(permission) }
+    val stayActive = rememberAppStaysActive()
+    return remember(permission, stayActive) { ReminderPermissionGate(permission, stayActive) }
 }
 
 /**
- * The one sentence before the system asks about notifications, while [gate] holds a save. Its only
- * way on is „Continuă” (on the iPhone it can't be swiped away): closing it any other way continues
- * too. It must be answered before a route lands. In the same step it asks to let the app stay
- * active while Android may put it to sleep ([StayActiveStep]), read before the sheet opens so
- * nothing pops in.
+ * What [gate] shows while it holds a save ([ExplanationStep]). The explanation: the one sentence
+ * before the system asks about notifications, and in the same step the request to let the app stay
+ * active while Android may put it to sleep ([StayActiveStep], read before the sheet opens so nothing
+ * pops in). On Android 12 the stay-active step alone, in a small sheet. Its only way on is
+ * „Continuă” (on the iPhone it can't be swiped away): closing it any other way continues too. It
+ * must be answered before a route lands.
  */
-@Suppress("MaxLineLength")
 @Composable
 fun ReminderPermissionExplanation(gate: ReminderPermissionGate) {
-    val stayActive = rememberAppStaysActive()
     DSSheet(visible = gate.waiting != null, onDismissRequest = gate::proceed, keepsRoutesWaiting = true) {
         DSPinnedActionScaffold(
             action = {
@@ -230,28 +298,39 @@ fun ReminderPermissionExplanation(gate: ReminderPermissionGate) {
                     modifier = Modifier.fillMaxWidth().padding(DSSpace.xl),
                     verticalArrangement = Arrangement.spacedBy(DSSpace.l),
                 ) {
-                    DSIcon(DSSymbol.REMINDERS, DS.colors.accent, size = DSIconSize.hero)
-                    DSText(
-                        Word.app("Te anunț pe telefon").written(),
-                        DSTextStyle.TITLE,
-                        Modifier.semantics { heading() },
-                    )
-                    DSText(
-                        Word.app(
-                            "Ca să-ți amintesc la timp, iPhone-ul te întreabă acum o singură dată dacă am voie să-ți trimit notificări. Alege „Permite”.",
-                        ).written(),
-                        DSTextStyle.BODY,
-                    )
-                    StayActiveStep(stayActive)
-                    DSText(
-                        Word.app("Poți schimba oricând din Setări.").written(),
-                        DSTextStyle.FOOTNOTE,
-                        color = DS.colors.secondaryLabel,
-                    )
+                    if (gate.step == ExplanationStep.STAY_ACTIVE) {
+                        gate.stayActive?.let { StayActiveStep(it) }
+                    } else {
+                        NotificationsExplanation(gate.stayActive)
+                    }
                 }
             }
         }
     }
+}
+
+/** The explanation before the system asks about notifications, with the stay-active step under it. */
+@Suppress("MaxLineLength")
+@Composable
+private fun NotificationsExplanation(stayActive: StayActiveHolder?) {
+    DSIcon(DSSymbol.REMINDERS, DS.colors.accent, size = DSIconSize.hero)
+    DSText(
+        Word.app("Te anunț pe telefon").written(),
+        DSTextStyle.TITLE,
+        Modifier.semantics { heading() },
+    )
+    DSText(
+        Word.app(
+            "Ca să-ți amintesc la timp, iPhone-ul te întreabă acum o singură dată dacă am voie să-ți trimit notificări. Alege „Permite”.",
+        ).written(),
+        DSTextStyle.BODY,
+    )
+    stayActive?.let { StayActiveStep(it) }
+    DSText(
+        Word.app("Poți schimba oricând din Setări.").written(),
+        DSTextStyle.FOOTNOTE,
+        color = DS.colors.secondaryLabel,
+    )
 }
 
 /**
