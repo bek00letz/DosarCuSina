@@ -55,13 +55,25 @@ class AISettingsStore(
     fun model(forProvider: AIProvider): String =
         customModel(forProvider).ifEmpty { forProvider.defaultModel }
 
+    /** The compatible service's address as the person typed it; kept only through [keepBaseURL]. */
     var baseURLText: String
         get() = (preferences[BASE_URL_KEY] as? JsonPrimitive)?.contentOrNull.orEmpty()
-        set(value) {
+        private set(value) {
             val trimmed = value.trim()
             preferences[BASE_URL_KEY] = if (trimmed.isEmpty()) null else JsonPrimitive(trimmed)
             bump()
         }
+
+    /**
+     * Keeps [text] as the compatible service's address, unless it is an `http://` one
+     * ([isClearText]): Android connects only over https, so that one is refused before it is
+     * kept, and the address kept before stays. Whether it was kept.
+     */
+    fun keepBaseURL(text: String): Boolean {
+        if (isClearText(text)) return false
+        baseURLText = text
+        return true
+    }
 
     /**
      * Explicit reading mode (`off`, `onDemand`, `automaticWhenWeak`).
@@ -185,15 +197,8 @@ class AISettingsStore(
         private const val BASE_URL_KEY = "ai.openAICompatible.baseURL"
         private const val READS_AUTOMATICALLY_KEY = "ai.readsAutomaticallyWhenUnsure"
         private const val READING_MODE_KEY = "ai.readingMode"
-        private const val OCTET_MIN = 0
-        private const val OCTET_MAX = 255
-        private const val RFC1918_172_MIN = 16
-        private const val RFC1918_172_MAX = 31
-        private const val IPV4_PARTS = 4
-        private const val CLASS_A = 10
-        private const val CLASS_C_FIRST = 192
-        private const val CLASS_C_SECOND = 168
-        private const val CLASS_B_FIRST = 172
+        private const val HTTPS = "https"
+        private const val CLEAR_TEXT_SCHEME = "http:"
 
         private val stores = WeakHashMap<PhonePreferences, AISettingsStore>()
 
@@ -208,8 +213,9 @@ class AISettingsStore(
         private fun modelKey(provider: AIProvider): String = "ai.model.${provider.raw}"
 
         /**
-         * An address keys may be sent to: `https`, or `http` only to a local server
-         * (LM Studio, Ollama), never to the internet in the clear.
+         * An address keys may be sent to: `https` only. Android blocks `http` for the whole app
+         * (its default for apps made for Android 9 and later), a server on the home network
+         * included, so an `http` address is never used ([isClearText] says so under the field).
          */
         fun validatedBaseURL(text: String): String? {
             val trimmed = text.trim().trimEnd('/')
@@ -218,20 +224,10 @@ class AISettingsStore(
             val host = uri?.host?.lowercase()?.takeIf { it.isNotEmpty() }
             val validShape = uri != null && scheme != null && host != null &&
                 uri.query == null && uri.userInfo == null
-            val allowedScheme = validShape && (scheme == "https" || (scheme == "http" && isLocal(host)))
-            return if (allowedScheme) trimmed else null
+            return if (validShape && scheme == HTTPS) trimmed else null
         }
 
-        internal fun isLocal(host: String): Boolean {
-            if (host == "localhost" || host.endsWith(".local") || host == "127.0.0.1") return true
-            val parts = host.split('.').mapNotNull { it.toIntOrNull() }
-            if (parts.size != IPV4_PARTS || parts.any { it !in OCTET_MIN..OCTET_MAX }) return false
-            return when (parts[0]) {
-                CLASS_A -> true
-                CLASS_C_FIRST -> parts[1] == CLASS_C_SECOND
-                CLASS_B_FIRST -> parts[1] in RFC1918_172_MIN..RFC1918_172_MAX
-                else -> false
-            }
-        }
+        /** Whether [text] is an address in the clear (`http://…`), which Android never connects to. */
+        fun isClearText(text: String): Boolean = text.trim().startsWith(CLEAR_TEXT_SCHEME, ignoreCase = true)
     }
 }

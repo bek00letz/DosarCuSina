@@ -171,18 +171,31 @@ class AIProviderAdaptersTest {
     }
 
     @Test
-    fun `base URL validation allows https and local servers while rejecting clearnet http`() {
+    fun `an address is used only over https, a server on the home network included`() {
         assertEquals("https://api.example.ro/v1", AISettingsStore.validatedBaseURL("https://api.example.ro/v1/"))
-        assertEquals("http://localhost:1234", AISettingsStore.validatedBaseURL("http://localhost:1234/"))
-        assertEquals("http://127.0.0.1:11434", AISettingsStore.validatedBaseURL("http://127.0.0.1:11434"))
-        assertEquals("http://192.168.1.42:8080", AISettingsStore.validatedBaseURL("http://192.168.1.42:8080"))
-        assertEquals("http://10.0.0.5:8000", AISettingsStore.validatedBaseURL("http://10.0.0.5:8000"))
-        assertEquals("http://172.16.0.9:8000", AISettingsStore.validatedBaseURL("http://172.16.0.9:8000"))
+        assertEquals("https://studio.local:1234/v1", AISettingsStore.validatedBaseURL("https://studio.local:1234/v1"))
+        assertEquals("https://192.168.1.42:8080", AISettingsStore.validatedBaseURL("https://192.168.1.42:8080"))
 
-        assertNull(AISettingsStore.validatedBaseURL("http://api.openai.com/v1"))
-        assertNull(AISettingsStore.validatedBaseURL("http://172.32.0.1:8000"))
+        assertNull(AISettingsStore.validatedBaseURL("http://localhost:1234/"))
+        assertNull(AISettingsStore.validatedBaseURL("http://192.168.1.42:8080"))
+        assertNull(AISettingsStore.validatedBaseURL("http://api.example.ro/v1"))
         assertNull(AISettingsStore.validatedBaseURL("https://user:pass@example.com"))
         assertNull(AISettingsStore.validatedBaseURL("https://example.com?token=1"))
+    }
+
+    @Test
+    fun `an http address is refused before it is kept, and the one kept before stays`() {
+        assertTrue(AISettingsStore.isClearText("http://192.168.1.42:8080"))
+        assertTrue(AISettingsStore.isClearText("  HTTP://studio.local:1234"))
+        assertFalse(AISettingsStore.isClearText("https://api.example.ro/v1"))
+        assertFalse(AISettingsStore.isClearText("http"))
+
+        val store = AISettingsStore(preferences(), InMemoryAIKeyStore(emptyMap()))
+        store.provider = AIProvider.OPEN_AI_COMPATIBLE
+        assertTrue(store.keepBaseURL("https://api.example.ro/v1"))
+        assertFalse(store.keepBaseURL("http://192.168.1.42:8080"))
+        assertEquals("https://api.example.ro/v1", store.baseURLText)
+        assertEquals("https://api.example.ro/v1", store.connection(AIProvider.OPEN_AI_COMPATIBLE)?.baseURL)
     }
 
     @Test

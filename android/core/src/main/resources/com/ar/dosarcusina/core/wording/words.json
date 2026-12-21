@@ -1812,7 +1812,7 @@
    "Pe pagina secțiunii găsești ce poți adăuga.": {"name": "app_pe_pagina_sectiunii_gasesti_ce_7744a4", "args": [], "text": "Pe pagina secțiunii găsești ce poți adăuga."},
    "Pe pauză": {"name": "app_pe_pauza_8e60dc", "args": [], "text": "Pe pauză"},
    "Pe pauză · %@": {"name": "app_pe_pauza_x_80dea4", "args": ["text"], "text": "Pe pauză · %1$s"},
-   "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.": {"name": "app_pe_reteaua_de_acasa_merge_si_cf98fc", "args": [], "text": "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio."},
+   "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.": {"name": "app_pe_reteaua_de_acasa_merge_si_cf98fc", "args": [], "text": "Merge doar o adresă https://, și pe rețeaua de acasă."},
    "Pe spatele documentului scrie: %@": {"name": "app_pe_spatele_documentului_scrie_x_ddf511", "args": ["text"], "text": "Pe spatele documentului scrie: %1$s"},
    "Pe telefon am citit: %@": {"name": "app_pe_telefon_am_citit_x_3852b3", "args": ["text"], "text": "Pe telefon am citit: %1$s"},
    "Pe telefon apare dosarul din contul acesta. Dosarul de acum rămâne într-o copie, pe care o poți adăuga apoi de aici.": {"name": "app_pe_telefon_apare_dosarul_din_b8febe", "args": [], "text": "Pe telefon apare dosarul din contul acesta. Dosarul de acum rămâne într-o copie, pe care o poți adăuga apoi de aici."},
@@ -2484,7 +2484,8 @@
    "Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv.": {"name": "app_nu_am_gasit_o_aplicatie_care_sa_9628e6", "args": [], "text": "Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv."},
    "Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi încearcă din nou.": {"name": "app_nu_am_gasit_o_aplicatie_prin_dbb899", "args": [], "text": "Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi încearcă din nou."},
    "Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou.": {"name": "app_nu_am_gasit_o_aplicatie_de_28f8da", "args": [], "text": "Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou."},
-   "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.": {"name": "app_nu_am_putut_deschide_setarile_012c28", "args": [], "text": "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații."}
+   "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.": {"name": "app_nu_am_putut_deschide_setarile_012c28", "args": [], "text": "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații."},
+   "Scrie adresa cu https://. Pe Android, http:// nu merge.": {"name": "app_scrie_adresa_cu_https_pe_android_18c1e6", "args": [], "text": "Scrie adresa cu https://. Pe Android, http:// nu merge."}
   },
   "shared": {
    "%@ și %@": {"name": "shared_x_si_x_495641", "args": ["text", "text"], "text": "%1$s și %2$s"},

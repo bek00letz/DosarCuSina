@@ -50,6 +50,7 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
@@ -75,6 +76,13 @@ object AIKeyWording {
         } else {
             status.error.message(provider)
         }
+    }
+
+    /** An `http://` address is refused under the field: Android connects to the service only over https. */
+    fun addressValidation(address: String): DSValidation = if (AISettingsStore.isClearText(address)) {
+        DSValidation.Invalid(Word.app("Scrie adresa cu https://. Pe Android, http:// nu merge.").written())
+    } else {
+        DSValidation.Valid
     }
 
     val ownServiceRules: String
@@ -130,6 +138,11 @@ fun AISettingsContent(
     }
 
     fun saveAndTest() {
+        // An address Android won't connect to is refused before anything is kept.
+        if (provider == AIProvider.OPEN_AI_COMPATIBLE && !settings.keepBaseURL(baseURL)) {
+            status = AIKeyStatus.Failed(AIProviderError.NOT_CONFIGURED)
+            return
+        }
         val trimmed = typedKey.trim()
         if (trimmed.isNotEmpty()) {
             if (!settings.saveKey(trimmed, provider)) {
@@ -140,9 +153,6 @@ fun AISettingsContent(
             hasKey = true
         }
         settings.setCustomModel(model, provider)
-        if (provider == AIProvider.OPEN_AI_COMPATIBLE) {
-            settings.baseURLText = baseURL
-        }
         val config = settings.config(provider)
         if (config == null) {
             status = AIKeyStatus.Failed(AIProviderError.NOT_CONFIGURED)
@@ -194,8 +204,9 @@ fun AISettingsContent(
                         value = baseURL,
                         onValueChange = {
                             baseURL = it
-                            settings.baseURLText = it
+                            settings.keepBaseURL(it)
                         },
+                        validation = AIKeyWording.addressValidation(baseURL),
                         placeholder = Word.app("https://…/v1").written(),
                         footnote = Word.app(
                             "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.",

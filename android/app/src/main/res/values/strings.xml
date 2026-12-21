@@ -2341,7 +2341,8 @@
     <string name="app_pe_pauza_8e60dc">Pe pauză</string>
     <!-- iOS: Pe pauză · %@ -->
     <string name="app_pe_pauza_x_80dea4">Pe pauză · %1$s</string>
-    <string name="app_pe_reteaua_de_acasa_merge_si_cf98fc">Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.</string>
+    <!-- iOS: Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio. · Android says it differently: Android connects only over https (its default for the whole app since Android 9), a server on the home network included, so the iPhone's promise of http:// at home isn't true here. -->
+    <string name="app_pe_reteaua_de_acasa_merge_si_cf98fc">Merge doar o adresă https://, și pe rețeaua de acasă.</string>
     <!-- iOS: Pe spatele documentului scrie: %@ -->
     <string name="app_pe_spatele_documentului_scrie_x_ddf511">Pe spatele documentului scrie: %1$s</string>
     <!-- iOS: Pe telefon am citit: %@ -->
@@ -3138,6 +3139,8 @@
     <string name="app_nu_am_gasit_o_aplicatie_de_28f8da">Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou.</string>
     <!-- Only Android says it: A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place. -->
     <string name="app_nu_am_putut_deschide_setarile_012c28">Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.</string>
+    <!-- Only Android says it: The iPhone connects to a server on the home network over http://; Android only over https, so only Android refuses an http:// address under the field. -->
+    <string name="app_scrie_adresa_cu_https_pe_android_18c1e6">Scrie adresa cu https://. Pe Android, http:// nu merge.</string>
     <!-- shared -->
     <!-- iOS: %@ și %@ -->
     <string name="shared_x_si_x_495641">%1$s și %2$s</string>

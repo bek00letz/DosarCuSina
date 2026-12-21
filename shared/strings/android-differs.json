@@ -135,6 +135,12 @@
     },
     {
       "book": "app",
+      "key": "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.",
+      "android": "Merge doar o adresă https://, și pe rețeaua de acasă.",
+      "why": "Android connects only over https (its default for the whole app since Android 9), a server on the home network included, so the iPhone's promise of http:// at home isn't true here."
+    },
+    {
+      "book": "app",
       "key": "Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon.",
       "onlyAndroid": true,
       "why": "A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place."
@@ -168,6 +174,12 @@
       "key": "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.",
       "onlyAndroid": true,
       "why": "A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place."
+    },
+    {
+      "book": "app",
+      "key": "Scrie adresa cu https://. Pe Android, http:// nu merge.",
+      "onlyAndroid": true,
+      "why": "The iPhone connects to a server on the home network over http://; Android only over https, so only Android refuses an http:// address under the field."
     }
   ]
 }
