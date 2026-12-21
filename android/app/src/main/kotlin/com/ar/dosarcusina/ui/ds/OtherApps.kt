@@ -202,13 +202,6 @@ object OtherApps {
         }
     }
 
-    /** The activity [this] is, or wraps (a sheet's context wraps the app's activity). */
-    private tailrec fun Context.activity(): Activity? = when (this) {
-        is Activity -> this
-        is ContextWrapper -> baseContext.activity()
-        else -> null
-    }
-
     /** The digits a phone app dials, and a leading plus: „+40 721 000 000” is „+40721000000”. */
     fun dialable(phone: String): String = phone.filter { it.isDigit() || it == '+' }
 
@@ -252,4 +245,32 @@ fun <I, O> rememberOtherAppLauncher(
             noApp = { OtherApps.sayNoApp(context, toasts, task) },
         )
     }
+}
+
+/**
+ * The one way the app opens one of its own screens (an activity of its own), as the share target or a
+ * link's way in hands on to the app's main screen. It takes only an explicit intent that names one of
+ * the app's own classes, so nothing reaches another app this way: anything else is refused before it
+ * starts. Another app goes through [OtherApps], which says when the device has no app for it.
+ * `DosarActivityOutsideOtherApps` (detekt) refuses a `startActivity` anywhere but here and there.
+ */
+object OwnScreens {
+    /** Opens [intent], which must name one of the app's own classes. */
+    fun open(context: Context, intent: Intent) {
+        require(isOwn(appPackage = context.packageName, target = intent.component?.packageName)) {
+            "OwnScreens opens only the app's own screens, by an explicit intent: use OtherApps for another app."
+        }
+        if (context.activity() == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }
+
+    /** Whether an intent's [target] package is the app's own ([appPackage]); an implicit intent has none. */
+    internal fun isOwn(appPackage: String, target: String?): Boolean = target != null && target == appPackage
+}
+
+/** The activity [this] is, or wraps (a sheet's context wraps the app's activity). */
+private tailrec fun Context.activity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.activity()
+    else -> null
 }

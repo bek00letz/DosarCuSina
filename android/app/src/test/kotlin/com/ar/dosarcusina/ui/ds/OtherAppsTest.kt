@@ -80,6 +80,15 @@ class OtherAppsTest {
     }
 
     @Test
+    fun `the app's own screens open only by an intent that names the app's own class`() {
+        val app = "com.ar.dosarcusina"
+        assertTrue(OwnScreens.isOwn(appPackage = app, target = app))
+        assertFalse(OwnScreens.isOwn(appPackage = app, target = null), "an implicit intent goes to another app")
+        assertFalse(OwnScreens.isOwn(appPackage = app, target = "com.example.other"))
+        assertFalse(OwnScreens.isOwn(appPackage = app, target = "$app.debug"), "another build is another app")
+    }
+
+    @Test
     fun `every task says what happened and what to do next`() {
         for (task in OtherAppTask.entries) {
             val sentences = OtherAppWording.noApp(task).split(". ")

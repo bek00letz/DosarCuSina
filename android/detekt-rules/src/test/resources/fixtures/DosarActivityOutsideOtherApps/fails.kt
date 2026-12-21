@@ -9,6 +9,11 @@ fun openPage(activity: Activity, url: String) {
     runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
 }
 
+// The app's own screen, started bare: it goes through OwnScreens, which takes only the app's own.
+fun openBackup(activity: Activity, backup: Uri) {
+    activity.startActivity(MainActivity.openBackupIntent(activity, backup))
+}
+
 // Pickers whose launch stops the app when Files or the contacts app is turned off.
 @Composable
 fun FilePicker(onPicked: (Uri?) -> Unit) {
