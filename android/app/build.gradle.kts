@@ -3,6 +3,7 @@ import com.android.build.api.variant.DeviceTestBuilder
 import com.android.build.api.variant.ScopedArtifacts
 import org.gradle.process.ExecOperations
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.DataInputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -315,7 +316,7 @@ abstract class TraceAndroidTestReferences : DefaultTask() {
 
     /** A class file's own name, whether it is public, and its superclass and interfaces. */
     private fun readType(bytes: ByteArray): Pair<String, TypeInfo>? {
-        val data = java.io.DataInputStream(bytes.inputStream())
+        val data = DataInputStream(bytes.inputStream())
         if (data.readInt() != CLASS_MAGIC) return null
         data.readUnsignedShort()
         data.readUnsignedShort()
