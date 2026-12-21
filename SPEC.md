@@ -365,6 +365,8 @@ Reminders fire at the person's chosen time of day (09:00 by default, in Settings
 
 **Buttons on reminders,** *Am rezolvat* and *Amână 3 zile* (snooze 3 days), go through the one way in for actions from outside the app (6).
 
+**On Android,** a reminder whose moment passed while the phone was off (or its alarms were forgotten) shows when the reminders are next planned (the phone starting, the app updated or opened, the clock or time zone moving), as an iPhone shows one when it starts: one per deadline still open on that cycle, its latest missed moment, worded as of now („Azi: RCA”, „Depășit: RCA”), with a locked category's generic words as any reminder. Only moments after the last time this phone planned its reminders count, of a kind that could show then and can now, and never one already shown, so the first plan after the app arrives (a new install, a move to a new phone) brings nothing from before (`MissedReminders`, `ReminderPassLog`, kept out of backups). Each kind of reminder follows its own notification channel in Android's settings: the reminders ahead of time „Notificări”, the last reminders of a deadline that matters „Termene”; a channel turned off stops only its own kind, which is then not planned, and the app's permission and its own *Notificări* switch stop every kind (`ReminderChannels.Allowed`). While „Termene” is off, Setări › Notificări says so in one quiet row with a button to that channel's page in the phone's settings; it is read again whenever the app comes back to the front.
+
 ### 4.4 Attention model
 
 **One urgency rule.** How urgent a deadline is comes from one rule, `UrgencyRule` (`ReminderProfile.urgencyRule`), in `ios/Shared` so the app and the widget compile the same code:
