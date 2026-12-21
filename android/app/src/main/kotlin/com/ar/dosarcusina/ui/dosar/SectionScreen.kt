@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
@@ -63,9 +65,59 @@ private const val ACTION_DELETE_SECTION = "delete"
 sealed interface SectionSheetState {
     data class AddDeadline(val assetId: UUID) : SectionSheetState
     data class AddNote(val assetId: UUID) : SectionSheetState
-    data class AddProvider(val asset: Asset) : SectionSheetState
+
+    /** A person or firm for the page's section. */
+    data object AddProvider : SectionSheetState
     data class KeyFact(val factId: UUID?) : SectionSheetState
     data class FullList(val pocket: PagePocket) : SectionSheetState
+
+    companion object {
+        private const val DEADLINE = "deadline"
+        private const val NOTE = "note"
+        private const val PERSON = "person"
+        private const val FACT = "fact"
+        private const val POCKET_LIST = "pocket"
+        private const val CATEGORY_LIST = "category"
+        private const val NONE = "-"
+
+        /**
+         * The sheet open on a section's page, kept in the page's saved state by [written], so it comes
+         * back when Android closes the app in the background.
+         */
+        val saver: Saver<SectionSheetState?, String> =
+            Saver(save = { state -> state?.let { written(it) } }, restore = { read(it) })
+
+        /** The sheet as words: its kind, then what it is for. */
+        fun written(state: SectionSheetState): String = when (state) {
+            is AddDeadline -> "$DEADLINE ${state.assetId}"
+            is AddNote -> "$NOTE ${state.assetId}"
+            AddProvider -> PERSON
+            is KeyFact -> "$FACT ${state.factId ?: NONE}"
+            is FullList -> when (val pocket = state.pocket) {
+                is PagePocket.Listed -> "$POCKET_LIST ${pocket.pocket.raw}"
+                is PagePocket.Category -> "$CATEGORY_LIST ${pocket.key} ${pocket.name}"
+            }
+        }
+
+        /** The sheet [written] wrote; null for words it can't read back (nothing opens then). */
+        fun read(text: String): SectionSheetState? {
+            val parts = text.split(' ', limit = 3)
+            val argument = parts.getOrNull(1)
+            return when (parts[0]) {
+                DEADLINE -> uuid(argument)?.let(::AddDeadline)
+                NOTE -> uuid(argument)?.let(::AddNote)
+                PERSON -> AddProvider
+                FACT -> if (argument == NONE) KeyFact(null) else uuid(argument)?.let(::KeyFact)
+                POCKET_LIST -> SectionPocket.of(argument)?.let { FullList(PagePocket.Listed(it)) }
+                CATEGORY_LIST -> argument?.let { key ->
+                    FullList(PagePocket.Category(key, name = parts.getOrElse(2) { "" }))
+                }
+                else -> null
+            }
+        }
+
+        private fun uuid(text: String?): UUID? = text?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+    }
 }
 
 /**
@@ -113,9 +165,11 @@ private fun StandardSectionPage(
     val pockets = remember(template) { template.orderedPockets() }
     val showsSituations = template?.behavior?.role in setOf(Role.VEHICLE, Role.HOME, Role.HOLDER)
 
-    var isEditing by remember { mutableStateOf(false) }
+    // The edit sheet and the page's own sheets come back with the page when Android closes the app in
+    // the background, so a photo or a contact being picked there still arrives (SectionSheetState.saver).
+    var isEditing by rememberSaveable { mutableStateOf(false) }
     var isMoving by remember { mutableStateOf(false) }
-    var activeDialog by remember { mutableStateOf<SectionSheetState?>(null) }
+    var activeDialog by rememberSaveable(stateSaver = SectionSheetState.saver) { mutableStateOf(null) }
     var confirmingDelete by remember { mutableStateOf(false) }
     var deleteChildrenChoice by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -269,7 +323,7 @@ fun handlePocketAddition(
         )
         is PocketAddition.Visit -> router.sheets.present(ShellSheet.AddVisit(asset.id))
         PocketAddition.Note -> openSheet(SectionSheetState.AddNote(asset.id))
-        PocketAddition.Person -> openSheet(SectionSheetState.AddProvider(asset))
+        PocketAddition.Person -> openSheet(SectionSheetState.AddProvider)
         PocketAddition.KeyFact -> openSheet(SectionSheetState.KeyFact(null))
     }
 }
@@ -286,8 +340,8 @@ fun SectionAuxiliarySheets(
         when (state) {
             is SectionSheetState.AddDeadline -> DeadlineForm(assetId = state.assetId, onSaved = onDismiss)
             is SectionSheetState.AddNote -> HistoryNoteSheet(assetId = state.assetId, onSaved = onDismiss)
-            is SectionSheetState.AddProvider ->
-                ProviderEditSheet(provider = null, linkTo = state.asset, onDismiss = onDismiss)
+            SectionSheetState.AddProvider ->
+                ProviderEditSheet(provider = null, linkTo = asset, onDismiss = onDismiss)
             is SectionSheetState.KeyFact -> KeyFactEditorSheet(asset, state.factId, onDismiss)
             is SectionSheetState.FullList -> PocketFullListSheet(state.pocket, asset, snap, locks, onDismiss)
             null -> Unit

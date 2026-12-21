@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.lifecycleScope
@@ -133,8 +134,9 @@ class MainActivity : ComponentActivity() {
 
 /**
  * What [MainActivity] keeps while it is made again: the shell's navigator, with any route not yet
- * opened, and the open binder's router. A new process starts with a new one.
+ * opened, and the open binder's router. A new process starts with a new one, from the places the
+ * activity's saved state kept ([ShellKeeper.keptIn]) when Android closed the app in the background.
  */
-class MainModel : ViewModel() {
-    val shell: ShellKeeper = ShellKeeper()
+class MainModel(handle: SavedStateHandle) : ViewModel() {
+    val shell: ShellKeeper = ShellKeeper.keptIn(handle)
 }

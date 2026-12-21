@@ -56,7 +56,8 @@ fun AgendaScreen() {
     val providers = remember(snap) { snap.all(Tables.providers).sortedBy { it.name } }
     var grouping by rememberSaveable { mutableStateOf(AgendaGrouping.TRADE) }
     var query by rememberSaveable { mutableStateOf("") }
-    var isAdding by remember { mutableStateOf(false) }
+    // Comes back with the page when Android closes the app in the background: a contact being picked arrives.
+    var isAdding by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {
         DSTopBar(
