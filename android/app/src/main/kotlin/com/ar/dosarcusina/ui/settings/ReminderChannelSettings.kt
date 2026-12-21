@@ -25,21 +25,52 @@ import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.upcoming.openChannelSettings
 
 /**
- * Under Setări's „Notificări”, while the „Termene” channel is turned off in the phone's settings:
- * one quiet row that says so, with the way to that channel's page there. It stops only the last
- * reminders of a deadline that matters ([ReminderChannels.Allowed]); nothing shows while it is on.
+ * What Setări's „Notificări” shows above the reminder time, by one rule: the big notice only while
+ * the app may not notify at all (still to ask, or refused on the phone); otherwise the app's own
+ * switch, and under it, while that switch is on, one quiet row for each reminder channel turned off
+ * in the phone's settings, since each stops only its own kind ([ReminderChannels.Allowed]).
+ */
+internal data class NotificationSettingsLayout(val block: Block, val channelsOff: List<String>) {
+    enum class Block {
+        /** The app's „Notificări” switch: the phone lets the app notify. */
+        SWITCH,
+
+        /** „Pornește notificările”: the system can still ask. */
+        ASK,
+
+        /** „Notificările sunt oprite”, with the way to the phone's settings: refused there. */
+        TURNED_OFF_ON_THE_PHONE,
+    }
+
+    companion object {
+        fun of(
+            appMayNotify: Boolean,
+            canAsk: Boolean,
+            notificationsOn: Boolean,
+            channels: ReminderChannels.Allowed,
+        ): NotificationSettingsLayout = NotificationSettingsLayout(
+            block = when {
+                appMayNotify -> Block.SWITCH
+                canAsk -> Block.ASK
+                else -> Block.TURNED_OFF_ON_THE_PHONE
+            },
+            channelsOff = if (appMayNotify && notificationsOn) channels.channelsOff else emptyList(),
+        )
+    }
+}
+
+/**
+ * One of the app's reminder channels, turned off in the phone's settings: its name, that it is off
+ * there, and the way to its page.
  */
 @Composable
-internal fun TimeSensitiveChannelOff() {
+internal fun ChannelOffRow(channelId: String) {
     val context = LocalContext.current
-    val channels = rememberReminderChannels(context)
-    if (channels.timeSensitiveChannelOn) return
-    SettingsRowDivider()
     Column(
         modifier = Modifier.padding(vertical = DSSpace.xs),
         verticalArrangement = Arrangement.spacedBy(DSSpace.xs),
     ) {
-        DSText(Word.app("Termene").written(), DSTextStyle.BODY)
+        DSText(ReminderChannels.name(channelId), DSTextStyle.BODY)
         DSText(
             Word.app("Oprite din Configurări").written(),
             DSTextStyle.FOOTNOTE,
@@ -47,14 +78,14 @@ internal fun TimeSensitiveChannelOff() {
         )
         DSLinkButton(
             title = Word.app("Deschide Configurări").written(),
-            onClick = { openChannelSettings(context, ReminderChannels.TIME_SENSITIVE) },
+            onClick = { openChannelSettings(context, channelId) },
         )
     }
 }
 
 /** Which kinds of reminder the phone lets show, read again whenever the app comes back to the front. */
 @Composable
-private fun rememberReminderChannels(context: Context): ReminderChannels.Allowed {
+internal fun rememberReminderChannels(context: Context): ReminderChannels.Allowed {
     val lifecycleOwner = LocalLifecycleOwner.current
     var allowed by remember(context) { mutableStateOf(ReminderChannels.allowed(context)) }
     DisposableEffect(lifecycleOwner, context) {

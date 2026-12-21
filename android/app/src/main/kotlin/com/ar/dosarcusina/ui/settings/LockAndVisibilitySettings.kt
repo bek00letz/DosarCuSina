@@ -104,16 +104,21 @@ fun NotificationsSettingsSection() {
 
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.l)) {
         SettingsSectionBlock(header = Word.app("Notificări").written(), footer = footer) {
+            // The big notice only when the app may not notify at all; a channel turned off in the phone's
+            // settings stops only its own kind, and gets a quiet row of its own.
+            val channels = rememberReminderChannels(context)
+            val layout = NotificationSettingsLayout.of(permission.systemAllowed, canRequest, notificationsOn, channels)
             NotificationPermissionBlock(
-                systemAllowed = permission.systemAllowed,
+                block = layout.block,
                 notificationsOn = notificationsOn,
-                canAskSystemPermission = canRequest,
                 onToggle = { graph.preferences[PREF_NOTIFICATIONS_ON] = JsonPrimitive(it) },
                 onRequestPermission = permission.request,
                 onOpenSystemSettings = { openNotificationSettings(context) },
             )
-            // The „Termene” channel turned off in the phone's settings stops only its own reminders.
-            if (permission.systemAllowed && notificationsOn) TimeSensitiveChannelOff()
+            for (channel in layout.channelsOff) {
+                SettingsRowDivider()
+                ChannelOffRow(channel)
+            }
             SettingsRowDivider()
             DSReminderTimeField(
                 minuteOfDay = minuteOfDay,
@@ -147,12 +152,12 @@ private fun rememberNotificationPermissionState(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     var systemAllowed by remember {
-        mutableStateOf(ReminderChannels.remindersOn(context))
+        mutableStateOf(ReminderChannels.appMayNotify(context))
     }
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                systemAllowed = ReminderChannels.remindersOn(context)
+                systemAllowed = ReminderChannels.appMayNotify(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -162,7 +167,7 @@ private fun rememberNotificationPermissionState(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         graph.preferences[PREF_NOTIFICATIONS_ASKED] = JsonPrimitive(true)
-        systemAllowed = granted || ReminderChannels.remindersOn(context)
+        systemAllowed = granted || ReminderChannels.appMayNotify(context)
         scope.launch { graph.sideEffects.reconcileNow(binder) }
     }
     return NotificationPermissionState(
@@ -177,14 +182,13 @@ private fun rememberNotificationPermissionState(
 
 @Composable
 private fun NotificationPermissionBlock(
-    systemAllowed: Boolean,
+    block: NotificationSettingsLayout.Block,
     notificationsOn: Boolean,
-    canAskSystemPermission: Boolean,
     onToggle: (Boolean) -> Unit,
     onRequestPermission: () -> Unit,
     onOpenSystemSettings: () -> Unit,
 ) {
-    if (systemAllowed) {
+    if (block == NotificationSettingsLayout.Block.SWITCH) {
         val subtitle = if (notificationsOn) {
             Word.app("Pe acest telefon îți amintesc la timp de termene.").written()
         } else {
@@ -196,7 +200,7 @@ private fun NotificationPermissionBlock(
             onCheckedChange = onToggle,
             subtitle = subtitle,
         )
-    } else if (canAskSystemPermission) {
+    } else if (block == NotificationSettingsLayout.Block.ASK) {
         Column(
             modifier = Modifier.padding(vertical = DSSpace.xs),
             verticalArrangement = Arrangement.spacedBy(DSSpace.s),

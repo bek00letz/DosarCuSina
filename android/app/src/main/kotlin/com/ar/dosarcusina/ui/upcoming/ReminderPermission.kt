@@ -131,7 +131,7 @@ fun ProvideReminderPermission(graph: AppGraph, binder: OpenBinder, content: @Com
     val question = remember { SystemQuestion() }
     val made = remember(graph, context) {
         ReminderPermission(
-            notificationsEnabled = { ReminderChannels.remindersOn(context) },
+            notificationsEnabled = { ReminderChannels.appMayNotify(context) },
             asked = { (graph.preferences[PREF_NOTIFICATIONS_ASKED] as? JsonPrimitive)?.booleanOrNull == true },
             systemAsks = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
             askTheSystem = {
