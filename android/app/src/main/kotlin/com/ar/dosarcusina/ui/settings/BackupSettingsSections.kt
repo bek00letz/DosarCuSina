@@ -76,6 +76,9 @@ private const val STREAM_MODE = "application/octet-stream"
 
 private enum class BackupWorkKind { CONFIRMING, EXPORTING, READING, IMPORTING, RESETTING }
 
+/** What went wrong, said in plain words, and whether it was making a copy (else putting one back). */
+private data class BackupProblem(val message: String, val makingACopy: Boolean)
+
 private class BackupScreenState(
     private val context: Context,
     private val graph: AppGraph,
@@ -96,7 +99,7 @@ private class BackupScreenState(
     var lockedFile by mutableStateOf<BackupOperations.LockedFile?>(null)
     var pendingImport by mutableStateOf<BackupOperations.PendingImport?>(null)
     var resultText by mutableStateOf<String?>(null)
-    var errorMessage by mutableStateOf<String?>(null)
+    var problem by mutableStateOf<BackupProblem?>(null)
     var isConfirmingReset by mutableStateOf(false)
     var keptRefreshTick by mutableIntStateOf(0)
 
@@ -118,7 +121,8 @@ private class BackupScreenState(
             when (outcome) {
                 is BackupOperations.InspectOutcome.Ready -> pendingImport = outcome.pending
                 is BackupOperations.InspectOutcome.NeedsPassword -> lockedFile = outcome.locked
-                is BackupOperations.InspectOutcome.Failed -> errorMessage = outcome.message
+                is BackupOperations.InspectOutcome.Failed ->
+                    problem = BackupProblem(outcome.message, makingACopy = false)
             }
         }
     }
@@ -137,15 +141,19 @@ private class BackupScreenState(
             }
             work = null
             staged.onSuccess { file -> inspectFile(file, password = null) }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+                .onFailure { failed(it, makingACopy = false) }
         }
     }
 
     /**
      * Where the person chose to save the copy. The picker makes the file before it answers, so a
      * copy that can't go into it (no longer here, or the write failed) takes that file away again
-     * and says so: never an empty .dosar that looks like a backup.
+     * and says so: never an empty .dosar that looks like a backup. The answer can come to an app
+     * Android closed in the background meanwhile: Setări comes back on this page ([ShellPlaces]),
+     * the copy made is found by its path ([pendingSave]) and is written now; one already gone (kept
+     * for [BackupOperations.EXPORT_KEPT_FOR]) takes the file away and says the copy wasn't made.
      */
+    @Suppress("MaxLineLength") // Long Romanian String Catalog keys must remain single literals for UiWordsTest.
     fun handleSaveUri(uri: Uri?) {
         val file = pendingSave.value?.let(::File)
         pendingSave.value = null
@@ -154,21 +162,33 @@ private class BackupScreenState(
             return
         }
         scope.launch {
+            val made = withContext(Dispatchers.IO) { file?.takeIf(File::exists) }
+            if (made == null) {
+                withContext(Dispatchers.IO) { removeChosenFile(uri) }
+                problem = BackupProblem(
+                    Word.app(
+                        "Copia s-a oprit înainte să fie gata și nu a rămas nimic pe jumătate. Fă-o din nou când vrei.",
+                    ).written(),
+                    makingACopy = true,
+                )
+                return@launch
+            }
             val saved = withContext(Dispatchers.IO) {
                 runCatching {
-                    check(file != null && file.exists()) { couldNotSave() }
                     context.contentResolver.openOutputStream(uri)?.use { out ->
-                        file.inputStream().use { input -> input.copyTo(out) }
-                    } ?: error(couldNotSave())
+                        made.inputStream().use { input -> input.copyTo(out) }
+                    } ?: error("The picker's file can't be written")
                 }.onFailure { removeChosenFile(uri) }
             }
-            file?.delete()
-            saved.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+            made.delete()
+            saved.onFailure { failed(it, makingACopy = true) }
         }
     }
 
-    private fun couldNotSave(): String =
-        Word.app("Nu am putut salva. Încearcă din nou; dacă tot nu merge, repornește aplicația.").written()
+    /** Says what went wrong, making a copy or putting one back, in plain words. */
+    private fun failed(error: Throwable, makingACopy: Boolean) {
+        problem = BackupProblem(SaveFailureWording.message(error, formKept = false), makingACopy)
+    }
 
     /** Takes away the file the picker made for a copy that didn't go into it. */
     private fun removeChosenFile(uri: Uri) {
@@ -198,7 +218,7 @@ private class BackupScreenState(
                 } else {
                     shareBackupFile(context, toasts, file)
                 }
-            }.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+            }.onFailure { failed(it, makingACopy = true) }
         }
     }
 
@@ -222,7 +242,7 @@ private class BackupScreenState(
             work = null
             keptRefreshTick++
             outcome.onSuccess { imported -> resultText = BackupWording.result(imported) }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+                .onFailure { failed(it, makingACopy = false) }
         }
     }
 
@@ -234,7 +254,7 @@ private class BackupScreenState(
             }
             work = null
             staged.onSuccess { file -> inspectFile(file, password = null) }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+                .onFailure { failed(it, makingACopy = false) }
         }
     }
 
@@ -418,13 +438,24 @@ private fun BackupDialogsHost(
         onConfirm = state::resetBinder,
         onDismissRequest = { state.isConfirmingReset = false },
     )
+    BackupProblemDialog(state)
+}
+
+/** What went wrong, under a title that says whether a copy was being made or put back. */
+@Composable
+private fun BackupProblemDialog(state: BackupScreenState) {
+    val problem = state.problem
     DSDialog(
-        visible = state.errorMessage != null,
-        title = Word.app("Copia nu s-a pus înapoi").written(),
-        message = state.errorMessage,
+        visible = problem != null,
+        title = if (problem?.makingACopy == true) {
+            Word.app("Copia nu s-a făcut").written()
+        } else {
+            Word.app("Copia nu s-a pus înapoi").written()
+        },
+        message = problem?.message,
         confirmTitle = Word.app("Închide").written(),
-        onConfirm = { state.errorMessage = null },
-        onDismissRequest = { state.errorMessage = null },
+        onConfirm = { state.problem = null },
+        onDismissRequest = { state.problem = null },
     )
 }
 

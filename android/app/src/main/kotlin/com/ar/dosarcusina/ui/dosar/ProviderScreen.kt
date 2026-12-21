@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -105,7 +106,8 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot) {
     val context = LocalContext.current
 
     var notes by remember(provider.id) { mutableStateOf(provider.notes.orEmpty()) }
-    var isEditing by remember { mutableStateOf(false) }
+    // Comes back with the page when Android closes the app in the background: a contact being picked arrives.
+    var isEditing by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
