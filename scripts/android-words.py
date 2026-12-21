@@ -14,6 +14,10 @@ app's, the Shared table and the widgets') becomes:
 Both are written from the same reading of the catalogs, never edited by hand. The only words
 of Android's own are the short list in shared/strings/android-differs.json: an iOS key, the
 words Android says instead, and why. An entry there whose key no catalog has any more fails.
+An entry marked `"onlyAndroid": true` is a sentence only Android says, for something the
+iPhone never meets (a tablet with no app to call with): its key is its words, as a catalog's
+key is, with why; it is written after its book's catalog entries, and it fails once a catalog
+has the same key (then it is the catalog's word, and the entry goes).
 
 How a catalog's entry becomes Android's:
 
@@ -204,20 +208,28 @@ def romanian(key, entry, where):
 
 
 def read_differs(path):
-    """shared/strings/android-differs.json as {(book, key): (Android's words, why)}."""
+    """shared/strings/android-differs.json as ({(book, key): (Android's words, why)}, [(book,
+    key, why)]): the words Android says in place of a catalog's, and the sentences only Android
+    says, in the file's order."""
     if not os.path.exists(path):
-        return {}
+        return {}, []
     document = json.load(open(path, encoding="utf-8"))
-    found = {}
+    found, only, seen = {}, [], set()
     for index, item in enumerate(document.get("words", [])):
         where = f"{DIFFERS} #{index + 1}"
         book, key, words, why = item.get("book"), item.get("key"), item.get("android"), item.get("why")
+        if (book, key) in seen:
+            raise WordsError(f"{where}: „{key}” is listed twice")
+        seen.add((book, key))
+        if item.get("onlyAndroid"):
+            if not book or not key or words is not None or not (why or "").strip():
+                raise WordsError(f"{where}: a sentence only Android says needs a book, its words as the key and why, and no „android”")
+            only.append((book, key, why))
+            continue
         if not book or key is None or words is None or not (why or "").strip():
             raise WordsError(f"{where}: needs a book, a key, Android's words and why")
-        if (book, key) in found:
-            raise WordsError(f"{where}: „{key}” is listed twice")
         found[(book, key)] = (words, why)
-    return found
+    return found, only
 
 
 def with_differs(said, android, where):
@@ -235,18 +247,21 @@ def with_differs(said, android, where):
 
 
 def words(root):
-    """Every word Android has, as [(book, key, name, args, said, differs why or None)], in the
-    catalogs' order; `said` in Android's specifiers."""
-    differs = read_differs(os.path.join(root, DIFFERS))
+    """Every word Android has, as [(book, key, name, args, said, why or None)], in the
+    catalogs' order, each book's sentences only Android says after its catalog's; `said` in
+    Android's specifiers, `why` ("differs", reason) or ("only", reason)."""
+    differs, only = read_differs(os.path.join(root, DIFFERS))
     used, names, result = set(), {}, []
     for book, path in android_books(root):
-        for key, entry in load_catalog(path).items():
+        catalog = load_catalog(path)
+        for key, entry in catalog.items():
             where = f"{os.path.relpath(path, root)} „{key}”"
             args = signature(key, where)
             said = romanian(key, entry, where)
             why = None
             if (book, key) in differs:
-                android, why = differs[(book, key)]
+                android, reason = differs[(book, key)]
+                why = ("differs", reason)
                 used.add((book, key))
                 said = with_differs(said, android, f"{DIFFERS} „{key}”")
             if said[0] == "text":
@@ -260,6 +275,22 @@ def words(root):
                 raise WordsError(f"{where}: its name {name} is also „{names[name]}”'s")
             names[name] = key
             result.append((book, key, name, args, said, why))
+        for only_book, key, why in only:
+            if only_book != book:
+                continue
+            where = f"{DIFFERS} „{key}”"
+            if key in catalog:
+                raise WordsError(f"{where}: the {book} catalog has it now; take out the entry, the catalog's word is Android's")
+            args = signature(key, where)
+            name = resource_name(book, key)
+            if name in names:
+                raise WordsError(f"{where}: its name {name} is also „{names[name]}”'s")
+            names[name] = key
+            result.append((book, key, name, args, ("text", android_template(key, args, where)), ("only", why)))
+    books = {book for book, _ in android_books(root)}
+    for book, key, _ in only:
+        if book not in books:
+            raise WordsError(f"{DIFFERS}: „{key}” names a book Android doesn't read, {book}")
     for book, key in sorted(set(differs) - used):
         raise WordsError(f"{DIFFERS}: „{key}” ({book}) is in no catalog any more; take it out or follow its new key")
     return result
@@ -326,8 +357,10 @@ def strings_xml(entries):
         if book != book_now:
             lines.append(f"    <!-- {book} -->\n")
             book_now = book
-        if why:
-            lines.append(f"    <!-- iOS: {comment_text(key)} · Android says it differently: {comment_text(why)} -->\n")
+        if why and why[0] == "only":
+            lines.append(f"    <!-- Only Android says it: {comment_text(why[1])} -->\n")
+        elif why:
+            lines.append(f"    <!-- iOS: {comment_text(key)} · Android says it differently: {comment_text(why[1])} -->\n")
         elif said[0] != "text" or said[1] != key:
             lines.append(f"    <!-- iOS: {comment_text(key)} -->\n")
         if said[0] == "text":
@@ -490,6 +523,23 @@ def self_test():
         refuses("one text for plural forms", lambda: outputs(root))
         say([{"book": "shared", "key": "în %@", "android": "în %lld", "why": "y"}])
         refuses("another argument", lambda: outputs(root))
+        say([{"book": "app", "key": "Nu am găsit %@", "onlyAndroid": True, "why": "no such case on iPhone"}])
+        book = json.loads(outputs(root)[WORDS_JSON])["books"]
+        expect("only android's", book["app"]["Nu am găsit %@"], {
+            "name": resource_name("app", "Nu am găsit %@"), "args": ["text"], "text": "Nu am găsit %1$s"})
+        expect("only android's after the catalog's", list(book["app"])[-1], "Nu am găsit %@")
+        expect("only android's comment", "<!-- Only Android says it: no such case on iPhone -->" in outputs(root)[STRINGS_XML], True)
+        say([{"book": "app", "key": "Lipit", "onlyAndroid": True, "why": "y"}])
+        refuses("only android's, once the catalog has it", lambda: outputs(root))
+        say([{"book": "app", "key": "Nu am găsit", "onlyAndroid": True}])
+        refuses("only android's without why", lambda: outputs(root))
+        say([{"book": "app", "key": "Nu am găsit", "android": "x", "onlyAndroid": True, "why": "y"}])
+        refuses("only android's with other words", lambda: outputs(root))
+        say([{"book": "app", "key": "Nu am găsit", "onlyAndroid": True, "why": "y"},
+             {"book": "app", "key": "Nu am găsit", "onlyAndroid": True, "why": "y"}])
+        refuses("only android's twice", lambda: outputs(root))
+        say([{"book": "ceas", "key": "Nu am găsit", "onlyAndroid": True, "why": "y"}])
+        refuses("only android's in an unknown book", lambda: outputs(root))
         say([])
         write(outputs(root), root)
         expect("up to date", check(root), 0)

@@ -1,5 +1,5 @@
 {
-  "about": "The words Android says differently from the iOS String Catalogs, and why. scripts/android-words.py puts each in place of the catalog's words in Android's strings.xml and core's words.json, and fails for a key no catalog has any more. Each entry: the catalog's book (app, shared, widgets), the iOS key as the catalog has it, Android's words in the catalog's own specifiers (%@, %lld; for a plural key, its one, few and other forms), and why. Keep it short: a word belongs here only when Android truly can't say what iOS says.",
+  "about": "The words Android says differently from the iOS String Catalogs, and why. scripts/android-words.py puts each in place of the catalog's words in Android's strings.xml and core's words.json, and fails for a key no catalog has any more. Each entry: the catalog's book (app, shared, widgets), the iOS key as the catalog has it, Android's words in the catalog's own specifiers (%@, %lld; for a plural key, its one, few and other forms), and why. An entry with \"onlyAndroid\": true is a sentence only Android says, for something the iPhone never meets: its key is its words, it has no \"android\", and it fails once a catalog has the same key. Keep it short: a word belongs here only when Android truly can't say what iOS says.",
   "words": [
     {
       "book": "app",
