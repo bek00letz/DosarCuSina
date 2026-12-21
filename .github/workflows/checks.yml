@@ -95,7 +95,11 @@ jobs:
           key: modules-${{ steps.xcode.outputs.version }}-${{ hashFiles('ios/DosarCuSina.xcodeproj/project.pbxproj') }}
           restore-keys: modules-${{ steps.xcode.outputs.version }}-
 
+      # A whole run takes about 25 minutes. The script stops a run that hangs once its log
+      # has been quiet for 10 minutes and says which test; this limit only catches what that
+      # misses, early enough that the log and results below are still kept.
       - name: Build the app, widgets and share extension, and run the tests
+        timeout-minutes: 45
         env:
           DERIVED_DATA_PATH: ${{ runner.temp }}/DerivedData
           RESULTS_DIR: ${{ runner.temp }}/results
@@ -141,7 +145,7 @@ jobs:
           scripts/golden-android-from-ios.sh "$FRESH_IOS" "$RUNNER_TEMP/results/golden-archives-android" ${FRESH_CATALOG:+"$FRESH_CATALOG"}
 
       - name: Keep the log and results of a failed run
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: test-results

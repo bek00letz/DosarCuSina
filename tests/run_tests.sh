@@ -24,6 +24,7 @@
 #                            the golden archives made afresh (golden-archives/, laid out as
 #                            shared/fixtures/golden/ios/) when GoldenArchiveTests finds them
 #                            out of date
+#   STALL_MINUTES=<n>        stop the run when its log hasn't grown for n minutes (default 10)
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -98,6 +99,61 @@ if [[ -n "${RESULTS_DIR:-}" ]]; then
     export TEST_RUNNER_VECTORS_OUT="$RESULTS/test-vectors"
 fi
 
+# A test that never ends would hold the run until the job's own limit stops it, with
+# nothing to show for it. xcodebuild writes to its log the whole time it works (each file it
+# compiles, each test as it starts and ends), so a log that stops growing for STALL_MINUTES
+# means something hangs: the watchdog says which tests started and never ended, keeps the
+# stacks of this simulator's test host in the results, and stops the run, which then fails.
+STALL_MINUTES="${STALL_MINUTES:-10}"
+STALLED="$SCRATCH/stalled"
+
+# Swift Testing's "◇ Test x() started." with no "✔/✘/➜ Test x() passed/failed/skipped" after it.
+unfinished_tests() {
+    awk '
+        /^◇ Test .* started\.$/ { name = $0; sub(/^◇ /, "", name); sub(/ started\.$/, "", name); open[name] = 1; next }
+        /^(✔|✘|➜) Test / {
+            for (name in open) {
+                if (index($0, name " passed") || index($0, name " failed") || index($0, name " skipped")) delete open[name]
+            }
+        }
+        END { found = 0; for (name in open) { print "  " name; found = 1 } if (!found) print "  (none: no test was running)" }
+    ' "$1"
+}
+
+report_stall() {
+    echo "Nothing new in the test log for $STALL_MINUTES min, so something hangs. Stopping the run." >&2
+    echo "Tests that started and never ended:" >&2
+    unfinished_tests "$LOG" >&2
+    echo "The last lines of the log:" >&2
+    tail -n 30 "$LOG" >&2 || true
+    # Only this run's simulator: its test host runs from that device's own folder.
+    local pid
+    for pid in $(pgrep -f "$DEVICE/.*DosarCuSina\.app/DosarCuSina" || true); do
+        sample "$pid" 5 -file "$RESULTS/hang-stacks-$pid.txt" >/dev/null 2>&1 || continue
+        echo "Where the test host (process $pid) is, kept in $RESULTS/hang-stacks-$pid.txt:" >&2
+        sed -n '/^Call graph:/,/^Total number in stack/p' "$RESULTS/hang-stacks-$pid.txt" | head -n 150 >&2
+    done
+}
+
+watch_for_stall() {
+    local build=$1 last=-1 quiet=0 size
+    while kill -0 "$build" 2>/dev/null; do
+        sleep 30
+        size=$(stat -f %z "$LOG" 2>/dev/null || echo 0)
+        if [[ "$size" == "$last" ]]; then quiet=$((quiet + 30)); else quiet=0; last=$size; fi
+        if (( quiet >= STALL_MINUTES * 60 )); then
+            touch "$STALLED"
+            report_stall || true
+            pkill -TERM -P "$build" 2>/dev/null || true
+            kill -TERM "$build" 2>/dev/null || true
+            sleep 30
+            pkill -KILL -P "$build" 2>/dev/null || true
+            kill -KILL "$build" 2>/dev/null || true
+            return 0
+        fi
+    done
+}
+
 echo "iOS tests on $DESCRIPTION"
 set +e
 xcodebuild test \
@@ -107,8 +163,21 @@ xcodebuild test \
     -derivedDataPath "$DERIVED_DATA" \
     -resultBundlePath "$RESULT_BUNDLE" \
     -parallel-testing-enabled NO \
-    CODE_SIGNING_ALLOWED=NO > "$LOG" 2>&1
+    CODE_SIGNING_ALLOWED=NO > "$LOG" 2>&1 &
+BUILD=$!
+watch_for_stall "$BUILD" &
+WATCHDOG=$!
+# A script's background work doesn't get Ctrl-C or the runner's stop: pass them on.
+trap 'kill "$BUILD" "$WATCHDOG" 2>/dev/null; exit 130' INT TERM
+wait "$BUILD"
 STATUS=$?
+kill "$WATCHDOG" 2>/dev/null
+pkill -P "$WATCHDOG" 2>/dev/null
+wait "$WATCHDOG" 2>/dev/null
+trap - INT TERM
+if [[ -f "$STALLED" && $STATUS -eq 0 ]]; then
+    STATUS=1
+fi
 set -e
 # Build errors and warnings, each failed test with what it expected, and the verdict.
 grep -E "failed on|error:|warning:|\*\* TEST" "$LOG" | sort -u || true
@@ -128,7 +197,11 @@ if [[ -d "$DERIVED_DATA/Build/Intermediates.noindex" ]]; then
 fi
 
 if [[ $STATUS -ne 0 ]]; then
-    echo "iOS tests failed (exit $STATUS)." >&2
+    if [[ -f "$STALLED" ]]; then
+        echo "iOS tests stopped: something hung for $STALL_MINUTES min (which test is said above)." >&2
+    else
+        echo "iOS tests failed (exit $STATUS)." >&2
+    fi
     [[ -n "${RESULTS_DIR:-}" ]] && echo "The full log is $LOG, the result bundle $RESULT_BUNDLE." >&2
     if [[ -d "$RESULTS/golden-archives" ]]; then
         echo "The golden archives are out of date; made afresh in $RESULTS/golden-archives (copy over shared/fixtures/golden/ios/ and review the diff of expected/)." >&2

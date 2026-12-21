@@ -277,8 +277,8 @@ struct InboxLandingTests {
     }
 
     /// Waits until the landing (or anything) waits on the navigator for a route.
-    private func untilWaiting(_ navigator: AppNavigator) async {
-        while !navigator.isWaitingForRoute { await Task.yield() }
+    private func untilWaiting(_ navigator: AppNavigator) async throws {
+        try await waitUntil("the landing to wait for a route") { navigator.isWaitingForRoute }
     }
 
     @Test("A route that comes with the opening wins, the moment it comes", .timeLimit(.minutes(1)))
@@ -291,7 +291,7 @@ struct InboxLandingTests {
         let landed = Task { @MainActor in
             await landing.didBecomeActive(waiting: { waiting }, navigator: navigator, isBusy: { false })
         }
-        await untilWaiting(navigator)
+        try await untilWaiting(navigator)
         let reminder = AppRoute.obligation(UUID())
         navigator.open(reminder)
         #expect(await !landed.value)
@@ -307,7 +307,7 @@ struct InboxLandingTests {
         let cut = Task { @MainActor in
             await landing.didBecomeActive(waiting: { waiting }, navigator: navigator, isBusy: { false })
         }
-        await untilWaiting(navigator)
+        try await untilWaiting(navigator)
         // The app went inactive again (a Face ID prompt): the wait ends at once.
         cut.cancel()
         #expect(await !cut.value)
@@ -318,7 +318,7 @@ struct InboxLandingTests {
         let again = Task { @MainActor in
             await landing.didBecomeActive(waiting: { waiting }, navigator: navigator, isBusy: { false })
         }
-        await untilWaiting(navigator)
+        try await untilWaiting(navigator)
         again.cancel()
         #expect(await !again.value)
     }

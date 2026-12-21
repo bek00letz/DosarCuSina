@@ -324,15 +324,6 @@ private struct ForcedLoadFailure: Error {}
 @MainActor
 struct CaptureSessionTests {
 
-    /// Waits for work the session hands to other tasks (releasing pages).
-    private func eventually(_ condition: () async -> Bool) async -> Bool {
-        for _ in 0..<200 {
-            if await condition() { return true }
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        return await condition()
-    }
-
     private final class Calls: @unchecked Sendable {
         private let lock = NSLock()
         private var _cancelled = 0
@@ -359,9 +350,9 @@ struct CaptureSessionTests {
             throw CancellationError()
         })
         session?.read()
-        #expect(await eventually { calls.cloud.count == 1 })
+        try await waitUntil("the reading to start") { calls.cloud.count == 1 }
         session = nil // the sheet let go of its input
-        #expect(await eventually { calls.cancelled == 1 })
+        try await waitUntil("the reading to be cancelled") { calls.cancelled == 1 }
     }
 
     @Test("Closing a capture lets go of its pages, and only its own")
@@ -374,11 +365,11 @@ struct CaptureSessionTests {
         let session = CaptureSession(payload: .text("RCA"), store: store, reader: { _, _, _ in self.result(.rcaPolicy, document: mine.ref) },
                                      automaticReading: { _, _ in .none })
         session.read()
-        #expect(await eventually { session.result != nil })
+        try await waitUntil("the reading to end") { session.result != nil }
         session.close()
-        #expect(await eventually { await store.processed(id: id) != nil }, "The other capture still has the pages")
+        try await waitUntil("the pages the other capture still has") { await store.processed(id: id) != nil }
         await store.release(other.ref)
-        #expect(await eventually { await store.processed(id: id) == nil })
+        try await waitUntil("the pages to be let go of") { await store.processed(id: id) == nil }
     }
 
     @Test("Citește automat asks before an identity document's photo leaves the phone, once, and sends nothing before yes")
@@ -392,7 +383,7 @@ struct CaptureSessionTests {
         }
         let saysNo = session()
         saysNo.read()
-        #expect(await eventually { saysNo.asksToSendToProvider })
+        try await waitUntil("the question before sending") { saysNo.asksToSendToProvider }
         #expect(calls.cloud == [false], "Nothing was sent while asking")
         saysNo.answerSending(false)
         #expect(!saysNo.asksToSendToProvider)
@@ -401,9 +392,9 @@ struct CaptureSessionTests {
 
         let saysYes = session()
         saysYes.read()
-        #expect(await eventually { saysYes.asksToSendToProvider })
+        try await waitUntil("the question before sending") { saysYes.asksToSendToProvider }
         saysYes.answerSending(true)
-        #expect(await eventually { calls.cloud == [false, false, true] })
+        try await waitUntil("the reading sent after yes") { calls.cloud == [false, false, true] }
         #expect(!saysYes.asksToSendToProvider, "Asked once for this document")
     }
 }

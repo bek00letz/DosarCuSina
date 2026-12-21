@@ -192,7 +192,7 @@ struct WaitingForEventsTests {
 
     @MainActor
     @Test("The permission is read again when the app becomes active")
-    func readsAgainWhenActive() async {
+    func readsAgainWhenActive() async throws {
         let center = FakeNotificationCenter(status: .notDetermined, grants: false)
         let becameActive = Notification.Name("tests.\(UUID().uuidString)")
         let permission = ReminderPermission(client: center, becomesActive: becameActive)
@@ -202,8 +202,7 @@ struct WaitingForEventsTests {
         // The person answers the system's question (or changes it in the phone's Settings).
         _ = await center.requestAuthorization()
         NotificationCenter.default.post(name: becameActive, object: nil)
-        for _ in 0..<1_000 where permission.status != .denied { await Task.yield() }
-        #expect(permission.status == .denied)
+        try await waitUntil("the permission to be read again") { permission.status == .denied }
     }
 
     @MainActor
