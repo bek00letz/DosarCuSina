@@ -63,6 +63,7 @@ import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.upcoming.LocalReminderPermission
 import com.ar.dosarcusina.ui.upcoming.ReminderAuthorization
+import com.ar.dosarcusina.ui.upcoming.StayActiveHolder
 import com.ar.dosarcusina.ui.upcoming.StayActiveRow
 import com.ar.dosarcusina.ui.upcoming.openNotificationSettings
 import com.ar.dosarcusina.ui.upcoming.rememberAppStaysActive
@@ -124,14 +125,7 @@ fun NotificationsSettingsSection() {
                 onRequestPermission = permission.request,
                 onOpenSystemSettings = { openNotificationSettings(context) },
             )
-            for (channel in layout.channelsOff) {
-                SettingsRowDivider()
-                ChannelOffRow(channel)
-            }
-            if (layout.mayBePutToSleep) {
-                SettingsRowDivider()
-                StayActiveRow(stayActive)
-            }
+            QuietNotificationRows(layout, stayActive)
             SettingsRowDivider()
             DSReminderTimeField(
                 minuteOfDay = minuteOfDay,
@@ -142,6 +136,19 @@ fun NotificationsSettingsSection() {
                 },
             )
         }
+    }
+}
+
+/** The quiet rows under „Notificări”'s switch, as [NotificationSettingsLayout] says, each after a divider. */
+@Composable
+private fun QuietNotificationRows(layout: NotificationSettingsLayout, stayActive: StayActiveHolder) {
+    for (channel in layout.channelsOff) {
+        SettingsRowDivider()
+        ChannelOffRow(channel)
+    }
+    if (layout.mayBePutToSleep) {
+        SettingsRowDivider()
+        StayActiveRow(stayActive)
     }
 }
 
