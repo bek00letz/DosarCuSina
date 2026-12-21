@@ -1,0 +1,12 @@
+{
+  "id": "msg_placeholder",
+  "type": "message",
+  "role": "assistant",
+  "stop_reason": "end_turn",
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"documentKind\":\"utilityInvoice\",\"provider\":\"ENGIE Romania S.A.\",\"invoiceNumber\":\"FACT-1001\",\"total\":{\"amount\":245.5,\"currency\":\"RON\"},\"dueDate\":\"2026-06-30\"}"
+    }
+  ]
+}
