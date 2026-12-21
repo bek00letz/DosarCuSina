@@ -46,28 +46,47 @@ class BackupOpensFromAnotherAppTest {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             ActivityScenario.launch<MainActivity>(opened).use {
-                waitFor("the backup's summary, offered to put back") { showsText(QUESTION) }
+                waitFor("the backup's summary, offered to put back", { shownTexts().joinToString(" | ") }) {
+                    showsText(QUESTION)
+                }
             }
         } finally {
             backup.delete()
         }
     }
 
-    /** Whether any window on the screen shows [text], read as the phone's accessibility reads it. */
-    private fun showsText(text: String): Boolean {
+    /**
+     * Whether any window on the screen shows [text], read as the phone's accessibility reads it: every
+     * node walked, since Compose's nodes answer no search by text of their own.
+     */
+    private fun showsText(text: String): Boolean = shownTexts().any { text in it }
+
+    /** Every text and description the windows on the screen show, the sheets' included. */
+    private fun shownTexts(): List<String> {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         automation.serviceInfo = automation.serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
         val roots: List<AccessibilityNodeInfo> =
             automation.windows.mapNotNull { it.root } + listOfNotNull(automation.rootInActiveWindow)
-        return roots.any { it.findAccessibilityNodeInfosByText(text).isNotEmpty() }
+        val texts = mutableListOf<String>()
+        val waiting = ArrayDeque(roots)
+        var visited = 0
+        while (waiting.isNotEmpty() && visited < MOST_NODES) {
+            val node = waiting.removeFirst()
+            visited += 1
+            listOfNotNull(node.text, node.contentDescription).mapTo(texts) { it.toString() }
+            for (index in 0 until node.childCount) node.getChild(index)?.let(waiting::addLast)
+        }
+        return texts
     }
 
-    private fun waitFor(what: String, condition: () -> Boolean) {
+    private fun waitFor(what: String, shown: () -> String = { "" }, condition: () -> Boolean) {
         val deadline = SystemClock.elapsedRealtime() + WAIT_MS
         while (!condition()) {
-            check(SystemClock.elapsedRealtime() < deadline) { "Waited ${WAIT_MS / 1000} s for $what" }
+            check(SystemClock.elapsedRealtime() < deadline) {
+                "Waited ${WAIT_MS / 1000} s for $what; on screen: ${shown()}"
+            }
             SystemClock.sleep(POLL_MS)
         }
     }
@@ -79,5 +98,8 @@ class BackupOpensFromAnotherAppTest {
         /** How long a phone may take to open the binder and draw: far more than it needs, a bound only. */
         const val WAIT_MS = 30_000L
         const val POLL_MS = 200L
+
+        /** Far more nodes than the app's screens and sheets hold: a bound on the walk only. */
+        const val MOST_NODES = 5_000
     }
 }
