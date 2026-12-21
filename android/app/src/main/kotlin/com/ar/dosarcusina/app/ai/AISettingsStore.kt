@@ -85,13 +85,13 @@ class AISettingsStore(
             val raw = (preferences[READING_MODE_KEY] as? JsonPrimitive)?.contentOrNull
             val stored = AIReadingMode.ofRaw(raw)
             if (stored != null) {
-                return if (!isProviderConfigured(provider) && stored != AIReadingMode.OFF) {
+                return if (config(provider) == null && stored != AIReadingMode.OFF) {
                     AIReadingMode.OFF
                 } else {
                     stored
                 }
             }
-            if (!isProviderConfigured(provider)) return AIReadingMode.OFF
+            if (config(provider) == null) return AIReadingMode.OFF
             return if (readsAutomaticallyWhenUnsure) {
                 AIReadingMode.AUTOMATIC_WHEN_WEAK
             } else {
@@ -185,8 +185,6 @@ class AISettingsStore(
             AutomaticReading.READ
         }
     }
-
-    private fun isProviderConfigured(target: AIProvider): Boolean = config(target) != null
 
     private fun bump() {
         _revision.value = _revision.value + 1
