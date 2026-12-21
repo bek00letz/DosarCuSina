@@ -113,6 +113,7 @@ An accessibility and "every size" pass, the break-it and framework reviews that 
   - every pull request opens the app on an emulator at API 30 and 35 (`#196`);
   - version 1.0 (code 1), signed with the upload key when it is set on the machine that builds (`#214`, README).
 - **Size:** about 25 MB a phone downloads and 45 MB installed, with the stock text reader (decision 2026-12-14).
+- **Before Play** (21 December 2026, `#236` to `#244`): reminders that keep coming while the phone sleeps or restarts, the phone's look and text size, coming back where the person was, backups and links opened from other apps, other apps that aren't there said plainly, the AI service only over https, and the release build's main paths checked on every pull request.
 
 ## Parity, screen by screen
 
