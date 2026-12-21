@@ -38,8 +38,8 @@ object Clipboard {
 
     /**
      * The earlier way: a timer in the process cleared the copy after a minute. Android lets an app read
-     * the clipboard only while it is in front, and the timer ended with the process, so it cleared
-     * nothing once the person had left. Switched off; kept as the way back.
+     * the clipboard only while it is in front, so the copy is now checked when the person comes back
+     * ([PersonalCopies]). Switched off; kept as the way back.
      */
     private const val CLEARS_FROM_A_TIMER = false
 
