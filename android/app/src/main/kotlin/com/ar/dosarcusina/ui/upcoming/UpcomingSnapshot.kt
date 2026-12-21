@@ -30,6 +30,7 @@ import com.ar.dosarcusina.store.BinderView
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.history.HistoryRecords
 import com.ar.dosarcusina.store.locks.BinderLocks
+import com.ar.dosarcusina.store.locks.isLocked
 import com.ar.dosarcusina.store.obligations.DeadlineCategory
 import com.ar.dosarcusina.store.obligations.cycleReminders
 import com.ar.dosarcusina.store.obligations.dueDay
@@ -182,7 +183,7 @@ object UpcomingSnapshotBuilder {
             snoozedUntil = obligation.snoozedUntil,
             reminders = obligation.cycleReminders(zone, DeadlineCategory.duePrecision(view, obligation)),
             reminderMinuteOfDay = obligation.reminderMinuteOfDay,
-            isSensitive = templateKey != null && locks.isLocked(templateKey),
+            isSensitive = locks.isLocked(obligation, asset),
             isExample = obligation.isExample,
             cycleKnownSince = obligation.cycleKnownAt,
             closesInTheApp = !shape.closesOutsideTheApp,

@@ -23,9 +23,9 @@ fun CategoryLocks.isSensitive(section: Asset, among: Map<String, CategoryTemplat
 
 /**
  * Whether the deadline [deadline] is locked on this phone, read now: its section's answer. A
- * deadline of the whole household has no section, so no lock; one whose section can't be found is
- * locked (locks fail closed; [BinderLocks.isLocked] narrows that to while anything of the binder is).
- * What closing it asks, never a copy kept from earlier.
+ * deadline of the whole household ([isTheHouseholds]) has no lock; one whose section can't be found
+ * is locked (locks fail closed; [BinderLocks.isLocked] narrows that to while anything of the binder
+ * is). What closing it asks, never a copy kept from earlier.
  */
 fun CategoryLocks.isSensitive(
     deadline: Obligation,
@@ -34,25 +34,77 @@ fun CategoryLocks.isSensitive(
 ): Boolean {
     val section = deadline.asset?.let(sections::get)
     return when {
-        deadline.asset == null -> false
+        deadline.isTheHouseholds -> false
         section == null -> true
         else -> isSensitive(section, among)
     }
 }
 
 /**
- * The lock a document's page is drawn behind: the pure part of the iOS app's `RouteLock`, which the
- * app's routes take on (Phase 6).
+ * Whether [this] is a deadline of the whole household's, which no section holds (a household rule's,
+ * a chore of the whole home): one with no section that names none by its id either, never one that
+ * has only lost its section ([com.ar.dosarcusina.store.ParentLinks]: its id still names it). The iOS
+ * app's `Obligation.isTheHouseholds`.
  */
-sealed interface DocumentLock {
-    /** Nothing of a section: a paper of the whole household's. */
-    data object Open : DocumentLock
+val Obligation.isTheHouseholds: Boolean get() = asset == null && assetID == null
+
+/**
+ * The lock a deadline's page, its sheets and every surface that names it are behind, given its
+ * [section] (the row its link names, none when it has no link): its section's; none for a deadline
+ * of the whole household's ([isTheHouseholds]); [RecordLock.UnknownSection] for one whose section
+ * can't be found, whose own lock can't be known, so it is locked while anything of the binder is
+ * (locks fail closed). The iOS app's `Obligation.lock`.
+ */
+fun Obligation.lock(section: Asset?): RecordLock = when {
+    section != null -> RecordLock.Section(section.id)
+    isTheHouseholds -> RecordLock.Open
+    else -> RecordLock.UnknownSection
+}
+
+/**
+ * The lock a record in Istoric is behind, given its [section] and its [deadline] with the deadline's
+ * section ([deadlineSection]): its section's; [RecordLock.UnknownSection] for one whose section
+ * can't be found (its id still names it, or its link names a row that isn't given); with none, its
+ * deadline's (a household deadline's completion is open); open for a record of the whole household's
+ * with no deadline. The iOS app's `HistoryEntry.lock`.
+ */
+fun HistoryEntry.lock(section: Asset?, deadline: Obligation?, deadlineSection: Asset?): RecordLock = when {
+    section != null -> RecordLock.Section(section.id)
+    asset != null || assetID != null -> RecordLock.UnknownSection
+    deadline != null -> deadline.lock(deadlineSection)
+    else -> RecordLock.Open
+}
+
+/** Whether [deadline] is locked on this phone, by its lock ([lock]), its section given as [section]. */
+fun BinderLocks.isLocked(deadline: Obligation, section: Asset?): Boolean = isLocked(deadline.lock(section), section)
+
+/**
+ * Whether [entry] is locked on this phone, by its lock ([lock]): its own section ([section]), else its
+ * [deadline]'s ([deadlineSection]).
+ */
+fun BinderLocks.isLocked(
+    entry: HistoryEntry,
+    section: Asset?,
+    deadline: Obligation?,
+    deadlineSection: Asset?,
+): Boolean {
+    val lock = entry.lock(section, deadline, deadlineSection)
+    return isLocked(lock, section ?: deadlineSection)
+}
+
+/**
+ * The lock a record's page (a deadline, a record in Istoric, a document) is drawn behind: the pure
+ * part of the iOS app's `RouteLock`, which the app's routes take on.
+ */
+sealed interface RecordLock {
+    /** Nothing of a section: a deadline, a record or a paper of the whole household's. */
+    data object Open : RecordLock
 
     /** Behind the lock of the section [id]. */
-    data class Section(val id: UUID) : DocumentLock
+    data class Section(val id: UUID) : RecordLock
 
     /** It names nothing that can be found: locked while anything of the binder is (locks fail closed). */
-    data object UnknownSection : DocumentLock
+    data object UnknownSection : RecordLock
 }
 
 /**
@@ -88,24 +140,40 @@ class DocumentSections(
         return candidates.mapNotNull { it?.let(assets::get) }.distinctBy { it.id }
     }
 
-    /** Whether [document] is a paper of the whole household's: a household deadline's or record's. */
-    fun belongsToTheHousehold(document: Attachment): Boolean =
-        document.obligation?.let(obligations::get) != null || document.historyEntry?.let(entries::get) != null
+    /**
+     * Whether [document] is a paper of the whole household's: what holds it (a deadline, a record in
+     * Istoric) is, and it names no section of its own. A deadline or a record that lost its section
+     * doesn't open its papers.
+     */
+    fun belongsToTheHousehold(document: Attachment): Boolean {
+        if (document.asset != null || document.assetID != null) return false
+        val holders = listOfNotNull(
+            document.obligation?.let(obligations::get)?.let(::lockOf),
+            document.historyEntry?.let(entries::get)?.let(::lockOf),
+        )
+        return holders.isNotEmpty() && holders.all { it == RecordLock.Open }
+    }
+
+    private fun lockOf(deadline: Obligation): RecordLock = deadline.lock(deadline.asset?.let(assets::get))
+
+    private fun lockOf(entry: HistoryEntry): RecordLock {
+        val deadline = entry.obligation?.let(obligations::get)
+        return entry.lock(entry.asset?.let(assets::get), deadline, deadline?.asset?.let(assets::get))
+    }
 
     /**
      * The lock [document]'s page is drawn behind, each section answered by [isLocked]: a section
-     * that is locked if it has one, else its first section; a paper of the whole household's is
-     * open, one that names nothing that can be found is [DocumentLock.UnknownSection]. The one rule
-     * behind [CategoryLocks.lock] and [BinderLocks.lock].
+     * that is locked if it has one; [RecordLock.UnknownSection] when it lost its own section (another
+     * phone deleted it: its id still names it); else its first section; a paper of the whole
+     * household's is open, one that names nothing that can be found is [RecordLock.UnknownSection].
+     * The one rule behind [CategoryLocks.lock] and [BinderLocks.lock].
      */
-    internal fun lock(document: Attachment, isLocked: (Asset) -> Boolean): DocumentLock {
+    internal fun lock(document: Attachment, isLocked: (Asset) -> Boolean): RecordLock {
         val belongs = of(document)
-        val section = belongs.firstOrNull(isLocked) ?: belongs.firstOrNull()
-        return when {
-            section != null -> DocumentLock.Section(section.id)
-            belongsToTheHousehold(document) -> DocumentLock.Open
-            else -> DocumentLock.UnknownSection
-        }
+        belongs.firstOrNull(isLocked)?.let { return RecordLock.Section(it.id) }
+        if (document.asset == null && document.assetID != null) return RecordLock.UnknownSection
+        belongs.firstOrNull()?.let { return RecordLock.Section(it.id) }
+        return if (belongsToTheHousehold(document)) RecordLock.Open else RecordLock.UnknownSection
     }
 }
 
@@ -113,16 +181,16 @@ class DocumentSections(
  * The lock [document]'s page is drawn behind, by the one answer for each section it belongs to: a
  * section whose category is locked if it has one (so the page is locked if any of them is), else its
  * first section. A document of the whole household's is open; one that names nothing that can be
- * found is [DocumentLock.UnknownSection]. The iOS app's `Attachment.lock(among:)`.
+ * found is [RecordLock.UnknownSection]. The iOS app's `Attachment.lock(among:)`.
  */
 fun CategoryLocks.lock(
     document: Attachment,
     sections: DocumentSections,
     among: Map<String, CategoryTemplate>,
-): DocumentLock = sections.lock(document) { isSensitive(it, among) }
+): RecordLock = sections.lock(document) { isSensitive(it, among) }
 
 /** The same lock, each section answered by the whole binder's locks (what search reads, [BinderLocks.isLocked]). */
-fun BinderLocks.lock(document: Attachment, sections: DocumentSections): DocumentLock =
+fun BinderLocks.lock(document: Attachment, sections: DocumentSections): RecordLock =
     sections.lock(document) { isLocked(it.templateKey) }
 
 /**
@@ -133,8 +201,8 @@ fun BinderLocks.lock(document: Attachment, sections: DocumentSections): Document
  */
 fun BinderLocks.isLocked(document: Attachment, sections: DocumentSections): Boolean =
     when (val lock = lock(document, sections)) {
-        DocumentLock.Open -> false
-        is DocumentLock.Section ->
+        RecordLock.Open -> false
+        is RecordLock.Section ->
             sections.of(document).firstOrNull { it.id == lock.id }?.let { isLocked(it.templateKey) } ?: true
-        DocumentLock.UnknownSection -> anySectionLocked
+        RecordLock.UnknownSection -> anySectionLocked
     }

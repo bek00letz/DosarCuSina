@@ -44,6 +44,7 @@ import com.ar.dosarcusina.ui.add.PickedFileStorage
 import com.ar.dosarcusina.ui.capture.AttachedPaperSection
 import com.ar.dosarcusina.ui.capture.InlinePaperCaptureHost
 import com.ar.dosarcusina.ui.capture.applyToCompletionDraft
+import com.ar.dosarcusina.ui.dosar.DosarSnapshotQueries
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSCenteredScroll
 import com.ar.dosarcusina.ui.ds.DSDateField
@@ -71,6 +72,8 @@ import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.RouteLockGate
+import com.ar.dosarcusina.ui.shell.UnnamedLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.shell.showUndo
 import java.time.Instant
@@ -99,13 +102,19 @@ fun ObligationCompleteSheet(
         MissingCompletionTarget(onDismiss = onDismiss)
         return
     }
-    LoadedCompletionSheet(
-        snap = snap,
-        obligation = obligation,
-        cycle = request.cycle,
-        onDismiss = onDismiss,
-        onCompleted = onCompleted,
-    )
+    // Behind its own section's lock wherever it opens (Urmează is open): when the lock comes back
+    // while it is up, it shows the locked state and files nothing. One whose section can't be found
+    // is locked while anything of the binder is.
+    val lock = remember(snap, obligation) { DosarSnapshotQueries.routeLockFor(obligation, snap) }
+    RouteLockGate(lock = lock, inSheet = true, onClose = onDismiss, unnamed = UnnamedLock.SECTION) {
+        LoadedCompletionSheet(
+            snap = snap,
+            obligation = obligation,
+            cycle = request.cycle,
+            onDismiss = onDismiss,
+            onCompleted = onCompleted,
+        )
+    }
 }
 
 @Composable
