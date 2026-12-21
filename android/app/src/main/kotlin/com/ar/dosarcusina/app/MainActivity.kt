@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
         }
         val data = intent.data
         when {
-            intent.action == Intent.ACTION_VIEW && data?.scheme == ContentResolver.SCHEME_CONTENT ->
+            intent.action == Intent.ACTION_VIEW && data != null && data.scheme == ContentResolver.SCHEME_CONTENT ->
                 openFile(data, intent.type)
             else -> intent.dataString?.let(DeepLink::route)?.let(navigator::open)
         }
