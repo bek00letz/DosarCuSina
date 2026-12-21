@@ -102,7 +102,8 @@ jobs:
           restore-keys: modules-${{ steps.xcode.outputs.version }}-
 
       # A whole run takes about 25 minutes. The script stops a run that hangs (its log quiet,
-      # or no test starting or ending, for 10 minutes) and says which test; this limit only
+      # or no test starting or ending, for 10 minutes; no test begun 10 minutes after "Testing
+      # started", or 20 after the start, which it tries once more) and says which; this limit only
       # catches what that misses, early enough that the steps below still fit in the job's hour.
       - name: Build the app, widgets and share extension, and run the tests
         timeout-minutes: 40

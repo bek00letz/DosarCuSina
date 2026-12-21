@@ -85,7 +85,6 @@ RESULTS="${RESULTS_DIR:-$SCRATCH}"
 mkdir -p "$RESULTS"
 LOG="$RESULTS/test.log"
 RESULT_BUNDLE="$RESULTS/DosarCuSinaTests.xcresult"
-rm -rf "$RESULT_BUNDLE"
 # GoldenArchiveTests leaves the golden archives as they should be here when the committed
 # ones are out of date, CatalogExportTests the built-in catalog (shared/catalog/),
 # TravelExportTests the travel rules (shared/travel/), and a shared-case suite that
@@ -99,22 +98,37 @@ if [[ -n "${RESULTS_DIR:-}" ]]; then
     export TEST_RUNNER_VECTORS_OUT="$RESULTS/test-vectors"
 fi
 
-# The watchdog (tests/stall-watchdog.sh) stops a run whose log stays quiet for STALL_MINUTES,
-# says which test hung, and never waits for a run that won't stop.
-STALL_SECONDS=$(( ${STALL_MINUTES:-10} * 60 ))
+# The watchdog (tests/stall-watchdog.sh) stops a run whose log stays quiet, or whose tests stop
+# moving, for STALL_MINUTES, or whose tests never begin, says which test hung, and never waits
+# for a run that won't stop. (STALL_SECONDS and FIRST_TEST_SECONDS, in seconds, are for its
+# test, tests/test-run-guards-test.sh.)
+STALL_SECONDS="${STALL_SECONDS:-$(( ${STALL_MINUTES:-10} * 60 ))}"
 # shellcheck source=tests/stall-watchdog.sh
 source "$REPO_ROOT/tests/stall-watchdog.sh"
 
+run_the_tests() {
+    rm -rf "$RESULT_BUNDLE"
+    run_watched xcodebuild test \
+        -project "$PROJECT" \
+        -scheme DosarCuSina \
+        -destination "id=$DEVICE" \
+        -derivedDataPath "$DERIVED_DATA" \
+        -resultBundlePath "$RESULT_BUNDLE" \
+        -parallel-testing-enabled NO \
+        CODE_SIGNING_ALLOWED=NO
+}
+
 echo "iOS tests on $DESCRIPTION"
 set +e
-run_watched xcodebuild test \
-    -project "$PROJECT" \
-    -scheme DosarCuSina \
-    -destination "id=$DEVICE" \
-    -derivedDataPath "$DERIVED_DATA" \
-    -resultBundlePath "$RESULT_BUNDLE" \
-    -parallel-testing-enabled NO \
-    CODE_SIGNING_ALLOWED=NO
+run_the_tests
+# A simulator that never started the tests is started afresh and given one more try; the
+# build is already done, so the second try goes straight to the tests.
+if [[ $STALL_KIND == never-started && $STALL_LEFT_BEHIND == false ]]; then
+    echo "Starting the simulator afresh and trying once more." >&2
+    mv "$LOG" "$RESULTS/test-first-try.log"
+    xcrun simctl shutdown "$DEVICE" >/dev/null 2>&1
+    run_the_tests
+fi
 STATUS=$WATCHED_STATUS
 set -e
 if [[ $STALL_LEFT_BEHIND == true ]]; then
