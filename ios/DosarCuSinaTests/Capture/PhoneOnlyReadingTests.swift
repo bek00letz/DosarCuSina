@@ -171,14 +171,6 @@ struct PhoneOnlyReadingTests {
         func read(cloud: Bool) { lock.withLock { _cloud.append(cloud) } }
     }
 
-    private func eventually(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<200 {
-            if condition() { return true }
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        return condition()
-    }
-
     private func reading(_ kind: CaptureDocumentKind) -> CaptureResult {
         CaptureResult(kind: kind, kindConfidence: 0.9, fields: [], suggestions: [], reminder: nil, recognizedText: "",
                       barcodes: [], document: nil, notices: [])
@@ -193,13 +185,13 @@ struct PhoneOnlyReadingTests {
         }, automaticReading: { _, _ in .none })
         session.destination = CaptureSession.Destination(isProtected: true, staysOnPhone: true)
         session.read()
-        #expect(await eventually { session.result != nil })
+        try await waitUntil("the reading to end") { session.result != nil }
         #expect(!session.providerMayRead(session.result))
         session.readAgain(.cloud)
         try await Task.sleep(for: .milliseconds(20))
         #expect(calls.cloud == [false], "The tap sends nothing")
         session.readAgain(.pages, payload: .text("Card, spatele"))
-        #expect(await eventually { calls.cloud.count == 2 })
+        try await waitUntil("the added pages to be read") { calls.cloud.count == 2 }
         #expect(calls.cloud == [false, false], "Added pages are read on the phone")
     }
 
@@ -211,7 +203,7 @@ struct PhoneOnlyReadingTests {
             return self.reading(.bankCard)
         }, automaticReading: { _, _ in .none })
         card.read()
-        #expect(await eventually { card.result != nil })
+        try await waitUntil("the card's reading to end") { card.result != nil }
         card.readAgain(.cloud)
         try await Task.sleep(for: .milliseconds(20))
         #expect(calls.cloud == [false])
@@ -221,9 +213,9 @@ struct PhoneOnlyReadingTests {
             return self.reading(.rcaPolicy)
         }, automaticReading: { _, _ in .none })
         policy.read()
-        #expect(await eventually { policy.result != nil })
+        try await waitUntil("the policy's reading to end") { policy.result != nil }
         policy.readAgain(.cloud)
-        #expect(await eventually { calls.cloud == [false, false, true] })
+        try await waitUntil("the policy read again by the AI provider") { calls.cloud == [false, false, true] }
     }
 
     // MARK: The review

@@ -554,7 +554,7 @@ struct BackupFlowTests {
 
         // Export: the second tap comes while the first waits for Face ID.
         let first = Task { await flow.export(password: nil) }
-        while flow.work == nil { await Task.yield() }
+        try await waitUntil("the export to ask for Face ID") { flow.work != nil }
         #expect(flow.work == .confirming)
         await flow.export(password: nil)
         await first.value
@@ -568,7 +568,7 @@ struct BackupFlowTests {
         await flow.open(backup)
         let pending = try #require(flow.pending)
         let importing = Task { await flow.runImport(pending, mode: .merge) }
-        while flow.work == nil { await Task.yield() }
+        try await waitUntil("the import to ask for Face ID") { flow.work != nil }
         await flow.runImport(pending, mode: .merge)
         await flow.runImport(pending, mode: .replace)
         await importing.value
