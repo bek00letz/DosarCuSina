@@ -220,7 +220,14 @@ class OtherAppLauncher<I> internal constructor(
     private val noApp: () -> Unit,
 ) {
     /** Starts the picker or request with [input]. Whether it started. */
-    fun launch(input: I): Boolean = OtherApps.firstThatOpens(listOf(input), start).also { started ->
+    fun launch(input: I): Boolean = launchFirst(listOf(input))
+
+    /**
+     * Starts the first of [inputs] the device has an app for, each a way to the same thing (an app's
+     * page in the phone's settings, else its details page); the failure toast only when none starts.
+     * Whether one started.
+     */
+    fun launchFirst(inputs: List<I>): Boolean = OtherApps.firstThatOpens(inputs, start).also { started ->
         if (!started) noApp()
     }
 }

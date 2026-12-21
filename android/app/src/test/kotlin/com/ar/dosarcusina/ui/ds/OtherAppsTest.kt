@@ -74,6 +74,26 @@ class OtherAppsTest {
     }
 
     @Test
+    fun `a picker with several ways tries each in turn, and says so only when none opens`() {
+        val tried = mutableListOf<String>()
+        var toldNoApp = 0
+        val settings = OtherAppLauncher<String>(
+            start = { page ->
+                tried += page
+                if (page == "unused-app page") throw ActivityNotFoundException(page)
+            },
+            noApp = { toldNoApp += 1 },
+        )
+        assertTrue(settings.launchFirst(listOf("unused-app page", "app details")))
+        assertEquals(listOf("unused-app page", "app details"), tried)
+        assertEquals(0, toldNoApp, "the next way opened, so nothing is said")
+
+        val none = OtherAppLauncher<String>(start = { throw ActivityNotFoundException(it) }, noApp = { toldNoApp += 1 })
+        assertFalse(none.launchFirst(listOf("unused-app page", "app details")))
+        assertEquals(1, toldNoApp, "said once, after every way")
+    }
+
+    @Test
     fun `a picker's other failures aren't hidden`() {
         val picker = OtherAppLauncher<String>(start = { error("not a missing app") }, noApp = { })
         assertThrows<IllegalStateException> { picker.launch("*/*") }

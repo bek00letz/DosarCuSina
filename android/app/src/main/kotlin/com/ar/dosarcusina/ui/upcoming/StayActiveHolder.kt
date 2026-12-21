@@ -1,7 +1,5 @@
 package com.ar.dosarcusina.ui.upcoming
 
-import android.content.ActivityNotFoundException
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,6 +27,8 @@ import com.ar.dosarcusina.ui.ds.DSLinkButton
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.OtherAppTask
+import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 
 /**
  * Whether Android may put the app to sleep ([AppStaysActive]), read when it is first drawn and again
@@ -53,16 +53,16 @@ internal fun rememberAppStaysActive(): StayActiveHolder {
     val lifecycleOwner = LocalLifecycleOwner.current
     var readings by remember { mutableIntStateOf(0) }
     // Started for a result, as the unused-app link asks; coming back reads the switches again.
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+    val launcher = rememberOtherAppLauncher(
+        OtherAppTask.PHONE_SETTINGS,
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
         readings += 1
     }
     val holder = remember(context) {
         StayActiveHolder(state = null) { page ->
-            try {
-                launcher.launch(AppStaysActive.intent(context, page))
-            } catch (_: ActivityNotFoundException) {
-                launcher.launch(AppStaysActive.appDetails(context))
-            }
+            // The page with the switches, else the app's details page; the failure toast only when neither opens.
+            launcher.launchFirst(listOf(AppStaysActive.intent(context, page), AppStaysActive.appDetails(context)))
         }
     }
     LaunchedEffect(context, readings) { holder.state = AppStaysActive.read(context) }
