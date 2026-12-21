@@ -11,7 +11,9 @@
       "petRabies" : "pet.rabies",
       "petVaccine" : "pet.vaccine",
       "vehicleCASCO" : "vehicle.casco",
+      "vehicleExtinguisher" : "vehicle.extinguisher",
       "vehicleITP" : "vehicle.itp",
+      "vehicleKit" : "vehicle.kit",
       "vehicleRCA" : "vehicle.rca",
       "vehicleVignette" : "vehicle.vignette",
       "warrantyEnds" : "purchase.warrantyEnds"

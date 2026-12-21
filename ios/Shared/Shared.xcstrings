@@ -695,7 +695,7 @@
       }
     },
     "în %@" : {
-      "comment" : "In a duration such as '5 zile' or '2 luni și 3 săptămâni'. A duration of one ('o lună', 'un an') is joined: 'într-o lună'."
+      "comment" : "In a duration such as '5 zile' or '2 luni și 3 săptămâni'. A duration of one ('o lună', 'un an') is joined: 'într-o lună'.\nWhen: a deadline known only by its month, e.g. 'în mai 2028'."
     },
     "Închide" : {
       "comment" : "Share sheet: closes the confirmation; what was shared is already in the app."

@@ -47,9 +47,12 @@ class GoldenAndroidArchivesTest {
         "household-password.dosar and expected/ from the failed run's android-golden-archives artifact " +
         "over it; then review the diff of expected/ and commit it with both archives. The iOS suite imports them."
 
-    /** Imports into [binder] as the golden household was, at [IMPORTED_AT] in Bucharest. */
+    /** When the iOS household is brought in: after every moment it holds. */
+    private val importedAt = GoldenContents.importedAt(GoldenContents.read(File(golden, "ios/expected")))
+
+    /** Imports into [binder] as the golden household was, at [importedAt] in Bucharest. */
     private fun importer(binder: TestBinder) =
-        DossierArchiveService(binder, Catalog.builtIn, Clock.fixed(IMPORTED_AT, ZoneOffset.UTC)) { bucharest }
+        DossierArchiveService(binder, Catalog.builtIn, Clock.fixed(importedAt, ZoneOffset.UTC)) { bucharest }
 
     /** The iOS golden household, brought into an empty binder. */
     private fun household(): Binder {
@@ -152,9 +155,6 @@ class GoldenAndroidArchivesTest {
     private companion object {
         /** When the archives say they were written: the iOS golden archives' own moment. */
         val EXPORTED_AT = moment("2026-11-20T10:00:00Z")
-
-        /** When the iOS household is brought in: after every moment it holds. */
-        val IMPORTED_AT = moment("2026-11-26T10:00:00Z")
 
         /** The version the Android golden archives say made them. */
         const val APP_VERSION = "1.0"

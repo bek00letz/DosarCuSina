@@ -64,7 +64,7 @@ public struct BoxStatus: Hashable, Sendable {
         let title = showsTitle(isSensitive: isSensitive, isLocked: isLocked)
             ? entry.obligation.title
             : String(localized: "Un termen", comment: "Box status title in a locked section")
-        let when = WhenWording.phrase(entry.urgency, daysRemaining: entry.daysRemaining, from: now, calendar: calendar)
+        let when = WhenWording.phrase(entry.urgency, due: entry.obligation.due, daysRemaining: entry.daysRemaining, from: now, calendar: calendar)
         return String(localized: "\(title) · \(when)", comment: "Box status: the obligation, then when it is due, e.g. 'ITP · în 5 zile'.")
     }
 

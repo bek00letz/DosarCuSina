@@ -16,6 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.io.File
 import java.time.Clock
+import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -40,10 +41,11 @@ class GoldenIosArchivesTest {
     fun bothIosGoldenArchivesComeInWithNothingLost(name: String) {
         val password = if (name.contains("password")) GoldenContents.PASSWORD else null
         val binder = testBinder()
+        val expected = GoldenContents.read(File(ios, "expected"))
         val service = DossierArchiveService(
             binder,
             Catalog.builtIn,
-            clock = Clock.fixed(moment("2026-11-26T10:00:00Z"), ZoneOffset.UTC),
+            clock = Clock.fixed(GoldenContents.importedAt(expected), ZoneOffset.UTC),
             zone = { bucharest },
         )
         service.importArchive(
@@ -53,7 +55,6 @@ class GoldenIosArchivesTest {
             staging,
         )
 
-        val expected = GoldenContents.read(File(ios, "expected"))
         val came = GoldenContents.of(ArchiveRecords.of(binder.binder, bucharest))
         val differences = GoldenContents.differences(expected, came).filterNot(Allowed::covers)
         assertTrue(differences.isEmpty(), "$name came in different:\n" + differences.joinToString("\n"))
@@ -133,6 +134,30 @@ class GoldenContents(
             DossierV3.Path.PROVIDERS to "providers", DossierV3.Path.MEASUREMENTS to "measurements",
             DossierV3.Path.ATTACHMENTS to "attachments", DossierV3.Path.ISSUER_LESSONS to "issuerLessons",
         )
+
+        /** The earliest moment a golden household is brought in at, whatever it holds. */
+        private val EARLIEST_IMPORT: Instant = Instant.parse("2026-11-26T10:00:00Z")
+
+        /** A moment written to the second in UTC, as `MachineText` writes one. */
+        private val MOMENT = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z""")
+
+        /**
+         * When the household in [contents] is brought in: after every moment it holds, so the
+         * importer never takes a record's time for one in the future. The iOS household's
+         * records are stamped with when they were made (`createdAt`), the moment its golden
+         * archives were last made afresh, so this follows them instead of a date written here.
+         */
+        fun importedAt(contents: GoldenContents): Instant {
+            fun moments(value: JsonElement): Sequence<Instant> = when (value) {
+                is JsonObject -> value.values.asSequence().flatMap(::moments)
+                is JsonArray -> value.asSequence().flatMap(::moments)
+                is JsonPrimitive ->
+                    if (value.isString && MOMENT.matches(value.content)) sequenceOf(Instant.parse(value.content))
+                    else emptySequence()
+            }
+            val held = contents.records.values.asSequence().flatMap { it.values.asSequence() }.flatMap(::moments)
+            return (held + EARLIEST_IMPORT).max()
+        }
 
         fun byId(records: List<JsonElement>): Map<String, JsonObject> = records.associate { record ->
             val fields = record as JsonObject

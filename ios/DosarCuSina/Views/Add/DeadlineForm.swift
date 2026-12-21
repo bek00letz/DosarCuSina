@@ -89,7 +89,9 @@ struct DeadlineForm: View {
                         DSSectionHeader(LocalizedStringKey(DeadlineFormWording.when))
                         DSCard {
                             VStack(alignment: .leading, spacing: DS.Space.s) {
-                                DSDateField(LocalizedStringKey(DeadlineFormWording.date), date: $due, isRequired: true)
+                                let precision = chosenPrecision(blueprints: blueprints)
+                                DSDateField(LocalizedStringKey(precision == .month ? DeadlineFormWording.month : DeadlineFormWording.date),
+                                            date: $due, precision: precision, isRequired: true)
                                 if let reminders = reminders(blueprints: blueprints, asset: asset) {
                                     Text(verbatim: ReminderWording.sentence(reminders))
                                         .dsFont(.subheadline)
@@ -157,7 +159,7 @@ struct DeadlineForm: View {
         switch choice {
         case .blueprint(let key):
             let blueprint = blueprints.first { $0.key == key }
-            profile = blueprint?.reminders(for: asset?.values ?? FieldValues())
+            profile = blueprint?.dueReminders(for: asset?.values ?? FieldValues())
             rule = blueprint?.recurrence ?? .none
         case .own:
             profile = importance.map { DeadlineChoice.reminders(for: $0) }
@@ -167,6 +169,12 @@ struct DeadlineForm: View {
         }
         guard let profile, let due else { return profile }
         return profile.forCycle(due: CalendarDay(due, calendar: calendar), rule: rule, calendar: calendar)
+    }
+
+    /// How exactly the chosen deadline's day is known: a month-only one is picked as a month.
+    private func chosenPrecision(blueprints: [ObligationBlueprint]) -> DuePrecision {
+        guard case .blueprint(let key) = choice else { return .day }
+        return blueprints.first { $0.key == key }?.duePrecision ?? .day
     }
 
     /// How a deadline of the person's own repeats, from the control in use.

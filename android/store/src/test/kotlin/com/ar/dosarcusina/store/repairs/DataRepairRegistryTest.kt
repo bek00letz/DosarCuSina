@@ -78,7 +78,7 @@ class DataRepairRegistryTest {
     @Test
     fun onlyTheSuggestionsStepIsASuggestionAndTheVerbsAreTheIosOnes() {
         assertEquals(
-            listOf(DataRepairStepId.SECTIONS_INTO_THEIR_HOME),
+            listOf(DataRepairStepId.SECTIONS_INTO_THEIR_HOME, DataRepairStepId.KIT_AND_EXTINGUISHER),
             DataRepairs.steps.filter { it.isSuggestion }.map { it.id },
         )
         val verbs = DataRepairs.steps.filter { it.applyVerb != ApplyVerb.CORRECT }.associate { it.id to it.applyVerb }
@@ -87,6 +87,7 @@ class DataRepairRegistryTest {
                 DataRepairStepId.SECTIONS_INTO_THEIR_HOME to ApplyVerb.MOVE,
                 DataRepairStepId.PERSONAL_LESSON_LABELS to ApplyVerb.FORGET_LABEL,
                 DataRepairStepId.LOST_RECORDS to ApplyVerb.KEEP,
+                DataRepairStepId.KIT_AND_EXTINGUISHER to ApplyVerb.ADD,
             ),
             verbs,
         )

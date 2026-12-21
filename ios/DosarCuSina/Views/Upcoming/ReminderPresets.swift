@@ -37,14 +37,20 @@ enum ReminderWording {
         DurationWording.lead(days: days)
     }
 
-    /// The day a profile's leads count back from, as the person reads it: the due day, or
-    /// for a document with a travel cut-off (a passport) the last day it is good for travel.
+    /// The day a profile's leads count back from, as the person reads it: the due day, for a
+    /// document with a travel cut-off (a passport) the last day it is good for travel, and for a
+    /// deadline known only by its month (a first-aid kit) the month's first day.
     enum Anchor: Sendable {
         case dueDay
         case travelCutoff
+        case monthStart
 
         init(_ profile: ReminderProfile) {
-            self = profile.hasTravelCutoff ? .travelCutoff : .dueDay
+            if profile.hasTravelCutoff {
+                self = .travelCutoff
+            } else {
+                self = profile.duePrecision == .month ? .monthStart : .dueDay
+            }
         }
     }
 
@@ -57,6 +63,7 @@ enum ReminderWording {
         switch anchor {
         case .dueDay: return String(localized: "În ziua termenului", comment: "Reminder choice: on the due day")
         case .travelCutoff: return String(localized: "În ultima zi bună de călătorit", comment: "Reminder choice: on the last day a passport is good for travel")
+        case .monthStart: return String(localized: "În prima zi a lunii", comment: "Reminder choice: on the first day of the month a deadline known only by its month falls in (a first-aid kit)")
         }
     }
 
@@ -93,10 +100,20 @@ enum ReminderWording {
     /// "Expiră pe".
     static func expiryLine(_ day: CalendarDay, profile: ReminderProfile, today: CalendarDay, validityMonths: Int? = nil,
                            calendar: Calendar = .dosar) -> String {
-        let date = DueWording.date(day, today: today)
         let passed = day < today
-        let opening = validityMonths.map { validityOpening(day, months: $0, today: today) }
-            ?? (passed ? String(localized: "A expirat pe \(date).", comment: "Under an expiry date already passed.") : String(localized: "Expiră pe \(date)."))
+        let opening: String
+        if let validityMonths {
+            opening = validityOpening(day, months: validityMonths, today: today)
+        } else if profile.duePrecision == .month {
+            // Known only by its month (a first-aid kit): „Expiră în mai 2028.”
+            let month = DueWording.date(DueDate(day, precision: .month), today: today)
+            opening = passed
+                ? String(localized: "A expirat în \(month).", comment: "Under an expiry month already passed, such as „aprilie 2026”.")
+                : String(localized: "Expiră în \(month).", comment: "Under an expiry known only by its month, such as „mai 2028”.")
+        } else {
+            let date = DueWording.date(day, today: today)
+            opening = passed ? String(localized: "A expirat pe \(date).", comment: "Under an expiry date already passed.") : String(localized: "Expiră pe \(date).")
+        }
         return [opening, travelLine(expiring: day, profile: profile, today: today, calendar: calendar), passed ? alreadyLate : sentence(profile)]
             .compactMap { $0 }
             .joined(separator: " ")
@@ -182,6 +199,7 @@ enum ReminderWording {
             switch anchor {
             case .dueDay: return String(localized: "în ziua termenului", comment: "Part of a deadline's schedule line: it reminds on the due day.")
             case .travelCutoff: return String(localized: "în ultima zi bună de călătorit", comment: "Part of a deadline's schedule line: on the last day a passport is good for travel.")
+            case .monthStart: return String(localized: "în prima zi a lunii", comment: "Part of a deadline's schedule line: on the first day of the month a deadline known only by its month falls in.")
             }
         }
         let list = before.formatted(.list(type: .and).locale(.dosarDefault))
@@ -194,6 +212,10 @@ enum ReminderWording {
             return onTheDay
                 ? String(localized: "\(list) înainte de ultima zi bună de călătorit și în ziua aceea", comment: "Part of a deadline's schedule line for a passport: leads before its last day good for travel, and on that day.")
                 : String(localized: "\(list) înainte de ultima zi bună de călătorit", comment: "Part of a deadline's schedule line for a passport: leads before its last day good for travel.")
+        case .monthStart:
+            return onTheDay
+                ? String(localized: "\(list) înainte de începutul lunii și în prima ei zi", comment: "Part of a deadline's schedule line for a deadline known only by its month (a first-aid kit): leads before its month starts, and on its first day.")
+                : String(localized: "\(list) înainte de începutul lunii", comment: "Part of a deadline's schedule line for a deadline known only by its month: leads before its month starts.")
         }
     }
 

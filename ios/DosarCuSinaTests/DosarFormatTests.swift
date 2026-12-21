@@ -22,8 +22,8 @@ struct DosarFormatTests {
         #expect(DosarFormat.longDay(due, locale: ro) == "7\u{00A0}noiembrie 2026")
         #expect(DosarFormat.dayMonth(due, locale: ro) == "7\u{00A0}noiembrie")
         #expect(DosarFormat.monthYear(due, locale: ro) == "noiembrie 2026")
-        #expect(DueWording.line(kind: .legal, due: due, today: today, calendar: calendar) == "Expiră în 5 zile · 7\u{00A0}noiembrie")
-        #expect(DueWording.line(kind: .payment, due: today, today: today, calendar: calendar) == "De plătit azi · 2\u{00A0}noiembrie")
+        #expect(DueWording.line(kind: .legal, due: DueDate(due), today: today, calendar: calendar) == "Expiră în 5 zile · 7\u{00A0}noiembrie")
+        #expect(DueWording.line(kind: .payment, due: DueDate(today), today: today, calendar: calendar) == "De plătit azi · 2\u{00A0}noiembrie")
         #expect(DueWording.date(CalendarDay("2031-08-12"), today: today) == "12\u{00A0}august 2031")
         #expect(ReminderWording.expiryLine(CalendarDay("2031-08-12"), profile: ReminderProfile(leadDays: [90, 30], consequence: .legal), today: today).hasPrefix("Expiră pe 12\u{00A0}august 2031."))
     }

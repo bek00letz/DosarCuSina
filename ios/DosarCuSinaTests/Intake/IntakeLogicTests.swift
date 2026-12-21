@@ -76,10 +76,10 @@ struct ReminderPresetTests {
 
     @Test func dueLinesSayWhenInPlainWords() {
         let today = CalendarDay("2026-11-02")
-        #expect(DueWording.line(kind: .legal, due: CalendarDay("2026-11-07"), today: today, calendar: .bucharest) == "Expiră în 5 zile · 7\u{00A0}noiembrie")
-        #expect(DueWording.line(kind: .payment, due: today, today: today, calendar: .bucharest) == "De plătit azi · 2\u{00A0}noiembrie")
-        #expect(DueWording.line(kind: .insurance, due: CalendarDay("2026-11-01"), today: today, calendar: .bucharest) == "A expirat ieri · 1\u{00A0}noiembrie")
-        #expect(DueWording.line(kind: .maintenance, due: CalendarDay("2027-03-01"), today: today, calendar: .bucharest).hasSuffix("1\u{00A0}martie 2027"))
+        #expect(DueWording.line(kind: .legal, due: DueDate(CalendarDay("2026-11-07")), today: today, calendar: .bucharest) == "Expiră în 5 zile · 7\u{00A0}noiembrie")
+        #expect(DueWording.line(kind: .payment, due: DueDate(today), today: today, calendar: .bucharest) == "De plătit azi · 2\u{00A0}noiembrie")
+        #expect(DueWording.line(kind: .insurance, due: DueDate(CalendarDay("2026-11-01")), today: today, calendar: .bucharest) == "A expirat ieri · 1\u{00A0}noiembrie")
+        #expect(DueWording.line(kind: .maintenance, due: DueDate(CalendarDay("2027-03-01")), today: today, calendar: .bucharest).hasSuffix("1\u{00A0}martie 2027"))
     }
 }
 

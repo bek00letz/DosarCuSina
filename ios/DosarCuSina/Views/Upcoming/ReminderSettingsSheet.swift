@@ -20,7 +20,8 @@ struct ReminderSettings: Equatable {
     init(profile: ReminderProfile, usual: ReminderProfile?, due: CalendarDay = CalendarDay(Date()), rule: RecurrenceRule = .none,
          minuteOfDay: Int? = nil, usualMinuteOfDay: Int = AppPreferences.defaultReminderMinuteOfDay) {
         self.profile = profile
-        self.usual = usual
+        // The usual ones are worded as the deadline's day is known (`DuePrecision`), as its own are.
+        self.usual = usual?.reading(profile.duePrecision)
         self.due = due
         self.rule = rule
         self.minuteOfDay = minuteOfDay
@@ -29,7 +30,7 @@ struct ReminderSettings: Equatable {
 
     @MainActor
     init(obligation: Obligation, in context: ModelContext, usualMinuteOfDay: Int = AppPreferences.defaultReminderMinuteOfDay) {
-        self.init(profile: obligation.reminders, usual: DeadlineReminders.restorable(obligation, in: context), due: obligation.dueDay,
+        self.init(profile: obligation.reminders.reading(obligation.duePrecision), usual: DeadlineReminders.restorable(obligation, in: context), due: obligation.dueDay,
                   rule: obligation.recurrence, minuteOfDay: obligation.reminderMinuteOfDay, usualMinuteOfDay: usualMinuteOfDay)
     }
 
@@ -214,7 +215,7 @@ struct ReminderSettingsSheet: View {
     private func restoreUsual() {
         run {
             guard let restored = try ObligationActions(context: context).restoreUsualReminders(obligation) else { return }
-            let sentence = ReminderWording.sentence(restored.value)
+            let sentence = ReminderWording.sentence(restored.value.reading(obligation.duePrecision))
             toast = .undo("Am pus la loc cele obișnuite. \(sentence)", receipt: restored.receipt)
             restoredCount += 1
         }

@@ -61,9 +61,10 @@ public enum ReminderPlanner {
     public static let catchUpSuffix = "catchup"
     /// Identifier suffix of the reminder on the day a snooze ends: `obligation.<uuid>.snooze`.
     public static let snoozeSuffix = "snooze"
-    /// Prefix of a lead's suffix: `d` for days before the due day, `t` for days before a
-    /// travel cut-off (never read back as a due day, so a button acts only on the cycle it carries).
-    static func leadSuffix(_ days: Int, travel: Bool) -> String { "\(travel ? "t" : "d")\(days)" }
+    /// Prefix of a lead's suffix: `d` for days before the due day, `t` for days before another day
+    /// its leads count from, a travel cut-off or a month-only deadline's first day of the month
+    /// (never read back as a due day, so a button acts only on the cycle it carries).
+    static func leadSuffix(_ days: Int, fromAnotherDay: Bool) -> String { "\(fromAnotherDay ? "t" : "d")\(days)" }
     /// The "open the app so reminders continue" reminder. It sits under the same
     /// prefix so the reconciler owns it like any other reminder.
     public static let continueIdentifier = "obligation.continue"
@@ -135,7 +136,7 @@ public enum ReminderPlanner {
         let minute = obligation.reminderMinuteOfDay ?? defaultMinuteOfDay
         let snoozedUntil = obligation.snoozeEnds(after: now, calendar: calendar)
         let profile = obligation.reminders
-        let cutoff = profile.urgencyRule.travelCutoff(before: obligation.dueDay, calendar: calendar)
+        let anchor = profile.urgencyRule.reminderAnchor(for: obligation.dueDay, calendar: calendar)
         func add(_ purpose: Purpose, _ day: CalendarDay, _ fire: Date, _ suffix: String) {
             // Two of one purpose (two leads on one day): the one whose identifier sorts first.
             if let kept = atMoment[fire],
@@ -147,11 +148,11 @@ public enum ReminderPlanner {
         }
 
         for offset in profile.leadDays {
-            let day = ReminderLead(days: offset).day(before: cutoff ?? obligation.dueDay, calendar: calendar)
+            let day = ReminderLead(days: offset).day(before: anchor, calendar: calendar)
             let fire = fireDate(day: day, minuteOfDay: minute, calendar: calendar)
             guard fire > now else { continue }
             if let snoozedUntil, fire < snoozedUntil { continue }
-            add(.lead, day, fire, leadSuffix(offset, travel: cutoff != nil))
+            add(.lead, day, fire, leadSuffix(offset, fromAnotherDay: anchor != obligation.dueDay))
         }
 
         if snoozedUntil == nil, let (day, fire) = catchUp(for: obligation, minuteOfDay: minute, calendar: calendar), fire > now {
@@ -200,8 +201,9 @@ public enum ReminderPlanner {
         }
         let remindsOnTheDay = obligation.reminders.leadDays.contains(0)
         let beforeAnchor = day < anchor || (day == anchor && !remindsOnTheDay)
-        // Past a travel cut-off the document still expires: one reminder by the day it does
-        // (nothing reminds on the expiry day itself, the leads count from the cut-off).
+        // Past a travel cut-off the document still expires, and a month-only deadline's month is
+        // still running: one reminder by its day (nothing reminds on it, the leads count from the
+        // cut-off or the month's first day).
         let beforeExpiry = anchor < obligation.dueDay && day <= obligation.dueDay
         guard beforeAnchor || beforeExpiry else { return nil }
         return (day, fire)
@@ -292,22 +294,21 @@ public enum ReminderPlanner {
                 body = String(localized: "Bun de călătorit până pe \(cutoffText)", comment: "Reminder body: the last day a document is good for travel")
             }
         } else if obligation.isSensitive {
-            title = genericTitle(daysBefore: daysBefore, from: fireDate, calendar: calendar)
+            title = obligation.due.precision == .month && daysBefore >= 0
+                ? genericMonthTitle(due: obligation.dueDay, on: day, locale: locale)
+                : genericTitle(daysBefore: daysBefore, from: fireDate, calendar: calendar)
             body = String(localized: "Deschide Dosar cu Șină pentru detalii.", comment: "Reminder body for protected categories")
         } else {
             let fireDay = CalendarDay(fireDate, calendar: calendar)
             if rule.urgency(of: obligation.dueDay, today: fireDay, calendar: calendar) == .withinGrace {
                 // Still within the grace the person accepts, so the follow-up stays calm.
                 title = String(localized: "Încă de făcut: \(obligation.title)", comment: "Follow-up reminder title the day after the due date, when some lateness is fine")
+            } else if obligation.due.precision == .month, daysBefore >= 0 {
+                title = monthTitle(obligation.title, due: obligation.dueDay, on: day, locale: locale)
             } else {
                 title = specificTitle(obligation.title, daysBefore: daysBefore, from: fireDate, calendar: calendar)
             }
-            let dueText = DosarFormat.dayMonth(obligation.dueDay, locale: locale)
-            if let assetName = obligation.assetName, !assetName.isEmpty {
-                body = String(localized: "\(assetName) · până pe \(dueText)", comment: "Reminder body: asset name and due date")
-            } else {
-                body = String(localized: "Până pe \(dueText)", comment: "Reminder body: due date")
-            }
+            body = dueBody(obligation.due, assetName: obligation.assetName, locale: locale)
         }
         let isTimeSensitive = daysBefore <= 1 && obligation.reminders.consequence.allowsTimeSensitiveReminders
         let fingerprint = [
@@ -340,6 +341,54 @@ public enum ReminderPlanner {
         default:
             let phrase = DurationWording.distance(days: daysBefore, from: fireDate, calendar: calendar)
             return String(localized: "\(DurationWording.inside(phrase, startsSentence: true)): \(title)", comment: "Reminder title: due in a duration such as 'În 7 zile' or 'Într-o lună', then the obligation.")
+        }
+    }
+
+    /// A deadline known only by its month (`DuePrecision.month`), by its month as the person reads it
+    /// on `day`: "Luna aceasta: Trusă medicală", "Luna viitoare: Trusă medicală", further ahead
+    /// "În mai 2028: Trusă medicală". Never a count of days to a last day nobody printed.
+    static func monthTitle(_ title: String, due: CalendarDay, on day: CalendarDay, locale: Locale = .dosarDefault) -> String {
+        switch monthsBetween(day, due) {
+        case ...0: return String(localized: "Luna aceasta: \(title)", comment: "Reminder title for a deadline known only by its month (a first-aid kit's expiry), in that month")
+        case 1: return String(localized: "Luna viitoare: \(title)", comment: "Reminder title for a deadline known only by its month, the month before")
+        default:
+            let month = DosarFormat.monthYear(due, locale: locale)
+            return String(localized: "În \(month): \(title)", comment: "Reminder title for a deadline known only by its month, further ahead: the month and year, such as „mai 2028”, then the deadline.")
+        }
+    }
+
+    /// The same for a protected category, naming nothing: "Ai un termen luna aceasta".
+    static func genericMonthTitle(due: CalendarDay, on day: CalendarDay, locale: Locale = .dosarDefault) -> String {
+        switch monthsBetween(day, due) {
+        case ...0: return String(localized: "Ai un termen luna aceasta", comment: "Generic reminder title for a deadline known only by its month, in that month")
+        case 1: return String(localized: "Ai un termen luna viitoare", comment: "Generic reminder title for a deadline known only by its month, the month before")
+        default:
+            let month = DosarFormat.monthYear(due, locale: locale)
+            return String(localized: "Ai un termen în \(month)", comment: "Generic reminder title for a deadline known only by its month, further ahead, such as „mai 2028”.")
+        }
+    }
+
+    /// Whole calendar months from `day`'s month to `due`'s: 0 in the same month, 1 the month before.
+    static func monthsBetween(_ day: CalendarDay, _ due: CalendarDay) -> Int {
+        (due.year - day.year) * 12 + (due.month - day.month)
+    }
+
+    /// A reminder's body: "VW Golf · până pe 7 noiembrie", or for a deadline known only by its
+    /// month "VW Golf · până la sfârșitul lui mai 2028", good through the month's last day.
+    static func dueBody(_ due: DueDate, assetName: String?, locale: Locale = .dosarDefault) -> String {
+        let named = assetName.flatMap { $0.isEmpty ? nil : $0 }
+        switch due.precision {
+        case .day:
+            let dueText = DosarFormat.dayMonth(due, locale: locale)
+            if let named { return String(localized: "\(named) · până pe \(dueText)", comment: "Reminder body: asset name and due date") }
+            return String(localized: "Până pe \(dueText)", comment: "Reminder body: due date")
+        case .month:
+            let month = DosarFormat.monthYear(due.day, locale: locale)
+            if let named {
+                return String(localized: "\(named) · până la sfârșitul lui \(month)",
+                              comment: "Reminder body: asset name and the month a deadline known only by its month runs through, such as „mai 2028”")
+            }
+            return String(localized: "Până la sfârșitul lui \(month)", comment: "Reminder body: the month a deadline known only by its month runs through, such as „mai 2028”")
         }
     }
 

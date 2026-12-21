@@ -101,10 +101,10 @@ struct ObligationRow: View {
     var body: some View {
         DSListRow(
             title: Text(verbatim: obligation.title),
-            subtitle: Text(verbatim: DosarFormat.day(obligation.dueDay)),
+            subtitle: Text(verbatim: DosarFormat.day(obligation.due)),
             showsChevron: true
         ) {
-            DSStatusBadge(urgency: obligation.urgency(), daysRemaining: obligation.daysRemaining())
+            DSStatusBadge(urgency: obligation.urgency(), due: obligation.due, daysRemaining: obligation.daysRemaining())
         }
     }
 }

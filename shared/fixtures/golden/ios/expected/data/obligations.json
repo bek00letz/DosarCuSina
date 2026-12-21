@@ -27,11 +27,11 @@
     "updatedAt" : "2026-11-01T09:00:00Z"
   },
   {
-    "assetId" : "d18f09a5-1718-490d-bc68-161b0166d75f",
+    "assetId" : "756897ae-0bad-4329-81f0-a72d814f97c9",
     "blueprintKey" : "document.renew",
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2029-12-19",
-    "id" : "b8b90ba0-0080-48a8-8cdf-4fab414bc9e5",
+    "id" : "72113293-8c80-4bd9-88b7-6c22fd391331",
     "isExample" : false,
     "kind" : "renewal",
     "notes" : "Programările durează. Pentru pașaport, multe țări cer 6 luni de valabilitate.",
@@ -52,15 +52,15 @@
     "updatedAt" : "2026-11-20T08:04:00Z"
   },
   {
-    "assetId" : "038c6cef-a824-46a4-a416-0e864764e587",
+    "assetId" : "5b7d59db-3741-4459-bf66-a2541e8961fc",
     "blueprintKey" : "vehicle.itp",
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2028-11-18",
     "estimatedCost" : {
       "amount" : "180",
       "currency" : "RON"
     },
-    "id" : "0a5ee631-1bc8-4765-a0db-2409be97c1ac",
+    "id" : "fce56969-6114-4d35-90c8-c665457944d4",
     "isExample" : false,
     "kind" : "legal",
     "notes" : "Fără ITP valabil, înmatricularea se suspendă.",
@@ -82,15 +82,15 @@
     "updatedAt" : "2026-11-20T08:13:00Z"
   },
   {
-    "assetId" : "038c6cef-a824-46a4-a416-0e864764e587",
+    "assetId" : "5b7d59db-3741-4459-bf66-a2541e8961fc",
     "blueprintKey" : "vehicle.rca",
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2027-01-17",
     "estimatedCost" : {
       "amount" : "1250.75",
       "currency" : "RON"
     },
-    "id" : "d135e7d8-35b2-4a6a-9459-8516ab1dbe1f",
+    "id" : "c041a9c6-ce37-43ab-b4e3-8e83bf24e3a6",
     "isExample" : false,
     "kind" : "insurance",
     "notes" : "Cere oferte cu o lună înainte, prețurile diferă mult.",
@@ -117,11 +117,11 @@
     "updatedAt" : "2026-11-20T08:16:00Z"
   },
   {
-    "assetId" : "038c6cef-a824-46a4-a416-0e864764e587",
+    "assetId" : "5b7d59db-3741-4459-bf66-a2541e8961fc",
     "blueprintKey" : "vehicle.vignette",
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2026-11-26",
-    "id" : "0859a945-9f9d-4551-8939-285121ae2af5",
+    "id" : "c1bd105f-092e-4bd4-b1c0-1341c24642b1",
     "isExample" : false,
     "kind" : "legal",
     "recurrence" : {
@@ -145,12 +145,12 @@
     "updatedAt" : "2026-11-20T08:20:00Z"
   },
   {
-    "assetId" : "038c6cef-a824-46a4-a416-0e864764e587",
+    "assetId" : "5b7d59db-3741-4459-bf66-a2541e8961fc",
     "blueprintKey" : "vehicle.service",
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2027-03-12",
     "dueMetric" : 157500,
-    "id" : "82cd648a-1e7b-44fb-879e-c8f0a7705476",
+    "id" : "e95e3baa-3191-4f2b-803c-c42075c9218b",
     "isExample" : false,
     "kind" : "maintenance",
     "recurrence" : {
@@ -174,11 +174,11 @@
     "updatedAt" : "2026-11-20T08:06:00Z"
   },
   {
-    "assetId" : "038c6cef-a824-46a4-a416-0e864764e587",
+    "assetId" : "5b7d59db-3741-4459-bf66-a2541e8961fc",
     "blueprintKey" : "vehicle.tyres",
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2027-04-15",
-    "id" : "2c9930b9-7a58-455d-9849-fe646507e6ef",
+    "id" : "9a29a9ac-3b27-44e2-94dd-8c512b0062cd",
     "isExample" : false,
     "kind" : "maintenance",
     "recurrence" : {
@@ -201,11 +201,11 @@
     "updatedAt" : "2026-11-20T08:06:00Z"
   },
   {
-    "assetId" : "bcc847d8-03d4-4bb5-9e9a-8253e8120968",
+    "assetId" : "0c317f67-3945-46c2-9163-b4e552bf7ff5",
     "blueprintKey" : "home.boilerCheck",
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2027-04-09",
-    "id" : "ea86a52c-f4ab-4c06-af3b-5db6bdf361cd",
+    "id" : "e9253469-0f44-42d4-b425-cbf5e17dc881",
     "isExample" : false,
     "kind" : "legal",
     "notes" : "Obligatorie la cel mult 2 ani, făcută de o firmă autorizată ISCIR.",
@@ -229,11 +229,11 @@
     "updatedAt" : "2026-11-20T08:21:00Z"
   },
   {
-    "assetId" : "bcc847d8-03d4-4bb5-9e9a-8253e8120968",
+    "assetId" : "0c317f67-3945-46c2-9163-b4e552bf7ff5",
     "blueprintKey" : "home.gasCheck",
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2028-01-04",
-    "id" : "a32afbe4-ea3a-414a-bbff-4c5908b1e547",
+    "id" : "0a97d641-e194-4779-81a9-c4e44a62f0e4",
     "isExample" : false,
     "kind" : "legal",
     "recurrence" : {
@@ -256,15 +256,15 @@
     "updatedAt" : "2026-11-20T08:22:00Z"
   },
   {
-    "assetId" : "bcc847d8-03d4-4bb5-9e9a-8253e8120968",
+    "assetId" : "0c317f67-3945-46c2-9163-b4e552bf7ff5",
     "blueprintKey" : "home.pad",
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2026-12-21",
     "estimatedCost" : {
       "amount" : "130",
       "currency" : "RON"
     },
-    "id" : "c57763ed-afbe-42e6-89e9-5f333ee746d7",
+    "id" : "f4238f73-bb30-43da-b2a7-ffcf6bbfe5dd",
     "isExample" : false,
     "kind" : "insurance",
     "recurrence" : {
@@ -288,11 +288,11 @@
     "updatedAt" : "2026-11-20T08:21:00Z"
   },
   {
-    "assetId" : "bcc847d8-03d4-4bb5-9e9a-8253e8120968",
+    "assetId" : "0c317f67-3945-46c2-9163-b4e552bf7ff5",
     "blueprintKey" : "home.buildingTax",
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2027-03-31",
-    "id" : "764d89c1-c8bb-470e-b538-4abbb8f372e9",
+    "id" : "8984aded-198e-4f7d-bf51-d1ab70d82559",
     "isExample" : false,
     "kind" : "tax",
     "notes" : "Plata integrală până la 31 martie poate aduce o reducere.",
@@ -317,11 +317,11 @@
     "updatedAt" : "2026-11-20T08:21:00Z"
   },
   {
-    "assetId" : "31432ef9-3d87-42e2-99eb-04d6117c9f98",
+    "assetId" : "9d8d92d3-0f6a-442f-91f2-1f2c48044c1a",
     "blueprintKey" : "tenancy.end",
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2027-05-04",
-    "id" : "36087bec-1726-457a-ab67-37ded20df8c7",
+    "id" : "44158fd3-abf8-447b-b680-c4c5c88c86d0",
     "isExample" : false,
     "kind" : "renewal",
     "notes" : "Timp să vorbiți despre prelungire sau să cauți alt chiriaș.",
@@ -342,9 +342,9 @@
   },
   {
     "blueprintKey" : "household.rentalDeclaration",
-    "createdAt" : "2026-11-25T21:59:16Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2027-05-25",
-    "id" : "e80995d2-1ea9-4c8e-8544-fe67da0394e1",
+    "id" : "d4dfd7dc-1787-4570-ace9-2f10fec45e17",
     "isExample" : false,
     "kind" : "tax",
     "notes" : "Venitul din chirii se declară la ANAF până pe 25 mai.",
@@ -368,11 +368,11 @@
     "updatedAt" : "2026-11-20T08:23:00Z"
   },
   {
-    "assetId" : "a8b6e745-d49f-457b-ae27-20bff9e0b746",
+    "assetId" : "2f9d76ea-407a-4d80-96d3-36876d7ec7b3",
     "blueprintKey" : "purchase.warrantyEnds",
-    "createdAt" : "2026-11-25T21:59:17Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2027-02-18",
-    "id" : "defd733b-35ba-4828-addd-a3bc58661070",
+    "id" : "bcdcedf4-cf2a-46b2-8659-e63e3e2a673d",
     "isExample" : false,
     "kind" : "renewal",
     "notes" : "Funcționează totul bine? Acum mai poți reclama gratuit un defect.",
@@ -392,11 +392,11 @@
     "updatedAt" : "2026-11-20T08:29:00Z"
   },
   {
-    "assetId" : "08dab900-9b94-48d6-95d4-66710071a1c3",
+    "assetId" : "58904b8f-2eaf-4472-96a6-fbf80b42bb10",
     "blueprintKey" : "health.checkup",
-    "createdAt" : "2026-11-25T21:59:17Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2027-01-04",
-    "id" : "0cc18659-0481-4b4e-a827-7861867f8206",
+    "id" : "1ce62be5-89cb-496a-9fa3-3add5d514d69",
     "isExample" : false,
     "kind" : "health",
     "recurrence" : {
@@ -419,11 +419,11 @@
     "updatedAt" : "2026-11-20T08:30:00Z"
   },
   {
-    "assetId" : "08dab900-9b94-48d6-95d4-66710071a1c3",
+    "assetId" : "58904b8f-2eaf-4472-96a6-fbf80b42bb10",
     "blueprintKey" : "health.dentist",
-    "createdAt" : "2026-11-25T21:59:17Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2026-11-29",
-    "id" : "5dbcd90f-fce7-4e4e-964f-82253bd37949",
+    "id" : "35761413-e272-4cc9-8ec6-3a88b453d000",
     "isExample" : false,
     "kind" : "health",
     "recurrence" : {
@@ -446,12 +446,12 @@
     "updatedAt" : "2026-11-20T08:30:00Z"
   },
   {
-    "assetId" : "2fa81057-daf1-4b98-b058-460e70bec58b",
+    "assetId" : "1b77c47e-5b8c-4656-889f-961fca2e3e3b",
     "blueprintKey" : "custom.service.engineHours",
-    "createdAt" : "2026-11-25T21:59:17Z",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2027-11-20",
     "dueMetric" : 310,
-    "id" : "6fb4ba97-b983-4dda-a43f-c74037ac46f2",
+    "id" : "17662580-f865-4f65-a6d6-7dd26fef881a",
     "isExample" : false,
     "kind" : "maintenance",
     "recurrence" : {
@@ -475,10 +475,10 @@
     "updatedAt" : "2026-11-20T08:33:00Z"
   },
   {
-    "assetId" : "2fa81057-daf1-4b98-b058-460e70bec58b",
-    "createdAt" : "2026-11-25T21:59:17Z",
+    "assetId" : "1b77c47e-5b8c-4656-889f-961fca2e3e3b",
+    "createdAt" : "2026-12-20T22:08:33Z",
     "dueDate" : "2026-12-20",
-    "id" : "c93ba559-ee59-4cfd-a05b-9804fa273e89",
+    "id" : "742094ae-ca78-4f44-9b2c-439a23f44d58",
     "isExample" : false,
     "kind" : "routine",
     "notes" : "Două baterii AA.",

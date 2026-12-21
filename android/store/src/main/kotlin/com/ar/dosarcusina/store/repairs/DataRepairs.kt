@@ -120,6 +120,7 @@ class DataRepairs(
             LabourPartsStep,
             LostRecordsStep,
             DecimalDoublesStep,
+            WaitingSteps.kitAndExtinguisher,
         )
 
         private val byId: Map<DataRepairStepId, DataRepairStep> = steps.associateBy { it.id }
@@ -172,6 +173,7 @@ enum class DataRepairStepId(val raw: String) {
     LABOUR_PARTS("labour-parts"),
     LOST_RECORDS("lost-records"),
     DECIMAL_DOUBLES("decimal-doubles"),
+    KIT_AND_EXTINGUISHER("kit-and-extinguisher"),
 }
 
 /**
@@ -271,6 +273,9 @@ enum class DataRepairGroup {
 
     /** Numbers with decimals an earlier iOS version kept a step off their short number. */
     DECIMAL_DOUBLES,
+
+    /** A car's one deadline for its first-aid kit and extinguisher, now two. */
+    KIT_AND_EXTINGUISHER,
 }
 
 /** What applying one finding says on its button, as the iOS steps' `applyTitle`. */
@@ -286,6 +291,9 @@ enum class ApplyVerb {
 
     /** "Păstrează": keep a record whose section was deleted on another device. */
     KEEP,
+
+    /** "Adaugă": a suggestion that adds the extinguisher's own deadline to a car. */
+    ADD,
 }
 
 /** One thing a repair would change, with what applying it needs and what the list says of it. */

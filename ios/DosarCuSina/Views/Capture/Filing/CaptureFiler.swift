@@ -576,7 +576,10 @@ struct CaptureFiler {
     /// (`ObligationActions.continues`) and after the cycle being closed. A paper dated on that
     /// cycle's own day (a bill's due day, as it is paid) is the cycle itself, not a new one.
     static func paperDay(in document: CaptureResult, closing obligation: Obligation, today: CalendarDay) -> CalendarDay? {
-        guard let day = nextDay(in: document), day > obligation.dueDay, ObligationActions.continues(on: day, after: today) else { return nil }
+        // A month-only deadline goes on from the month's last day (`DuePrecision.stored`).
+        guard let printed = nextDay(in: document) else { return nil }
+        let day = obligation.duePrecision.stored(printed)
+        guard day > obligation.dueDay, ObligationActions.continues(on: day, after: today) else { return nil }
         return day
     }
 

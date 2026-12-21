@@ -5,9 +5,9 @@
       "amount" : "380",
       "currency" : "RON"
     },
-    "entryId" : "86b05476-7efe-4e0f-9883-3a3fadacf9a5",
+    "entryId" : "8478c3eb-06f3-45f1-aa18-edf1c7244c06",
     "group" : "Frâne",
-    "id" : "fae5c762-6d21-426e-b7d6-aa331d03d3cb",
+    "id" : "9659a983-3548-4b6f-be21-ed230e4bb12a",
     "isExample" : false,
     "name" : "Plăcuțe frână față",
     "partSerialNumber" : "SN-0001",
@@ -19,9 +19,9 @@
       "amount" : "420",
       "currency" : "RON"
     },
-    "entryId" : "86b05476-7efe-4e0f-9883-3a3fadacf9a5",
+    "entryId" : "8478c3eb-06f3-45f1-aa18-edf1c7244c06",
     "group" : "Motor",
-    "id" : "d02b64e4-66d4-44d9-a9d5-9e9744ba5144",
+    "id" : "a106631e-2db1-473c-8746-000212dccc7e",
     "isExample" : false,
     "laborCost" : {
       "amount" : "120",
@@ -33,14 +33,14 @@
       "amount" : "300",
       "currency" : "RON"
     },
-    "supplierId" : "5f1af6c4-3fcd-49b4-b558-727e360dec30",
+    "supplierId" : "94bd64ba-6c36-4f95-95af-29f514cab8e3",
     "updatedAt" : "2026-11-20T08:11:00Z",
     "warrantyMonths" : 6
   },
   {
     "componentKey" : "custom.spalare-motor",
-    "entryId" : "86b05476-7efe-4e0f-9883-3a3fadacf9a5",
-    "id" : "03f86744-e2a1-4edd-8fa7-2116e8b5e2f2",
+    "entryId" : "8478c3eb-06f3-45f1-aa18-edf1c7244c06",
+    "id" : "92286109-689e-447f-b932-7bc594ef241c",
     "isExample" : false,
     "name" : "Spălare motor",
     "notes" : "Din partea casei",

@@ -157,6 +157,15 @@ rule decimal-to-double "$app" '(^|/)RomanianNumber\.swift$' \
     'NSDecimalNumber\([^;]*\)\.(double|float)Value|NSDecimalNumber\)\.(double|float)Value|(^|[^A-Za-z0-9_])(Double|Float)\( *truncating:' - \
     "Turn a Decimal into a Double with RomanianNumber.double(_:), the one correctly rounded conversion. NSDecimalNumber's doubleValue can miss the nearest Double by one step (98765.4321 becomes 98765.43209999999), and the Android app would store another value."
 
+# A deadline's day is written as exactly as it is known: a deadline known only by its month
+# (DuePrecision.month, declared on its blueprint) shows "mai 2028", never the month's last day
+# the app stores for it. So a deadline's stored day is never handed to a day's formatter, and a
+# deadline's "when" takes its DueDate (Obligation.due, ObligationSnapshot.due), which says the
+# month until it is late. The day-only "when" stays for a due day that isn't a deadline's.
+rule due-day-written-as-a-day "$app" '(^|/)(DurationWording|DSStatusBadge)\.swift$' \
+    '(DosarFormat\.(day|longDay|dayMonth)|DueWording\.date)\([^)]*\.dueDay([^A-Za-z0-9_]|$)|WhenWording\.(phrase|standalone)\([^,()]*, *daysRemaining:' - \
+    "Write a deadline's day from its DueDate (Obligation.due, ObligationSnapshot.due): DosarFormat.day(obligation.due), DueWording.date(_:today:), WhenWording.phrase(_:due:daysRemaining:). A deadline known only by its month (DuePrecision.month) is stored on its month's last day and must read \"mai 2028\", never \"31 mai 2028\" or \"în 40 de zile\"."
+
 # A kind's printed labels are data: its profile's table (CaptureKindProfile.labels), or the one
 # every document shares (CaptureKindProfile.commonLabels). Words the shared readers look for that
 # are no one kind's (stop words, the buyer's block, an issuer's prefixes, address labels) are the

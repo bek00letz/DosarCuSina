@@ -125,6 +125,17 @@
         }
       }
     },
+    "%@ · până la sfârșitul lui %@" : {
+      "comment" : "Reminder body: asset name and the month a deadline known only by its month runs through, such as „mai 2028”",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · până la sfârșitul lui %2$@"
+          }
+        }
+      }
+    },
     "%@ · până pe %@" : {
       "comment" : "Reminder body: asset name and due date",
       "localizations" : {
@@ -331,6 +342,12 @@
     "%@ înainte" : {
       "comment" : "Part of a deadline's schedule line: leads before the due day."
     },
+    "%@ înainte de începutul lunii" : {
+      "comment" : "Part of a deadline's schedule line for a deadline known only by its month: leads before its month starts."
+    },
+    "%@ înainte de începutul lunii și în prima ei zi" : {
+      "comment" : "Part of a deadline's schedule line for a deadline known only by its month (a first-aid kit): leads before its month starts, and on its first day."
+    },
     "%@ înainte de ultima zi bună de călătorit" : {
       "comment" : "Part of a deadline's schedule line for a passport: leads before its last day good for travel."
     },
@@ -468,6 +485,17 @@
     },
     "%@: gata." : {
 
+    },
+    "%@: gata. Următorul termen e în %@." : {
+      "comment" : "Toast once a deadline known only by its month is closed: its next month, such as „mai 2028”.",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: gata. Următorul termen e în %2$@."
+          }
+        }
+      }
     },
     "%@: gata. Următorul termen e pe %@." : {
       "localizations" : {
@@ -1144,6 +1172,9 @@
     "a expirat %@" : {
       "comment" : "Bank card row: it expired, month/year as on the card."
     },
+    "A expirat în %@." : {
+      "comment" : "Under an expiry month already passed, such as „aprilie 2026”."
+    },
     "A expirat pe" : {
       "comment" : "Caption over the day a paper stopped being valid, passed."
     },
@@ -1329,7 +1360,7 @@
       "comment" : "Import mode: merge."
     },
     "Adaugă" : {
-      "comment" : "Adds a suggested obligation.\nAdds an option to a long multiple choice, from a searchable list.\nReadiness row: adds what is missing.\nTab: scan or add something."
+      "comment" : "Adds a suggested obligation.\nAdds an option to a long multiple choice, from a searchable list.\nApplies a suggestion that adds the extinguisher's own deadline to a car.\nReadiness row: adds what is missing.\nTab: scan or add something."
     },
     "Adaugă actul nou" : {
       "comment" : "A renewed personal document's page: adds the new document for the same person."
@@ -1526,6 +1557,15 @@
     "Ai un termen depășit" : {
       "comment" : "Generic reminder title"
     },
+    "Ai un termen în %@" : {
+      "comment" : "Generic reminder title for a deadline known only by its month, further ahead, such as „mai 2028”."
+    },
+    "Ai un termen luna aceasta" : {
+      "comment" : "Generic reminder title for a deadline known only by its month, in that month"
+    },
+    "Ai un termen luna viitoare" : {
+      "comment" : "Generic reminder title for a deadline known only by its month, the month before"
+    },
     "Ai un termen mâine" : {
       "comment" : "Generic reminder title"
     },
@@ -1600,6 +1640,15 @@
     },
     "Alege din poze" : {
       "comment" : "Photo source: library."
+    },
+    "Alege luna în care expiră. De la ea îți amintesc din nou." : {
+      "comment" : "Am rezolvat: why saving waits, while the new expiry month is empty."
+    },
+    "Alege luna în care se termină. De la ea îți amintesc din nou." : {
+      "comment" : "Am rezolvat: why saving waits, while a renewal's new end month is empty."
+    },
+    "Alege luna și anul." : {
+      "comment" : "VoiceOver hint of a date picked as a month and a year (a first-aid kit's expiry)."
     },
     "Alege mai întâi ce vrei să adaugi." : {
       "comment" : "Error when finishing the add flow without a category."
@@ -2001,6 +2050,12 @@
     "Am trecut mai sus data la care se termină. Verifică-o." : {
       "comment" : "Am rezolvat: the new contract's end was read off its photo."
     },
+    "Am trecut mai sus luna în care expiră. Verifică-o." : {
+      "comment" : "Am rezolvat: the new expiry month was read off its photo."
+    },
+    "Am trecut mai sus luna în care se termină. Verifică-o." : {
+      "comment" : "Am rezolvat: the new end month was read off its photo."
+    },
     "Am uitat ce știam despre „%@”." : {
       "comment" : "Toast after forgetting what was learned of an issuer's papers."
     },
@@ -2048,6 +2103,9 @@
     },
     "Amortizoare" : {
 
+    },
+    "An" : {
+      "comment" : "The year wheel of a date picked as a month and a year."
     },
     "An construcție" : {
 
@@ -3690,6 +3748,9 @@
     "Data expirării e pe ambalaj." : {
 
     },
+    "Data expirării e pe eticheta stingătorului." : {
+
+    },
     "Data nașterii" : {
 
     },
@@ -3767,6 +3828,9 @@
     },
     "De exemplu, data până la care e valabil actul de acum." : {
       "comment" : "Under the first date of a usual deadline, for any category."
+    },
+    "De exemplu, luna până la care e valabil ce ai acum." : {
+      "comment" : "Under the first month of a usual deadline known only by its month (a first-aid kit)."
     },
     "De făcut" : {
       "comment" : "Due line verb"
@@ -4423,6 +4487,12 @@
     },
     "Expiră azi" : {
       "comment" : "Badge: a document expires today."
+    },
+    "Expiră în" : {
+      "comment" : "Am rezolvat: the month a new first-aid kit or extinguisher expires, picked as a month and a year."
+    },
+    "Expiră în %@." : {
+      "comment" : "Under an expiry known only by its month, such as „mai 2028”."
     },
     "Expiră mâine" : {
       "comment" : "Badge: a document expires tomorrow."
@@ -5109,6 +5179,17 @@
         }
       }
     },
+    "În %@: %@" : {
+      "comment" : "Reminder title for a deadline known only by its month, further ahead: the month and year, such as „mai 2028”, then the deadline.",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "În %1$@: %2$@"
+          }
+        }
+      }
+    },
     "În altă țară" : {
       "comment" : "Trip region: anywhere outside the EU, the Schengen area, Moldova and the Western Balkans."
     },
@@ -5157,6 +5238,12 @@
     },
     "În Moldova sau în Balcanii de Vest" : {
       "comment" : "Trip region: the Republic of Moldova and the Western Balkans."
+    },
+    "în prima zi a lunii" : {
+      "comment" : "Part of a deadline's schedule line: on the first day of the month a deadline known only by its month falls in."
+    },
+    "În prima zi a lunii" : {
+      "comment" : "Reminder choice: on the first day of the month a deadline known only by its month falls in (a first-aid kit)"
     },
     "În rândul de aplicații care apare, alege Dosar cu Șină." : {
 
@@ -5532,6 +5619,17 @@
         }
       }
     },
+    "La „%@”, trusa medicală și stingătorul au acum termene separate. Adaug „Stingător”, tot în %@? Poți schimba apoi data fiecăruia." : {
+      "comment" : "Suggestion: split a car's kit-and-extinguisher deadline. First: the car's name. Second: the month and year, „mai 2028”.",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "La „%1$@”, trusa medicală și stingătorul au acum termene separate. Adaug „Stingător”, tot în %2$@? Poți schimba apoi data fiecăruia."
+          }
+        }
+      }
+    },
     "La %@, „%@”" : {
       "comment" : "Repair: where a day is kept, a field, deadline or document under a section.",
       "localizations" : {
@@ -5851,6 +5949,18 @@
     },
     "Lucrurile stricate" : {
       "comment" : "Claim photo: damaged belongings."
+    },
+    "Luna" : {
+
+    },
+    "Lună" : {
+      "comment" : "The month wheel of a date picked as a month and a year."
+    },
+    "Luna aceasta: %@" : {
+      "comment" : "Reminder title for a deadline known only by its month (a first-aid kit's expiry), in that month"
+    },
+    "Luna viitoare: %@" : {
+      "comment" : "Reminder title for a deadline known only by its month, the month before"
     },
     "Lunar" : {
       "comment" : "Repeat choice: every month or every few months."
@@ -6855,6 +6965,9 @@
     "până la %@" : {
       "comment" : "Child summary: valid or contracted until a date."
     },
+    "Până la sfârșitul lui %@" : {
+      "comment" : "Reminder body: the month a deadline known only by its month runs through, such as „mai 2028”"
+    },
     "Până pe %@" : {
       "comment" : "Reminder body: due date"
     },
@@ -7467,6 +7580,9 @@
     },
     "Primit pe %@" : {
 
+    },
+    "Primul în %@" : {
+      "comment" : "Under the deadlines more than a month away: the soonest one's month, such as „mai 2028”."
     },
     "Primul pe %@" : {
 
@@ -8098,6 +8214,9 @@
     "Se termină contractul de închiriere" : {
 
     },
+    "Se termină în" : {
+      "comment" : "Am rezolvat: the month a renewal ends, picked as a month and a year."
+    },
     "Se termină pe" : {
       "comment" : "Am rezolvat: the day a renewed contract ends."
     },
@@ -8386,6 +8505,9 @@
     "Ștergi documentul?" : {
       "comment" : "Delete confirmation for a document."
     },
+    "Stingător" : {
+
+    },
     "Stocare online" : {
 
     },
@@ -8571,11 +8693,17 @@
     "Termenul cere o dată nouă sau documentul nou. Deschide-l în Dosar cu Șină și apasă „Am rezolvat” ca să-l bifezi." : {
 
     },
+    "Termenul de acum rămâne în %@. Regula nouă se aplică după ce îl bifezi." : {
+      "comment" : "Under the repeat control on a deadline's page: the current due month stays, such as „mai 2028”."
+    },
     "Termenul de acum rămâne pe %@. Regula nouă se aplică după ce îl bifezi." : {
       "comment" : "Under the repeat control on a deadline's page: the current due day stays."
     },
     "Termenul de aici e deja pe %@, așa că rămâne așa." : {
       "comment" : "Capture review: the section's deadline is already later than the paper's day."
+    },
+    "Termenul e acum în %@." : {
+
     },
     "Termenul e acum pe %@." : {
 
@@ -8815,8 +8943,11 @@
     "Trimite-o doar cuiva în care ai încredere. Banca nu îți cere niciodată poza cardului." : {
 
     },
-    "Trusă medicală și stingător" : {
+    "Trusă medicală" : {
 
+    },
+    "Trusa medicală și stingătorul" : {
+      "comment" : "Suggestion group: a car's single deadline for its first-aid kit and extinguisher, now two."
     },
     "Udat" : {
 
@@ -8990,6 +9121,17 @@
     },
     "Următorul termen: %@." : {
 
+    },
+    "Următorul: %@, în %@." : {
+      "comment" : "When nothing needs doing now: the next deadline and its month, such as „mai 2028”.",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Următorul: %1$@, în %2$@."
+          }
+        }
+      }
     },
     "Următorul: %@, pe %@." : {
       "localizations" : {

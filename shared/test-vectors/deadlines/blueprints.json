@@ -147,7 +147,28 @@
         "followUpAfterLapse" : true,
         "graceDays" : 0,
         "leadDays" : [
-          14,
+          7,
+          0
+        ]
+      },
+      "worthToday" : true,
+      "worthYesterday" : false
+    },
+    {
+      "blueprint" : "vehicle.extinguisher",
+      "category" : "vehicle",
+      "completion" : "safetyKit",
+      "drivingField" : null,
+      "facts" : {
+
+      },
+      "isFieldDriven" : false,
+      "reminders" : {
+        "consequence" : "legal",
+        "followUpAfterLapse" : true,
+        "graceDays" : 0,
+        "leadDays" : [
+          7,
           0
         ]
       },

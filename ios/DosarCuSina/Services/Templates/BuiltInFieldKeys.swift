@@ -94,6 +94,10 @@ public enum BuiltInBlueprints {
     public static let vehicleRCA = "vehicle.rca"
     public static let vehicleCASCO = "vehicle.casco"
     public static let vehicleVignette = "vehicle.vignette"
+    /// The car's first-aid kit. Before catalog 28 it was the kit and the extinguisher together
+    /// („Trusă medicală și stingător”); its deadlines are the kit's now (`KitAndExtinguisherStep`).
+    public static let vehicleKit = "vehicle.kit"
+    public static let vehicleExtinguisher = "vehicle.extinguisher"
     public static let homePAD = "home.pad"
     /// A home's optional (facultative) insurance.
     public static let homeInsurance = "home.insurance"

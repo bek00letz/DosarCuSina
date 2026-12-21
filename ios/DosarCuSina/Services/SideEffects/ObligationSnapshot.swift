@@ -78,6 +78,10 @@ public struct ObligationSnapshot: Hashable, Sendable, Identifiable {
 }
 
 extension ObligationSnapshot {
+    /// Its due day with how exactly it is known (its reminders carry its blueprint's precision,
+    /// `ReminderProfile.duePrecision`): what reminders, Siri, search and Spotlight write it from.
+    public var due: DueDate { DueDate(dueDay, precision: reminders.duePrecision) }
+
     /// Closing it asks what nothing outside the app can ask, a new day or a new document: its
     /// completion's shape says so (`CompletionShape.closesOutsideTheApp`), as the app asks it.
     public var closesInTheApp: Bool { !completion.asked.closesOutsideTheApp }
@@ -120,7 +124,7 @@ extension ObligationSnapshot {
                 status: obligation.status,
                 dueDay: obligation.dueDay,
                 snoozedUntil: obligation.snoozedUntil,
-                reminders: obligation.cycleReminders,
+                reminders: obligation.cycleReminders(reading: obligation.duePrecision(template: template?.definition)),
                 reminderMinuteOfDay: obligation.reminderMinuteOfDay,
                 estimatedCost: obligation.estimatedCost,
                 assetId: asset?.id,

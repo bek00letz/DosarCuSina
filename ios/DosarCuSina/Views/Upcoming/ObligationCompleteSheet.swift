@@ -32,6 +32,8 @@ struct ObligationCompleteSheet: View {
     @State private var readingQuestion: LowerReadingQuestion?
 
     private var shape: CompletionShape { obligation.completion(template: template?.definition) }
+    /// How exactly its day is known: a month-only one's new end is picked as a month.
+    private var precision: DuePrecision { obligation.duePrecision(template: template?.definition) }
     private var isReading: Bool { session.phase == .reading }
     private var document: CaptureResult? { session.result }
 
@@ -88,7 +90,7 @@ struct ObligationCompleteSheet: View {
                     DSNotice(.error, title: LocalizedStringKey(CompletionWording.notSaved), message: LocalizedStringKey(errorMessage))
                 } else if lacksNewDay, let newEnd = shape.newEnd {
                     // Why it can't be pressed yet.
-                    Text(verbatim: newEnd.needed)
+                    Text(verbatim: newEnd.needed(precision))
                         .dsFont(.footnote)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -134,7 +136,8 @@ struct ObligationCompleteSheet: View {
                     }
                     if let newEnd = shape.newEnd {
                         // A day that isn't after today goes nowhere: the field says so, and saving waits.
-                        DSExpiryDateField(LocalizedStringKey(newEnd.label), date: $draft.newExpiry, urgencyRule: obligation.reminders.urgencyRule,
+                        DSExpiryDateField(LocalizedStringKey(newEnd.label(precision)), date: $draft.newExpiry, precision: precision,
+                                          urgencyRule: obligation.reminders.reading(precision).urgencyRule,
                                           footnote: LocalizedStringKey(CompletionWording.newEndFootnote)) { _ in
                             newDayProblem.map { DSValidation.invalid(LocalizedStringResource(stringLiteral: $0)) } ?? .valid
                         }
@@ -177,9 +180,9 @@ struct ObligationCompleteSheet: View {
                     // A photo kept only on request (a bank card, a page with a card's number) isn't promised here.
                     // A paper that carries no date (an invoice, a receipt) says only that it was read.
                     let message: String? = if let next, shape.newEnd == nil {
-                        CompletionWording.nextDeadline(DueWording.date(next, today: CalendarDay(Date())))
+                        CompletionWording.nextDeadline(DueWording.date(DueDate(precision.stored(next), precision: precision), today: CalendarDay(Date())))
                     } else if read != nil, let newEnd = shape.newEnd {
-                        newEnd.filledFromPhoto
+                        newEnd.filledFromPhoto(precision)
                     } else if !paper.readsADate {
                         nil
                     } else if document.photoIsOnRequest {
@@ -247,7 +250,8 @@ struct ObligationCompleteSheet: View {
             draft.currency = total.currency
         }
         if shape.asksNewExpiry, draft.newExpiry == nil, let next = CaptureFiler.nextDay(in: document) {
-            draft.newExpiry = next.startDate()
+            // A month-only deadline's end is its month's last day, whatever day the paper prints.
+            draft.newExpiry = precision.stored(next).startDate()
         }
     }
 
@@ -276,7 +280,7 @@ struct ObligationCompleteSheet: View {
                 filer.lowerReading = lowerReading
                 let outcome = try await filer.file(.completion(completion))
                 let message = outcome.nextDue.map {
-                    CompletionWording.done(title, next: DueWording.date($0, today: CalendarDay(Date())))
+                    CompletionWording.done(title, next: DueDate($0, precision: precision), today: CalendarDay(Date()))
                 } ?? CompletionWording.done(title)
                 var toast: DSToast = outcome.receipt.map { .undo(message, receipt: $0) } ?? DSToast(title: message, actionTitle: nil)
                 if let replacement, let offerRoute {

@@ -37,29 +37,38 @@ extension CompletionShape.Cost {
 }
 
 extension CompletionShape.NewEnd {
-    /// The date field's title.
-    var label: String {
-        switch self {
-        case .expires: String(localized: "Expiră pe")
-        case .ends: String(localized: "Se termină pe", comment: "Am rezolvat: the day a renewed contract ends.")
+    /// The date field's title, for a day known with `precision`: „Expiră pe”, or „Expiră în” for a
+    /// month (a first-aid kit's „mai 2028”).
+    func label(_ precision: DuePrecision) -> String {
+        switch (self, precision) {
+        case (.expires, .day): String(localized: "Expiră pe")
+        case (.expires, .month): String(localized: "Expiră în", comment: "Am rezolvat: the month a new first-aid kit or extinguisher expires, picked as a month and a year.")
+        case (.ends, .day): String(localized: "Se termină pe", comment: "Am rezolvat: the day a renewed contract ends.")
+        case (.ends, .month): String(localized: "Se termină în", comment: "Am rezolvat: the month a renewal ends, picked as a month and a year.")
         }
     }
 
     /// Above "Salvează" while the date is empty: saving waits for it.
-    var needed: String {
-        switch self {
-        case .expires: String(localized: "Alege data la care expiră. De la ea îți amintesc din nou.",
-                              comment: "Am rezolvat: why saving waits, while the new expiry is empty.")
-        case .ends: String(localized: "Alege data la care se termină. De la ea îți amintesc din nou.",
-                           comment: "Am rezolvat: why saving waits, while a renewed contract's new end is empty.")
+    func needed(_ precision: DuePrecision) -> String {
+        switch (self, precision) {
+        case (.expires, .day): String(localized: "Alege data la care expiră. De la ea îți amintesc din nou.",
+                                      comment: "Am rezolvat: why saving waits, while the new expiry is empty.")
+        case (.expires, .month): String(localized: "Alege luna în care expiră. De la ea îți amintesc din nou.",
+                                        comment: "Am rezolvat: why saving waits, while the new expiry month is empty.")
+        case (.ends, .day): String(localized: "Alege data la care se termină. De la ea îți amintesc din nou.",
+                                   comment: "Am rezolvat: why saving waits, while a renewed contract's new end is empty.")
+        case (.ends, .month): String(localized: "Alege luna în care se termină. De la ea îți amintesc din nou.",
+                                     comment: "Am rezolvat: why saving waits, while a renewal's new end month is empty.")
         }
     }
 
     /// Said once the date was read off the photo and written above.
-    var filledFromPhoto: String {
-        switch self {
-        case .expires: String(localized: "Am trecut mai sus data la care expiră. Verifică-o.")
-        case .ends: String(localized: "Am trecut mai sus data la care se termină. Verifică-o.", comment: "Am rezolvat: the new contract's end was read off its photo.")
+    func filledFromPhoto(_ precision: DuePrecision) -> String {
+        switch (self, precision) {
+        case (.expires, .day): String(localized: "Am trecut mai sus data la care expiră. Verifică-o.")
+        case (.expires, .month): String(localized: "Am trecut mai sus luna în care expiră. Verifică-o.", comment: "Am rezolvat: the new expiry month was read off its photo.")
+        case (.ends, .day): String(localized: "Am trecut mai sus data la care se termină. Verifică-o.", comment: "Am rezolvat: the new contract's end was read off its photo.")
+        case (.ends, .month): String(localized: "Am trecut mai sus luna în care se termină. Verifică-o.", comment: "Am rezolvat: the new end month was read off its photo.")
         }
     }
 }
@@ -202,6 +211,18 @@ enum CompletionWording {
     /// The toast once it is saved, with its next due day.
     static func done(_ deadline: String, next day: String) -> LocalizedStringResource {
         "\(deadline): gata. Următorul termen e pe \(day)."
+    }
+
+    /// The same for a deadline known only by its month: „… Următorul termen e în mai 2028.”
+    static func done(_ deadline: String, nextMonth month: String) -> LocalizedStringResource {
+        LocalizedStringResource("\(deadline): gata. Următorul termen e în \(month).",
+                                comment: "Toast once a deadline known only by its month is closed: its next month, such as „mai 2028”.")
+    }
+
+    /// The toast once it is saved, with its next due day written as it is known.
+    static func done(_ deadline: String, next due: DueDate, today: CalendarDay) -> LocalizedStringResource {
+        let date = DueWording.date(due, today: today)
+        return due.precision == .month ? done(deadline, nextMonth: date) : done(deadline, next: date)
     }
 
     /// The toast once it is saved, with nothing next.

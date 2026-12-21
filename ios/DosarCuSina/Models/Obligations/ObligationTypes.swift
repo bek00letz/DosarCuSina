@@ -69,6 +69,14 @@ public struct ReminderProfile: Hashable, Sendable, Codable {
     /// (180 is six calendar months); 0 for everything that is good until it expires. Comes
     /// only from the document type (`DocumentType.travelMarginDays`), never chosen by hand.
     public var travelMarginDays: Int
+    /// How exactly the day its leads count from is known, as its deadline is read: a month-only
+    /// deadline's leads count from its month's first day (`UrgencyRule.duePrecision`). Not a
+    /// setting and never stored or written out: the deadline's blueprint declares it
+    /// (`ObligationBlueprint.duePrecision`) and it is filled in where the deadline is read
+    /// (`Obligation.cycleReminders`, `ObligationBlueprint.dueReminders`). Two profiles that differ
+    /// only in it are the same reminders (`==`), so a profile read this way and saved back is
+    /// never taken for the person's own.
+    public var duePrecision: DuePrecision = .day
 
     /// Whether a consequence follows up after lapsing by default: yes for legal and financial.
     public static func defaultFollowUp(for consequence: Consequence) -> Bool {
@@ -93,7 +101,28 @@ public struct ReminderProfile: Hashable, Sendable, Codable {
     /// has one, and late within its grace is calm.
     public var urgencyRule: UrgencyRule {
         UrgencyRule(graceDays: graceDays, firstLeadDays: leadDays.first ?? 0, maxWindowDays: consequence.maxAttentionWindowDays,
-                    travelMarginDays: travelMarginDays)
+                    travelMarginDays: travelMarginDays, duePrecision: duePrecision)
+    }
+
+    /// The same profile read for a deadline whose day is known with `precision`.
+    public func reading(_ precision: DuePrecision) -> ReminderProfile {
+        var profile = self
+        profile.duePrecision = precision
+        return profile
+    }
+
+    /// The same reminders: the precision is how they are read, not what they are.
+    public static func == (lhs: ReminderProfile, rhs: ReminderProfile) -> Bool {
+        lhs.leadDays == rhs.leadDays && lhs.consequence == rhs.consequence && lhs.graceDays == rhs.graceDays
+            && lhs.followUpAfterLapse == rhs.followUpAfterLapse && lhs.travelMarginDays == rhs.travelMarginDays
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(leadDays)
+        hasher.combine(consequence)
+        hasher.combine(graceDays)
+        hasher.combine(followUpAfterLapse)
+        hasher.combine(travelMarginDays)
     }
 
     /// It stops being good for travel before it expires (a passport): its leads count from that day.
@@ -103,6 +132,7 @@ public struct ReminderProfile: Hashable, Sendable, Codable {
     public func withLeadDays(_ leads: [Int]) -> ReminderProfile {
         ReminderProfile(leadDays: leads, consequence: consequence, graceDays: graceDays, followUpAfterLapse: followUpAfterLapse,
                         travelMarginDays: travelMarginDays)
+            .reading(duePrecision)
     }
 
     private enum CodingKeys: String, CodingKey { case leadDays, consequence, graceDays, followUpAfterLapse, travelMarginDays }
@@ -590,6 +620,10 @@ public struct ObligationBlueprint: Hashable, Sendable, Codable, Identifiable {
     public var note: String?
     /// The section's fields that hold this deadline's facts (a policy's insurer, number and claims phone).
     public var facts: BlueprintFacts?
+    /// How exactly its day is known: a day, or only a month and a year for what is printed that way
+    /// (a car's first-aid kit and extinguisher, „EXP 05/2028”). Every screen that picks, writes or
+    /// reminds about one of its deadlines' days reads it (`Obligation.duePrecision`), never its key.
+    public var duePrecision: DuePrecision
 
     public var id: String { key }
 
@@ -606,9 +640,11 @@ public struct ObligationBlueprint: Hashable, Sendable, Codable, Identifiable {
         estimatedCost: Money? = nil,
         isSuggested: Bool = true,
         note: String? = nil,
-        facts: BlueprintFacts? = nil
+        facts: BlueprintFacts? = nil,
+        duePrecision: DuePrecision = .day
     ) {
         self.facts = facts
+        self.duePrecision = duePrecision
         self.key = key
         self.title = title
         self.kind = kind
@@ -631,8 +667,36 @@ public struct ObligationBlueprint: Hashable, Sendable, Codable, Identifiable {
         return profile
     }
 
+    /// The profile for a particular asset as its deadlines read it: with how exactly their day is
+    /// known (`ReminderProfile.duePrecision`), for what a screen says of it before the deadline
+    /// exists (its reminders' sentence, its urgency).
+    public func dueReminders(for values: FieldValues) -> ReminderProfile {
+        reminders(for: values).reading(duePrecision)
+    }
+
     private enum CodingKeys: String, CodingKey {
         case key, title, kind, completion, recurrence, firstDue, reminders, reminderVariants, appliesWhen, estimatedCost, isSuggested, note, facts
+        case duePrecision
+    }
+
+    /// As every key was written before, and the precision only for a month-only deadline, so every
+    /// other blueprint reads exactly as before.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(key, forKey: .key)
+        try c.encode(title, forKey: .title)
+        try c.encode(kind, forKey: .kind)
+        try c.encodeIfPresent(completion, forKey: .completion)
+        try c.encode(recurrence, forKey: .recurrence)
+        try c.encode(firstDue, forKey: .firstDue)
+        try c.encode(reminders, forKey: .reminders)
+        try c.encodeIfPresent(reminderVariants, forKey: .reminderVariants)
+        try c.encodeIfPresent(appliesWhen, forKey: .appliesWhen)
+        try c.encodeIfPresent(estimatedCost, forKey: .estimatedCost)
+        try c.encode(isSuggested, forKey: .isSuggested)
+        try c.encodeIfPresent(note, forKey: .note)
+        try c.encodeIfPresent(facts, forKey: .facts)
+        if duePrecision != .day { try c.encode(duePrecision, forKey: .duePrecision) }
     }
 
     public init(from decoder: Decoder) throws {
@@ -650,5 +714,6 @@ public struct ObligationBlueprint: Hashable, Sendable, Codable, Identifiable {
         isSuggested = try c.decodeIfPresent(Bool.self, forKey: .isSuggested) ?? true
         note = try c.decodeIfPresent(String.self, forKey: .note)
         facts = try? c.decodeIfPresent(BlueprintFacts.self, forKey: .facts)
+        duePrecision = DuePrecision(stored: try? c.decodeIfPresent(String.self, forKey: .duePrecision))
     }
 }

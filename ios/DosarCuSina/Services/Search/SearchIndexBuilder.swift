@@ -275,7 +275,8 @@ public struct SearchIndexBuilder {
     }
 
     private func obligationDocument(_ obligation: Obligation, templates: [String: CategoryTemplate]) -> SearchDocument {
-        let due = DosarFormat.day(obligation.dueDay, locale: locale)
+        let template = obligation.asset.flatMap { templates[$0.templateKey] }
+        let due = DosarFormat.day(obligation.due(template: template?.definition), locale: locale)
         return SearchDocument(
             id: id(.obligation, obligation.id), kind: .obligation, title: obligation.title,
             subtitle: [obligation.asset?.name, due].compactMap { $0 }.joined(separator: " · "),

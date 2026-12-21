@@ -20,6 +20,11 @@ enum SectionListWording {
         String(localized: "Când e următoarea dată pentru „\(deadline)”?", comment: "Question when adding an obligation that needs a date.")
     }
     static var date: String { String(localized: "Data") }
+    /// The date field's title for a deadline known only by its month (a first-aid kit).
+    static var month: String { String(localized: "Luna") }
+    static var monthFootnote: String {
+        String(localized: "De exemplu, luna până la care e valabil ce ai acum.", comment: "Under the first month of a usual deadline known only by its month (a first-aid kit).")
+    }
     static var dateFootnote: String {
         String(localized: "De exemplu, data până la care e valabil actul de acum.", comment: "Under the first date of a usual deadline, for any category.")
     }

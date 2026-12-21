@@ -432,9 +432,11 @@ enum HouseholdMutations {
         calendar: Calendar,
         in context: ModelContext
     ) throws -> Obligation {
-        guard let due = firstDue ?? RecurrenceEngine.firstDue(for: blueprint, values: asset.values, today: today, calendar: calendar) else {
+        guard let picked = firstDue ?? RecurrenceEngine.firstDue(for: blueprint, values: asset.values, today: today, calendar: calendar) else {
             throw ObligationActionError.missingFirstDueDate(blueprintKey: blueprint.key)
         }
+        // A month-only deadline is due on its month's last day (`DuePrecision.stored`).
+        let due = blueprint.duePrecision.stored(picked, calendar: calendar)
         let obligation = Obligation(
             title: blueprint.title,
             kind: blueprint.kind,

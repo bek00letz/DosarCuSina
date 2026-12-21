@@ -157,6 +157,15 @@ public struct CalendarDay: Hashable, Comparable, Sendable, Codable, CustomString
 
     private var firstOfMonth: CalendarDay { CalendarDay(year: year, month: month, day: 1) }
 
+    /// The first day of this day's month.
+    public var firstDayOfMonth: CalendarDay { firstOfMonth }
+
+    /// The last day of this day's month in `calendar`: 28 or 29 February, 30 or 31 for the others
+    /// (`daysInMonth`). What a day known only by its month is stored as (`DuePrecision.month`).
+    public func lastDayOfMonth(calendar: Calendar = .dosar) -> CalendarDay {
+        CalendarDay(year: year, month: month, day: daysInMonth(calendar: calendar))
+    }
+
     /// Whole days from `self` to `other` (negative when `other` is earlier).
     public func days(to other: CalendarDay, calendar: Calendar = .dosar) -> Int {
         calendar.dateComponents([.day], from: startDate(in: calendar), to: other.startDate(in: calendar)).day ?? 0

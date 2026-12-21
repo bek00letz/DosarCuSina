@@ -47,6 +47,28 @@ enum DosarFormat {
         write(day, .dayMonth, locale: locale)
     }
 
+    // MARK: - A deadline's due day
+
+    // A deadline's day is written from its `DueDate`, never from the bare day: one known only by its
+    // month (`DuePrecision.month`, a first-aid kit's „EXP 05/2028”) is written „mai 2028” in every
+    // shape, its year included, since „mai” alone could be any May. The architecture check's
+    // `due-day-written-as-a-day` rule keeps a deadline's `dueDay` out of the day writers.
+
+    /// "14 mar. 2025", or "mai 2028" for a month-only deadline.
+    static func day(_ due: DueDate, locale: Locale = .dosarDefault) -> String {
+        due.precision == .month ? monthYear(due.day, locale: locale) : day(due.day, locale: locale)
+    }
+
+    /// "14 martie 2025", or "mai 2028" for a month-only deadline.
+    static func longDay(_ due: DueDate, locale: Locale = .dosarDefault) -> String {
+        due.precision == .month ? monthYear(due.day, locale: locale) : longDay(due.day, locale: locale)
+    }
+
+    /// "14 martie", or "mai 2028" for a month-only deadline.
+    static func dayMonth(_ due: DueDate, locale: Locale = .dosarDefault) -> String {
+        due.precision == .month ? monthYear(due.day, locale: locale) : dayMonth(due.day, locale: locale)
+    }
+
     /// "14 martie"
     static func dayMonth(_ date: Date, locale: Locale = .dosarDefault, calendar: Calendar = .dosar) -> String {
         write(date, .dayMonth, locale: locale, timeZone: calendar.timeZone)
@@ -55,6 +77,11 @@ enum DosarFormat {
     /// "martie 2025"
     static func monthYear(_ day: CalendarDay, locale: Locale = .dosarDefault) -> String {
         write(day, .monthYear, locale: locale)
+    }
+
+    /// "martie": a month's name alone (`month` 1 to 12), for a picker of months.
+    static func monthName(_ month: Int, locale: Locale = .dosarDefault) -> String {
+        write(CalendarDay(year: 2001, month: min(max(month, 1), 12), day: 1), .month, locale: locale)
     }
 
     /// "martie 2025"
@@ -88,7 +115,7 @@ enum DosarFormat {
     // MARK: - One writer
 
     private enum Shape {
-        case day, longDay, dayMonth, monthYear, numericDay, time
+        case day, longDay, dayMonth, monthYear, month, numericDay, time
     }
 
     /// A calendar day is written in a calendar with no offset, so nothing can move it. A day the
@@ -119,6 +146,7 @@ enum DosarFormat {
         case .longDay: base.day().month(.wide).year()
         case .dayMonth: base.day().month(.wide)
         case .monthYear: base.month(.wide).year()
+        case .month: base.month(.wide)
         case .numericDay: base.day().month(.twoDigits).year()
         case .time: base.hour().minute()
         }

@@ -91,6 +91,9 @@ public final class ObligationActions {
     ) throws -> Undoable<HistoryEntry> {
         guard obligation.status == .active else { throw ObligationActionError.notActive }
         try requireOpen(obligation, cycle: cycle)
+        // A month-only deadline goes on from its month's last day, whatever day was read or picked.
+        let precision = obligation.duePrecision
+        let newDay = newDay.map { precision.stored($0, calendar: calendar) }
         if let newDay, !Self.continues(on: newDay, after: CalendarDay(now(), calendar: calendar)) {
             throw ObligationActionError.newDayHasPassed
         }
@@ -135,7 +138,7 @@ public final class ObligationActions {
             )
             // The new day the person gave wins over the one the rule works out; a one-off with
             // one goes on from it instead of closing.
-            if let day = newDay ?? next?.day {
+            if let day = newDay ?? next.map({ precision.stored($0.day, calendar: calendar) }) {
                 obligation.dueDay = day
                 if let next { obligation.dueMetric = next.metric }
                 entry.nextDueDay = obligation.dueDay
@@ -290,7 +293,9 @@ public final class ObligationActions {
 
     @discardableResult
     public func reschedule(_ obligation: Obligation, to day: CalendarDay) throws -> UndoReceipt {
-        try UnitOfWork.performUndoable(in: context, now: now()) {
+        // A month-only deadline is due on its month's last day (`DuePrecision.stored`).
+        let day = obligation.duePrecision.stored(day, calendar: calendar)
+        return try UnitOfWork.performUndoable(in: context, now: now()) {
             obligation.dueDay = day
             obligation.snoozedUntil = nil
             try save()

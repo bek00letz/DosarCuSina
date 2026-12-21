@@ -6,6 +6,14 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ---
 
+## 2026-12-20
+
+### A car's first-aid kit and extinguisher are two deadlines, known by their month (owner)
+- **Decided (owner):** „Trusă medicală și stingător” becomes „Trusă medicală” and „Stingător” (the law's word), each with its own date, note and „Am rezolvat”, both not suggested. The kit keeps the key `vehicle.kit`, so deadlines people already have are the kit with their date unchanged; the extinguisher is `vehicle.extinguisher`. Catalog 28. *Why:* the two expire on different dates, and one date for both reminded about one of them at the wrong time.
+- **Decided (owner):** cars that had the one deadline are offered the extinguisher, never given it: a suggestion (`KitAndExtinguisherStep`, a calm note in Urmează) per car with a kit deadline still open and none for the extinguisher, adding „Stingător” on the kit's date and renaming the kit „Trusă medicală”. A deadline's title is kept on the deadline, so a kit nobody splits keeps its old name, which stays true. The extinguisher's id is worked out from the kit's (`NameBasedID`), so two phones that both accept it keep one deadline, and nothing is offered while the binder may still be arriving.
+- **Decided (owner):** a deadline that is known only by its month is declared on its kind of deadline (`ObligationBlueprint.duePrecision`, `.month` for both): stored as the month's last day (`DuePrecision.stored`, through `CalendarDay.daysInMonth`), picked as a month and a year on every form that asks its date (adding a section, adding a deadline, „Am rezolvat”'s new end, „Editează”), written as „mai 2028” everywhere its day is written (`DueDate`, through `DosarFormat`, `DueWording`, `WhenWording`; the `due-day-written-as-a-day` check), reminded about a week before the month starts and on its first day (`UrgencyRule.reminderAnchor`, as a passport's travel cut-off), and late only after its last day. Dates people already typed stay as stored, never moved later, and read as their month. *Why:* a kit and an extinguisher print only a month („EXP 05/2028”), and a day the app made up would say more than the paper does.
+- **Alternative not taken:** a month-only choice on each stored date. It needs a database version, a new iCloud layout deployed to production and an Android migration: too much for the one case so far. If more dates turn out to be months, it can come later on top of this.
+
 ## 2026-12-14
 
 ### The privacy policy and help move to atelierul.de, one policy for both phones (owner)

@@ -487,7 +487,8 @@ No visits: offered nowhere, and Istoric adds nothing by hand.
 | Revizie periodică (`vehicleService`) | Am rezolvat / Am rezolvat… — Când; Cât a costat; Factura (Opțional. O păstrez în istoric.) — Fotografiază factura: De la service-ul care a lucrat. [Citesc factura… / Am citit factura / Factura nu s-a citit]; Kilometraj |
 | Schimb de anvelope (`tyreChange`) | Am rezolvat / Am rezolvat… — Când; Cât a costat; Factura (Opțional. O păstrez în istoric.) — Fotografiază factura: De la vulcanizare. [Citesc factura… / Am citit factura / Factura nu s-a citit]; Kilometraj |
 | CASCO (`policy`) | Am rezolvat / Am rezolvat… — Când; Cât a costat; Polița nouă (Opțional. Din ea iau data următoare.) — Fotografiază polița nouă: Cea primită de la asigurător sau de la broker. [Citesc polița nouă… / Am citit polița nouă / Polița nouă nu s-a citit / Nu am găsit o dată nouă pe ea. O păstrez oricum.] |
-| Trusă medicală și stingător (`safetyKit`) | Am rezolvat / Am rezolvat… — Când; Cât a costat; Expiră pe — De aici încep să-ți amintesc din nou. [until chosen: Alege data la care expiră. De la ea îți amintesc din nou.]; from outside the app: opens „Am rezolvat”, no widget „Gata” |
+| Trusă medicală (`safetyKit`) | Am rezolvat / Am rezolvat… — Când; Cât a costat; Expiră în — De aici încep să-ți amintesc din nou. [until chosen: Alege luna în care expiră. De la ea îți amintesc din nou.] · picked as a month and a year; from outside the app: opens „Am rezolvat”, no widget „Gata” |
+| Stingător (`safetyKit`) | Am rezolvat / Am rezolvat… — Când; Cât a costat; Expiră în — De aici încep să-ți amintesc din nou. [until chosen: Alege luna în care expiră. De la ea îți amintesc din nou.] · picked as a month and a year; from outside the app: opens „Am rezolvat”, no widget „Gata” |
 
 ### Locuințe (`home`)
 
@@ -670,7 +671,8 @@ No visits: offered nowhere, and Istoric adds nothing by hand.
 | Revizie periodică | Te anunț cu 14 zile și cu o zi înainte. — on its page: La fiecare 15.000 km sau în fiecare an, ce vine mai întâi. |
 | Schimb de anvelope | Te anunț cu 14 zile înainte. — on its page: În fiecare an, pe 15 aprilie și pe 1 noiembrie. |
 | CASCO | Te anunț cu o lună și cu 7 zile înainte și în ziua termenului. — on its page: În fiecare an, de la data termenului. |
-| Trusă medicală și stingător | Data expirării e pe ambalaj. — Te anunț cu 14 zile înainte și în ziua termenului. — on its page: Nu se repetă. |
+| Trusă medicală | Data expirării e pe ambalaj. — Te anunț cu 7 zile înainte de începutul lunii și în prima ei zi. — on its page: Nu se repetă. |
+| Stingător | Data expirării e pe eticheta stingătorului. — Te anunț cu 7 zile înainte de începutul lunii și în prima ei zi. — on its page: Nu se repetă. |
 
 ### Locuințe (`home`)
 
@@ -874,7 +876,8 @@ No usual deadlines: only „Alt termen”.
 | Revizie periodică (`job`, stored as `maintenance`) | Ce s-a făcut · Service-ul · Cum a lucrat? (only when someone did it) · Nr. 0001 · deleting: Termenul rămâne cum e acum. |
 | Schimb de anvelope (`job`, stored as `maintenance`) | Ce s-a făcut · Service-ul · Cum a lucrat? (only when someone did it) · Nr. 0001 · deleting: Termenul rămâne cum e acum. |
 | CASCO (`policy`, stored as `payment`) | Ce acoperă · Asigurătorul · no rating · Polița nr. 0001 · deleting: Termenul rămâne cum e acum. |
-| Trusă medicală și stingător (`purchase`, stored as `purchase`) | Ce ai cumpărat · De unde · no rating · Factura nr. 0001 · deleting: Termenul rămâne cum e acum. |
+| Trusă medicală (`purchase`, stored as `purchase`) | Ce ai cumpărat · De unde · no rating · Factura nr. 0001 · deleting: Termenul rămâne cum e acum. |
+| Stingător (`purchase`, stored as `purchase`) | Ce ai cumpărat · De unde · no rating · Factura nr. 0001 · deleting: Termenul rămâne cum e acum. |
 
 ### Locuințe (`home`)
 
@@ -1519,7 +1522,8 @@ What a section's page says in its pockets and its „Adaugă…” menu while it
 | A deadline: Revizie periodică | Te anunț cu 14 zile și cu o zi înainte. — (ticked) |
 | A deadline: Schimb de anvelope | Te anunț cu 14 zile înainte. — (ticked) |
 | A deadline: CASCO | Te anunț cu o lună și cu 7 zile înainte și în ziua termenului. — (unticked, its date asked) |
-| A deadline: Trusă medicală și stingător | Te anunț cu 14 zile înainte și în ziua termenului. / Data expirării e pe ambalaj. — (unticked, its date asked) |
+| A deadline: Trusă medicală | Te anunț cu 7 zile înainte de începutul lunii și în prima ei zi. / Data expirării e pe ambalaj. — (unticked, its date asked) |
+| A deadline: Stingător | Te anunț cu 7 zile înainte de începutul lunii și în prima ei zi. / Data expirării e pe eticheta stingătorului. — (unticked, its date asked) |
 | Under the deadlines | Pe cele care cer o dată le poți adăuga și mai târziu, din pagina secțiunii sau dintr-o poză a actului. |
 | The deadlines' button | Adaugă în dosar |
 

@@ -108,8 +108,27 @@ public enum WhenWording {
 
     /// The same words starting a line on their own: "Azi", "În 5 zile", "Depășit de 3 zile".
     public static func standalone(_ urgency: AttentionUrgency, daysRemaining days: Int, from today: Date = Date(), calendar: Calendar = .dosar) -> String {
-        let text = phrase(urgency, daysRemaining: days, from: today, calendar: calendar)
-        return String(text.prefix(1)).uppercased(with: .dosarDefault) + String(text.dropFirst())
+        capitalized(phrase(urgency, daysRemaining: days, from: today, calendar: calendar))
+    }
+
+    /// When a deadline is: as above, but one known only by its month (`DuePrecision.month`) says
+    /// its month until its last day has come, "în mai 2028", since counting days to a day nobody
+    /// chose would say more than is known. Every surface that says when a deadline is, says it so.
+    public static func phrase(_ urgency: AttentionUrgency, due: DueDate, daysRemaining days: Int, from today: Date = Date(), calendar: Calendar = .dosar) -> String {
+        guard due.precision == .month, days > 0 else {
+            return phrase(urgency, daysRemaining: days, from: today, calendar: calendar)
+        }
+        return String(localized: "în \(DosarFormat.monthYear(due.day))", table: "Shared",
+                      comment: "When: a deadline known only by its month, e.g. 'în mai 2028'.")
+    }
+
+    /// The same words starting a line on their own: "În mai 2028", "Azi", "Depășit de 3 zile".
+    public static func standalone(_ urgency: AttentionUrgency, due: DueDate, daysRemaining days: Int, from today: Date = Date(), calendar: Calendar = .dosar) -> String {
+        capitalized(phrase(urgency, due: due, daysRemaining: days, from: today, calendar: calendar))
+    }
+
+    private static func capitalized(_ text: String) -> String {
+        String(text.prefix(1)).uppercased(with: .dosarDefault) + String(text.dropFirst())
     }
 }
 

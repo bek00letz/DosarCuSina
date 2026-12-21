@@ -178,7 +178,12 @@ struct CopyMatrixTests {
                             + "[\(paper.readingWords) / \(paper.readWords) / \(paper.unreadWords)"
                             + (paper.readsADate ? " / \(paper.noDateKeptWords)]" : "]"))
             }
-            if let newEnd = shape.newEnd { asks.append("\(newEnd.label) — \(CompletionWording.newEndFootnote) [until chosen: \(newEnd.needed)]") }
+            if let newEnd = shape.newEnd {
+                // A month-only deadline (a first-aid kit) asks its new end as a month and a year.
+                let precision = blueprint.duePrecision
+                asks.append("\(newEnd.label(precision)) — \(CompletionWording.newEndFootnote) [until chosen: \(newEnd.needed(precision))]"
+                            + (precision == .month ? " · picked as a month and a year" : ""))
+            }
             if let note = shape.note { asks.append("\(CompletionWording.note) — \(note.prompt)") }
             if let counter = counterTitle(blueprint, in: definition) { asks.append(counter) }
             if let replacement = shape.replacement {

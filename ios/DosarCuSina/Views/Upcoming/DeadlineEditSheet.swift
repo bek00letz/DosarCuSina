@@ -104,7 +104,11 @@ struct DeadlineEditSheet: View {
         VStack(alignment: .leading, spacing: DS.Space.s) {
             DSSectionHeader("Când e termenul")
             DSCard {
-                DSDateField("Data", date: dueDate, isRequired: true)
+                if precision == .month {
+                    DSDateField("Luna", date: dueDate, precision: .month, isRequired: true)
+                } else {
+                    DSDateField("Data", date: dueDate, isRequired: true)
+                }
             }
         }
     }
@@ -159,9 +163,12 @@ struct DeadlineEditSheet: View {
     /// The editor's view of the draft: "Revino la cele obișnuite" while the draft's reminders
     /// differ from the usual ones; the sentence counted in the cycle the draft gives.
     private var reminderSettings: ReminderSettings {
-        ReminderSettings(profile: draft.reminders, usual: usual.flatMap { $0 == draft.reminders ? nil : $0 }, due: draft.dueDay,
+        ReminderSettings(profile: draft.reminders.reading(precision), usual: usual.flatMap { $0 == draft.reminders ? nil : $0 }, due: draft.dueDay,
                          rule: draft.recurrence, minuteOfDay: draft.reminderMinuteOfDay, usualMinuteOfDay: preferences.reminderMinuteOfDay)
     }
+
+    /// How exactly its day is known: a month-only deadline's day is picked as a month.
+    private var precision: DuePrecision { obligation.duePrecision }
 
     private var importance: Binding<DeadlineChoice.Importance?> {
         Binding { draft.importance } set: { if let answer = $0 { draft.choose(answer) } }

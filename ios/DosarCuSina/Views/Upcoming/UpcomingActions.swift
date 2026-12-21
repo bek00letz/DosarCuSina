@@ -36,8 +36,11 @@ struct UpcomingActions {
         let done = try actions.complete(obligation, cycle: cycle)
         let message: LocalizedStringResource
         if obligation.status == .active {
-            let next = DosarFormat.longDay(obligation.dueDay)
-            message = "\(title): gata. Următorul termen e pe \(next)."
+            let due = obligation.due
+            let next = DosarFormat.longDay(due)
+            message = due.precision == .month
+                ? "\(title): gata. Următorul termen e în \(next)."
+                : "\(title): gata. Următorul termen e pe \(next)."
         } else {
             message = "\(title): gata."
         }

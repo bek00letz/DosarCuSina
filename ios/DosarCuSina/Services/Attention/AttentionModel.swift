@@ -26,15 +26,20 @@ public struct AttentionAssetGroup: Hashable, Sendable, Identifiable {
 
     public var id: String { assetId?.uuidString ?? "unassigned" }
     public var nextDay: CalendarDay? { entries.first?.obligation.dueDay }
+    /// The soonest deadline's day with how exactly it is known, as it is written.
+    public var nextDue: DueDate? { entries.first?.obligation.due }
 }
 
 /// Everything beyond the "soon" window, summarized instead of listed.
 public struct AttentionLaterSummary: Hashable, Sendable {
     public var count: Int
-    public var nextDay: CalendarDay?
+    /// The soonest of them, with how exactly its day is known, as it is written.
+    public var nextDue: DueDate?
     public var estimatedCost: MoneyTotals
 
-    public static let empty = AttentionLaterSummary(count: 0, nextDay: nil, estimatedCost: MoneyTotals())
+    public var nextDay: CalendarDay? { nextDue?.day }
+
+    public static let empty = AttentionLaterSummary(count: 0, nextDue: nil, estimatedCost: MoneyTotals())
 }
 
 /// What deserves attention now, shaped so the Radar stays short however much is tracked:
@@ -104,7 +109,7 @@ public enum AttentionModel {
                 soonEntries.append(item)
             } else {
                 later.count += 1
-                later.nextDay = min(later.nextDay ?? obligation.dueDay, obligation.dueDay)
+                if later.nextDue.map({ obligation.dueDay < $0.day }) ?? true { later.nextDue = obligation.due }
                 if let cost = obligation.estimatedCost { later.estimatedCost.add(cost) }
             }
         }

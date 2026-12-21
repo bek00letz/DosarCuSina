@@ -18,6 +18,8 @@ enum DeadlineFormWording {
     static var repeats: String { String(localized: "Se repetă") }
     static var when: String { String(localized: "Când e termenul") }
     static var date: String { String(localized: "Data") }
+    /// The date field's title for a deadline known only by its month (a first-aid kit).
+    static var month: String { String(localized: "Luna") }
     static var save: String { String(localized: "Salvează termenul") }
     static var notSaved: String { String(localized: "Nu s-a salvat") }
 

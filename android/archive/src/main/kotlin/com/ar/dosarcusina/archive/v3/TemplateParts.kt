@@ -212,7 +212,7 @@ data class ComponentDefinition(
 /**
  * One of a category's usual deadlines, as the archive writes it: its key, title, kind and how
  * it completes; its recurrence, first due date, reminders and facts are kept as written (the
- * engines that read them come in Phase 3).
+ * engines that read them come in Phase 3), and how exactly its due day is known ([duePrecision]).
  */
 data class ObligationBlueprint(
     val key: String,
@@ -228,6 +228,8 @@ data class ObligationBlueprint(
     val isSuggested: Boolean = false,
     val note: String? = null,
     val facts: JsonElement? = null,
+    /** How exactly its due day is known: "month" for one known only by its month (a car's kit), none for a day. */
+    val duePrecision: String? = null,
 ) {
     companion object {
         val codec: JsonCodec<ObligationBlueprint> = codec(
@@ -246,6 +248,7 @@ data class ObligationBlueprint(
                     isSuggested = record.boolOrNull("isSuggested") ?: true,
                     note = record.stringOrNull("note"),
                     facts = record.element("facts"),
+                    duePrecision = record.stringOrNull("duePrecision"),
                 )
             },
             write = { blueprint ->
@@ -263,6 +266,7 @@ data class ObligationBlueprint(
                     put("isSuggested", blueprint.isSuggested)
                     put("note", blueprint.note)
                     put("facts", blueprint.facts)
+                    put("duePrecision", blueprint.duePrecision)
                 }
             },
         )

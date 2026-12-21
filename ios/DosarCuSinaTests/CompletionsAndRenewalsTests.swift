@@ -42,30 +42,32 @@ struct CompletionsAndRenewalsTests {
 
     // MARK: 1. A one-off closed with a new day
 
-    @Test("The kit closed with its new expiry: in Istoric, still active, on the new day")
+    @Test("The kit closed with its new expiry: in Istoric, still active, on the new month's last day")
     func theKitGoesOnFromItsNewExpiry() async throws {
         let context = try makeContext()
         var values = FieldValues()
         values["vehicle.plate"] = .text("B-123-ABC")
         let golf = try section(context, BuiltInTemplates.Key.vehicle, name: "VW Golf 2018", values: values)
         let template = try #require(try TemplateStore(context: context).template(forKey: golf.templateKey))
-        let blueprint = try #require(template.blueprints.first { $0.key == "vehicle.kit" })
+        let blueprint = try #require(template.blueprints.first { $0.key == BuiltInBlueprints.vehicleKit })
+        // Known only by its month: the day picked is kept as the month's last day.
         let kit = try actions(context).create(from: blueprint, for: golf, firstDue: CalendarDay("2026-11-20"))
+        #expect(kit.dueDay == CalendarDay("2026-11-30"))
         #expect(kit.completion(in: context).newEnd == .expires && !kit.recurrence.repeats)
 
         let draft = CompletionDraft(date: noon(today), amount: 120, newExpiry: noon("2030-11-01"))
         let outcome = try await file(draft, closing: kit, in: context, cycle: kit.dueDay)
 
         let entry = try #require(outcome.completion, "Recorded in Istoric")
-        #expect(entry.cycleDueDay == CalendarDay("2026-11-20"))
-        #expect(entry.nextDueDay == CalendarDay("2030-11-01"))
+        #expect(entry.cycleDueDay == CalendarDay("2026-11-30"))
+        #expect(entry.nextDueDay == CalendarDay("2030-11-30"), "The new month's last day, whatever day was picked")
         #expect(entry.totalCost == Money(120))
         #expect(kit.status == .active, "It still reminds about the new kit")
-        #expect(kit.dueDay == CalendarDay("2030-11-01"))
-        #expect(outcome.nextDue == CalendarDay("2030-11-01"))
+        #expect(kit.dueDay == CalendarDay("2030-11-30"))
+        #expect(outcome.nextDue == CalendarDay("2030-11-30"))
 
         try #require(outcome.receipt).undo()
-        #expect(kit.dueDay == CalendarDay("2026-11-20") && kit.status == .active && kit.history.isEmpty, "Anulează takes it all back")
+        #expect(kit.dueDay == CalendarDay("2026-11-30") && kit.status == .active && kit.history.isEmpty, "Anulează takes it all back")
     }
 
     @Test("A one-off of one's own closed with a new day goes on from it", arguments: [ObligationKind.renewal, .insurance, .legal])

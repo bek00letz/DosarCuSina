@@ -277,6 +277,7 @@ struct CatalogExportTests {
             "homeGasRevision": BuiltInBlueprints.homeGasRevision, "documentRenew": BuiltInBlueprints.documentRenew,
             "petRabies": BuiltInBlueprints.petRabies, "petVaccine": BuiltInBlueprints.petVaccine,
             "warrantyEnds": BuiltInBlueprints.warrantyEnds, "healthEUCard": BuiltInBlueprints.healthEUCard,
+            "vehicleKit": BuiltInBlueprints.vehicleKit, "vehicleExtinguisher": BuiltInBlueprints.vehicleExtinguisher,
         ],
         KeyType(name: "SubscriptionFields", enumName: "SubscriptionFields", file: "ios/DosarCuSina/Services/Subscriptions/SubscriptionFields.swift"): [
             "provider": SubscriptionFields.provider, "service": SubscriptionFields.service, "group": SubscriptionFields.group,

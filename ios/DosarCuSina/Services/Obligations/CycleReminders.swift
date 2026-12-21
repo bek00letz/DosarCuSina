@@ -36,7 +36,13 @@ extension Obligation {
     /// urgency, Urmează, the widget and the page read. The stored profile (`reminders`) is what
     /// the person edits.
     public var cycleReminders: ReminderProfile {
-        reminders.forCycle(due: dueDay, rule: recurrence)
+        cycleReminders(reading: duePrecision)
+    }
+
+    /// Its reminders as this cycle uses them, read for a day known with `precision` (what its
+    /// blueprint declares, `duePrecision(template:)`, for a caller that has its category at hand).
+    public func cycleReminders(reading precision: DuePrecision) -> ReminderProfile {
+        reminders.reading(precision).forCycle(due: dueDay, rule: recurrence)
     }
 
     /// The one urgency rule for this deadline, from the reminders of its cycle.
