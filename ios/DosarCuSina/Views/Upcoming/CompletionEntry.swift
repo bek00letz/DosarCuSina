@@ -62,7 +62,7 @@ private struct CompletionSheetModifier: ViewModifier {
             if let obligation = UpcomingActions(context: context).obligation(request.obligationID) {
                 // Behind its own section's lock, wherever it was opened from (Urmează is open):
                 // when the lock comes back while it is up, it shows the locked state and files nothing.
-                RouteLockGate(obligation.asset.map { .section($0.id) } ?? .open, inSheet: true) {
+                RouteLockGate(obligation.lock, inSheet: true, unnamed: .unnamedSection) {
                     ObligationCompleteSheet(obligation: obligation, cycle: request.cycle) { result in
                         self.request = nil
                         if let result { toast = result }
@@ -92,9 +92,9 @@ struct OutsideCompletionSheet: View {
 
     var body: some View {
         if let obligation = matches.first {
-            // Behind its section's lock, as the page's own sheet is; a deadline of the whole
-            // household has no section, so no lock.
-            RouteLockGate(obligation.asset.map { .section($0.id) } ?? .open, inSheet: true) { sheet(obligation) }
+            // Behind its section's lock, as the page's own sheet is (`Obligation.lock`): a deadline of
+            // the whole household has none.
+            RouteLockGate(obligation.lock, inSheet: true, unnamed: .unnamedSection) { sheet(obligation) }
         } else {
             DSEmptyState("Termenul nu mai există", systemImage: "calendar.badge.exclamationmark", message: "Poate a fost șters împreună cu secțiunea lui.")
         }

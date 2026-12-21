@@ -22,24 +22,35 @@ enum ParentLinks {
     /// The names of the ids, in every model that has one.
     static let idNames: Set<String> = ["assetID", "entryID", "attachmentID"]
 
-    /// Writes the id of what holds each record the context inserted or changed, from its link.
+    /// Writes the id of what holds each record the context inserted or changed, from its link. A
+    /// link that let go of what is no longer here (another device deleted it) keeps its id, so the
+    /// record still goes back to a copy with that id or waits for „Recuperate” however often it is
+    /// saved since (`holderIsGone`); a link the app moved away from what is still here follows.
     nonisolated static func stamp(_ context: ModelContext) {
         context.processPendingChanges()
         for model in context.insertedModelsArray + context.changedModelsArray where !model.isDeleted {
             switch model {
-            case let record as Obligation: follow(&record.assetID, record.asset?.id)
-            case let record as Attachment: follow(&record.assetID, record.asset?.id)
-            case let record as HistoryEntry: follow(&record.assetID, record.asset?.id)
-            case let record as MeasurementLog: follow(&record.assetID, record.asset?.id)
-            case let record as ServiceItem: follow(&record.entryID, record.entry?.id)
-            case let record as AttachmentPage: follow(&record.attachmentID, record.attachment?.id)
+            case let record as Obligation: follow(&record.assetID, record.asset?.id, Asset.self, in: context)
+            case let record as Attachment: follow(&record.assetID, record.asset?.id, Asset.self, in: context)
+            case let record as HistoryEntry: follow(&record.assetID, record.asset?.id, Asset.self, in: context)
+            case let record as MeasurementLog: follow(&record.assetID, record.asset?.id, Asset.self, in: context)
+            case let record as ServiceItem: follow(&record.entryID, record.entry?.id, HistoryEntry.self, in: context)
+            case let record as AttachmentPage: follow(&record.attachmentID, record.attachment?.id, Attachment.self, in: context)
             default: break
             }
         }
     }
 
-    nonisolated private static func follow(_ id: inout UUID?, _ link: UUID?) {
-        if id != link { id = link }
+    nonisolated private static func follow<Holder: UndoableRecord>(_ id: inout UUID?, _ link: UUID?, _ holder: Holder.Type,
+                                                                   in context: ModelContext) {
+        guard id != link else { return }
+        if link == nil, let id, holderIsGone(Holder.self, id, in: context) { return }
+        id = link
+    }
+
+    /// Whether the record `id` names is no longer here, or goes in this step.
+    nonisolated static func holderIsGone<Holder: UndoableRecord>(_ holder: Holder.Type, _ id: UUID, in context: ModelContext) -> Bool {
+        Holder.find(id.uuidString, in: context).map(\.isDeleted) ?? true
     }
 
     // MARK: Left without what held them

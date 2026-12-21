@@ -74,7 +74,7 @@ private struct HistoryNoteSheetModifier: ViewModifier {
             var descriptor = FetchDescriptor<HistoryEntry>(predicate: #Predicate { $0.id == id })
             descriptor.fetchLimit = 1
             guard let entry = try? context.fetch(descriptor).first else { return .open }
-            return entry.asset.map { .section($0.id) } ?? .open
+            return entry.lock
         }
     }
 }

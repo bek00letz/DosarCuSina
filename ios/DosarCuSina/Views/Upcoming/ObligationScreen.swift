@@ -31,10 +31,10 @@ struct ObligationScreen: View {
         return .asset(asset.id)
     }
 
-    /// The lock the page's own sheets live behind: its section's; none for a deadline of the
-    /// whole household.
+    /// The lock the page's own sheets live behind: the deadline's own (`Obligation.lock`), its
+    /// section's; none for a deadline of the whole household.
     static func sheetLock(for obligation: Obligation) -> RouteLock {
-        obligation.asset.map { .section($0.id) } ?? .open
+        obligation.lock
     }
 }
 
@@ -71,8 +71,9 @@ private struct ObligationPage: View {
         obligation.asset.flatMap { try? TemplateStore(context: context).template(forKey: $0.templateKey) }
     }
 
-    /// A deadline of the whole household has no section, so no lock.
-    private var isLocked: Bool { obligation.asset.map { vault.isLocked($0, template: template) } ?? false }
+    /// By the deadline's one answer (`Obligation.isSensitive(in:)`): a deadline of the whole
+    /// household has no lock; one whose section can't be found is locked while anything is.
+    private var isLocked: Bool { vault.isLocked(sectionIsSensitive: obligation.isSensitive(in: context)) }
 
     /// On: one "Editează" (the toolbar's, and the schedule card's) opens one sheet for the
     /// deadline's name, importance, date, repeat, reminders and reminder time, saved once
@@ -191,7 +192,7 @@ private struct ObligationPage: View {
                     }
                     .buttonStyle(.dsPressable)
                     .accessibilityHint(Text("Deschide secțiunea.", comment: "VoiceOver hint of the section's name on a deadline's page."))
-                } else if obligation.asset == nil {
+                } else if obligation.isTheHouseholds {
                     Text("Pentru toată casa").dsFont(.subheadline)
                 }
                 if obligation.isExample { DSExampleBadge() }
