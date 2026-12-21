@@ -13,7 +13,10 @@
 #                           :core:animalsnifferSelfTest)
 #   android-launch          opens the debug and the release app on an emulator, on
 #                           Android 11 and a recent Android, and fails if it stops as
-#                           it opens (scripts/android-launch-check.sh)
+#                           it opens (scripts/android-launch-check.sh); then runs the tests
+#                           on the phone (android/app/src/androidTest), the app's main
+#                           paths among them, against the debug build and against the
+#                           release build shrunk as Google Play gets it
 # Reproduce the first two with the same Gradle command from android/ (see README); the
 # launch check with the script, against a running emulator or phone.
 name: Android
@@ -178,9 +181,12 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # Then the tests that need the phone's own libraries (src/androidTest: a typed PDF read with
-      # PDFBox, as the app starts it), on a fresh install of the debug app and then of the release
-      # app, shrunk as Google Play gets it (signed with the debug key to install it).
+      # Then the tests on the phone (src/androidTest): the app's main paths once each (capture with
+      # the phone's text reader, a backup with and without a password, each AI provider's request
+      # and recorded answer, the widget, the reminders' broadcasts, a share into De verificat) and
+      # what needs the phone's own libraries, on a fresh install of the debug app and then of the
+      # release app, shrunk as Google Play gets it and signed with the debug key. The release build
+      # keeps only what the tests call in it, traced from them (android/app/build.gradle.kts).
       - name: Open the app on the emulator, then run the tests on the phone
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -207,4 +213,5 @@ jobs:
             android-launch-logs/
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/
+            android/app/build/outputs/androidTest-keep-rules/
           if-no-files-found: ignore
