@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import com.ar.dosarcusina.app.share.OpenedFile
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSControl
@@ -35,6 +36,14 @@ import com.ar.dosarcusina.ui.settings.DataRepairPrompt
 
 /** The shell's router, for a screen that opens or pushes a route; provided by [AppShell]. */
 val LocalShellRouter = staticCompositionLocalOf<ShellRouter> { error("No ShellRouter: screens draw inside AppShell") }
+
+/**
+ * What arrived from outside the screens ([AppNavigator]), for a screen that takes its part of it:
+ * Setări's „Pune înapoi o copie” takes a backup another app opened. Provided by [AppShell].
+ */
+val LocalAppNavigator = staticCompositionLocalOf<AppNavigator> {
+    error("No AppNavigator: screens draw inside AppShell")
+}
 
 /**
  * The app once the store is open, as the iPhone app's `AppShell`: four labelled tabs, each with its
@@ -59,6 +68,7 @@ fun AppShell(
     }
     CompositionLocalProvider(
         LocalShellRouter provides router,
+        LocalAppNavigator provides navigator,
         LocalShellSheets provides router.sheets,
         LocalLockGate provides lockGate,
         LocalToastCenter provides toasts,
@@ -78,6 +88,15 @@ fun AppShell(
             LocalOpenBinder.current.repairs,
             router,
             isAllowed = !router.sheets.isBusy && !navigator.isLocked,
+        )
+        // A file another app opened that the app can't open: said once the lock lets it.
+        DSDialog(
+            visible = navigator.hasUnopenedFile && !navigator.isLocked,
+            title = OpenedFile.title,
+            message = OpenedFile.message,
+            confirmTitle = Word.app("Închide").written(),
+            onConfirm = navigator::dismissUnopenedFile,
+            onDismissRequest = navigator::dismissUnopenedFile,
         )
     }
 }

@@ -18,6 +18,11 @@
 -keep class com.ar.dosarcusina.app.graph.BinderState { *; }
 -keep class com.ar.dosarcusina.app.graph.BinderState$* { *; }
 -keep class com.ar.dosarcusina.app.phone.PhonePreferences { *; }
+-keep class com.ar.dosarcusina.app.phone.ShareFileProvider { *; }
+-keep class com.ar.dosarcusina.app.phone.ShareFileProvider$* { *; }
+-keep class com.ar.dosarcusina.app.graph.OpenBinder { *; }
+-keep class com.ar.dosarcusina.app.graph.AppPlaces { *; }
+-keep class com.ar.dosarcusina.ui.settings.BackupOperations { *; }
 -keep class com.ar.dosarcusina.ui.shell.** { *; }
 -keep class kotlinx.serialization.json.** { *; }
 # The Kotlin and coroutines code the tests share with the app (the test APK has no copy of its own).

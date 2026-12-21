@@ -37,6 +37,12 @@ data class ShareConfirmation(
         data object Unsupported : Phase
 
         /**
+         * One file, shared alone, that is neither a backup („Pune înapoi o copie” takes those) nor a
+         * photo, a PDF or text ([OpenedFile.Destination.CANNOT_OPEN]).
+         */
+        data object Unopenable : Phase
+
+        /**
          * Nothing arrived, and why, for [count] files: each reason says what to do next. With
          * [ofReason], only that many had the reason: the files failed differently.
          */
@@ -84,6 +90,11 @@ data class ShareConfirmation(
             Phase.Unsupported -> ShareConfirmation(
                 title = Word.shared("Nu pot primi asta").written(),
                 message = ShareFailureWording.advice(ShareFailure.UNSUPPORTED_TYPE),
+                action = Action.CLOSE,
+            )
+            Phase.Unopenable -> ShareConfirmation(
+                title = Word.shared("Nu pot primi asta").written(),
+                message = OpenedFile.message,
                 action = Action.CLOSE,
             )
             is Phase.Failed -> failed(phase)

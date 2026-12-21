@@ -5,6 +5,7 @@ import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.BinderState
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.graph.PhoneLog
+import com.ar.dosarcusina.app.share.ShareInbox
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.archive.ArchiveEncryption
 import com.ar.dosarcusina.archive.ArchiveImportMode
@@ -66,6 +67,19 @@ class SettingsAndBackupTest {
         assertTrue(waiting.exists(), "a choice may still come back for it")
         assertFalse(left.exists())
         assertTrue(staged.exists(), "only copies made to leave the phone")
+    }
+
+    @Test
+    fun `a backup to put back is copied in whole, and a file not handed over leaves nothing`() {
+        val bytes = ByteArray(3 * ShareInbox.CHUNK_LENGTH + 17) { (it % 251).toByte() }
+        val staged = runBlocking { BackupOperations.stageBackup(places) { bytes.inputStream() } }.getOrThrow()
+        assertEquals(places.backups, staged.parentFile)
+        assertTrue(staged.readBytes().contentEquals(bytes))
+        staged.delete()
+
+        val missing = runBlocking { BackupOperations.stageBackup(places) { null } }
+        assertTrue(missing.isFailure)
+        assertEquals(emptyList<File>(), places.backups.listFiles().orEmpty().toList())
     }
 
     @Test

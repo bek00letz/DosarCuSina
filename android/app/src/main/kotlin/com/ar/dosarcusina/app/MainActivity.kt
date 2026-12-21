@@ -1,8 +1,10 @@
 package com.ar.dosarcusina.app
 
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -15,6 +17,9 @@ import androidx.lifecycle.lifecycleScope
 import com.ar.dosarcusina.app.graph.BinderState
 import com.ar.dosarcusina.app.locale.AppLocale
 import com.ar.dosarcusina.app.security.AndroidLockPrompt
+import com.ar.dosarcusina.app.share.ContentItem
+import com.ar.dosarcusina.app.share.OpenedFile
+import com.ar.dosarcusina.app.share.ShareReceiveActivity
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.StoredDay
 import com.ar.dosarcusina.ui.ds.DosarTheme
@@ -24,7 +29,9 @@ import com.ar.dosarcusina.ui.shell.AppRoot
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.ShellKeeper
 import com.ar.dosarcusina.ui.shell.DeepLink
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
@@ -108,8 +115,38 @@ class MainActivity : ComponentActivity() {
                 return
             }
         }
+        val data = intent.data
+        if (intent.action == Intent.ACTION_VIEW && data?.scheme == ContentResolver.SCHEME_CONTENT) {
+            openFile(data, intent.type)
+            return
+        }
         val raw = intent.dataString ?: return
         DeepLink.route(raw)?.let(navigator::open)
+    }
+
+    /**
+     * A file another app opened with the app (a tap in Files, an attachment, a download), or a
+     * backup the share handed over ([openFileIntent]), sent where its first bytes say ([OpenedFile]):
+     * a backup to Setări's „Pune înapoi o copie” through the [navigator], so it waits behind the app
+     * lock as every route does; a photo, a PDF or text to De verificat through the share; anything
+     * else said plainly. Read away from the main thread, in the model's scope, so the activity made
+     * again meanwhile loses nothing.
+     */
+    private fun openFile(uri: Uri, type: String?) {
+        val file = ContentItem(applicationContext.contentResolver, uri, type, isOwn = false)
+        val app = applicationContext
+        model.viewModelScope.launch {
+            val destination = withContext(Dispatchers.IO) {
+                OpenedFile.destination(OpenedFile.header(file::open), file.mimeType, file.name)
+            }
+            when (destination) {
+                // One that couldn't be read is read again by the restore, which says why it can't.
+                OpenedFile.Destination.RESTORE, OpenedFile.Destination.UNREAD -> navigator.openBackup(uri.toString())
+                OpenedFile.Destination.INBOX ->
+                    app.startActivity(ShareReceiveActivity.receiving(app, uri, file.mimeType))
+                OpenedFile.Destination.CANNOT_OPEN -> navigator.cannotOpenFile()
+            }
+        }
     }
 
     companion object {
@@ -119,6 +156,18 @@ class MainActivity : ComponentActivity() {
         const val ACTION_COMPLETE_PROTECTED: String = "com.ar.dosarcusina.action.COMPLETE_PROTECTED"
         private const val EXTRA_OBLIGATION_ID = "dosar.complete.obligationId"
         private const val EXTRA_CYCLE_ISO = "dosar.complete.cycleIso"
+
+        /**
+         * Opens the app with a file another app handed over ([uri], read with the grant it came
+         * with), as a file opened from Files is: the share hands a backup shared alone over this way.
+         */
+        fun openFileIntent(context: Context, uri: Uri): Intent =
+            Intent(Intent.ACTION_VIEW, uri, context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
 
         fun completeProtectedIntent(context: Context, obligationId: UUID, cycle: CalendarDay): Intent =
             Intent(context, MainActivity::class.java).apply {

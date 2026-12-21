@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.app.share
 
 import android.app.Application
+import android.content.ClipData
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
@@ -12,11 +13,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.ar.dosarcusina.app.MainActivity
 import com.ar.dosarcusina.app.appGraph
 import com.ar.dosarcusina.app.locale.AppLocale
 import com.ar.dosarcusina.ui.ds.DosarTheme
@@ -37,7 +40,8 @@ import java.io.InputStream
  * „Dosar cu Șină” in Android's share sheet, from Gmail, WhatsApp, Photos and Files: the iPhone app's
  * share extension (ios/DosarCuSinaShare/ShareViewController.swift). It only copies what it receives
  * into the inbox and says what happens next; reading the document happens later in the app, where
- * the person reviews it in De verificat. No database, no recognition here, so it stays light.
+ * the person reviews it in De verificat. No database, no recognition here, so it stays light. A
+ * backup shared alone isn't copied here: the app opens it in „Pune înapoi o copie” ([OpenedFile]).
  *
  * The confirmation stays until „Închide”; while copying, „Renunță” (or back) stops the share and the
  * screen closes once what it staged is gone. The share keeps running across a turn of the phone
@@ -57,6 +61,9 @@ class ShareReceiveActivity : ComponentActivity() {
         model.start(SharedIntent.items(intent, contentResolver, packageName, applicationInfo.dataDir))
         setContent {
             DosarTheme {
+                // A backup shared alone went to the app's „Pune înapoi o copie”: nothing is left to say here.
+                val handedOver by model.handedOver.collectAsState()
+                LaunchedEffect(handedOver) { if (handedOver) finish() }
                 val phase by model.phase.collectAsState()
                 val stopping by model.stopping.collectAsState()
                 BackHandler { if (phase == ShareConfirmation.Phase.Working) stop() else finish() }
@@ -68,6 +75,24 @@ class ShareReceiveActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    companion object {
+        /**
+         * Shares [uri] into De verificat, as another app's share does: for a photo, a PDF or text
+         * another app opened with the app ([com.ar.dosarcusina.app.MainActivity]), read with the
+         * grant it came with.
+         */
+        fun receiving(context: Context, uri: Uri, mimeType: String?): Intent =
+            Intent(Intent.ACTION_SEND).apply {
+                setClass(context, ShareReceiveActivity::class.java)
+                setType(mimeType ?: STREAM_TYPE)
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri(null, uri)
+                flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+
+        private const val STREAM_TYPE = "application/octet-stream"
     }
 
     /** „Renunță”: the share stops at once, and the screen closes once what it staged is gone. */
@@ -93,11 +118,35 @@ class ShareReceiveModel(application: Application) : AndroidViewModel(application
     /** „Renunță” was tapped: the screen closes once, whatever else is tapped meanwhile. */
     val stopping: StateFlow<Boolean> = isStopping.asStateFlow()
 
+    private val handOver = MutableStateFlow(false)
+
+    /** The share was a backup, handed to the app's „Pune înapoi o copie”: the screen closes. */
+    val handedOver: StateFlow<Boolean> = handOver.asStateFlow()
+
+    /**
+     * Receives [items]. A file shared alone is first known by its first bytes ([OpenedFile]): a
+     * backup goes to the app, which opens it in Setări's „Pune înapoi o copie” as it opens one from
+     * Files; anything else is delivered into De verificat as always, and a file that is neither a
+     * backup nor anything De verificat takes is said plainly ([ShareConfirmation.Phase.Unopenable]).
+     */
     fun start(items: List<IncomingItem>) {
         if (receiving != null) return
         val app = getApplication<Application>()
         val graph = app.appGraph
         receiving = viewModelScope.launch {
+            val alone = items.singleOrNull() as? ContentItem
+            val destination = alone?.let { file ->
+                withContext(Dispatchers.IO) {
+                    OpenedFile.destination(OpenedFile.header(file::open), file.mimeType, file.name)
+                }
+            }
+            if (alone != null && destination == OpenedFile.Destination.RESTORE) {
+                if (!cancellation.isStopped) {
+                    app.startActivity(MainActivity.openFileIntent(app, alone.uri))
+                    handOver.value = true
+                }
+                return@launch
+            }
             val delivered = withContext(Dispatchers.IO) {
                 val setting = graph.preferences[PREF_NOTIFICATIONS_ON] as? JsonPrimitive
                 val notificationsOn = setting?.booleanOrNull ?: true
@@ -110,7 +159,11 @@ class ShareReceiveModel(application: Application) : AndroidViewModel(application
                 )
             }
             // None: the person stopped the share; the screen is closing.
-            if (delivered != null) current.value = delivered
+            if (delivered != null) {
+                val unopenable = delivered == ShareConfirmation.Phase.Unsupported &&
+                    destination == OpenedFile.Destination.CANNOT_OPEN
+                current.value = if (unopenable) ShareConfirmation.Phase.Unopenable else delivered
+            }
         }
     }
 
@@ -169,12 +222,14 @@ internal object SharedIntent {
 }
 
 /**
- * A file another app shared, read through Android's content resolver: the type and name it states,
- * the size it states, and its bytes as a stream when the share copies it.
+ * A file another app shared or opened, read through Android's content resolver: the type and name it
+ * states, the size it states, and its bytes as a stream when the share copies it. [isOwn]: one of
+ * this app's own files, never read as another app's.
  */
-private class ContentItem(
+internal class ContentItem(
     private val resolver: ContentResolver,
-    private val uri: Uri,
+    /** Where the sender keeps the file. */
+    val uri: Uri,
     private val intentType: String?,
     private val isOwn: Boolean,
 ) : IncomingItem.Stream {
