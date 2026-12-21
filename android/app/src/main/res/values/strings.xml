@@ -3127,6 +3127,18 @@
     <string name="app_vulcanizare_abdeb2">Vulcanizare</string>
     <string name="app_zilnic_6eafff">Zilnic</string>
     <string name="app_ziua_de_plata_e69ade">Ziua de plată</string>
+    <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
+    <string name="app_nu_am_gasit_o_aplicatie_care_sa_9628e6">Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv.</string>
+    <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
+    <string name="app_nu_am_gasit_o_aplicatie_de_28f8da">Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou.</string>
+    <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
+    <string name="app_nu_am_gasit_o_aplicatie_prin_dbb899">Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi încearcă din nou.</string>
+    <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
+    <string name="app_nu_am_putut_deschide_setarile_012c28">Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.</string>
+    <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
+    <string name="app_pe_acest_dispozitiv_nu_am_gasit_5ad820">Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon.</string>
+    <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
+    <string name="app_pe_acest_dispozitiv_nu_am_gasit_2ba1c6">Pe acest dispozitiv nu am găsit o aplicație pentru mesaje. Copiază numărul și scrie de pe telefon.</string>
     <!-- shared -->
     <!-- iOS: %@ și %@ -->
     <string name="shared_x_si_x_495641">%1$s și %2$s</string>

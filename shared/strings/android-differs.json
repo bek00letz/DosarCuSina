@@ -138,6 +138,48 @@
       "key": "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.",
       "android": "Merge doar o adresă https://, și pe rețeaua de acasă.",
       "why": "Android connects only over https (its default for the whole app since Android 9), a server on the home network included, so the iPhone's promise of http:// at home isn't true here."
+    },
+    {
+      "book": "app",
+      "own": true,
+      "key": "Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon.",
+      "android": "Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon.",
+      "why": "An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it."
+    },
+    {
+      "book": "app",
+      "own": true,
+      "key": "Pe acest dispozitiv nu am găsit o aplicație pentru mesaje. Copiază numărul și scrie de pe telefon.",
+      "android": "Pe acest dispozitiv nu am găsit o aplicație pentru mesaje. Copiază numărul și scrie de pe telefon.",
+      "why": "An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it."
+    },
+    {
+      "book": "app",
+      "own": true,
+      "key": "Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv.",
+      "android": "Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv.",
+      "why": "An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it."
+    },
+    {
+      "book": "app",
+      "own": true,
+      "key": "Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi încearcă din nou.",
+      "android": "Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi încearcă din nou.",
+      "why": "An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it."
+    },
+    {
+      "book": "app",
+      "own": true,
+      "key": "Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou.",
+      "android": "Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou.",
+      "why": "An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it."
+    },
+    {
+      "book": "app",
+      "own": true,
+      "key": "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.",
+      "android": "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.",
+      "why": "An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it."
     }
   ]
 }

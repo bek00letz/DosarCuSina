@@ -54,10 +54,13 @@ class OtherAppsTest {
     }
 
     @Test
-    fun `every task says it couldn't open`() {
+    fun `every task says what happened and what to do next`() {
         for (task in OtherAppTask.entries) {
-            assertTrue(OtherAppWording.noApp(task).isNotBlank(), "$task says what happened")
+            val sentences = OtherAppWording.noApp(task).split(". ")
+            assertEquals(2, sentences.size, "$task: what happened, then what to do")
+            assertTrue(sentences.last().endsWith("."), "$task ends its sentence")
         }
+        assertEquals(OtherAppTask.entries.size, OtherAppTask.entries.map(OtherAppWording::noApp).toSet().size)
     }
 
     @Test

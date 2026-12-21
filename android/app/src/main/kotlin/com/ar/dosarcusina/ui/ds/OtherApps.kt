@@ -8,7 +8,7 @@ import android.content.Intent
 import androidx.core.net.toUri
 import com.ar.dosarcusina.core.wording.Word
 
-/** What the app asks another app to do, each with what the failure toast offers when no app can. */
+/** What the app asks another app to do: each says, in its own words, what to do when none can. */
 enum class OtherAppTask {
     /** Call a phone number („Sună”). */
     CALL,
@@ -30,24 +30,30 @@ enum class OtherAppTask {
 }
 
 /**
- * What the app says when the device has no app for an [OtherAppTask], and, where what was handed
- * over can be copied (a number, an address), that it offers to.
+ * What the app says when the device has no app for an [OtherAppTask]: what happened and what to do
+ * instead, and, where what was handed over can be copied (a number, an address), that it offers to.
  */
 object OtherAppWording {
-    /**
-     * TODO(words): each task's own sentence, once the owner decides how Android adds a sentence the
-     * iPhone app doesn't say. Until then every task says the catalog's „Nu am putut deschide”, and
-     * „Copiază” is the next step where there is one. The sentences waiting:
-     * - CALL: „Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon.”
-     * - MESSAGE: „Pe acest dispozitiv nu am găsit o aplicație pentru mesaje. Copiază numărul și scrie de pe telefon.”
-     * - WEB_PAGE: „Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv.”
-     * - SHARE: „Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi
-     *   încearcă din nou.”
-     * - CALENDAR: „Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou.”
-     * - PHONE_SETTINGS: „Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.”
-     */
-    @Suppress("UnusedParameter") // Each task gets its own sentence once the words above can be added.
-    fun noApp(task: OtherAppTask): String = Word.app("Nu am putut deschide").written()
+    /** What happened, and what to do instead: each task in its own words, Android's own (android-differs.json). */
+    @Suppress("MaxLineLength") // Each sentence is its key, whole.
+    fun noApp(task: OtherAppTask): String = when (task) {
+        OtherAppTask.CALL -> Word.app(
+            "Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon.",
+        )
+        OtherAppTask.MESSAGE -> Word.app(
+            "Pe acest dispozitiv nu am găsit o aplicație pentru mesaje. Copiază numărul și scrie de pe telefon.",
+        )
+        OtherAppTask.WEB_PAGE -> Word.app(
+            "Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv.",
+        )
+        OtherAppTask.SHARE -> Word.app(
+            "Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi încearcă din nou.",
+        )
+        OtherAppTask.CALENDAR -> Word.app("Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou.")
+        OtherAppTask.PHONE_SETTINGS -> Word.app(
+            "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.",
+        )
+    }.written()
 
     /** Whether the failure's toast offers „Copiază” for what was handed over. */
     fun offersCopy(task: OtherAppTask): Boolean = when (task) {
@@ -68,8 +74,8 @@ object OtherAppWording {
 /**
  * The one way the app hands something to another app (the phone app, messages, a browser, the share
  * sheet, the calendar, the phone's settings). A device with no app for it (a tablet without a phone
- * app, a phone with its browser turned off) never stops the app: it says so in the failure toast
- * and offers to copy a number or an address. `DosarActivityOutsideOtherApps` (detekt)
+ * app, a phone with its browser turned off) never stops the app: it says so in the failure toast, in
+ * the task's words, and offers to copy a number or an address. `DosarActivityOutsideOtherApps` (detekt)
  * refuses a `startActivity` anywhere else.
  */
 object OtherApps {
