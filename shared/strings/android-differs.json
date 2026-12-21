@@ -1,5 +1,5 @@
 {
-  "about": "The words Android says differently from the iOS String Catalogs, and why. scripts/android-words.py puts each in place of the catalog's words in Android's strings.xml and core's words.json, and fails for a key no catalog has any more. Each entry: the catalog's book (app, shared, widgets), the iOS key as the catalog has it, Android's words in the catalog's own specifiers (%@, %lld; for a plural key, its one, few and other forms), and why. Keep it short: a word belongs here only when Android truly can't say what iOS says.",
+  "about": "The words Android says differently from the iOS String Catalogs, and why. scripts/android-words.py puts each in place of the catalog's words in Android's strings.xml and core's words.json, and fails for a key no catalog has any more. Each entry: the catalog's book (app, shared, widgets), the iOS key as the catalog has it, Android's words in the catalog's own specifiers (%@, %lld; for a plural key, its one, few and other forms), and why. Keep it short: a word belongs here only when Android truly can't say what iOS says. An entry with \"own\": true is a sentence of Android's own, one no iPhone screen says: its key is the Romanian text itself, its android the same text, with its book and why; it fails when a catalog has its key or when no Kotlin file under android/ says it.",
   "words": [
     {
       "book": "app",
@@ -138,6 +138,62 @@
       "key": "Protecțiile de aici folosesc codul telefonului. Până pui unul în Configurări, totul se deschide fără să întreb.",
       "android": "Protecțiile de aici folosesc blocarea ecranului. Până o pornești din setările telefonului, totul se deschide fără să întreb.",
       "why": "Android calls it the screen lock, set in the phone's settings, which the button under the note opens."
+    },
+    {
+      "book": "app",
+      "key": "Lasă aplicația activă",
+      "android": "Lasă aplicația activă",
+      "own": true,
+      "why": "Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă două lucruri în setările aplicației:",
+      "android": "Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă două lucruri în setările aplicației:",
+      "own": true,
+      "why": "Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă un lucru în setările aplicației:",
+      "android": "Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă un lucru în setările aplicației:",
+      "own": true,
+      "why": "The same sentence on Android 11, which has only the battery switch: an unused app there loses its permissions, which stops no reminder."
+    },
+    {
+      "book": "app",
+      "key": "Oprește întreruperea aplicației când nu e folosită.",
+      "android": "Oprește întreruperea aplicației când nu e folosită.",
+      "own": true,
+      "why": "Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "La baterie, alege «Fără restricții».",
+      "android": "La baterie, alege «Fără restricții».",
+      "own": true,
+      "why": "Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Deschide setările aplicației",
+      "android": "Deschide setările aplicației",
+      "own": true,
+      "why": "Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Notificările se pot opri dacă Android pune aplicația în repaus.",
+      "android": "Notificările se pot opri dacă Android pune aplicația în repaus.",
+      "own": true,
+      "why": "Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "La baterie, alege «Neoptimizată».",
+      "android": "La baterie, alege «Neoptimizată».",
+      "own": true,
+      "why": "The same line on Android 11, whose battery setting for an app is the optimization list, where leaving it out reads „Neoptimizată” (the owner's choice, 21 December 2026)."
     }
   ]
 }
