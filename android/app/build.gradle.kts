@@ -1,8 +1,29 @@
+import com.android.build.api.artifact.ScopedArtifact
+import com.android.build.api.variant.DeviceTestBuilder
+import com.android.build.api.variant.ScopedArtifacts
+import org.gradle.process.ExecOperations
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+/**
+ * What the release build keeps for the tests on a phone when they run against it
+ * (-PandroidTestBuildType=release): `traced`, exactly what the test APK calls in it, found by R8's
+ * TraceReferences; or `listed`, the hand-kept proguard-androidtest.pro, the way back.
+ */
+val releaseTestKeeps: String = providers.gradleProperty("androidTestReleaseKeeps").getOrElse("traced")
+check(releaseTestKeeps in setOf("traced", "listed")) { "androidTestReleaseKeeps is traced or listed, not $releaseTestKeeps" }
+
+/** R8's TraceReferences, for [TraceAndroidTestReferences]. */
+val traceReferencesTool: Configuration by configurations.creating {
+    isCanBeConsumed = false
 }
 
 android {
@@ -55,8 +76,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // What the tests on a phone call in the app, kept only when they run against this build.
-            if (testBuildType == "release") proguardFiles("proguard-androidtest.pro")
+            // What the tests on a phone call in the app, kept only when they run against this build:
+            // traced from the tests themselves (traceReleaseAndroidTestReferences, below), or with
+            // -PandroidTestReleaseKeeps=listed the hand-kept list used before, the way back.
+            if (testBuildType == "release" && releaseTestKeeps == "listed") proguardFiles("proguard-androidtest.pro")
         }
     }
 
@@ -121,6 +144,136 @@ androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
         variant.sources.assets?.addStaticSourceDirectory(rootDir.resolve("../shared/catalog/examples").path)
     }
+
+    // The tests on a phone run inside the app's process and call the app by name; shrinking keeps
+    // only what the app itself uses, so when they run against the release build it also keeps what
+    // the test APK calls in it, and nothing else: traced from the test APK's own classes (the tests,
+    // the runner and the libraries only they use) into everything the release build shrinks. Only
+    // when the release build is the one tested; a build for Google Play never has these rules.
+    val sdk = sdkComponents
+    onVariants(selector().withBuildType("release")) { variant ->
+        val deviceTest = variant.deviceTests[DeviceTestBuilder.ANDROID_TEST_TYPE] ?: return@onVariants
+        if (releaseTestKeeps != "traced") return@onVariants
+        val name = variant.name.replaceFirstChar(Char::titlecase)
+        val trace = tasks.register<TraceAndroidTestReferences>("trace${name}AndroidTestReferences") {
+            tool.from(traceReferencesTool)
+            library.set(sdk.bootClasspath)
+            keepRules.set(layout.buildDirectory.file("outputs/androidTest-keep-rules/${variant.name}/traced.pro"))
+        }
+        variant.artifacts.forScope(ScopedArtifacts.Scope.ALL).use(trace).toGet(
+            ScopedArtifact.CLASSES,
+            TraceAndroidTestReferences::appJars,
+            TraceAndroidTestReferences::appDirs,
+        )
+        deviceTest.artifacts.forScope(ScopedArtifacts.Scope.ALL).use(trace).toGet(
+            ScopedArtifact.CLASSES,
+            TraceAndroidTestReferences::testJars,
+            TraceAndroidTestReferences::testDirs,
+        )
+        variant.proguardFiles.add(trace.flatMap { it.keepRules })
+    }
+}
+
+/**
+ * The keep rules for exactly what the test APK calls in the release build. The test APK carries
+ * only what the app doesn't (AGP leaves out every class the app has), so its own classes are those
+ * of the tests' classes and libraries that the app lacks; R8's TraceReferences lists every class,
+ * method and field of the app's they reach, the ones they override included, as keep rules. The
+ * names stay as written, so the test APK finds them however the rest of the app is renamed;
+ * everything else is shrunk, optimized and renamed as Google Play's build is.
+ */
+@CacheableTask
+abstract class TraceAndroidTestReferences : DefaultTask() {
+    /** The test APK's classes before AGP leaves out the app's. */
+    @get:Classpath
+    abstract val testJars: ListProperty<RegularFile>
+
+    @get:Classpath
+    abstract val testDirs: ListProperty<Directory>
+
+    /** Everything the release build shrinks: the app and its libraries. */
+    @get:Classpath
+    abstract val appJars: ListProperty<RegularFile>
+
+    @get:Classpath
+    abstract val appDirs: ListProperty<Directory>
+
+    /** Android's own classes, which nobody shrinks. */
+    @get:Classpath
+    abstract val library: ListProperty<RegularFile>
+
+    @get:Classpath
+    abstract val tool: ConfigurableFileCollection
+
+    @get:OutputFile
+    abstract val keepRules: RegularFileProperty
+
+    @get:Inject
+    abstract val execOperations: ExecOperations
+
+    @TaskAction
+    fun trace() {
+        val work = temporaryDir.apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val targets = appJars.get().map { it.asFile } +
+            appDirs.get().mapIndexed { index, dir -> jarOf(dir.asFile, File(work, "app-$index.jar")) }
+        val appClasses = HashSet<String>()
+        for (jar in targets) {
+            ZipFile(jar).use { zip -> zip.entries().asSequence().map { it.name }.filter(::isClass).forEach(appClasses::add) }
+        }
+        val source = File(work, "test-apk.jar")
+        ZipOutputStream(source.outputStream().buffered()).use { out ->
+            val written = HashSet<String>()
+            fun add(name: String, bytes: () -> ByteArray) {
+                if (!isClass(name) || name in appClasses || !written.add(name)) return
+                out.putNextEntry(ZipEntry(name))
+                out.write(bytes())
+                out.closeEntry()
+            }
+            for (jar in testJars.get()) {
+                ZipFile(jar.asFile).use { zip ->
+                    for (entry in zip.entries().asSequence()) add(entry.name) { zip.getInputStream(entry).use { it.readBytes() } }
+                }
+            }
+            for (dir in testDirs.get().map { it.asFile }) {
+                dir.walkTopDown().filter { it.isFile }.forEach { add(it.relativeTo(dir).invariantSeparatorsPath, it::readBytes) }
+            }
+        }
+        check(classCount(source) > 0) { "The test APK has no classes of its own to trace" }
+        val output = keepRules.get().asFile
+        output.parentFile.mkdirs()
+        execOperations.javaexec {
+            classpath = tool
+            mainClass.set("com.android.tools.r8.tracereferences.TraceReferences")
+            maxHeapSize = "2g"
+            args("--keep-rules", "--output", output.path, "--source", source.path)
+            for (target in targets) args("--target", target.path)
+            for (lib in library.get()) args("--lib", lib.asFile.path)
+            // A class the test APK's libraries name but nobody ships (an optional dependency) is no reason to stop.
+            args("--map-diagnostics", "error", "warning")
+        }
+        logger.lifecycle("Traced ${output.readLines().count { it.startsWith("-keep") }} keep rules for the tests on a phone.")
+    }
+
+    private fun isClass(name: String): Boolean =
+        name.endsWith(".class") && !name.startsWith("META-INF/") && !name.endsWith("module-info.class")
+
+    private fun classCount(jar: File): Int = ZipFile(jar).use { it.size() }
+
+    private fun jarOf(dir: File, jar: File): File {
+        ZipOutputStream(jar.outputStream().buffered()).use { out ->
+            if (dir.isDirectory) {
+                dir.walkTopDown().filter { it.isFile }.forEach { file ->
+                    out.putNextEntry(ZipEntry(file.relativeTo(dir).invariantSeparatorsPath))
+                    file.inputStream().use { it.copyTo(out) }
+                    out.closeEntry()
+                }
+            }
+        }
+        return jar
+    }
 }
 
 kotlin {
@@ -173,6 +326,8 @@ dependencies {
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
+
+    addProvider(traceReferencesTool.name, libs.r8)
 }
 
 // The unit tests open the binder's store on the JVM, as :store's own tests do: Room and the SQLite
