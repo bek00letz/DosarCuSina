@@ -8,3 +8,15 @@ fun call(context: Context, digits: String) {
 fun openPage(activity: Activity, url: String) {
     runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
 }
+
+// Pickers whose launch stops the app when Files or the contacts app is turned off.
+@Composable
+fun FilePicker(onPicked: (Uri?) -> Unit) {
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), onPicked)
+    DSSecondaryButton(title = "Din Fișiere", onClick = { picker.launch(arrayOf("*/*")) })
+}
+
+class ContactsActivity : ComponentActivity() {
+    private val picker = registerForActivityResult(ActivityResultContracts.PickContact()) { }
+    private val camera = activityResultRegistry.register("camera", ActivityResultContracts.TakePicturePreview()) { }
+}

@@ -2,7 +2,6 @@ package com.ar.dosarcusina.ui.capture
 
 import android.content.Context
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,6 +47,8 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.OtherAppTask
+import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.upcoming.CompletionDraft
 import java.io.File
@@ -211,7 +212,7 @@ fun PhotoFirstCaptureHost(
     var showCameraSheet by rememberSaveable { mutableStateOf(false) }
     var activeInput by remember { mutableStateOf<CaptureFlowInput?>(null) }
 
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+    val photoPicker = rememberOtherAppLauncher(OtherAppTask.PHOTOS, ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             activeInput = CaptureFlowInput(
                 payload = CapturePayload.ContentUri(uri, isImage = true),
@@ -220,7 +221,7 @@ fun PhotoFirstCaptureHost(
             )
         }
     }
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    val filePicker = rememberOtherAppLauncher(OtherAppTask.FILES, ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             activeInput = CaptureFlowInput(
                 payload = CapturePayload.ContentUri(uri, isImage = false),
@@ -372,10 +373,10 @@ fun InlinePaperCaptureHost(
         }
     }
 
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+    val photoPicker = rememberOtherAppLauncher(OtherAppTask.PHOTOS, ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) processPrepared { PickedFileStorage.prepare(context, uri) }
     }
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    val filePicker = rememberOtherAppLauncher(OtherAppTask.FILES, ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) processPrepared { PickedFileStorage.prepare(context, uri) }
     }
 

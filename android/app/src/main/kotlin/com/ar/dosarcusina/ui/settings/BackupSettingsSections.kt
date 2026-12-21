@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
-import androidx.activity.compose.ManagedActivityResultLauncher
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,8 +51,11 @@ import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.OtherAppLauncher
+import com.ar.dosarcusina.ui.ds.OtherAppTask
 import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.locks.UnlockSession
@@ -198,7 +199,7 @@ private class BackupScreenState(
     fun startExport(
         password: String?,
         saveToDevice: Boolean,
-        saveLauncher: ManagedActivityResultLauncher<String, Uri?>,
+        saveLauncher: OtherAppLauncher<String>,
         toasts: DSToastCenter?,
     ) {
         if (work != null) return
@@ -214,7 +215,9 @@ private class BackupScreenState(
             outcome.onSuccess { file ->
                 if (saveToDevice) {
                     pendingSave.value = file.path
-                    saveLauncher.launch(BackupOperations.exportFileName())
+                    // With no Files to save into, the toast says so and the copy made goes, as when
+                    // the person closes the picker.
+                    if (!saveLauncher.launch(BackupOperations.exportFileName())) handleSaveUri(null)
                 } else {
                     shareBackupFile(context, toasts, file)
                 }
@@ -292,11 +295,13 @@ fun BackupSettingsSection() {
     val state = remember(binder) {
         BackupScreenState(context, graph, binder, unlockSession, scope, pendingSave) { currentLocks.anySectionLocked }
     }
-    val saveLauncher = rememberLauncherForActivityResult(
+    val saveLauncher = rememberOtherAppLauncher(
+        OtherAppTask.FILES,
         ActivityResultContracts.CreateDocument(BackupOperations.EXPORT_MIME_TYPE),
         state::handleSaveUri,
     )
-    val openLauncher = rememberLauncherForActivityResult(
+    val openLauncher = rememberOtherAppLauncher(
+        OtherAppTask.FILES,
         ActivityResultContracts.OpenDocument(),
         state::handlePickedUri,
     )
@@ -387,7 +392,7 @@ private fun ResetBinderCard(enabled: Boolean, onResetClick: () -> Unit) {
 @Composable
 private fun BackupDialogsHost(
     state: BackupScreenState,
-    saveLauncher: ManagedActivityResultLauncher<String, Uri?>,
+    saveLauncher: OtherAppLauncher<String>,
 ) {
     val toasts = LocalToastCenter.current
     DSSheet(visible = state.isChoosingPassword, onDismissRequest = { state.isChoosingPassword = false }) {

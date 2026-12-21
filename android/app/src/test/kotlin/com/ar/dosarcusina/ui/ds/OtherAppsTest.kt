@@ -8,8 +8,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 /**
- * The one way the app hands something to another app: a device with no app for it is told so,
- * never stopped, and the next way is tried first where there is one.
+ * The one way the app hands something to another app or starts a system picker: a device with no
+ * app for it is told so, never stopped, and the next way is tried first where there is one.
  */
 class OtherAppsTest {
     @Test
@@ -51,6 +51,32 @@ class OtherAppsTest {
         assertThrows<IllegalStateException> {
             OtherApps.firstThatOpens(listOf("page")) { error("not a missing app") }
         }
+    }
+
+    @Test
+    fun `a picker starts with what it was given, and says nothing`() {
+        val started = mutableListOf<String>()
+        var toldNoApp = 0
+        val picker = OtherAppLauncher<String>(start = { started += it }, noApp = { toldNoApp += 1 })
+        assertTrue(picker.launch("application/pdf"))
+        assertEquals(listOf("application/pdf"), started)
+        assertEquals(0, toldNoApp)
+    }
+
+    @Test
+    fun `a picker with no app for it, or turned off, says so once and doesn't stop the app`() {
+        for (failure in listOf(ActivityNotFoundException("no Files"), SecurityException("turned off"))) {
+            var toldNoApp = 0
+            val picker = OtherAppLauncher<String>(start = { throw failure }, noApp = { toldNoApp += 1 })
+            assertFalse(picker.launch("image/*"))
+            assertEquals(1, toldNoApp, "${failure.javaClass.simpleName} is said once")
+        }
+    }
+
+    @Test
+    fun `a picker's other failures aren't hidden`() {
+        val picker = OtherAppLauncher<String>(start = { error("not a missing app") }, noApp = { })
+        assertThrows<IllegalStateException> { picker.launch("*/*") }
     }
 
     @Test

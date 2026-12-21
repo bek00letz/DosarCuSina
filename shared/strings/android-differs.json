@@ -186,6 +186,41 @@
       "key": "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.",
       "android": "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.",
       "why": "An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it."
+    },
+    {
+      "book": "app",
+      "own": true,
+      "key": "Nu am găsit o aplicație de cameră. Alege o poză a actului din poze sau din Fișiere.",
+      "android": "Nu am găsit o aplicație de cameră. Alege o poză a actului din poze sau din Fișiere.",
+      "why": "An Android device can be without a camera app, or have it turned off, and the app says so with what to do instead. The iPhone always has its camera, so no iPhone screen says it."
+    },
+    {
+      "book": "app",
+      "own": true,
+      "key": "Nu am găsit o aplicație din care să aleg o poză. Verifică în setările telefonului că aplicația Fișiere e pornită.",
+      "android": "Nu am găsit o aplicație din care să aleg o poză. Verifică în setările telefonului că aplicația Fișiere e pornită.",
+      "why": "On Android the photo picker goes through the phone's own apps, which can be turned off, and the app says so with what to do. The iPhone's photo picker is part of the system, so no iPhone screen says it."
+    },
+    {
+      "book": "app",
+      "own": true,
+      "key": "Nu am putut deschide aplicația Fișiere. Verifică în setările telefonului că e pornită.",
+      "android": "Nu am putut deschide aplicația Fișiere. Verifică în setările telefonului că e pornită.",
+      "why": "On Android the Files app that picks and saves files can be turned off, and the app says so with what to do. On the iPhone it can't, so no iPhone screen says it."
+    },
+    {
+      "book": "app",
+      "own": true,
+      "key": "Nu am găsit o aplicație de contacte. Scrie numele și numărul mai jos.",
+      "android": "Nu am găsit o aplicație de contacte. Scrie numele și numărul mai jos.",
+      "why": "An Android device can be without a contacts app, or have it turned off, and the app says so, pointing to the fields under the picker. The iPhone's contact picker is part of the system, so no iPhone screen says it."
+    },
+    {
+      "book": "app",
+      "own": true,
+      "key": "Telefonul nu a putut cere permisiunea. Dă-o din setările telefonului, la Dosar cu Șină.",
+      "android": "Telefonul nu a putut cere permisiunea. Dă-o din setările telefonului, la Dosar cu Șină.",
+      "why": "On Android a permission is asked through a system screen that a phone's maker can change or turn off, and the app says so with where to give it instead. On the iPhone the system always asks, so no iPhone screen says it."
     }
   ]
 }

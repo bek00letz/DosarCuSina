@@ -2,7 +2,6 @@
 
 package com.ar.dosarcusina.ui.dosar
 
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,7 +48,9 @@ import com.ar.dosarcusina.ui.ds.DSRevealsValidation
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
+import com.ar.dosarcusina.ui.ds.OtherAppTask
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.locks.UnlockSession
@@ -159,8 +160,8 @@ internal fun AddPersonalDocumentContent(
     val replaceable = remember(selectedHolder?.pk, draft.selectedTypeKey, snap) {
         PersonalDocumentDraft.replaceableFor(snap, selectedHolder, draft.selectedTypeKey)
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    val picker = rememberOtherAppLauncher(OtherAppTask.FILES, ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberOtherAppLauncher
         scope.launch {
             val res = runCatching { withContext(Dispatchers.IO) { PickedFileStorage.prepare(context, uri) } }
             res.onSuccess { doc ->

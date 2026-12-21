@@ -3,7 +3,6 @@ package com.ar.dosarcusina.ui.settings
 import android.Manifest
 import android.content.Context
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -50,6 +49,8 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.OtherAppTask
+import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.LockedWording
 import com.ar.dosarcusina.ui.locks.UnlockResult
@@ -158,7 +159,8 @@ private fun rememberNotificationPermissionState(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val permissionLauncher = rememberLauncherForActivityResult(
+    val permissionLauncher = rememberOtherAppLauncher(
+        OtherAppTask.PERMISSION,
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         graph.preferences[PREF_NOTIFICATIONS_ASKED] = JsonPrimitive(true)

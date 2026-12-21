@@ -5,6 +5,11 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import com.ar.dosarcusina.core.wording.Word
 
@@ -27,6 +32,21 @@ enum class OtherAppTask {
 
     /** Open one of the phone's settings pages: notifications, the screen lock, the camera's permission. */
     PHONE_SETTINGS,
+
+    /** Take a photo with the phone's camera app. */
+    CAMERA,
+
+    /** Pick a photo: a document's pages, its back, a section's picture. */
+    PHOTOS,
+
+    /** Pick a file, or save one (a backup), through the phone's Files. */
+    FILES,
+
+    /** Pick someone from the phone's contacts. */
+    CONTACTS,
+
+    /** Ask for a permission: notifications, the camera. */
+    PERMISSION,
 }
 
 /**
@@ -53,12 +73,27 @@ object OtherAppWording {
         OtherAppTask.PHONE_SETTINGS -> Word.app(
             "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.",
         )
+        OtherAppTask.CAMERA -> Word.app(
+            "Nu am găsit o aplicație de cameră. Alege o poză a actului din poze sau din Fișiere.",
+        )
+        OtherAppTask.PHOTOS -> Word.app(
+            "Nu am găsit o aplicație din care să aleg o poză. Verifică în setările telefonului că aplicația Fișiere e pornită.",
+        )
+        OtherAppTask.FILES -> Word.app(
+            "Nu am putut deschide aplicația Fișiere. Verifică în setările telefonului că e pornită.",
+        )
+        OtherAppTask.CONTACTS -> Word.app("Nu am găsit o aplicație de contacte. Scrie numele și numărul mai jos.")
+        OtherAppTask.PERMISSION -> Word.app(
+            "Telefonul nu a putut cere permisiunea. Dă-o din setările telefonului, la Dosar cu Șină.",
+        )
     }.written()
 
     /** Whether the failure's toast offers „Copiază” for what was handed over. */
     fun offersCopy(task: OtherAppTask): Boolean = when (task) {
         OtherAppTask.CALL, OtherAppTask.MESSAGE, OtherAppTask.WEB_PAGE -> true
-        OtherAppTask.SHARE, OtherAppTask.CALENDAR, OtherAppTask.PHONE_SETTINGS -> false
+        OtherAppTask.SHARE, OtherAppTask.CALENDAR, OtherAppTask.PHONE_SETTINGS, OtherAppTask.CAMERA,
+        OtherAppTask.PHOTOS, OtherAppTask.FILES, OtherAppTask.CONTACTS, OtherAppTask.PERMISSION,
+        -> false
     }
 
     val copy: String get() = Word.app("Copiază").written()
@@ -73,10 +108,12 @@ object OtherAppWording {
 
 /**
  * The one way the app hands something to another app (the phone app, messages, a browser, the share
- * sheet, the calendar, the phone's settings). A device with no app for it (a tablet without a phone
- * app, a phone with its browser turned off) never stops the app: it says so in the failure toast, in
- * the task's words, and offers to copy a number or an address. `DosarActivityOutsideOtherApps` (detekt)
- * refuses a `startActivity` anywhere else.
+ * sheet, the calendar, the phone's settings), and, through [rememberOtherAppLauncher], the system's
+ * pickers and requests (the camera, photos, files, contacts, a permission). A device with no app for
+ * it (a tablet without a phone app, a phone with its browser or Files turned off) never stops the
+ * app: it says so in the failure toast, in the task's words, and offers to copy a number or an
+ * address. `DosarActivityOutsideOtherApps` (detekt) refuses a `startActivity` or an activity-result
+ * launcher made anywhere else.
  */
 object OtherApps {
     /** „Sună”: the phone app with [phone]'s digits; nothing for a number with none. */
@@ -130,8 +167,13 @@ object OtherApps {
             if (outsideAnActivity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
         }
-        if (!opened && toasts != null) toasts.show(noAppToast(context, toasts, task, copying))
+        if (!opened) sayNoApp(context, toasts, task, copying)
         return opened
+    }
+
+    /** The failure toast for [task], with „Copiază” for [copying] where the task offers it. */
+    internal fun sayNoApp(context: Context, toasts: DSToastCenter?, task: OtherAppTask, copying: Copying? = null) {
+        toasts?.show(noAppToast(context, toasts, task, copying))
     }
 
     private fun noAppToast(context: Context, toasts: DSToastCenter, task: OtherAppTask, copying: Copying?): DSToast {
@@ -172,4 +214,42 @@ object OtherApps {
 
     private const val TEL_SCHEME = "tel:"
     private const val SMS_SCHEME = "smsto:"
+}
+
+/**
+ * A system picker or request (the camera, photos, files, saving a file, contacts, a permission) started
+ * through an activity-result launcher. Made only by [rememberOtherAppLauncher], so [launch] goes the way
+ * [OtherApps.open] does: when the device has no app for it, or it is turned off, the failure toast says
+ * so in its task's words instead of the app stopping.
+ */
+class OtherAppLauncher<I> internal constructor(
+    private val start: (I) -> Unit,
+    private val noApp: () -> Unit,
+) {
+    /** Starts the picker or request with [input]. Whether it started. */
+    fun launch(input: I): Boolean = OtherApps.firstThatOpens(listOf(input), start).also { started ->
+        if (!started) noApp()
+    }
+}
+
+/**
+ * The one way to make an activity-result launcher: [contract] as `rememberLauncherForActivityResult`
+ * makes it, for [task], with [onResult] as its answer. The launcher keeps what Android keeps across the
+ * app being closed in the background (the answer still arrives), as the one it wraps does.
+ */
+@Composable
+fun <I, O> rememberOtherAppLauncher(
+    task: OtherAppTask,
+    contract: ActivityResultContract<I, O>,
+    onResult: (O) -> Unit,
+): OtherAppLauncher<I> {
+    val launcher = rememberLauncherForActivityResult(contract, onResult)
+    val context = LocalContext.current
+    val toasts = LocalToastCenter.current
+    return remember(task, launcher, context, toasts) {
+        OtherAppLauncher(
+            start = { input -> launcher.launch(input) },
+            noApp = { OtherApps.sayNoApp(context, toasts, task) },
+        )
+    }
 }

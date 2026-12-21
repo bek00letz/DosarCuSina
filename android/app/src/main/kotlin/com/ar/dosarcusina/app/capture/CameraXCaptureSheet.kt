@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
@@ -57,6 +56,7 @@ import com.ar.dosarcusina.ui.ds.DSToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.OtherAppTask
 import com.ar.dosarcusina.ui.ds.OtherApps
+import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,7 +87,8 @@ object CameraXCapturePreviewSlot : CaptureCameraPreviewSlot {
         }
         var permissionRequested by remember { mutableStateOf(false) }
 
-        val permissionLauncher = rememberLauncherForActivityResult(
+        val permissionLauncher = rememberOtherAppLauncher(
+            OtherAppTask.PERMISSION,
             ActivityResultContracts.RequestPermission(),
         ) { granted ->
             permissionRequested = true

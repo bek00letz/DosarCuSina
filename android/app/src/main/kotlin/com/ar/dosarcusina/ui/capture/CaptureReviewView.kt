@@ -4,7 +4,6 @@ package com.ar.dosarcusina.ui.capture
 
 import android.content.Context
 import android.graphics.BitmapFactory
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -107,9 +106,11 @@ import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
+import com.ar.dosarcusina.ui.ds.OtherAppTask
 import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.ds.dsAnimateContentSize
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.SectionRowGate
 import com.ar.dosarcusina.ui.locks.UnlockResult
@@ -203,8 +204,11 @@ fun CaptureReviewView(
     var readingQuestion by remember { mutableStateOf<LowerReadingQuestion?>(null) }
 
     val scrollState = rememberScrollState()
-    val backPhotosLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+    val backPhotosLauncher = rememberOtherAppLauncher(
+        OtherAppTask.PHOTOS,
+        ActivityResultContracts.GetMultipleContents(),
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberOtherAppLauncher
         scope.launch {
             runCatching {
                 uris.mapNotNull { uri ->
