@@ -129,6 +129,7 @@ object DataRepairWording {
         is DataRepairSubject.KitAndExtinguisher -> kitAndExtinguisherMessage(subject)
     }
 
+    @Suppress("MaxLineLength") // One sentence, as the catalog keeps it.
     private fun kitAndExtinguisherMessage(subject: DataRepairSubject.KitAndExtinguisher): String = Word.app(
         "La „%@”, trusa medicală și stingătorul au acum termene separate. Adaug „Stingător”, tot în %@? Poți schimba apoi data fiecăruia.",
         Word.text(subject.car),
