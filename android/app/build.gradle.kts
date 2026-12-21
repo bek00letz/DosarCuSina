@@ -254,7 +254,105 @@ abstract class TraceAndroidTestReferences : DefaultTask() {
             // A class the test APK's libraries name but nobody ships (an optional dependency) is no reason to stop.
             args("--map-diagnostics", "error", "warning")
         }
-        logger.lifecycle("Traced ${output.readLines().count { it.startsWith("-keep") }} keep rules for the tests on a phone.")
+        val traced = output.readLines().count { it.startsWith("-keep") }
+        val names = namesStayingTogether(output.readLines(), hierarchy(targets))
+        output.appendText(
+            names.joinToString("\n", prefix = "\n# What a kept class shares a package with, kept in it.\n", postfix = "\n") {
+                "-keepnames class $it"
+            },
+        )
+        logger.lifecycle("Traced $traced keep rules for the tests on a phone, and kept ${names.size} names beside them.")
+    }
+
+    /**
+     * The classes whose names must stay for the kept ones to load. A kept class keeps its name and
+     * its package, and its access as written; a class it extends, or one that extends it, may be
+     * package-private (Kotlin's multi-file facades: `CollectionsKt` over `CollectionsKt__IterablesKt`
+     * and the classes between them). R8 would move such a class out of the package and make it
+     * public; next to a kept one it can't, so every supertype of a kept class, and every class
+     * extending a kept class that isn't public, keeps its name and stays where it is. They are still
+     * shrunk and optimized.
+     */
+    private fun namesStayingTogether(rules: List<String>, types: Map<String, TypeInfo>): Set<String> {
+        val kept = rules.mapNotNull { KEPT.find(it)?.groupValues?.get(1) }.toSet()
+        fun supertypes(name: String): Set<String> {
+            val seen = LinkedHashSet<String>()
+            val next = ArrayDeque(types[name]?.supertypes.orEmpty())
+            while (next.isNotEmpty()) {
+                val type = next.removeFirst()
+                if (type in types && seen.add(type)) next.addAll(types.getValue(type).supertypes)
+            }
+            return seen
+        }
+        val hidden = kept.filter { types[it]?.isPublic == false }.toSet()
+        val names = sortedSetOf<String>()
+        for (name in kept) names += supertypes(name)
+        for (name in types.keys) {
+            val above = supertypes(name)
+            if (above.any { it in hidden }) {
+                names += name
+                names += above
+            }
+        }
+        return names - kept
+    }
+
+    private class TypeInfo(val isPublic: Boolean, val supertypes: List<String>)
+
+    /** Each class of [jars] by its name as keep rules write it, with its access and its supertypes. */
+    private fun hierarchy(jars: List<File>): Map<String, TypeInfo> {
+        val types = HashMap<String, TypeInfo>()
+        for (jar in jars) {
+            ZipFile(jar).use { zip ->
+                for (entry in zip.entries().asSequence().filter { isClass(it.name) }) {
+                    val read = zip.getInputStream(entry).use { readType(it.readBytes()) } ?: continue
+                    types.putIfAbsent(read.first, read.second)
+                }
+            }
+        }
+        return types
+    }
+
+    /** A class file's own name, whether it is public, and its superclass and interfaces. */
+    private fun readType(bytes: ByteArray): Pair<String, TypeInfo>? {
+        val data = java.io.DataInputStream(bytes.inputStream())
+        if (data.readInt() != CLASS_MAGIC) return null
+        data.readUnsignedShort()
+        data.readUnsignedShort()
+        val count = data.readUnsignedShort()
+        val utf8 = arrayOfNulls<String>(count)
+        val classNames = IntArray(count)
+        var index = 1
+        while (index < count) {
+            when (val tag = data.readUnsignedByte()) {
+                1 -> utf8[index] = data.readUTF()
+                7 -> classNames[index] = data.readUnsignedShort()
+                8, 16, 19, 20 -> data.readUnsignedShort()
+                3, 4, 9, 10, 11, 12, 17, 18 -> data.readInt()
+                5, 6 -> {
+                    data.readLong()
+                    index++
+                }
+                15 -> {
+                    data.readUnsignedByte()
+                    data.readUnsignedShort()
+                }
+                else -> error("Unknown constant $tag in a class file")
+            }
+            index++
+        }
+        fun name(classIndex: Int): String? = utf8.getOrNull(classNames.getOrElse(classIndex) { 0 })?.replace('/', '.')
+        val access = data.readUnsignedShort()
+        val own = name(data.readUnsignedShort()) ?: return null
+        val supertypes = listOfNotNull(name(data.readUnsignedShort())) +
+            List(data.readUnsignedShort()) { name(data.readUnsignedShort()) }.filterNotNull()
+        return own to TypeInfo((access and ACC_PUBLIC) != 0, supertypes)
+    }
+
+    private companion object {
+        val KEPT = Regex("""^-keep\S* (?:class|interface|enum|@interface) (\S+)""")
+        const val CLASS_MAGIC = 0xCAFEBABE.toInt()
+        const val ACC_PUBLIC = 0x0001
     }
 
     private fun isClass(name: String): Boolean =
