@@ -24,7 +24,13 @@ data class ScheduledReminder(
 )
 
 /** When reminders were last planned, and what was shown since ([ReminderPass]). */
-interface ReminderPasses {}
+interface ReminderPasses {
+    /** The last time a pass planned the reminders, with the ones shown since; null before the first. */
+    fun lastPass(): ReminderPass?
+
+    /** A pass planned the reminders [at], with what [allowed] let show. */
+    fun recordPass(at: Instant, allowed: ReminderChannels.Allowed)
+}
 
 /** Abstract notification & alarm surface so [NotificationReconciler] is testable on the JVM. */
 interface NotificationClient : ReminderPasses {
@@ -48,12 +54,6 @@ interface NotificationClient : ReminderPasses {
         reminder: PlannedReminder,
         message: ReminderMessage,
     )
-
-    /** The last time a pass planned the reminders, with the ones shown since; null before the first. */
-    fun lastPass(): ReminderPass?
-
-    /** A pass planned the reminders [at], with what [allowed] let show. */
-    fun recordPass(at: Instant, allowed: ReminderChannels.Allowed)
 }
 
 /** In-memory [NotificationClient] used as the default in headless JVM tests. */
