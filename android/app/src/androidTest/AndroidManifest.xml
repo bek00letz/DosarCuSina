@@ -2,10 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
-        <!-- Stands for another app (Files, an email) in the tests on the phone: it opens a file with
-             the app as such an app does, from its own task and without asking for a new one. -->
+        <!-- Stands for another app (Files, an email) in the tests on the phone: in this test APK's
+             own process, it opens a file with the app as such an app does, from its own task and
+             without asking for a new one. Started by the app's process, hence exported. -->
         <activity
             android:name="com.ar.dosarcusina.app.shell.AnotherAppActivity"
-            android:exported="false" />
+            android:exported="true" />
     </application>
 </manifest>

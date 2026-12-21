@@ -9,7 +9,6 @@ import android.net.Uri
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -22,15 +21,16 @@ import com.ar.dosarcusina.ui.settings.BackupOperations
 import com.ar.dosarcusina.ui.shell.PREF_ONBOARDING_DONE
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
  * A backup another app opens with the app (a tap in Files, an attachment) lands straight in Setări's
  * „Pune înapoi o copie”: copied in, read, and offered to add or to replace, as one picked there is.
- * The other app opens it as Files does, from its own task without asking for a new one, and the
- * binder's screens still open in the app's own task, never a second copy inside the sender's.
+ * The other app ([AnotherAppActivity], a process of its own) opens it as Files does, from its own task
+ * without asking for a new one, and the binder's screens still open in the app's own task, never a
+ * second copy inside the sender's.
  */
 @RunWith(AndroidJUnit4::class)
 class BackupOpensFromAnotherAppTest {
@@ -50,28 +50,24 @@ class BackupOpensFromAnotherAppTest {
         // In Downloads, as a file another app hands over: the app never takes one of its own files.
         val download = downloaded(backup.readBytes())
         backup.delete()
-        val another = Intent(instrumentation.context, AnotherAppActivity::class.java)
         try {
-            ActivityScenario.launch<AnotherAppActivity>(another).use { scenario ->
-                var sendersTask = -1
-                scenario.onActivity { sender ->
-                    sendersTask = sender.taskId
-                    sender.startActivity(
-                        Intent(Intent.ACTION_VIEW).apply {
-                            setPackage(context.packageName)
-                            setDataAndType(download, BackupOperations.EXPORT_MIME_TYPE)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        },
-                    )
-                }
-                waitFor("the backup's summary, offered to put back", { shownTexts().joinToString(" | ") }) {
-                    showsText(QUESTION)
-                }
-                val binderScreens = resumed<MainActivity>()
-                checkNotNull(binderScreens) { "The binder's screens aren't in front" }
-                assertNotEquals("Opened inside the sender's task", sendersTask, binderScreens.taskId)
-                instrumentation.runOnMainSync { binderScreens.finish() }
+            // Another app, in a process of its own, given the file as Files is, opens it with the app.
+            context.startActivity(
+                Intent().apply {
+                    setClassName(instrumentation.context.packageName, AnotherAppActivity::class.java.name)
+                    setDataAndType(download, BackupOperations.EXPORT_MIME_TYPE)
+                    putExtra(AnotherAppActivity.EXTRA_APP, context.packageName)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                },
+            )
+            waitFor("the backup's summary, offered to put back", { shownTexts().joinToString(" | ") }) {
+                showsText(QUESTION)
             }
+            val binderScreens = resumed<MainActivity>()
+            checkNotNull(binderScreens) { "The binder's screens aren't in front" }
+            // In the app's own task: opened inside the sender's, they would stand over its screen.
+            assertTrue("Opened inside the sender's task", binderScreens.isTaskRoot)
+            instrumentation.runOnMainSync { binderScreens.finish() }
         } finally {
             context.contentResolver.delete(download, null, null)
         }
