@@ -1,5 +1,7 @@
 package com.ar.dosarcusina.ui.settings
 
+import com.ar.dosarcusina.app.sideeffects.AppStaysActive
+import com.ar.dosarcusina.app.sideeffects.AppStaysActive.Switch
 import com.ar.dosarcusina.app.sideeffects.ReminderChannels
 import com.ar.dosarcusina.ui.settings.NotificationSettingsLayout.Block
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -22,7 +24,8 @@ class NotificationSettingsLayoutTest {
         notificationsOn: Boolean = true,
         notificari: Boolean = true,
         termene: Boolean = true,
-    ) = NotificationSettingsLayout.of(appMayNotify, canAsk, notificationsOn, channels(notificari, termene))
+        staysActive: AppStaysActive? = ACTIVE,
+    ) = NotificationSettingsLayout.of(appMayNotify, canAsk, notificationsOn, channels(notificari, termene), staysActive)
 
     @Test
     fun `everything on shows the switch alone`() {
@@ -70,5 +73,56 @@ class NotificationSettingsLayoutTest {
             NotificationSettingsLayout(Block.SWITCH, emptyList()),
             layout(notificationsOn = false, notificari = false, termene = false),
         )
+    }
+
+    @Test
+    fun `either switch still on adds the quiet line while reminders are on`() {
+        for (restricting in listOf(
+            AppStaysActive(Switch.RESTRICTS, Switch.LETS_IT_STAY),
+            AppStaysActive(Switch.LETS_IT_STAY, Switch.RESTRICTS),
+            AppStaysActive(Switch.RESTRICTS, Switch.RESTRICTS),
+            AppStaysActive(Switch.ABSENT, Switch.RESTRICTS),
+        )) {
+            assertEquals(
+                NotificationSettingsLayout(Block.SWITCH, emptyList(), mayBePutToSleep = true),
+                layout(staysActive = restricting),
+                "$restricting",
+            )
+        }
+    }
+
+    @Test
+    fun `the line comes after the channel rows, under the same rule`() {
+        assertEquals(
+            NotificationSettingsLayout(Block.SWITCH, listOf(ReminderChannels.REMINDERS), mayBePutToSleep = true),
+            layout(notificari = false, staysActive = SLEEPS),
+        )
+    }
+
+    @Test
+    fun `no line while reminders are off, before the phone answers, or once both switches let it stay`() {
+        assertEquals(
+            NotificationSettingsLayout(Block.SWITCH, emptyList()),
+            layout(notificationsOn = false, staysActive = SLEEPS),
+        )
+        assertEquals(
+            NotificationSettingsLayout(Block.TURNED_OFF_ON_THE_PHONE, emptyList()),
+            layout(appMayNotify = false, staysActive = SLEEPS),
+        )
+        assertEquals(
+            NotificationSettingsLayout(Block.ASK, emptyList()),
+            layout(appMayNotify = false, canAsk = true, staysActive = SLEEPS),
+        )
+        assertEquals(NotificationSettingsLayout(Block.SWITCH, emptyList()), layout(staysActive = null))
+        assertEquals(NotificationSettingsLayout(Block.SWITCH, emptyList()), layout(staysActive = ACTIVE))
+        assertEquals(
+            NotificationSettingsLayout(Block.SWITCH, emptyList()),
+            layout(staysActive = AppStaysActive(Switch.ABSENT, Switch.LETS_IT_STAY)),
+        )
+    }
+
+    private companion object {
+        val ACTIVE = AppStaysActive(Switch.LETS_IT_STAY, Switch.LETS_IT_STAY)
+        val SLEEPS = AppStaysActive(Switch.RESTRICTS, Switch.RESTRICTS)
     }
 }
