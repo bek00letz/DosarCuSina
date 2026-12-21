@@ -792,7 +792,7 @@
    "Copia s-a oprit înainte să intre în dosar. Dosarul e cum era; încearcă din nou când vrei.": {"name": "app_copia_s_a_oprit_inainte_sa_intre_d443b9", "args": [], "text": "Copia s-a oprit înainte să intre în dosar. Dosarul e cum era; încearcă din nou când vrei."},
    "Copia se șterge de pe telefon și nu mai poate fi adăugată înapoi.": {"name": "app_copia_se_sterge_de_pe_telefon_si_71726b", "args": [], "text": "Copia se șterge de pe telefon și nu mai poate fi adăugată înapoi."},
    "Copiat": {"name": "app_copiat_5f912b", "args": [], "text": "Copiat"},
-   "Copiat. Se șterge singur din memorie într-un minut.": {"name": "app_copiat_se_sterge_singur_din_276487", "args": [], "text": "Copiat. Se șterge singur din memorie într-un minut."},
+   "Copiat. Se șterge singur din memorie într-un minut.": {"name": "app_copiat_se_sterge_singur_din_276487", "args": [], "text": "Copiat. Se șterge din memorie când revii în aplicație."},
    "Copiază": {"name": "app_copiaza_a35a38", "args": [], "text": "Copiază"},
    "Copie de siguranță": {"name": "app_copie_de_siguranta_6b599e", "args": [], "text": "Copie de siguranță"},
    "Corectează": {"name": "app_corecteaza_afc987", "args": [], "text": "Corectează"},

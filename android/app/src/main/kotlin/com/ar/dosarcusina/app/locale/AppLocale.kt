@@ -30,13 +30,22 @@ object AppLocale {
     /** Whether the languages the phone keeps for the app (their tags, in order) are the app's alone. */
     fun isApplied(tags: String): Boolean = tags == TAG
 
-    /** [base] with the app's language: for `attachBaseContext`. */
+    /**
+     * [base] with the app's language: for `attachBaseContext`. Only the language is laid over what
+     * the phone says ([languageOnly]): dark mode, the text size, the display size and the screen's
+     * shape stay the phone's, and follow it while the app is open. (A whole copy of the phone's
+     * configuration would hold every one of them at the moment the activity was made.)
+     */
     fun wrap(base: Context): Context {
         Locale.setDefault(locale)
-        val configuration = Configuration(base.resources.configuration)
-        configuration.setLocales(LocaleList(locale))
-        return base.createConfigurationContext(configuration)
+        return base.createConfigurationContext(languageOnly())
     }
+
+    /**
+     * A configuration that says only the app's language: a new [Configuration] starts with every
+     * value unset, so the phone's own applies, now and after each change.
+     */
+    fun languageOnly(): Configuration = Configuration().apply { setLocales(LocaleList(AppLocale.locale)) }
 
     /** Asks the phone to keep the app's language, from Android 13, unless it already does. */
     fun tellTheSystem(context: Context) {
