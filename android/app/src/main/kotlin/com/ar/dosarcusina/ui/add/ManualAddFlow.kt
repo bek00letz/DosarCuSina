@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.core.values.RomanianText
@@ -69,7 +70,7 @@ fun ManualAddFlow(
     onDone: () -> Unit,
 ) {
     val (snap, _) = rememberBinderView()
-    var mode by remember(initialMode) { mutableStateOf(initialMode) }
+    var mode by rememberSaveable(initialMode) { mutableStateOf(initialMode) }
     var selectedAsset by remember { mutableStateOf<Asset?>(null) }
     val templatesByKey = remember(snap) { snap.all(Tables.templates).associateBy { it.key } }
 

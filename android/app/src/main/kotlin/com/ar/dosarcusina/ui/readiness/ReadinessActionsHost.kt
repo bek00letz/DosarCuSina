@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
@@ -50,8 +51,9 @@ fun ReadinessActionsHost(
     val scope = rememberCoroutineScope()
     val (snapshot, _) = rememberBinderView()
 
-    var personalDocHolder by remember { mutableStateOf<UUID?>(null) }
-    var isAddingPersonalDoc by remember { mutableStateOf(false) }
+    // Adding a document comes back when Android closes the app in the background: a file being picked arrives.
+    var personalDocHolder by rememberSaveable { mutableStateOf<UUID?>(null) }
+    var isAddingPersonalDoc by rememberSaveable { mutableStateOf(false) }
     var deadlineAssetId by remember { mutableStateOf<UUID?>(null) }
     var citizenshipHolderId by remember { mutableStateOf<UUID?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }

@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -116,10 +117,11 @@ fun PersonalDocumentPage(
     }
     val canMove = remember(snap, document) { SectionPlaces.canMove(snap, document) }
 
-    var isEditing by remember { mutableStateOf(false) }
+    // Comes back with the page when Android closes the app in the background (SectionScreen).
+    var isEditing by rememberSaveable { mutableStateOf(false) }
     var isMoving by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
-    var activeDialog by remember { mutableStateOf<SectionSheetState?>(null) }
+    var activeDialog by rememberSaveable(stateSaver = SectionSheetState.saver) { mutableStateOf(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var captureTargetId by remember(document.id) { mutableStateOf<UUID?>(document.id) }
     val keepsBackSide = remember(document) {

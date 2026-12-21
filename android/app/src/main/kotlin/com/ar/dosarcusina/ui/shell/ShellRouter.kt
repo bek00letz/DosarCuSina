@@ -13,15 +13,22 @@ import androidx.compose.runtime.setValue
  * reads, used on the main thread.
  */
 @Stable
-class ShellRouter {
-    private var stacks by mutableStateOf(AppTab.entries.associateWith { emptyList<AppRoute>() })
+class ShellRouter(
+    /** Where the person was when Android closed the app in the background ([ShellPlaces]); the start otherwise. */
+    restored: ShellPlaces = ShellPlaces.START,
+) {
+    private var stacks by mutableStateOf(AppTab.entries.associateWith(restored::stack))
 
     /** The shell's sheet and the screens' own, and the routes that wait for them. */
-    val sheets: ShellSheets = ShellSheets(::follow)
+    val sheets: ShellSheets = ShellSheets(::follow).apply { present(restored.sheet) }
 
     /** The tab showing. */
-    var tab: AppTab by mutableStateOf(AppTab.DOSAR)
+    var tab: AppTab by mutableStateOf(restored.tab)
         private set
+
+    /** Where the person is now, to keep if Android closes the app in the background. */
+    val places: ShellPlaces
+        get() = ShellPlaces(tab = tab, stacks = stacks.filterValues { it.isNotEmpty() }, sheet = sheets.kept)
 
     /** The screens pushed on [tab]'s first screen, first pushed first. */
     fun stack(tab: AppTab): List<AppRoute> = stacks.getValue(tab)
@@ -83,6 +90,9 @@ class ShellSheets internal constructor(private val follow: (ShellSheetQueue.Rout
     /** The shell's sheet, as the queue says. */
     var shown: ShellSheet? by mutableStateOf(null)
         private set
+
+    /** The shell's sheet up now, or the one about to open once the last has closed: the one to keep. */
+    val kept: ShellSheet? get() = queue.shown ?: queue.waiting
 
     /** Something is up over the tabs, closing or about to open, or a route waits: nothing else should pop up. */
     var isBusy: Boolean by mutableStateOf(false)
