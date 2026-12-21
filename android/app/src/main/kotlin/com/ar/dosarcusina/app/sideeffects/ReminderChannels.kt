@@ -70,14 +70,63 @@ object ReminderChannels {
      * ([remindersImportance] is null before the channel exists, which the app makes with its first one).
      */
     fun remindersOn(notificationsEnabled: Boolean, remindersImportance: Int?): Boolean =
-        notificationsEnabled && remindersImportance != NotificationManager.IMPORTANCE_NONE
+        notificationsEnabled && isOn(remindersImportance)
 
     /** [remindersOn] as the phone says now: everywhere the app says whether reminders are on. */
-    fun remindersOn(context: Context): Boolean {
+    fun remindersOn(context: Context): Boolean = allowed(context).reminders
+
+    /** Which kinds of reminder may show, from the app's permission and each channel's importance (null: not made). */
+    fun allowed(notificationsEnabled: Boolean, remindersImportance: Int?, timeSensitiveImportance: Int?): Allowed =
+        Allowed(
+            appMayNotify = notificationsEnabled,
+            remindersChannelOn = isOn(remindersImportance),
+            timeSensitiveChannelOn = isOn(timeSensitiveImportance),
+        )
+
+    /** [allowed] as the phone says now; read again on every pass and whenever the app comes back to the front. */
+    fun allowed(context: Context): Allowed {
         val manager = context.getSystemService(NotificationManager::class.java)
-        return remindersOn(
+        return allowed(
             notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled(),
             remindersImportance = manager?.getNotificationChannel(REMINDERS)?.importance,
+            timeSensitiveImportance = manager?.getNotificationChannel(TIME_SENSITIVE)?.importance,
         )
+    }
+
+    /** A channel not turned off in the phone's settings, or not made yet. */
+    private fun isOn(importance: Int?): Boolean = importance != NotificationManager.IMPORTANCE_NONE
+
+    /**
+     * Which kinds of reminder may show now, each by its own channel: turning one channel off in the
+     * phone's settings stops only its kind, and the app's permission stops every one.
+     */
+    data class Allowed(
+        /** The phone lets the app notify at all. */
+        val appMayNotify: Boolean,
+        /** „Notificări”: the reminders ahead of time. */
+        val remindersChannelOn: Boolean,
+        /** „Termene”: the last reminders of a deadline that matters. */
+        val timeSensitiveChannelOn: Boolean,
+    ) {
+        /** The reminders ahead of time may show. */
+        val reminders: Boolean get() = appMayNotify && remindersChannelOn
+
+        /** The last reminders of a deadline that matters may show. */
+        val timeSensitive: Boolean get() = appMayNotify && timeSensitiveChannelOn
+
+        /** A reminder of this kind may show, on the channel it is posted on ([forReminder]). */
+        fun allows(isTimeSensitive: Boolean): Boolean = if (isTimeSensitive) timeSensitive else reminders
+
+        companion object {
+            /** Nothing may show: the app's „Notificări” is off, or the phone doesn't let the app notify. */
+            val NONE: Allowed = Allowed(
+                appMayNotify = false,
+                remindersChannelOn = false,
+                timeSensitiveChannelOn = false,
+            )
+
+            /** Every kind may show. */
+            val ALL: Allowed = Allowed(appMayNotify = true, remindersChannelOn = true, timeSensitiveChannelOn = true)
+        }
     }
 }

@@ -313,3 +313,12 @@ fun openNotificationSettings(context: Context) {
     }
     context.startActivity(intent)
 }
+
+/** Opens the phone's settings page of one of the app's notification channels ([ReminderChannels]). */
+fun openChannelSettings(context: Context, channelId: String) {
+    val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+    }
+    context.startActivity(intent)
+}

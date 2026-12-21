@@ -23,4 +23,35 @@ class ReminderChannelsTest {
         assertFalse(ReminderChannels.remindersOn(true, NotificationManager.IMPORTANCE_NONE))
         assertFalse(ReminderChannels.remindersOn(false, NotificationManager.IMPORTANCE_DEFAULT))
     }
+
+    @Test
+    fun `each kind of reminder follows its own channel, and the app's permission all of them`() {
+        val termeneOff = ReminderChannels.allowed(
+            true,
+            NotificationManager.IMPORTANCE_DEFAULT,
+            NotificationManager.IMPORTANCE_NONE,
+        )
+        assertTrue(termeneOff.allows(isTimeSensitive = false))
+        assertFalse(termeneOff.allows(isTimeSensitive = true))
+
+        val notificariOff = ReminderChannels.allowed(
+            true,
+            NotificationManager.IMPORTANCE_NONE,
+            NotificationManager.IMPORTANCE_HIGH,
+        )
+        assertFalse(notificariOff.allows(isTimeSensitive = false))
+        assertTrue(notificariOff.allows(isTimeSensitive = true))
+        assertTrue(notificariOff.appMayNotify)
+
+        val refused = ReminderChannels.allowed(
+            false,
+            NotificationManager.IMPORTANCE_DEFAULT,
+            NotificationManager.IMPORTANCE_HIGH,
+        )
+        assertFalse(refused.allows(isTimeSensitive = false))
+        assertFalse(refused.allows(isTimeSensitive = true))
+
+        // Before the app makes its channels, nothing is turned off.
+        assertEquals(ReminderChannels.Allowed.ALL, ReminderChannels.allowed(true, null, null))
+    }
 }
