@@ -14,7 +14,11 @@ class SettingsPagesSavedTest {
     @Test
     fun `the open pages read back in their order`() {
         val saver = SettingsPage.openPagesSaver
-        val cases = listOf(emptyList(), listOf(SettingsPage.BACKUP), listOf(SettingsPage.ABOUT, SettingsPage.SHARE_PROBLEMS))
+        val cases = listOf(
+            emptyList(),
+            listOf(SettingsPage.BACKUP),
+            listOf(SettingsPage.ABOUT, SettingsPage.SHARE_PROBLEMS),
+        )
         for (open in cases) {
             val saved = with(saver) { scope.save(mutableStateListOf(*open.toTypedArray())) }
             assertEquals(open, saved?.let(saver::restore)?.toList())

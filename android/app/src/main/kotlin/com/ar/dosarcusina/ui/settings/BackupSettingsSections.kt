@@ -138,7 +138,7 @@ private class BackupScreenState(
             }
             work = null
             staged.onSuccess { file -> inspectFile(file, password = null) }
-                .onFailure(::puttingBackFailed)
+                .onFailure { failed(it, makingACopy = false) }
         }
     }
 
@@ -150,6 +150,7 @@ private class BackupScreenState(
      * the copy made is found by its path ([pendingSave]) and is written now; one already gone (kept
      * for [BackupOperations.EXPORT_KEPT_FOR]) takes the file away and says the copy wasn't made.
      */
+    @Suppress("MaxLineLength") // Long Romanian String Catalog keys must remain single literals for UiWordsTest.
     fun handleSaveUri(uri: Uri?) {
         val file = pendingSave.value?.let(::File)
         pendingSave.value = null
@@ -161,35 +162,30 @@ private class BackupScreenState(
             val made = withContext(Dispatchers.IO) { file?.takeIf(File::exists) }
             if (made == null) {
                 withContext(Dispatchers.IO) { removeChosenFile(uri) }
-                problem = BackupProblem(stoppedBeforeReady(), makingACopy = true)
+                problem = BackupProblem(
+                    Word.app(
+                        "Copia s-a oprit înainte să fie gata și nu a rămas nimic pe jumătate. Fă-o din nou când vrei.",
+                    ).written(),
+                    makingACopy = true,
+                )
                 return@launch
             }
             val saved = withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.openOutputStream(uri)?.use { out ->
                         made.inputStream().use { input -> input.copyTo(out) }
-                    } ?: error(couldNotSave())
+                    } ?: error("The picker's file can't be written")
                 }.onFailure { removeChosenFile(uri) }
             }
             made.delete()
-            saved.onFailure(::makingFailed)
+            saved.onFailure { failed(it, makingACopy = true) }
         }
     }
 
-    private fun makingFailed(error: Throwable) {
-        problem = BackupProblem(SaveFailureWording.message(error, formKept = false), makingACopy = true)
+    /** Says what went wrong, making a copy or putting one back, in plain words. */
+    private fun failed(error: Throwable, makingACopy: Boolean) {
+        problem = BackupProblem(SaveFailureWording.message(error, formKept = false), makingACopy)
     }
-
-    private fun puttingBackFailed(error: Throwable) {
-        problem = BackupProblem(SaveFailureWording.message(error, formKept = false), makingACopy = false)
-    }
-
-    private fun couldNotSave(): String =
-        Word.app("Nu am putut salva. Încearcă din nou; dacă tot nu merge, repornește aplicația.").written()
-
-    private fun stoppedBeforeReady(): String = Word.app(
-        "Copia s-a oprit înainte să fie gata și nu a rămas nimic pe jumătate. Fă-o din nou când vrei.",
-    ).written()
 
     /** Takes away the file the picker made for a copy that didn't go into it. */
     private fun removeChosenFile(uri: Uri) {
@@ -218,7 +214,7 @@ private class BackupScreenState(
                 } else {
                     shareBackupFile(context, file)
                 }
-            }.onFailure(::makingFailed)
+            }.onFailure { failed(it, makingACopy = true) }
         }
     }
 
@@ -242,7 +238,7 @@ private class BackupScreenState(
             work = null
             keptRefreshTick++
             outcome.onSuccess { imported -> resultText = BackupWording.result(imported) }
-                .onFailure(::puttingBackFailed)
+                .onFailure { failed(it, makingACopy = false) }
         }
     }
 
@@ -254,7 +250,7 @@ private class BackupScreenState(
             }
             work = null
             staged.onSuccess { file -> inspectFile(file, password = null) }
-                .onFailure(::puttingBackFailed)
+                .onFailure { failed(it, makingACopy = false) }
         }
     }
 
@@ -437,6 +433,12 @@ private fun BackupDialogsHost(
         onConfirm = state::resetBinder,
         onDismissRequest = { state.isConfirmingReset = false },
     )
+    BackupProblemDialog(state)
+}
+
+/** What went wrong, under a title that says whether a copy was being made or put back. */
+@Composable
+private fun BackupProblemDialog(state: BackupScreenState) {
     val problem = state.problem
     DSDialog(
         visible = problem != null,

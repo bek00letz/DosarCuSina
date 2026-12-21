@@ -45,7 +45,7 @@ object AppLocale {
      * A configuration that says only the app's language: a new [Configuration] starts with every
      * value unset, so the phone's own applies, now and after each change.
      */
-    fun languageOnly(): Configuration = Configuration().apply { setLocales(LocaleList(locale)) }
+    fun languageOnly(): Configuration = Configuration().apply { setLocales(LocaleList(AppLocale.locale)) }
 
     /** Asks the phone to keep the app's language, from Android 13, unless it already does. */
     fun tellTheSystem(context: Context) {
