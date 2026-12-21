@@ -31,11 +31,12 @@ data class IosModel(val name: String, val properties: Map<String, Kind>) {
             val source = File(iosSources, "Services/Persistence/RecordState.swift").readText()
             val extension = Regex("""extension (\w+): UndoableRecord \{(.*?)\n}""", RegexOption.DOT_MATCHES_ALL)
             val blocks = extension.findAll(source)
-            val property = Regex("""\.(attribute|toOne|toMany|links)\("(\w+)"""")
+            // `later` is an attribute whose copies keep the later moment when they meet (`StoredProperty.later`).
+            val property = Regex("""\.(attribute|later|toOne|toMany|links)\("(\w+)"""")
             return blocks.map { block ->
                 val properties = property.findAll(block.groupValues[2]).associate { match ->
                     val kind = when (match.groupValues[1]) {
-                        "attribute" -> Kind.ATTRIBUTE
+                        "attribute", "later" -> Kind.ATTRIBUTE
                         "toOne" -> Kind.TO_ONE
                         "toMany" -> Kind.TO_MANY
                         else -> Kind.LINKS
