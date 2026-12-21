@@ -28,6 +28,7 @@ class DosarRuleSetProvider : RuleSetProvider {
             ::DosarLockReadsOpenWhenMissing,
             ::DosarTodayOutsideClock,
             ::DosarUnitOutsideActions,
+            ::DosarActivityOutsideOtherApps,
         ),
     )
 

@@ -3,6 +3,7 @@ package com.ar.dosarcusina.ui.upcoming
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,6 +47,10 @@ import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.DSToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.OtherAppTask
+import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ASKED
@@ -262,6 +267,7 @@ fun ReminderPermissionNotice(modifier: Modifier = Modifier) {
     val permission = LocalReminderPermission.current ?: return
     val graph = LocalAppGraph.current
     val context = LocalContext.current
+    val toasts = LocalToastCenter.current
     val prefs by graph.preferences.values.collectAsState()
     val notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true
     when (ReminderPermissionNoticeKind.of(permission.status, notificationsOn)) {
@@ -282,7 +288,7 @@ fun ReminderPermissionNotice(modifier: Modifier = Modifier) {
                 "Ca să te anunț, pornește-le din Setări › Dosar cu Șină › Notificări. Termenele rămân oricum aici, în Urmează.",
             ).written(),
             actionTitle = Word.app("Deschide Setările").written(),
-            onAction = { openNotificationSettings(context) },
+            onAction = { openNotificationSettings(context, toasts) },
         )
         null -> Unit
     }
@@ -306,10 +312,14 @@ enum class ReminderPermissionNoticeKind {
     }
 }
 
-/** The phone's notification settings for this app, where a refused permission is turned on again. */
-fun openNotificationSettings(context: Context) {
-    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+/**
+ * The phone's notification settings for this app, where a refused permission is turned on again;
+ * the app's own settings page where a phone has no such page.
+ */
+fun openNotificationSettings(context: Context, toasts: DSToastCenter?) {
+    val notifications = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
         putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
     }
-    context.startActivity(intent)
+    val app = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    OtherApps.open(context, toasts, OtherAppTask.PHONE_SETTINGS, notifications, app)
 }

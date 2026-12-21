@@ -49,6 +49,7 @@ import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.LockedWording
 import com.ar.dosarcusina.ui.locks.UnlockResult
@@ -77,6 +78,7 @@ import java.time.Instant
 @Composable
 fun NotificationsSettingsSection() {
     val context = LocalContext.current
+    val toasts = LocalToastCenter.current
     val graph = LocalAppGraph.current
     val binder = LocalOpenBinder.current
     val prefs by graph.preferences.values.collectAsState()
@@ -110,7 +112,7 @@ fun NotificationsSettingsSection() {
                 canAskSystemPermission = canRequest,
                 onToggle = { graph.preferences[PREF_NOTIFICATIONS_ON] = JsonPrimitive(it) },
                 onRequestPermission = permission.request,
-                onOpenSystemSettings = { openNotificationSettings(context) },
+                onOpenSystemSettings = { openNotificationSettings(context, toasts) },
             )
             SettingsRowDivider()
             DSReminderTimeField(

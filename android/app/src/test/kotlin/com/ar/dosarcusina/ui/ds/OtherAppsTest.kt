@@ -1,0 +1,84 @@
+package com.ar.dosarcusina.ui.ds
+
+import android.content.ActivityNotFoundException
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+
+/**
+ * The one way the app hands something to another app: a device with no app for it is told so,
+ * never stopped, and the next way is tried first where there is one.
+ */
+class OtherAppsTest {
+    @Test
+    fun `the first way the device has an app for opens, and the rest aren't tried`() {
+        val tried = mutableListOf<String>()
+        val opened = OtherApps.firstThatOpens(listOf("security settings", "settings")) { tried += it }
+        assertTrue(opened)
+        assertEquals(listOf("security settings"), tried)
+    }
+
+    @Test
+    fun `a way with no app for it passes to the next`() {
+        val tried = mutableListOf<String>()
+        val opened = OtherApps.firstThatOpens(listOf("security settings", "settings")) { target ->
+            tried += target
+            if (target == "security settings") throw ActivityNotFoundException("no app")
+        }
+        assertTrue(opened)
+        assertEquals(listOf("security settings", "settings"), tried)
+    }
+
+    @Test
+    fun `a way the app may not start passes to the next`() {
+        val opened = OtherApps.firstThatOpens(listOf("notifications", "app details")) { target ->
+            if (target == "notifications") throw SecurityException("not allowed")
+        }
+        assertTrue(opened)
+    }
+
+    @Test
+    fun `with no app for any way, nothing opens and nothing stops`() {
+        val opened = OtherApps.firstThatOpens(listOf("tel:", "smsto:")) { throw ActivityNotFoundException("no app") }
+        assertFalse(opened)
+        assertFalse(OtherApps.firstThatOpens(emptyList<String>()) { })
+    }
+
+    @Test
+    fun `any other failure isn't hidden`() {
+        assertThrows<IllegalStateException> {
+            OtherApps.firstThatOpens(listOf("page")) { error("not a missing app") }
+        }
+    }
+
+    @Test
+    fun `every task says what happened and what to do next`() {
+        for (task in OtherAppTask.entries) {
+            val sentences = OtherAppWording.noApp(task).split(". ")
+            assertEquals(2, sentences.size, "$task: what happened, then what to do")
+            assertTrue(sentences.last().endsWith("."), "$task ends its sentence")
+        }
+    }
+
+    @Test
+    fun `a number or an address can be copied, and the toast says what was`() {
+        val copies = OtherAppTask.entries.filter(OtherAppWording::offersCopy).toSet()
+        assertEquals(setOf(OtherAppTask.CALL, OtherAppTask.MESSAGE, OtherAppTask.WEB_PAGE), copies)
+        assertEquals("Copiază", OtherAppWording.copy)
+        assertEquals("Am copiat numărul", OtherAppWording.copied(OtherAppTask.CALL, Clipboard.Kind.ORDINARY))
+        assertEquals("Copiat", OtherAppWording.copied(OtherAppTask.WEB_PAGE, Clipboard.Kind.ORDINARY))
+        assertEquals(
+            "Copiat. Se șterge singur din memorie într-un minut.",
+            OtherAppWording.copied(OtherAppTask.CALL, Clipboard.Kind.PERSONAL),
+        )
+    }
+
+    @Test
+    fun `a phone number is dialled by its digits and a leading plus`() {
+        assertEquals("+40721000000", OtherApps.dialable("+40 721 000 000"))
+        assertEquals("0212000000", OtherApps.dialable("021 200 00 00 (centrală)"))
+        assertEquals("", OtherApps.dialable("—"))
+    }
+}

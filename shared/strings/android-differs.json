@@ -132,6 +132,42 @@
       "key": "Protecțiile de aici folosesc codul telefonului. Până pui unul în Configurări, totul se deschide fără să întreb.",
       "android": "Protecțiile de aici folosesc blocarea ecranului. Până o pornești din setările telefonului, totul se deschide fără să întreb.",
       "why": "Android calls it the screen lock, set in the phone's settings, which the button under the note opens."
+    },
+    {
+      "book": "app",
+      "key": "Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon.",
+      "onlyAndroid": true,
+      "why": "A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place."
+    },
+    {
+      "book": "app",
+      "key": "Pe acest dispozitiv nu am găsit o aplicație pentru mesaje. Copiază numărul și scrie de pe telefon.",
+      "onlyAndroid": true,
+      "why": "A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place."
+    },
+    {
+      "book": "app",
+      "key": "Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv.",
+      "onlyAndroid": true,
+      "why": "A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place."
+    },
+    {
+      "book": "app",
+      "key": "Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi încearcă din nou.",
+      "onlyAndroid": true,
+      "why": "A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place."
+    },
+    {
+      "book": "app",
+      "key": "Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou.",
+      "onlyAndroid": true,
+      "why": "A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place."
+    },
+    {
+      "book": "app",
+      "key": "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.",
+      "onlyAndroid": true,
+      "why": "A device can be without an app for it (a tablet has no phone app; a browser or a calendar can be turned off or removed), and Android says so instead of stopping (OtherApps). The iPhone app doesn't say it, so the String Catalogs have no such sentence; once it does, the catalog's word takes this entry's place."
     }
   ]
 }

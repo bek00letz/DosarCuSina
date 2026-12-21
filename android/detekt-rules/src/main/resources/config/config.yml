@@ -12,3 +12,5 @@ dosar:
     active: true
   DosarSideEffectOutsideCoordinator:
     active: true
+  DosarActivityOutsideOtherApps:
+    active: true

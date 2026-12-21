@@ -3,7 +3,6 @@
 package com.ar.dosarcusina.ui.capture
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,7 +41,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import com.ar.dosarcusina.app.ai.AIProvider
 import com.ar.dosarcusina.app.ai.AISettingsStore
 import com.ar.dosarcusina.app.wording.SaveFailureWording
@@ -107,7 +105,9 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
+import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.ds.dsAnimateContentSize
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
@@ -990,10 +990,11 @@ private fun ReviewReadingOffer(
 @Composable
 private fun ProviderDataPolicyFootnote(provider: AIProvider, context: Context) {
     val policyUrl = provider.dataPolicyURL
+    val toasts = LocalToastCenter.current
     if (policyUrl != null) {
         DSLinkButton(
             title = CaptureReviewWording.dataPolicy(provider.displayName),
-            onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, policyUrl.toUri())) },
+            onClick = { OtherApps.webPage(context, toasts, policyUrl) },
         )
     } else {
         DSText(

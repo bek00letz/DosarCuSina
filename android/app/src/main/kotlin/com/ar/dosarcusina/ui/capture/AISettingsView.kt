@@ -2,8 +2,6 @@
 
 package com.ar.dosarcusina.ui.capture
 
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,7 +20,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.net.toUri
 import com.ar.dosarcusina.app.ai.AIClient
 import com.ar.dosarcusina.app.ai.AIKeyStatus
 import com.ar.dosarcusina.app.ai.AIModel
@@ -53,6 +50,8 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import kotlinx.serialization.SerializationException
 import java.io.IOException
@@ -100,6 +99,7 @@ fun AISettingsContent(
 ) {
     val context = LocalContext.current
     val graph = LocalAppGraph.current
+    val toasts = LocalToastCenter.current
     val scope = rememberCoroutineScope()
     val settings = remember(context, graph.preferences) {
         AISettingsStore.forGraph(context, graph.preferences)
@@ -185,7 +185,7 @@ fun AISettingsContent(
                         settings.deleteKey(provider)
                         reloadFor(provider)
                     },
-                    onOpenKeyPage = { url -> openExternalUrl(context, url) },
+                    onOpenKeyPage = { url -> OtherApps.webPage(context, toasts, url) },
                 )
 
                 if (provider == AIProvider.OPEN_AI_COMPATIBLE) {
@@ -234,7 +234,7 @@ fun AISettingsContent(
                         }
                     },
                     onTest = ::saveAndTest,
-                    onOpenPolicy = { url -> openExternalUrl(context, url) },
+                    onOpenPolicy = { url -> OtherApps.webPage(context, toasts, url) },
                 )
             }
         }
@@ -409,10 +409,6 @@ private fun ModelOptionRow(
             null
         },
     )
-}
-
-private fun openExternalUrl(context: Context, url: String) {
-    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
 }
 
 private suspend fun fetchPickerModels(

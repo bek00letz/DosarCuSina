@@ -55,6 +55,7 @@ class DosarRulesTest {
             "DosarLockReadsOpenWhenMissing" to 2,
             "DosarTodayOutsideClock" to 4,
             "DosarUnitOutsideActions" to 2,
+            "DosarActivityOutsideOtherApps" to 2,
         )
 
         @JvmStatic

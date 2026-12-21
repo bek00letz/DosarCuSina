@@ -2,8 +2,6 @@
 
 package com.ar.dosarcusina.ui.ds
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,7 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -114,14 +111,7 @@ fun DSActionValueRow(
                         }
                         toasts?.show(DSToast(msg))
                     }
-                    DSValueAction.CALL -> {
-                        val digits = value.filter { it.isDigit() || it == '+' }
-                        if (digits.isNotEmpty()) {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_DIAL, dialPhoneUri(digits)))
-                            }
-                        }
-                    }
+                    DSValueAction.CALL -> OtherApps.call(context, toasts, value, copyKind)
                 }
             }
         },
@@ -320,8 +310,6 @@ private fun ValueActionButton(
         }
     }
 }
-
-private fun dialPhoneUri(digits: String): Uri = "tel:$digits".toUri()
 
 private const val SECRET_VISIBLE_MILLIS = 30_000L
 private const val COPIED_NOTE_MILLIS = 4_000L

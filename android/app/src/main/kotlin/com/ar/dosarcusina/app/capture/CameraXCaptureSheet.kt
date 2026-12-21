@@ -53,6 +53,10 @@ import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.DSToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.OtherAppTask
+import com.ar.dosarcusina.ui.ds.OtherApps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,6 +77,7 @@ object CameraXCapturePreviewSlot : CaptureCameraPreviewSlot {
         onError: (String) -> Unit,
     ) {
         val context = LocalContext.current
+        val toasts = LocalToastCenter.current
         val cameraAvailable = remember(context) { CapturePortsRegistry.isCameraAvailable(context) }
         var hasPermission by remember {
             mutableStateOf(
@@ -104,7 +109,7 @@ object CameraXCapturePreviewSlot : CaptureCameraPreviewSlot {
                 !cameraAvailable -> CameraUnavailableContent(onCancel = onCancel)
                 !hasPermission -> CameraPermissionContent(
                     onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                    onOpenSettings = { openAppSettings(context) },
+                    onOpenSettings = { openAppSettings(context, toasts) },
                     onCancel = onCancel,
                 )
                 else -> CameraXScannerContent(
@@ -397,10 +402,11 @@ internal fun encodeBufferAsJpeg(buffer: CapturePixelBuffer, quality: Int = CAPTU
     }
 }
 
-private fun openAppSettings(context: Context) {
+/** The app's page in the phone's settings, where the camera's permission is turned on again. */
+private fun openAppSettings(context: Context, toasts: DSToastCenter?) {
     val intent = Intent(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
         Uri.fromParts("package", context.packageName, null),
-    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(intent) }
+    )
+    OtherApps.open(context, toasts, OtherAppTask.PHONE_SETTINGS, intent)
 }

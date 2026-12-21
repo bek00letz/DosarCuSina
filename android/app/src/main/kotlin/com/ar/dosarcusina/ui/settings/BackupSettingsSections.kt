@@ -51,6 +51,9 @@ import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.DSToastCenter
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.UnlockResult
@@ -176,6 +179,7 @@ private class BackupScreenState(
         password: String?,
         saveToDevice: Boolean,
         saveLauncher: ManagedActivityResultLauncher<String, Uri?>,
+        toasts: DSToastCenter?,
     ) {
         if (work != null) return
         scope.launch {
@@ -192,7 +196,7 @@ private class BackupScreenState(
                     pendingSave.value = file.path
                     saveLauncher.launch(BackupOperations.exportFileName())
                 } else {
-                    shareBackupFile(context, file)
+                    shareBackupFile(context, toasts, file)
                 }
             }.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
         }
@@ -365,15 +369,16 @@ private fun BackupDialogsHost(
     state: BackupScreenState,
     saveLauncher: ManagedActivityResultLauncher<String, Uri?>,
 ) {
+    val toasts = LocalToastCenter.current
     DSSheet(visible = state.isChoosingPassword, onDismissRequest = { state.isChoosingPassword = false }) {
         BackupPasswordSheet(
             onShare = { password ->
                 state.isChoosingPassword = false
-                state.startExport(password, saveToDevice = false, saveLauncher = saveLauncher)
+                state.startExport(password, saveToDevice = false, saveLauncher = saveLauncher, toasts = toasts)
             },
             onSaveToDevice = { password ->
                 state.isChoosingPassword = false
-                state.startExport(password, saveToDevice = true, saveLauncher = saveLauncher)
+                state.startExport(password, saveToDevice = true, saveLauncher = saveLauncher, toasts = toasts)
             },
         )
     }
@@ -640,12 +645,12 @@ private fun BackupImportConfirmDialog(
     }
 }
 
-private fun shareBackupFile(context: Context, file: File) {
+private fun shareBackupFile(context: Context, toasts: DSToastCenter?, file: File) {
     val uri: Uri = ShareFileProvider.uriFor(context, BackupOperations.BACKUPS_PROVIDER_BUCKET, file.name)
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = STREAM_MODE
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, Word.app("Copie de siguranță").written()))
+    OtherApps.share(context, toasts, intent, Word.app("Copie de siguranță").written())
 }
