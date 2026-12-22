@@ -40,4 +40,19 @@ struct PickedFileSizeTests {
         #expect(words.contains("128 MB"))
         #expect(!words.contains("!"))
     }
+
+    @Test("Text is read up to its own limit in all; longer text is refused")
+    func textHasItsLimit() throws {
+        let first = URL.temporaryDirectory.appending(path: "text-\(UUID().uuidString).txt")
+        let second = URL.temporaryDirectory.appending(path: "text-\(UUID().uuidString).txt")
+        try Data("Factura ENGIE".utf8).write(to: first)
+        try Data("Romania S.A.".utf8).write(to: second)
+        defer { try? FileManager.default.removeItem(at: first); try? FileManager.default.removeItem(at: second) }
+        #expect(try CaptureInput.text(of: [first, second], longest: 26) == "Factura ENGIE\nRomania S.A.")
+        #expect(throws: CaptureInput.InputError.textTooLong) { try CaptureInput.text(of: [first, second], longest: 25) }
+        #expect(throws: CaptureInput.InputError.textTooLong) { try CaptureInput.text(of: [first], longest: 12) }
+        #expect(ShareInbox.maxTextBytes == 1 << 20)
+        let words = try #require(CaptureInput.InputError.textTooLong.errorDescription)
+        #expect(words.contains("1 MB"))
+    }
 }

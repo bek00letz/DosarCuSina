@@ -8735,6 +8735,9 @@
     "Textul citit din document" : {
       "comment" : "Disclosure with the OCR text of a document."
     },
+    "Textul e prea lung: pot citi cel mult %@ de text. Păstrează doar partea cu documentul și încearcă din nou." : {
+      "comment" : "Picked or shared text is longer than the app reads. The argument is the limit, such as 1 MB."
+    },
     "Ții kilometrajul la zi: o rulotă, o motocicletă." : {
       "comment" : "Service choice explained: by kilometres."
     },

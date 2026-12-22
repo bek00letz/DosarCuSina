@@ -2906,6 +2906,8 @@
     <string name="app_termenul_revine_la_x_ca_si_cum_9f3f88">Termenul revine la %1$s, ca și cum nu l-ai fi rezolvat.</string>
     <string name="app_testeaza_727d2a">Testează</string>
     <string name="app_textul_citit_din_document_7c67dd">Textul citit din document</string>
+    <!-- iOS: Textul e prea lung: pot citi cel mult %@ de text. Păstrează doar partea cu documentul și încearcă din nou. -->
+    <string name="app_textul_e_prea_lung_pot_citi_cel_f8335d">Textul e prea lung: pot citi cel mult %1$s de text. Păstrează doar partea cu documentul și încearcă din nou.</string>
     <string name="app_tii_kilometrajul_la_zi_o_rulota_ee7d62">Ții kilometrajul la zi: o rulotă, o motocicletă.</string>
     <string name="app_tii_orele_la_zi_o_barca_un_89bf28">Ții orele la zi: o barcă, un generator.</string>
     <string name="app_timp_sa_vorbiti_despre_d60962">Timp să vorbiți despre prelungire sau să cauți alt chiriaș.</string>
@@ -3226,6 +3228,12 @@
         <item quantity="few">%1$,d săptămâni</item>
         <item quantity="other">%1$,d de săptămâni</item>
     </plurals>
+    <!-- iOS: %lld texte sunt prea lungi. -->
+    <plurals name="shared_n_texte_sunt_prea_lungi_16406a">
+        <item quantity="one">Un text e prea lung.</item>
+        <item quantity="few">%1$,d texte sunt prea lungi.</item>
+        <item quantity="other">%1$,d de texte sunt prea lungi.</item>
+    </plurals>
     <!-- iOS: %lld zile -->
     <plurals name="shared_n_zile_65ffe0">
         <item quantity="one">o zi</item>
@@ -3275,6 +3283,12 @@
         <item quantity="one">Fișierul e prea mare</item>
         <item quantity="few">Fișierele sunt prea mari</item>
         <item quantity="other">Fișierele sunt prea mari</item>
+    </plurals>
+    <!-- iOS: Cele %lld texte sunt prea lungi -->
+    <plurals name="shared_cele_n_texte_sunt_prea_lungi_1f1988">
+        <item quantity="one">Textul e prea lung</item>
+        <item quantity="few">Textele sunt prea lungi</item>
+        <item quantity="other">Textele sunt prea lungi</item>
     </plurals>
     <!-- iOS: depășit de %@ -->
     <string name="shared_depasit_de_x_5225d0">depășit de %1$s</string>
@@ -3347,6 +3361,8 @@
         <item quantity="few">Nu pot primi fișierele</item>
         <item quantity="other">Nu pot primi fișierele</item>
     </plurals>
+    <!-- iOS: Pot citi cel mult %@ de text. Păstrează doar partea cu documentul și trimite-o din nou. -->
+    <string name="shared_pot_citi_cel_mult_x_de_text_42c682">Pot citi cel mult %1$s de text. Păstrează doar partea cu documentul și trimite-o din nou.</string>
     <string name="shared_pot_primi_poze_pdf_uri_si_text_959d0e">Pot primi poze, PDF-uri și text. Trimite factura sau actul ca poză sau PDF.</string>
     <string name="shared_renunta_dcdbb4">Renunță</string>
     <string name="shared_se_trimite_6a6cc3">Se trimite…</string>

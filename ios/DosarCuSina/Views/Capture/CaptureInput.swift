@@ -11,6 +11,8 @@ enum CaptureInput {
         case unsupported
         /// Larger than one file of a backup may be (`largestFile`).
         case tooLarge
+        /// Longer than text may be (`ShareInbox.maxTextBytes`), read whole as it is.
+        case textTooLong
 
         var errorDescription: String? {
             switch self {
@@ -19,6 +21,9 @@ enum CaptureInput {
             case .tooLarge:
                 let limit = ByteCountFormatStyle(style: .memory, locale: .dosarDefault).format(Int64(CaptureInput.largestFile))
                 return String(localized: "Fișierul e prea mare. Un document poate avea cel mult \(limit), cât încape într-o copie de siguranță. Alege o variantă mai mică a lui, de exemplu scanată la o rezoluție mai mică.", comment: "A picked file is larger than one document may be. The argument is the limit, such as 128 MB.")
+            case .textTooLong:
+                let limit = ShareInbox.textLimitWords
+                return String(localized: "Textul e prea lung: pot citi cel mult \(limit) de text. Păstrează doar partea cu documentul și încearcă din nou.", comment: "Picked or shared text is longer than the app reads. The argument is the limit, such as 1 MB.")
             }
         }
     }
@@ -37,6 +42,27 @@ enum CaptureInput {
         guard let data = try? handle.read(upToCount: largest + 1) else { throw InputError.unreadable }
         guard data.count <= largest else { throw InputError.tooLarge }
         return data
+    }
+
+    /// The text of `urls`, joined, read only up to `ShareInbox.maxTextBytes` in all: text is read
+    /// whole, so longer text is refused before it is in memory. The one way capture reads text.
+    static func text(of urls: [URL], longest: Int = ShareInbox.maxTextBytes) throws -> String {
+        var data = Data()
+        for url in urls {
+            if !data.isEmpty { data.append(0x0A) }
+            let left = longest - data.count
+            if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > left { throw InputError.textTooLong }
+            guard let handle = try? FileHandle(forReadingFrom: url) else { throw InputError.unreadable }
+            defer { try? handle.close() }
+            // An error is said; only the end of the file (nil) reads as nothing more.
+            let part: Data
+            do { part = try handle.read(upToCount: left + 1) ?? Data() } catch { throw InputError.unreadable }
+            guard part.count <= left else { throw InputError.textTooLong }
+            data.append(part)
+        }
+        let text = String(decoding: data, as: UTF8.self)
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw InputError.unreadable }
+        return text
     }
 
     /// Long edge for recognition; plenty for small print, and it keeps memory low.
@@ -74,9 +100,7 @@ enum CaptureInput {
             return try payload(photos: urls.map { try contents(of: $0) })
         }
         if type.conforms(to: .plainText) {
-            let text = try urls.map { String(decoding: try contents(of: $0), as: UTF8.self) }.joined(separator: "\n")
-            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw InputError.unreadable }
-            return .text(text)
+            return .text(try text(of: urls))
         }
         throw InputError.unsupported
     }
@@ -90,9 +114,7 @@ enum CaptureInput {
         case .images:
             return try payload(photos: files.compactMap { try? Data(contentsOf: $0) })
         case .text:
-            let text = files.compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
-            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw InputError.unreadable }
-            return .text(text)
+            return .text(try text(of: files))
         }
     }
 }
