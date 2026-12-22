@@ -66,8 +66,8 @@ import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
-import com.ar.dosarcusina.ui.shell.RouteLock
 import com.ar.dosarcusina.ui.shell.RouteLockGate
+import com.ar.dosarcusina.ui.shell.UnnamedLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.upcoming.HistoryNoteSheet
 import java.util.UUID
@@ -91,8 +91,10 @@ fun HistoryEntryScreen(entryId: UUID) {
         return
     }
     val asset = remember(snap, entry.asset) { entry.asset?.let { snap.row(Tables.assets, it) } }
-    val lock = asset?.let { RouteLock.Section(it.id) } ?: RouteLock.Open
-    RouteLockGate(lock) {
+    // Its section's lock, else its deadline's; one whose section can't be found is locked while
+    // anything of the binder is; a household deadline's record is open.
+    val lock = remember(snap, entry) { DosarSnapshotQueries.routeLockFor(entry, snap) }
+    RouteLockGate(lock, unnamed = UnnamedLock.SECTION) {
         HistoryEntryContent(entry, asset, snap, binderLocks)
     }
 }
