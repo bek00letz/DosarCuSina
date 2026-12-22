@@ -1573,6 +1573,8 @@
     <string name="app_fisa_medicala_b19b6c">Fișă medicală</string>
     <string name="app_fisa_veterinar_d903d5">Fișă veterinar</string>
     <string name="app_fiscal_15626f">Fiscal</string>
+    <!-- iOS: Fișierul e prea mare. Un document poate avea cel mult %@, cât încape într-o copie de siguranță. Alege o variantă mai mică a lui, de exemplu scanată la o rezoluție mai mică. -->
+    <string name="app_fisierul_e_prea_mare_un_document_b2be2e">Fișierul e prea mare. Un document poate avea cel mult %1$s, cât încape într-o copie de siguranță. Alege o variantă mai mică a lui, de exemplu scanată la o rezoluție mai mică.</string>
     <string name="app_fisierul_nu_e_o_copie_de_f172df">Fișierul nu e o copie de siguranță Dosar cu Șină. Alege fișierul .dosar făcut din Setări.</string>
     <string name="app_fisierul_nu_e_o_copie_de_359117">Fișierul nu e o copie de siguranță întreagă. Fă copia din nou și încearcă iar.</string>
     <string name="app_fisierul_nu_se_poate_deschide_ef9800">Fișierul nu se poate deschide. Poate s-a trimis doar pe jumătate; trimite-l din nou.</string>

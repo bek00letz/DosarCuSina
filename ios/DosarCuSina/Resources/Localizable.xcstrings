@@ -4841,6 +4841,9 @@
     "Fiscal" : {
 
     },
+    "Fișierul e prea mare. Un document poate avea cel mult %@, cât încape într-o copie de siguranță. Alege o variantă mai mică a lui, de exemplu scanată la o rezoluție mai mică." : {
+      "comment" : "A picked file is larger than one document may be. The argument is the limit, such as 128 MB."
+    },
     "Fișierul nu e o copie de siguranță Dosar cu Șină. Alege fișierul .dosar făcut din Setări." : {
       "comment" : "Backup: the chosen file isn't a backup."
     },
