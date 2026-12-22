@@ -2339,7 +2339,7 @@
     "Ascuns" : {
       "comment" : "VoiceOver label of a hidden secret code."
     },
-    "Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță." : {
+    "Ascuns ca un PIN. Nu intră în căutare, iar într-o copie de siguranță intră doar dacă are parolă." : {
 
     },
     "Asigurare" : {

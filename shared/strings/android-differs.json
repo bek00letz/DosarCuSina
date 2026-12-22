@@ -21,12 +21,6 @@
     },
     {
       "book": "app",
-      "key": "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și cele secrete intră doar într-o copie cu parolă.",
-      "android": "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea.",
-      "why": "Android doesn't write the codes into a backup yet (its codes pull request reads and writes data/secrets.json and removes this entry), so a backup there still leaves them out."
-    },
-    {
-      "book": "app",
       "key": "Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete intră doar într-o copie cu parolă.",
       "android": "Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete nu intră în copie.",
       "why": "Android doesn't write the codes into a backup yet (its codes pull request reads and writes data/secrets.json and removes this entry), so a backup there still leaves them out."
@@ -289,6 +283,20 @@
       "android": "La baterie, alege «Neoptimizată».",
       "own": true,
       "why": "The same line on Android 11, whose battery setting for an app is the optimization list, where leaving it out reads „Neoptimizată” (the owner's choice, 21 December 2026)."
+    },
+    {
+      "book": "app",
+      "own": true,
+      "key": "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea.",
+      "android": "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea.",
+      "why": "Android doesn't carry the codes in a backup yet, so its screens keep saying they stay out; its codes pull request takes this entry out and says the catalog's new sentence."
+    },
+    {
+      "book": "app",
+      "own": true,
+      "key": "Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.",
+      "android": "Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.",
+      "why": "Android doesn't carry the codes in a backup yet, so its screens keep saying they stay out; its codes pull request takes this entry out and says the catalog's new sentence."
     }
   ]
 }

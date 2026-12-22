@@ -396,6 +396,16 @@ importante, which `values` and `customFacts` never hold. Each entry is one code:
   archive's copy of the asset is written, each code the archive carries takes the place of
   the device's for the same field or row. An archive never clears a code: a field or row
   the archive carries no code for keeps the device's own, in both modes.
+- **A code the device can't open any more.** Adding (`merge`), where the device's copy of
+  the asset stays, its codes stay too, with one exception: a field or row whose code the
+  device keeps sealed and none of its keys opens (its key is gone), when the archive
+  carries a code for it.
+  - The two copies have the same `updatedAt` (to the second): the archive's code takes its
+    place. It is the same version of the record, so nothing newer is lost.
+  - The device's copy is newer: its code stays (another device may still open it, and its
+    change would sync over the archive's code) and counts as one that didn't come back.
+  - A field or row with no code on the device stays empty: it may have been cleared on
+    purpose.
 - `manifest.counts.secrets` is the number of entries, and missing when the archive holds
   none.
 

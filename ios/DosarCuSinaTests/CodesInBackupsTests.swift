@@ -160,6 +160,54 @@ struct CodesInBackupsTests {
         #expect(try alarm(of: try household.asset(household.person.id), household.sealer) == BackupHousehold.pin)
     }
 
+    /// What the phone keeps for the card's PIN before a backup is added over it, the backup's copy
+    /// of the card staying the phone's.
+    enum PhonePIN: String, CaseIterable, Sendable {
+        /// A code this phone opens.
+        case opens
+        /// A code none of its keys opens, the card the same version as the backup's.
+        case deadSameVersion
+        /// The same, the phone's card changed since the backup.
+        case deadNewer
+        /// No code: cleared, perhaps on purpose.
+        case none
+    }
+
+    @Test(arguments: PhonePIN.allCases)
+    func addingOverACodeThatNoLongerOpens(phone: PhonePIN) throws {
+        let (household, service) = try household()
+        var package = try DossierArchiveReader.read(try service.exportData(password: Self.password), password: Self.password)
+        // Saved straight to the store: no change time moves, so the card stays the backup's version.
+        var values = household.card.values
+        switch phone {
+        case .opens: values["document.pinAuthentication"] = .text(try household.sealer.seal(Self.otherCode))
+        case .deadSameVersion, .deadNewer: values["document.pinAuthentication"] = .text(try SecretSealer.ephemeral().seal(Self.otherCode))
+        case .none: values["document.pinAuthentication"] = nil
+        }
+        let before = values["document.pinAuthentication"]
+        household.card.valuesData = StoredJSON.encode(values)
+        try household.context.save()
+        if phone == .deadNewer {
+            let index = try #require(package.assets.firstIndex { $0.id == DossierV3.id(household.card.id) })
+            package.assets[index].updatedAt = noon("2026-01-01")
+        }
+
+        let result = try service.importPackage(package, mode: .merge)
+
+        let card = try household.asset(household.card.id)
+        switch phone {
+        case .deadSameVersion:
+            #expect(try pin(of: card, household.sealer) == BackupHousehold.pin, "The same version: the backup's code takes the dead one's place")
+            #expect(result.codesNotBack == 0)
+        case .deadNewer:
+            #expect(card.value("document.pinAuthentication") == before, "The phone's newer card keeps its code")
+            #expect(result.codesNotBack == 1, "and the person is told")
+        case .opens, .none:
+            #expect(card.value("document.pinAuthentication") == before)
+            #expect(result.codesNotBack == 0)
+        }
+    }
+
     @Test func whatCantComeBackIsCountedAndThePhonesOwnStays() throws {
         let (household, service) = try household()
         var package = try DossierArchiveReader.read(try service.exportData(password: Self.password), password: Self.password)

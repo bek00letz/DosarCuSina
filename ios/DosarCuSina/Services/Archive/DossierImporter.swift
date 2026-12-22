@@ -324,9 +324,17 @@ struct DossierImporter {
         let codes = Dictionary(grouping: package.secrets) { uuid($0.asset) }
         for dto in package.assets where keepsExamples || !dto.isExample {
             guard let id = uuid(dto.id) else { throw ArchiveError.brokenReference(DossierV3.Path.assets) }
+            let here = map[id]
             guard let asset = place(id, changedAt: dto.updatedAt, in: &map, &result, make: {
                 Asset(id: id, name: dto.name, templateKey: dto.templateKey)
-            }) else { continue }
+            }) else {
+                // The phone's copy stays; only a code of it that no longer opens may take the backup's.
+                if let here {
+                    result.codesNotBack += layOverDead(codes[id] ?? [], on: here, sameVersion: isSameVersion(dto.updatedAt, here.updatedAt),
+                                                       definition: definitions[dto.templateKey])
+                }
+                continue
+            }
             asset.name = dto.name
             asset.templateKey = dto.templateKey
             asset.symbolOverride = dto.symbolOverride
@@ -392,6 +400,35 @@ struct DossierImporter {
         asset.keptValues = values
         asset.keptFacts = facts
         return notBack
+    }
+
+    /// Adding a backup whose copy of a section stays the phone's: the backup's code goes only where
+    /// the phone keeps a code for the same field or row that none of its keys opens (its key is
+    /// gone). When both copies are the same version of the section, the backup's code takes its
+    /// place: nothing newer is lost. When the phone's is newer, its code stays (another device may
+    /// still open it, and the change would sync over the backup's), and it counts as not back. A
+    /// field or row with no code on the phone stays as it is: it may have been cleared on purpose.
+    /// Returns how many didn't come back.
+    private func layOverDead(_ entries: [DossierV3.Secret], on asset: Asset, sameVersion: Bool, definition: TemplateDefinition?) -> Int {
+        let dead = entries.filter { entry in
+            let here: String? = if let field = entry.field, entry.fact == nil {
+                asset.keptValues.value[field]?.textValue
+            } else if let fact = entry.fact, entry.field == nil {
+                asset.keptFacts.items.first { $0.id == fact.id && $0.isSecret }?.value
+            } else {
+                nil
+            }
+            guard let here, SecretSealer.isSealed(here) else { return false }
+            return (try? sealer.open(here)) == nil
+        }
+        guard !dead.isEmpty else { return 0 }
+        return sameVersion ? lay(dead, on: asset, definition: definition) : dead.count
+    }
+
+    /// Whether the archive's copy of a record and the phone's are the same version: the same change
+    /// time, as the archive writes times (to the second).
+    private func isSameVersion(_ archive: Date?, _ here: Date) -> Bool {
+        changeTime(archive).timeIntervalSince1970.rounded(.down) == here.timeIntervalSince1970.rounded(.down)
     }
 
     /// An entry's code as this phone keeps it: the code itself sealed with its key, or a sealed
