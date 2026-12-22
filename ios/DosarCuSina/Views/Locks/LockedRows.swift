@@ -18,7 +18,7 @@ enum LockedWording {
     /// A deadline whose section another device deleted (`ObligationSnapshot.sectionIsGone`), in
     /// Urmează and in the repair list that keeps it in „Recuperate”.
     static var lostSection: String {
-        String(localized: "Rămase fără secțiune", comment: "Repair group: records whose section was deleted on another device.")
+        String(localized: "Rămase fără secțiune", comment: "Repair group, and Urmează's group: records whose section was deleted on another device.")
     }
 
     /// Where a deadline in Urmează belongs, as its group's header and its row's line say it, by one
