@@ -82,22 +82,17 @@ fun DSSecretField(
     validation: DSValidation = DSValidation.Valid,
     footnote: String? = null,
 ) {
-    var isReplacing by rememberSaveable { mutableStateOf(false) }
     var wantsFocus by remember { mutableStateOf(false) }
-    if (SealedText.isSealed(value) && !isReplacing) {
+    if (SecretFieldShows.of(value) == SecretFieldShows.KEPT) {
         KeptSecret(
             title = title,
             footnote = footnote,
             modifier = modifier,
             onChange = {
-                isReplacing = true
                 wantsFocus = true
                 onValueChange("")
             },
-            onRemove = {
-                isReplacing = true
-                onValueChange("")
-            },
+            onRemove = { onValueChange("") },
         )
         return
     }
@@ -134,6 +129,23 @@ fun DSSecretField(
         shape = DSShapes.control,
         colors = chrome.colors,
     )
+}
+
+/**
+ * What [DSSecretField] shows, from its value alone: a kept (sealed) code is never put in the text
+ * box, whoever passes it and however the screen came back. „Schimbă” and „Scoate” empty the value,
+ * which is what opens the box for a new code.
+ */
+internal enum class SecretFieldShows {
+    /** „Păstrat, ascuns”, with „Schimbă” and „Scoate”. */
+    KEPT,
+
+    /** The box, for typing a new code. */
+    TYPING;
+
+    companion object {
+        fun of(value: String): SecretFieldShows = if (SealedText.isSealed(value)) KEPT else TYPING
+    }
 }
 
 /** A code kept from before: „Păstrat, ascuns”, with „Schimbă” and „Scoate”. */
