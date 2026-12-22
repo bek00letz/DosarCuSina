@@ -42,9 +42,11 @@ defaults:
 
 jobs:
   # Which side's checks this pull request needs (scripts/changed-sides.py, where what each side
-  # reads is listed once): the three Android jobs run only when Android's side is touched, which takes in the iPhone files Android reads (the String Catalogs, the models' shape, the repairs, the readiness sentences). A job its `if` leaves out counts as passed, so the
-  # required checks never wait. A push to main, a file on no list, or an answer that didn't come
-  # (this job failed) runs everything.
+  # reads is listed once): the three Android jobs run only when Android's side is touched, which
+  # takes in the iPhone files Android reads (the String Catalogs, the models' shape, the repairs,
+  # the readiness sentences). A job its `if` leaves out counts as passed, so the required checks
+  # never wait. A push to main, a file on no list, or an answer that didn't come (this job failed)
+  # runs everything.
   android-changes:
     name: android-changes
     runs-on: ubuntu-latest

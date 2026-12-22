@@ -106,10 +106,12 @@ def sides(files):
     return ios, android
 
 
-def changed(base, head):
+def changed(base, head, repository=ROOT):
     """The files a pull request changes, from where it left its base; None when git can't say."""
     try:
-        out = subprocess.run(["git", "diff", "--name-only", "-z", f"{base}...{head}"], cwd=ROOT,
+        # --no-renames: a file moved counts where it was and where it went, so moving one out
+        # of a side still runs that side's checks.
+        out = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", f"{base}...{head}"], cwd=repository,
                              capture_output=True, check=True).stdout
     except (subprocess.CalledProcessError, OSError):
         return None
@@ -232,8 +234,32 @@ def reads_a_new_file_found():
     return found == expected, found
 
 
+def a_move_counts_both_ways():
+    """Whether a file moved out of the iPhone app into android/ still counts for the iPhone side,
+    in a throwaway repository with a real move."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        def git(*args):
+            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@exemplu.ro", *args], cwd=folder,
+                                  capture_output=True, check=True, text=True).stdout.strip()
+        git("init", "-q")
+        Path(folder, "ios").mkdir()
+        Path(folder, "ios/Moved.swift").write_text("let moved = \"long enough to be told apart as a rename\"\n")
+        git("add", "-A")
+        git("commit", "-qm", "base")
+        base = git("rev-parse", "HEAD")
+        Path(folder, "android").mkdir()
+        git("mv", "ios/Moved.swift", "android/Moved.swift")
+        git("commit", "-qm", "move")
+        files = changed(base, git("rev-parse", "HEAD"), Path(folder))
+    return files is not None and sorted(files) == ["android/Moved.swift", "ios/Moved.swift"] and sides(files) == (True, True), files
+
+
 def self_test():
     failures = []
+    ok, files = a_move_counts_both_ways()
+    if not ok:
+        failures.append(f"A file moved from ios/ to android/ lists as {files}: both paths must count")
     ok, found = reads_a_new_file_found()
     if not ok:
         failures.append(f"android_reads on a made-up tree found {sorted(found)}")

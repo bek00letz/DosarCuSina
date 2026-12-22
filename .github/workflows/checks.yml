@@ -31,9 +31,9 @@ concurrency:
 
 jobs:
   # Which side's checks this pull request needs (scripts/changed-sides.py, where what each side
-  # reads is listed once): build-and-test and release-build run only when the iPhone app's side is touched. A job its `if` leaves out counts as passed, so the
-  # required checks never wait. A push to main, a file on no list, or an answer that didn't come
-  # (this job failed) runs everything.
+  # reads is listed once): build-and-test and release-build run only when the iPhone app's side is
+  # touched. A job its `if` leaves out counts as passed, so the required checks never wait. A push
+  # to main, a file on no list, or an answer that didn't come (this job failed) runs everything.
   changes:
     name: changes
     runs-on: ubuntu-latest
