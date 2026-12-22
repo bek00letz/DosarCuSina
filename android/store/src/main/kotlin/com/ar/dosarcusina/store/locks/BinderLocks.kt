@@ -36,18 +36,18 @@ class BinderLocks private constructor(
     fun isLocked(key: String): Boolean = unread || key in lockedKeys
 
     /**
-     * Whether something that may name a section (a deadline, a record in Istoric, a route) is locked
-     * on this phone: open when it names none ([namesSection] false: one of the whole household's),
-     * its section's lock when the section was [found], and, when it names a section that can't be
-     * found (another phone deleted it, or it hasn't arrived yet), locked while anything of the binder
-     * is, as locks fail closed. The one answer for whatever names a section; never read a section
-     * that can't be found as open. The iOS app's `RouteLock.unknownSection` and
-     * `Obligation.isSensitive(in:)`.
+     * Whether what is drawn behind [lock] (a deadline, a record in Istoric, a document, a route) is
+     * locked on this phone: open for one of the whole household's ([RecordLock.Open]); its section's
+     * lock for a [RecordLock.Section] when that section is [found], locked when it isn't (locks fail
+     * closed); and, for a record whose section can't be found ([RecordLock.UnknownSection]: another
+     * phone deleted it, or it hasn't arrived yet), locked while anything of the binder is. The one
+     * answer for whatever names a section; never read a section that can't be found as open. The
+     * iOS app's `Obligation.isSensitive(among:binder:)` and `HistoryEntry`'s.
      */
-    fun isLocked(namesSection: Boolean, found: Asset?): Boolean = when {
-        !namesSection -> false
-        found != null -> isLocked(found.templateKey)
-        else -> anySectionLocked
+    fun isLocked(lock: RecordLock, found: Asset?): Boolean = when (lock) {
+        RecordLock.Open -> false
+        is RecordLock.Section -> found?.takeIf { it.id == lock.id }?.let { isLocked(it.templateKey) } ?: true
+        RecordLock.UnknownSection -> anySectionLocked
     }
 
     override fun equals(other: Any?): Boolean =

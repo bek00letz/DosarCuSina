@@ -13,6 +13,7 @@ import com.ar.dosarcusina.core.values.StoredDay
 import com.ar.dosarcusina.core.widgets.WidgetCompletion
 import com.ar.dosarcusina.store.PersistenceLog
 import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.locks.isLocked
 import com.ar.dosarcusina.store.obligations.ObligationActionError
 import com.ar.dosarcusina.store.obligations.completion
 import com.ar.dosarcusina.store.obligations.status
@@ -348,7 +349,7 @@ class OutsideActionEngine(
         val appLockOn = (preferences[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
         val locks = binder.binderLocks(snap)
         val asset = obligation.asset?.let { pk -> snap.all(Tables.assets).firstOrNull { it.pk == pk } }
-        val isSensitive = locks.isLocked(namesSection = obligation.asset != null, found = asset)
+        val isSensitive = locks.isLocked(obligation, asset)
         // The lock's one rule: closing a locked one opens the app to unlock first; „Amână” goes through
         // where it is, even from the lock screen.
         if (action.change.asksToUnlock(inLockedCategory = OutsideAppLock.protects(appLockOn) || isSensitive)) {
