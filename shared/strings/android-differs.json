@@ -21,6 +21,18 @@
     },
     {
       "book": "app",
+      "key": "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și cele secrete intră doar într-o copie cu parolă.",
+      "android": "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea.",
+      "why": "Android doesn't write the codes into a backup yet (its codes pull request reads and writes data/secrets.json and removes this entry), so a backup there still leaves them out."
+    },
+    {
+      "book": "app",
+      "key": "Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete intră doar într-o copie cu parolă.",
+      "android": "Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete nu intră în copie.",
+      "why": "Android doesn't write the codes into a backup yet (its codes pull request reads and writes data/secrets.json and removes this entry), so a backup there still leaves them out."
+    },
+    {
+      "book": "app",
       "key": "Copiat. Se șterge singur din memorie într-un minut.",
       "android": "Copiat. Se șterge din memorie când revii în aplicație.",
       "why": "Android can't give a copy an expiry, and lets an app read the clipboard only while it is in front: the app takes the copy off when the person comes back to it (or after a minute while they stay), only if the clipboard still holds it (PersonalCopies)."
@@ -28,8 +40,8 @@
     {
       "book": "app",
       "key": "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță.",
-      "android": "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › Copie de siguranță.",
-      "why": "Android has no iCloud sync (DECISIONS, 25 November 2026); the backup page in Setări is called „Copie de siguranță”."
+      "android": "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › Copie de siguranță. Codurile PIN de pe acest telefon rămân.",
+      "why": "Android has no iCloud sync (DECISIONS, 25 November 2026); the backup page in Setări is called „Copie de siguranță”. Android doesn't bring codes in from a backup yet, so the phone's own stay whatever the backup holds (its codes pull request takes the last sentence out)."
     },
     {
       "book": "app",
