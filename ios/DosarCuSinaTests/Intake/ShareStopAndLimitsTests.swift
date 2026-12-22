@@ -109,6 +109,32 @@ struct ShareTooLargeTests {
         #expect(asked.times == 1)
     }
 
+    @Test func textLongerThanTextMayBeIsRefusedAsItIsCopied() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let long = folder.appending(path: "Notă.txt")
+        try Data("Factura ENGIE Romania S.A. ".utf8).write(to: long)
+        let handle = try FileHandle(forWritingTo: long)
+        try handle.truncate(atOffset: UInt64(ShareInbox.maxTextBytes + 1))
+        try handle.close()
+        let asked = Asked()
+        let provider = NSItemProvider()
+        provider.registerFileRepresentation(forTypeIdentifier: UTType.utf8PlainText.identifier, fileOptions: [], visibility: .all) { completion in
+            asked.add()
+            completion(long, false, nil)
+            return nil
+        }
+        let holding = folder.appending(path: "holding", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: holding, withIntermediateDirectories: true)
+        let outcome = await ShareReceiving.receive(provider, into: holding, index: 0, room: ShareInbox.maxFileBytes)
+        guard case .failed(let failure, let attempts) = outcome else { Issue.record("Not refused: \(outcome)"); return }
+        #expect(failure == .textTooLong, "Said as text too long, with its own advice")
+        #expect(attempts.map(\.way) == ["file"], "Its bytes are never asked for")
+        #expect(ShareFailureWording.advice(.textTooLong).contains("1 MB"))
+        #expect(asked.times == 1)
+        #expect(ShareInbox.maxTextBytes < ShareInbox.maxFileBytes)
+    }
+
     @Test func textThatIsAFileIsAskedForAsAFileFirst() throws {
         let plan = try #require(ShareReceiving.plan(identifiers: [UTType.utf8PlainText.identifier, UTType.fileURL.identifier]))
         #expect(plan.kind == .text)

@@ -116,7 +116,7 @@ struct DossierArchiveWriter: Sendable {
             var bytes = 0
             func keep(_ path: String, _ data: Data) throws {
                 guard data.count <= limits.maxEntryBytes else {
-                    throw ArchiveError.documentTooLarge(attachment.title ?? attachment.fileName)
+                    throw ArchiveError.documentTooLarge(attachment.title ?? attachment.fileName, attachmentID: attachment.id)
                 }
                 try add(path, data)
                 bytes += data.count
