@@ -99,6 +99,10 @@ object SaveFailureWording {
             Word.app("Copia e protejată cu o parolă. Scrie parola cu care a fost făcută.").written()
         ArchiveError.WrongPassword ->
             Word.app("Parola nu deschide copia. Verifică literele mari și mici și încearcă din nou.").written()
+        ArchiveError.Incomplete -> Word.app(
+            "Copia nu a ajuns întreagă: fișierul se oprește înainte de capăt. " +
+                "Ia-l din nou de unde l-ai păstrat și încearcă iar.",
+        ).written()
         ArchiveError.NoPasswordTyped ->
             Word.app("Nu ai scris nicio parolă. Scrie parola cu care a fost făcută copia.").written()
         is ArchiveError.DocumentTooLarge -> Word.app(

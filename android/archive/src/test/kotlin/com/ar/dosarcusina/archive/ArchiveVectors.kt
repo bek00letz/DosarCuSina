@@ -3,6 +3,7 @@ package com.ar.dosarcusina.archive
 import java.io.File
 import java.security.MessageDigest
 import java.time.Instant
+import java.util.HexFormat
 
 /**
  * The archives both apps check each other with, in shared/test-vectors/archive (its README says
@@ -28,6 +29,59 @@ object ArchiveVectors {
 
     /** The refused cases: `<file>\t<kind>\t<what it is>`, the kind as the iOS app names its error. */
     val refused: File get() = directory.resolve("refused.tsv")
+
+    /**
+     * One row of `password-refusals.tsv`: a change made to a protected vector, and the failure it
+     * reads as, named as the iOS app's `ArchiveEncryption.Failure` names it.
+     */
+    class PasswordRefusal(
+        val name: String,
+        val password: String,
+        /** Keep the first N bytes; a negative N drops that many from the end. */
+        private val cut: Int?,
+        /** The byte whose lowest bit is flipped; a negative offset counts from the end. */
+        private val xor: Int?,
+        /** Bytes written at an offset: `10:00000000`. */
+        private val set: Pair<Int, ByteArray>?,
+        val kind: String,
+        val what: String,
+    ) {
+        /** [sealed] with this row's change. */
+        fun applied(sealed: ByteArray): ByteArray {
+            val data = sealed.copyOf()
+            set?.let { (offset, bytes) -> bytes.copyInto(data, offset) }
+            xor?.let { at ->
+                val index = if (at >= 0) at else data.size + at
+                data[index] = (data[index].toInt() xor 1).toByte()
+            }
+            return when {
+                cut == null -> data
+                cut >= 0 -> data.copyOf(cut)
+                else -> data.copyOf(data.size + cut)
+            }
+        }
+    }
+
+    /** The rows of `password-refusals.tsv`, `right` read as [PASSWORD] and `wrong` as another one. */
+    fun passwordRefusals(): List<PasswordRefusal> {
+        val rows = directory.resolve("password-refusals.tsv").readLines().drop(1).filter(String::isNotEmpty)
+        check(rows.size >= MINIMUM_PASSWORD_REFUSALS) { "password-refusals.tsv lists every case" }
+        return rows.map { line ->
+            val row = line.split("\t")
+            val set = row[4].split(":").takeIf { it.size == 2 }
+            PasswordRefusal(
+                name = row[0],
+                password = if (row[1] == "right") PASSWORD else "alta-parola",
+                cut = row[2].toIntOrNull(),
+                xor = row[3].toIntOrNull(),
+                set = set?.let { (offset, hex) -> offset.toInt() to HexFormat.of().parseHex(hex) },
+                kind = row[5],
+                what = row[6],
+            )
+        }
+    }
+
+    private const val MINIMUM_PASSWORD_REFUSALS = 12
 
     /** The entries every vector holds, in the order they are written: a folder among them. */
     fun entries(): List<Entry> = listOf(
