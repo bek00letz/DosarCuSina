@@ -1,5 +1,7 @@
 package com.ar.dosarcusina.ui.ds.gallery
 
+import com.ar.dosarcusina.core.text.SealedText
+
 /**
  * The gallery's sample data: placeholder values only (AGENTS.md, item 8), as the iPhone gallery's
  * verbatim samples. Data, not the app's words: the words the components say come from the String
@@ -23,6 +25,10 @@ object GallerySamples {
     const val NOTE = "O notă scrisă de mână, destul de lungă cât să se rupă pe două rânduri."
     const val KEY = "sk-0000"
     const val PIN = "0000"
+
+    /** A code kept from before, as a secret field holds it: sealed, so the field never shows it. */
+    const val KEPT_CODE = SealedText.PREFIX + "AAAA"
+
     const val PHONE = "0712000000"
     const val SECTION = "Acte"
     const val HIDE = "Ascunde"
