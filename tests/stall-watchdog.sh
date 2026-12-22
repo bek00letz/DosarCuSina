@@ -131,13 +131,18 @@ report_stall() {
     done
 }
 
+# A process and everything it started, the process first, one id a line. Found before any
+# signal: once a process is gone, what it started belongs to no one and can't be found from it.
+process_tree() {
+    local child
+    echo "$1"
+    for child in $(pgrep -P "$1" 2>/dev/null || true); do process_tree "$child"; done
+}
+
 # Sends a signal to a process and everything it started, so it stops whatever it is doing.
-# Its children are found before it is signalled: once it is gone, they belong to no one.
 signal_tree() {
-    local signal=$1 pid=$2 child children
-    children=$(pgrep -P "$pid" 2>/dev/null || true)
-    kill "-$signal" "$pid" 2>/dev/null || true
-    for child in $children; do signal_tree "$signal" "$child"; done
+    local signal=$1 pid
+    for pid in $(process_tree "$2"); do kill "-$signal" "$pid" 2>/dev/null || true; done
 }
 
 # Writes why the run is stopped ($1), given REPORT_SECONDS: what can take long on a runner that
@@ -145,10 +150,10 @@ signal_tree() {
 # the stop goes on without the rest.
 report_within_time() {
     report_stall "$1" &
-    local reporter=$! waited=0
-    while kill -0 "$reporter" 2>/dev/null && (( waited < REPORT_SECONDS )); do
+    # Counted by the clock, not by looks: on a runner that crawls, a second's sleep lasts longer.
+    local reporter=$! until=$((SECONDS + REPORT_SECONDS))
+    while kill -0 "$reporter" 2>/dev/null && (( SECONDS < until )); do
         sleep 1
-        waited=$((waited + 1))
     done
     if kill -0 "$reporter" 2>/dev/null; then
         signal_tree KILL "$reporter"
@@ -159,19 +164,29 @@ report_within_time() {
 
 # Stops the run ($1), saying why ($3) once: the first to stop it marks why and reports; the
 # deadline, coming after, stops it again without a second report. Each signal is sent with its
-# grace; a run still there after the last is left behind, and the waiting script ($2) is told
-# to stop waiting.
+# grace to the run and everything it started, found before the first: a process of it that
+# outlived a signal its run didn't is still sent the next, and once the run is gone, whatever
+# is left of it is killed. A run still there after the last signal is left behind, and the
+# waiting script ($2) is told to stop waiting.
 stop_run() {
-    local run=$1 waiting=$2 why=$3 kind=$4 signal
+    local run=$1 waiting=$2 why=$3 kind=$4 signal tree pid
     # The watch and the deadline may both come at once: making the folder is the one that can't.
     if mkdir "$STALL_MARK.first" 2>/dev/null; then
         echo "$kind" >"$STALL_MARK"
         report_within_time "$why" || true
     fi
+    tree=$(process_tree "$run")
     for signal in $STALL_SIGNALS; do
-        signal_tree "$signal" "$run"
+        # What the run started since the last look is stopped too.
+        tree=$(printf '%s\n%s\n' "$tree" "$(process_tree "$run")" | awk 'NF && !seen[$0]++')
+        # The waiting script reads it too: once the run has gone, it kills what is left at once.
+        echo "$tree" >>"$STALL_MARK.tree"
+        for pid in $tree; do kill "-$signal" "$pid" 2>/dev/null || true; done
         sleep "$STALL_GRACE"
-        kill -0 "$run" 2>/dev/null || return 0
+        if ! kill -0 "$run" 2>/dev/null; then
+            for pid in $tree; do kill -KILL "$pid" 2>/dev/null || true; done
+            return 0
+        fi
     done
     echo "The run didn't stop when asked (process $run); leaving it behind so the step can end." >&2
     touch "$STALL_ABANDONED"
@@ -255,7 +270,7 @@ run_watched() {
     "$@" >"$LOG" 2>&1 &
     local run=$!
     watch_for_stall "$phase" "$run" "$$" &
-    local watchdog=$! deadline=""
+    local watchdog=$! deadline="" pid
     if [[ -n "$STALL_DEADLINE" ]]; then
         keep_deadline "$run" "$$" &
         deadline=$!
@@ -266,6 +281,12 @@ run_watched() {
     trap ':' USR1
     wait "$run"
     WATCHED_STATUS=$?
+    # What a stop found the run had started and outlived it (a process that ignores TERM) goes
+    # with it: the watch that would have killed it next ends here. A run left behind is left
+    # with what it started.
+    if [[ -s "$STALL_MARK.tree" ]] && ! kill -0 "$run" 2>/dev/null; then
+        for pid in $(sort -u "$STALL_MARK.tree"); do kill -KILL "$pid" 2>/dev/null || true; done
+    fi
     # Whatever the watch and the deadline were doing (a report, a sample) ends with the run.
     signal_tree KILL "$watchdog"
     [[ -z "$deadline" ]] || signal_tree KILL "$deadline"
@@ -283,7 +304,7 @@ run_watched() {
     if [[ -f "$STALL_ABANDONED" ]]; then
         STALL_LEFT_BEHIND=true
     fi
-    rm -f "$STALL_MARK" "$STALL_ABANDONED"
+    rm -f "$STALL_MARK" "$STALL_ABANDONED" "$STALL_MARK.tree"
     rmdir "$STALL_MARK.first" 2>/dev/null || true
     return 0
 }

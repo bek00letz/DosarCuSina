@@ -110,69 +110,21 @@ scenario() {
     out=$(STALL_SIGNALS="${SIGNALS:-TERM KILL}" bounded 30 bash "$0" --scenario "$log" "$@" 2>"$log.report")
     [[ $out == "never ended" ]] && echo "status=? reported=? left=? never ended" || echo "$out"
 }
+# Starts a scenario in the background, its line kept for result; wait_for_launched waits for
+# all of them.
+launched=""
+launch() {
+    scenario "$@" >"$work/$1.out" &
+    launched="$launched $!"
+}
+wait_for_launched() {
+    local pid
+    for pid in $launched; do wait "$pid" 2>/dev/null || true; done
+    launched=""
+}
+result() { cat "$work/$1.out"; }
 
-echo "A run that ends by itself"
-out=$(scenario ends bash -c 'for i in 1 2 3; do echo "line $i"; sleep 1; done')
-check "passes" "status=0 reported=false left=false" "$out"
-
-echo "A run that fails by itself"
-out=$(scenario fails bash -c 'echo "✘ Test broken() failed after 0.1 seconds."; exit 3')
-check "keeps its own status" "status=3 reported=false left=false" "$out"
-
-echo "A build that writes for longer than the first test is given"
-out=$(PHASE=build scenario long-build bash -c 'for i in $(seq 1 12); do echo "Compiling file $i"; sleep 1; done')
-check "is left alone" "status=0 reported=false left=false" "$out"
-within "and runs its whole time" 15 "$(seconds_of "$out")"
-
-echo "Tests that write for a while before the first one, then keep moving"
-out=$(scenario tests-move bash -c 'for i in 1 2 3; do echo "Installing the app"; sleep 1; done
-    for i in 1 2 3 4 5; do echo "◇ Test t$i() started."; echo "some output"; sleep 1; echo "✔ Test t$i() passed after 1 seconds."; done')
-check "are left alone" "status=0 reported=false left=false" "$out"
-
-echo "A build that goes quiet"
-out=$(PHASE=build scenario build-hangs bash -c "echo 'Compiling the app'; exec sleep 600 # $marker")
-check "is stopped as a build" "reported=true left=false kind=build" "$out"
-fails "$out"
-check "says the build hangs" "the build hangs" "$(cat "$work/build-hangs.log.report")"
-
-echo "A run that hangs"
-out=$(scenario hangs bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker")
-check "is stopped, failing" "reported=true left=false" "$out"
-fails "$out"
-check "names the test that never ended" "Test hangs()" "$(cat "$work/hangs.log.report")"
-within "within the quiet time, one look and one signal" 8 "$(seconds_of "$out")"
-
-echo "A run that keeps writing while no test starts or ends"
-out=$(scenario spams bash -c "echo '◇ Test spams() started.'; while :; do echo 'the same line again'; sleep 0.2; done # $marker")
-check "is stopped" "reported=true left=false" "$out"
-fails "$out"
-check "says the tests stopped moving" "No test started or ended" "$(cat "$work/spams.log.report")"
-check "names the test that never ended" "Test spams()" "$(cat "$work/spams.log.report")"
-within "within the quiet time, a few looks and one signal" 10 "$(seconds_of "$out")"
-
-echo "Tests that never begin, though they keep writing"
-out=$(scenario never-begins bash -c "while :; do echo 'connecting to the simulator again'; sleep 0.3; done # $marker")
-check "are stopped as never started" "reported=true left=false kind=never-started" "$out"
-fails "$out"
-check "says the simulator never started the tests" "the simulator never started the tests" "$(cat "$work/never-begins.log.report")"
-within "within the time the first test has, one look and one signal" 12 "$(seconds_of "$out")"
-
-echo "Tests that go quiet before one begins"
-out=$(scenario quiet-before bash -c "echo 'Installing the app'; exec sleep 600 # $marker")
-check "are stopped as never started" "reported=true left=false kind=never-started" "$out"
-check "says no test had begun" "no test had begun" "$(cat "$work/quiet-before.log.report")"
-
-echo "A run that outlives every signal it is sent"
-# No process can ignore KILL; one stuck inside the system outlives it anyway. This run stands
-# for it: it ignores TERM, and KILL is left out of what it is sent.
-out=$(SIGNALS="TERM" scenario wont-stop bash -c "trap '' TERM; echo '◇ Test wontStop() started.'; while :; do sleep 1; done # $marker")
-check "is left behind" "reported=true left=true" "$out"
-fails "$out"
-check "says so" "didn't stop when asked" "$(cat "$work/wont-stop.log.report")"
-check "names the test that never ended" "Test wontStop()" "$(cat "$work/wont-stop.log.report")"
-within "the waiting script goes on at once" 10 "$(seconds_of "$out")"
-check "is still running when the script goes on" "yes" "$(pgrep -f "$marker" >/dev/null && echo yes || echo no)"
-
+# Every scenario runs at once, since they mostly wait; their checks follow, in order.
 # A clock that runs ahead by what a scenario writes in its file, as a runner's clock does
 # when the runner stood still.
 cat >"$work/fake-clock" <<'CLOCK'
@@ -180,15 +132,6 @@ cat >"$work/fake-clock" <<'CLOCK'
 echo $(( $(date +%s) + $(cat "$1" 2>/dev/null || echo 0) ))
 CLOCK
 chmod +x "$work/fake-clock"
-
-echo "A run still going at its deadline, though its tests keep moving"
-out=$(STALL_DEADLINE=$(( $(date +%s) + 3 )) STALL_DEADLINE_MINUTES=33 scenario deadline bash -c "echo '◇ Test keepsGoing() started.'
-    i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker")
-check "is stopped at its deadline" "reported=true left=false kind=deadline" "$out"
-fails "$out"
-check "says it went past its time" "still going after the 33 min it is given" "$(cat "$work/deadline.log.report")"
-check "names the test still running" "Test keepsGoing()" "$(cat "$work/deadline.log.report")"
-within "at its deadline, one look and one signal" 8 "$(seconds_of "$out")"
 
 # What the report asks the system (how much memory is free, a stack of the test host) stands
 # for one that never answers, as on a runner that crawls.
@@ -199,54 +142,166 @@ for tool in memory_pressure sample; do
     chmod +x "$hang/$tool"
 done
 
+# A test host of the run's simulator, as the report looks for it, and a sample that hangs on it.
+bash -c "exec -a '$work/FAKE-DEVICE/data/DosarCuSina.app/DosarCuSina' sleep 600" &
+host=$!
+launch ends bash -c 'for i in 1 2 3; do echo "line $i"; sleep 1; done'
+
+launch fails bash -c 'echo "✘ Test broken() failed after 0.1 seconds."; exit 3'
+
+PHASE=build launch long-build bash -c 'for i in $(seq 1 12); do echo "Compiling file $i"; sleep 1; done'
+
+launch tests-move bash -c 'for i in 1 2 3; do echo "Installing the app"; sleep 1; done
+    for i in 1 2 3 4 5; do echo "◇ Test t$i() started."; echo "some output"; sleep 1; echo "✔ Test t$i() passed after 1 seconds."; done'
+
+PHASE=build launch build-hangs bash -c "echo 'Compiling the app'; exec sleep 600 # $marker"
+
+launch hangs bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker"
+
+launch spams bash -c "echo '◇ Test spams() started.'; while :; do echo 'the same line again'; sleep 0.2; done # $marker"
+
+launch never-begins bash -c "while :; do echo 'connecting to the simulator again'; sleep 0.3; done # $marker"
+
+launch quiet-before bash -c "echo 'Installing the app'; exec sleep 600 # $marker"
+
+# No process can ignore KILL; one stuck inside the system outlives it anyway. This run stands
+# for it: it ignores TERM, and KILL is left out of what it is sent.
+SIGNALS="TERM" launch wont-stop bash -c "trap '' TERM; echo '◇ Test wontStop() started.'; while :; do sleep 1; done # $marker"
+
+STALL_DEADLINE=$(( $(date +%s) + 3 )) STALL_DEADLINE_MINUTES=33 launch deadline bash -c "echo '◇ Test keepsGoing() started.'
+    i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker"
+
+PATH="$hang:$PATH" launch report-hangs bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker"
+
+PATH="$hang:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" FIRST_TEST_SECONDS=3 launch sample-hangs \
+    bash -c "while :; do echo 'connecting to the simulator again'; sleep 0.3; done # $marker"
+
+PATH="$hang:$PATH" STALL_DEADLINE=$(( $(date +%s) + 3 )) STALL_DEADLINE_MINUTES=33 launch deadline-report-hangs bash -c "
+    i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker"
+
+# The watch finds the hang first and is held in its report; the deadline still stops the run.
+PATH="$hang:$PATH" REPORT_SECONDS=20 STALL_DEADLINE=$(( $(date +%s) + 5 )) STALL_DEADLINE_MINUTES=33 \
+    launch deadline-while-watching bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker"
+
+# One child goes at the first signal; one ignores TERM, as a process busy in the system may.
+launch with-children bash -c "sleep 600 & # $marker-child
+    bash -c \"trap '' TERM; while :; do sleep 1; done # $marker-stubborn\" &
+    echo '◇ Test hangs() started.'; wait"
+
+STALL_CLOCK="$work/fake-clock $work/stands-still.offset" STOOD_STILL_SECONDS=60 launch stands-still bash -c "echo '◇ Test slow() started.'; sleep 0.5
+    echo 600 >'$work/stands-still.offset'; sleep 1; echo '✔ Test slow() passed after 600 seconds.'"
+
+STALL_CLOCK="$work/fake-clock $work/past-deadline.offset" STOOD_STILL_SECONDS=60 STALL_DEADLINE=$(( $(date +%s) + 300 )) STALL_DEADLINE_MINUTES=5 \
+    launch past-deadline bash -c "echo '◇ Test caughtOut() started.'; sleep 0.5; echo 600 >'$work/past-deadline.offset'
+    i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker"
+
+wait_for_launched
+{ kill -KILL "$host"; wait "$host"; } 2>/dev/null || true
+
+echo "A run that ends by itself"
+out=$(result ends)
+check "passes" "status=0 reported=false left=false" "$out"
+
+echo "A run that fails by itself"
+out=$(result fails)
+check "keeps its own status" "status=3 reported=false left=false" "$out"
+
+echo "A build that writes for longer than the first test is given"
+out=$(result long-build)
+check "is left alone" "status=0 reported=false left=false" "$out"
+within "and runs its whole time" 15 "$(seconds_of "$out")"
+
+echo "Tests that write for a while before the first one, then keep moving"
+out=$(result tests-move)
+check "are left alone" "status=0 reported=false left=false" "$out"
+
+echo "A build that goes quiet"
+out=$(result build-hangs)
+check "is stopped as a build" "reported=true left=false kind=build" "$out"
+fails "$out"
+check "says the build hangs" "the build hangs" "$(cat "$work/build-hangs.log.report")"
+
+echo "A run that hangs"
+out=$(result hangs)
+check "is stopped, failing" "reported=true left=false" "$out"
+fails "$out"
+check "names the test that never ended" "Test hangs()" "$(cat "$work/hangs.log.report")"
+within "within the quiet time, one look and one signal" 8 "$(seconds_of "$out")"
+
+echo "A run that keeps writing while no test starts or ends"
+out=$(result spams)
+check "is stopped" "reported=true left=false" "$out"
+fails "$out"
+check "says the tests stopped moving" "No test started or ended" "$(cat "$work/spams.log.report")"
+check "names the test that never ended" "Test spams()" "$(cat "$work/spams.log.report")"
+within "within the quiet time, a few looks and one signal" 10 "$(seconds_of "$out")"
+
+echo "Tests that never begin, though they keep writing"
+out=$(result never-begins)
+check "are stopped as never started" "reported=true left=false kind=never-started" "$out"
+fails "$out"
+check "says the simulator never started the tests" "the simulator never started the tests" "$(cat "$work/never-begins.log.report")"
+within "within the time the first test has, one look and one signal" 12 "$(seconds_of "$out")"
+
+echo "Tests that go quiet before one begins"
+out=$(result quiet-before)
+check "are stopped as never started" "reported=true left=false kind=never-started" "$out"
+check "says no test had begun" "no test had begun" "$(cat "$work/quiet-before.log.report")"
+
+echo "A run that outlives every signal it is sent"
+out=$(result wont-stop)
+check "is left behind" "reported=true left=true" "$out"
+fails "$out"
+check "says so" "didn't stop when asked" "$(cat "$work/wont-stop.log.report")"
+check "names the test that never ended" "Test wontStop()" "$(cat "$work/wont-stop.log.report")"
+within "the waiting script goes on at once" 10 "$(seconds_of "$out")"
+check "is still running when the script goes on" "yes" "$(pgrep -f "$marker" >/dev/null && echo yes || echo no)"
+
+echo "A run still going at its deadline, though its tests keep moving"
+out=$(result deadline)
+check "is stopped at its deadline" "reported=true left=false kind=deadline" "$out"
+fails "$out"
+check "says it went past its time" "still going after the 33 min it is given" "$(cat "$work/deadline.log.report")"
+check "names the test still running" "Test keepsGoing()" "$(cat "$work/deadline.log.report")"
+within "at its deadline, one look and one signal" 8 "$(seconds_of "$out")"
+
 echo "A run that hangs while the report never ends"
-out=$(PATH="$hang:$PATH" scenario report-hangs bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker")
+out=$(result report-hangs)
 check "is stopped all the same" "reported=true left=false kind=log" "$out"
 fails "$out"
 check "says the report was cut short" "The report took longer than 2 s" "$(cat "$work/report-hangs.log.report")"
 within "within the quiet time, the report's time and one signal" 10 "$(seconds_of "$out")"
 
 echo "Tests that never begin while sampling their test host never ends"
-# A test host of the run's simulator, as the report looks for it, and a sample that hangs on it.
-bash -c "exec -a '$work/FAKE-DEVICE/data/DosarCuSina.app/DosarCuSina' sleep 600" &
-host=$!
-out=$(PATH="$hang:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" FIRST_TEST_SECONDS=3 scenario sample-hangs \
-    bash -c "while :; do echo 'connecting to the simulator again'; sleep 0.3; done # $marker")
-kill -KILL "$host" 2>/dev/null || true
+out=$(result sample-hangs)
 check "are stopped as never started" "reported=true left=false kind=never-started" "$out"
 check "says the report was cut short" "The report took longer than 2 s" "$(cat "$work/sample-hangs.log.report")"
 within "within the first test's time, the report's time and one signal" 10 "$(seconds_of "$out")"
 
 echo "A run at its deadline while the report never ends"
-out=$(PATH="$hang:$PATH" STALL_DEADLINE=$(( $(date +%s) + 3 )) STALL_DEADLINE_MINUTES=33 scenario deadline-report-hangs bash -c "
-    i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker")
+out=$(result deadline-report-hangs)
 check "is stopped at its deadline all the same" "reported=true left=false kind=deadline" "$out"
 check "says the report was cut short" "The report took longer than 2 s" "$(cat "$work/deadline-report-hangs.log.report")"
 within "at its deadline, the report's time and one signal" 9 "$(seconds_of "$out")"
 
 echo "A run at its deadline while the watch is busy stopping it for a hang"
-# The watch finds the hang first and is held in its report; the deadline still stops the run.
-out=$(PATH="$hang:$PATH" REPORT_SECONDS=20 STALL_DEADLINE=$(( $(date +%s) + 5 )) STALL_DEADLINE_MINUTES=33 \
-    scenario deadline-while-watching bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker")
+out=$(result deadline-while-watching)
 check "is stopped at its deadline, said once" "reported=true left=false kind=log" "$out"
 within "at its deadline and one signal, not after the report's time" 10 "$(seconds_of "$out")"
 
 echo "A run stopped with everything it started"
-out=$(scenario with-children bash -c "sleep 600 & # $marker-child
-    echo '◇ Test hangs() started.'; wait")
+out=$(result with-children)
 check "is stopped" "reported=true left=false" "$out"
 check "and what it started is gone too" "gone" "$(pgrep -f "$marker-child" >/dev/null && echo "still running" || echo gone)"
+check "even what ignored TERM" "gone" "$(pgrep -f "$marker-stubborn" >/dev/null && echo "still running" || echo gone)"
 
 echo "A runner that stands still while a test runs, then goes on"
-out=$(STALL_CLOCK="$work/fake-clock $work/stands-still.offset" STOOD_STILL_SECONDS=60 scenario stands-still bash -c "echo '◇ Test slow() started.'; sleep 0.5
-    echo 600 >'$work/stands-still.offset'; sleep 1; echo '✔ Test slow() passed after 600 seconds.'")
+out=$(result stands-still)
 check "is left alone: the time it stood still isn't the log's quiet" "status=0 reported=false left=false" "$out"
 check "says the runner stood still, and how long" "The runner stood still for 10 min" "$(cat "$work/stands-still.log.report")"
 
 echo "A runner that stands still past the run's deadline"
-out=$(STALL_CLOCK="$work/fake-clock $work/past-deadline.offset" STOOD_STILL_SECONDS=60 STALL_DEADLINE=$(( $(date +%s) + 300 )) STALL_DEADLINE_MINUTES=5 \
-    scenario past-deadline bash -c "echo '◇ Test caughtOut() started.'; sleep 0.5; echo 600 >'$work/past-deadline.offset'
-    i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker")
+out=$(result past-deadline)
 check "is stopped at once" "reported=true left=false kind=deadline" "$out"
 check "says the runner stood still" "The runner stood still" "$(cat "$work/past-deadline.log.report")"
 within "on its first look after, and one signal" 6 "$(seconds_of "$out")"
@@ -287,35 +342,42 @@ chmod +x "$fake/xcodebuild" "$fake/xcrun"
 test_script() {
     local name=$1 never=$2 build=${3:-1} second=${4:-30} state="$work/$1"
     mkdir -p "$state/results"
+    date +%s >"$state/started"
     set +e
-    out=$(PATH="$fake:$PATH" FAKE_STATE="$state" FAKE_NEVER_BEGINS="$never" FAKE_BUILD_SECONDS="$build" SIMULATOR_ID=FAKE-DEVICE \
+    PATH="$fake:$PATH" FAKE_STATE="$state" FAKE_NEVER_BEGINS="$never" FAKE_BUILD_SECONDS="$build" SIMULATOR_ID=FAKE-DEVICE \
         RESULTS_DIR="$state/results" STALL_SECONDS=2 STALL_LOOK_EVERY=1 STALL_GRACE=1 REPORT_SECONDS=2 FIRST_TEST_SECONDS=8 RUN_MINUTES=5 \
         SECOND_TRY_SECONDS="$second" \
-        bounded 75 bash -c '"$0"/tests/run_tests.sh >"$1/stdout" 2>"$1/stderr"; echo "exit=$?"' "$REPO_ROOT" "$state")
+        bounded 75 bash -c '"$0"/tests/run_tests.sh >"$1/stdout" 2>"$1/stderr"; echo "exit=$?"' "$REPO_ROOT" "$state" >"$state/out"
     set -e
 }
-started_at=$(date +%s)
-test_script first 0 12
+# The four runs at once, then their checks.
+for run in "first 0 12" "once 1" "twice 2" "no-time 1 1 400"; do
+    # shellcheck disable=SC2086 # each run's arguments, apart
+    test_script $run &
+    launched="$launched $!"
+done
+wait_for_launched
+out=$(cat "$work/first/out")
 check "a build longer than the first test is given, then tests, passes" "exit=0" "$out"
 check "the tests ran once" "1" "$(cat "$work/first/calls")"
-check "each test has its time allowance" "-test-timeouts-enabled YES -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 180" "$(cat "$work/first/test-args")"
+check "each test has its time allowance, and xcodebuild collects no diagnostics of its own" "-test-timeouts-enabled YES -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 180 -collect-test-diagnostics never" "$(cat "$work/first/test-args")"
 deadline=$(cat "$work/first/deadline")
-gap=$(( ${deadline:-0} - started_at ))
+gap=$(( ${deadline:-0} - $(cat "$work/first/started") ))
 check "the run's deadline is RUN_MINUTES from its start" "yes" "$( (( gap >= 300 && gap <= 302 )) && echo yes || echo "no: $gap s")"
 check "the slowest tests are listed, the slowest first" "The slowest tests, in seconds:
   2.5 Test takesItsTime()
   0.1 Test works()" "$(cat "$work/first/stdout")"
-test_script once 1
+out=$(cat "$work/once/out")
 check "the second try passes" "exit=0" "$out"
 check "without building again" "1" "$(grep -c build "$work/once/builds")"
 check "with the simulator started afresh" "simctl shutdown FAKE-DEVICE" "$(cat "$work/once/xcrun" 2>/dev/null)"
 check "saying so" "trying once more" "$(cat "$work/once/stderr")"
 check "keeping the first try's log" "connecting to the simulator again" "$(cat "$work/once/results/test-first-try.log" 2>/dev/null)"
 check "the tests ran twice" "2" "$(cat "$work/once/calls")"
-test_script twice 2
+out=$(cat "$work/twice/out")
 check "two tries that never begin fail" "failed" "$([[ $out == exit=0 || $out == "never ended" ]] && echo "not failed: $out" || echo failed)"
 check "and there is no third" "2" "$(cat "$work/twice/calls")"
-test_script no-time 1 1 400
+out=$(cat "$work/no-time/out")
 check "no second try without the time for a whole one" "1" "$(cat "$work/no-time/calls")"
 check "fails" "failed" "$([[ $out == exit=0 || $out == "never ended" ]] && echo "not failed: $out" || echo failed)"
 check "saying why" "No second try: 4 min of the run's 5 min is left, and a try needs 6 min" "$(cat "$work/no-time/stderr")"

@@ -35,7 +35,9 @@
 # Each test has TEST_MINUTES (default 3) to end, locally and on GitHub alike: xcodebuild's own
 # time allowance fails a test that runs longer, by its name ("Time limit was exceeded"), stops
 # the test host and starts it again for the tests after it, so one slow or stuck test costs
-# minutes, not the run.
+# minutes, not the run. xcodebuild's own diagnostics after a failure (a sysdiagnose, which can
+# hold the run for ten minutes on a slow runner) are never collected: the watchdog keeps the
+# stacks of a test host that hangs.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -148,7 +150,8 @@ run_the_tests() {
         -parallel-testing-enabled NO \
         -test-timeouts-enabled YES \
         -default-test-execution-time-allowance "$TEST_SECONDS" \
-        -maximum-test-execution-time-allowance "$TEST_SECONDS"
+        -maximum-test-execution-time-allowance "$TEST_SECONDS" \
+        -collect-test-diagnostics never
 }
 
 # The five tests that took longest, from Swift Testing's "passed after N seconds", so every
