@@ -42,7 +42,7 @@ class DossierArchiveWriter(
      * one. On any failure nothing is left at [file].
      */
     fun write(binder: Binder, file: File, password: String? = null) {
-        val partial = File(file.parentFile, ".${UUID.randomUUID()}.partial")
+        val partial = File(file.parentFile, ".${UUID.randomUUID()}$UNFINISHED_SUFFIX")
         try {
             ArchiveFileSink(partial).use { sink ->
                 if (password == null) {
@@ -57,6 +57,16 @@ class DossierArchiveWriter(
         } finally {
             partial.delete()
         }
+    }
+
+    companion object {
+        private const val UNFINISHED_SUFFIX = ".partial"
+
+        /**
+         * Whether a file named [name] is a backup this writer stopped writing part way, which an
+         * earlier run left when the phone let it go: never a backup, only removed.
+         */
+        fun isUnfinished(name: String): Boolean = name.startsWith(".") && name.endsWith(UNFINISHED_SUFFIX)
     }
 
     /** The plain archive, file by file, into [sink]. */
