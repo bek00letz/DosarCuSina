@@ -140,12 +140,15 @@ private fun Checks() {
 private fun Fields() {
     var name by remember { mutableStateOf(GallerySamples.CAR) }
     var key by remember { mutableStateOf(GallerySamples.KEY) }
+    // A code kept from before: the field says so and offers „Schimbă” and „Scoate”, never its text.
+    var keptCode by remember { mutableStateOf(GallerySamples.KEPT_CODE) }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
     DSRevealsValidation(reveal) {
         Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
             DSTextField(Word.app("Nume").written(), name, { name = it }, footnote = GallerySamples.NOTE)
             DSTextField(Word.app("Notă").written(), "", {}, validation = DSValidation.requiredMissing)
             DSSecretField(Word.app("Cheia ta").written(), key, { key = it })
+            DSSecretField(Word.app("Codul").written(), keptCode, { keptCode = it })
             DSPrimaryButton(Word.app("Salvează").written(), onClick = { reveal = reveal.revealed() })
         }
     }
