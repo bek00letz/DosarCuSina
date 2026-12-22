@@ -145,7 +145,7 @@ class SettingsAndBackupTest {
                 val exported = BackupOperations.exportToBackupsCache(binder, places, "parola12", day).getOrThrow()
                 // Sent or saved under the name the person sees, in a folder of its own.
                 assertEquals("DosarCuSina-2026-06-15.dosar", exported.name)
-                assertEquals(places.backups, exported.parentFile.parentFile)
+                assertEquals(places.backups, exported.parentFile?.parentFile)
 
                 val firstAttempt = BackupOperations.inspectWithService(binder, exported, password = null)
                 val lockedFirst = assertInstanceOf(
