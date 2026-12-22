@@ -1,0 +1,164 @@
+{
+  "cases" : [
+    {
+      "hidden" : true,
+      "label" : "Parolă Wi-Fi"
+    },
+    {
+      "hidden" : true,
+      "label" : "Parola Wifi"
+    },
+    {
+      "hidden" : true,
+      "label" : "PAROLĂ"
+    },
+    {
+      "hidden" : true,
+      "label" : "parola"
+    },
+    {
+      "hidden" : true,
+      "label" : "Parola:"
+    },
+    {
+      "hidden" : true,
+      "label" : "Wi-Fi"
+    },
+    {
+      "hidden" : true,
+      "label" : "WiFi"
+    },
+    {
+      "hidden" : true,
+      "label" : "Wi-Fi-ul"
+    },
+    {
+      "hidden" : true,
+      "label" : "PIN"
+    },
+    {
+      "hidden" : true,
+      "label" : "Cod PIN"
+    },
+    {
+      "hidden" : true,
+      "label" : "PIN card"
+    },
+    {
+      "hidden" : true,
+      "label" : "PIN 2"
+    },
+    {
+      "hidden" : true,
+      "label" : "(PIN)"
+    },
+    {
+      "hidden" : true,
+      "label" : "PIN/PUK"
+    },
+    {
+      "hidden" : true,
+      "label" : "PUK"
+    },
+    {
+      "hidden" : true,
+      "label" : "Cod alarmă"
+    },
+    {
+      "hidden" : true,
+      "label" : "Alarmă casă"
+    },
+    {
+      "hidden" : true,
+      "label" : "Cod poartă"
+    },
+    {
+      "hidden" : true,
+      "label" : "Poarta garaj"
+    },
+    {
+      "hidden" : true,
+      "label" : "Cod interfon"
+    },
+    {
+      "hidden" : true,
+      "label" : "Interfonul"
+    },
+    {
+      "hidden" : true,
+      "label" : "Seif"
+    },
+    {
+      "hidden" : true,
+      "label" : "Seiful"
+    },
+    {
+      "hidden" : true,
+      "label" : "Cod acces"
+    },
+    {
+      "hidden" : true,
+      "label" : "Acces parcare"
+    },
+    {
+      "hidden" : false,
+      "label" : "Cod client"
+    },
+    {
+      "hidden" : false,
+      "label" : "Cod POD"
+    },
+    {
+      "hidden" : false,
+      "label" : "Cod CLC"
+    },
+    {
+      "hidden" : false,
+      "label" : "Cod abonat"
+    },
+    {
+      "hidden" : false,
+      "label" : "Cod fiscal"
+    },
+    {
+      "hidden" : false,
+      "label" : "Cod poștal"
+    },
+    {
+      "hidden" : false,
+      "label" : "Cod de bare"
+    },
+    {
+      "hidden" : false,
+      "label" : "Număr contract"
+    },
+    {
+      "hidden" : false,
+      "label" : "Serie șasiu"
+    },
+    {
+      "hidden" : false,
+      "label" : "Pinguin"
+    },
+    {
+      "hidden" : false,
+      "label" : "Spinner"
+    }
+  ],
+  "codeWordStemFrom" : 4,
+  "codeWords" : [
+    "parola",
+    "pin",
+    "puk",
+    "wifi",
+    "wi-fi",
+    "alarma",
+    "interfon",
+    "poarta",
+    "seif",
+    "acces"
+  ],
+  "rule" : "A row's label names a code, so the row starts hidden, when one of its words is a code word or starts with one of at least codeWordStemFrom letters. The label is folded first (case and diacritics left out, in Romanian), then cut into words at every character that is neither a letter, a digit nor a hyphen (so „Wi-Fi” stays one word).",
+  "source" : "ios/DosarCuSina/Models/Templates/SectionPocket.swift (CustomFact.looksLikeCode)",
+  "writtenBy" : "ios/DosarCuSinaTests/SecretRowVectorsTests.swift"
+}
