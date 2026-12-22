@@ -13,7 +13,8 @@
 #                       Connect will (scripts/bundle-check.sh)
 # The privacy check has its own workflow (privacy-check.yml). build-and-test and release-build
 # run only when the pull request touches what the iPhone app's checks read (the `changes` job,
-# scripts/changed-sides.py); the architecture check always runs.
+# scripts/changed-sides.py); on a push to main each runs unless that same job already passed on
+# files the same for the iPhone checks. The architecture check always runs.
 name: Checks
 
 on:
@@ -32,15 +33,28 @@ concurrency:
 jobs:
   # Which side's checks this pull request needs (scripts/changed-sides.py, where what each side
   # reads is listed once): build-and-test and release-build run only when the iPhone app's side is
-  # touched. A job its `if` leaves out counts as passed, so the required checks never wait. A push
-  # to main, a file on no list, or an answer that didn't come (this job failed) runs everything.
+  # touched. A job its `if` leaves out counts as passed, so the required checks never wait. A file
+  # on no list, or an answer that didn't come (this job failed) runs everything.
+  #
+  # A push to main runs everything too, except an iPhone job that already passed on files that
+  # are, for everything the iPhone checks read, main's files now: on the merged pull request's
+  # head when it held the main commit it was merged onto (a pull request run tests the head merged
+  # with main as it was then), or on an earlier commit of main. Each job is judged on its own and
+  # only a real pass counts (a skipped job concludes "skipped"), so skips never stand on skips.
+  # The log and the run's summary say which pass a skip stood on; any doubt (GitHub not
+  # answering, no run found) runs the job. Reading the runs needs `actions: read`.
   changes:
     name: changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       ios: ${{ steps.sides.outputs.ios }}
       android: ${{ steps.sides.outputs.android }}
+      build_and_test: ${{ steps.sides.outputs.build_and_test }}
+      release_build: ${{ steps.sides.outputs.release_build }}
     steps:
       - name: Check out the full history
         uses: actions/checkout@v7
@@ -53,11 +67,12 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [[ $EVENT == pull_request ]]; then
             python3 scripts/changed-sides.py --base "$BASE_SHA" --head "$HEAD_SHA"
           else
-            python3 scripts/changed-sides.py --all
+            python3 scripts/changed-sides.py --main-push "$GITHUB_SHA"
           fi
 
   architecture-check:
@@ -111,7 +126,7 @@ jobs:
   build-and-test:
     name: build-and-test
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.build_and_test != 'false' }}
     # The app uses the iOS 27 SDK, so it needs Xcode 27. GitHub keys its Mac images by
     # Xcode major version; the standard size is free for public repositories.
     runs-on: xcode-27
@@ -230,7 +245,7 @@ jobs:
   release-build:
     name: release-build
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.release_build != 'false' }}
     # The configuration TestFlight and the App Store get: code that only builds in
     # development (inside `#if DEBUG`, for example) must not break it.
     runs-on: xcode-27

@@ -15,10 +15,20 @@ files can't be listed, a file no list names.
 
   python3 scripts/changed-sides.py --base <sha> --head <sha>   # a pull request's files
   python3 scripts/changed-sides.py --all                       # a push: both sides
+  python3 scripts/changed-sides.py --main-push <sha>           # a push to main: both sides, but
+                                                               # an iPhone job that passed on the
+                                                               # same files is skipped
   python3 scripts/changed-sides.py --files a b c               # these files
   python3 scripts/changed-sides.py --self-test
 
-It prints `ios=true|false` and `android=true|false`, and adds them to $GITHUB_OUTPUT when set.
+It prints `ios=true|false` and `android=true|false`, and each iPhone job's own answer
+(`build_and_test`, `release_build`), and adds them to $GITHUB_OUTPUT when set.
+
+On a push to main both sides run, but an iPhone job is skipped when that same job really passed
+on another commit and nothing the iPhone checks read differs between it and this one: the merged
+pull request's head (when it already held the main commit it was merged onto) or one of main's
+earlier commits. It asks GitHub for those runs with $GH_TOKEN (actions: read), says which pass it
+stood on in the log and the run's summary, and runs every job whenever anything is in doubt.
 
 The self-test checks the rules against fixtures, and that the list of iPhone files Android reads
 still holds every one it reads today: each file or folder an Android build script resolves from
@@ -118,14 +128,172 @@ def changed(base, head, repository=ROOT):
     return [p for p in out.decode("utf-8", "surrogateescape").split("\0") if p]
 
 
-def answer(ios, android, why):
-    lines = [f"ios={'true' if ios else 'false'}", f"android={'true' if android else 'false'}"]
+def answer(ios, android, why, jobs=None):
+    """Prints the sides, and each iPhone job's own answer (the side's, unless a push to main
+    found a pass to stand on), and adds them to $GITHUB_OUTPUT; says why in the log and, on a
+    push to main, in the run's summary."""
+    jobs = jobs if jobs is not None else {job: ios for job in IOS_JOBS}
+    said = {"ios": ios, "android": android, **{job.replace("-", "_"): runs for job, runs in jobs.items()}}
+    lines = [f"{name}={'true' if value else 'false'}" for name, value in said.items()]
     print("\n".join(lines))
-    print(why, file=sys.stderr)
+    why = why if isinstance(why, list) else [why]
+    print("\n".join(why), file=sys.stderr)
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
+
+
+# --- Repeats on main ------------------------------------------------------------------------
+# A push to main runs every check, except an iPhone job that already passed on files that are,
+# for everything the iPhone checks read (IOS above), the ones main has now: merged pull requests
+# often leave main exactly as their head was, and the Macs are the scarce part. Each job is
+# judged on its own (one can have passed while the other got no Mac), and only a real pass
+# counts: a job skipped, by its side or by this rule, concludes "skipped", never "success", so
+# skips can't stand on each other. Any doubt runs the job.
+
+IOS_JOBS = ("build-and-test", "release-build")
+CHECKS_WORKFLOW = "checks.yml"
+# How far back along main to look, and how many commits to ask GitHub about.
+MAIN_DEPTH = 30
+MOST_ASKED = 12
+
+
+class Doubt(Exception):
+    """Something that leaves a skip in doubt: every job then runs."""
+
+
+def git_lines(args, repository):
+    try:
+        out = subprocess.run(["git", *args], cwd=repository, capture_output=True, check=True).stdout
+    except (subprocess.CalledProcessError, OSError) as error:
+        raise Doubt(f"git {' '.join(args)} failed") from error
+    return out.decode("utf-8", "surrogateescape").split()
+
+
+def candidates(head, repository=ROOT, depth=MAIN_DEPTH):
+    """The commits whose passes a push of `head` to main may stand on, newest first, each with the
+    event of the runs that count for it and a note when one is passed over.
+
+    The merged pull request's head counts with its pull request runs only when it already held the
+    main commit it was merged onto: a pull request run tests GitHub's merge of the head with the
+    base main had then, and every base it can have had is that commit or an earlier one, so the
+    files it tested were the head's own. (GitHub keeps no record of that base once the pull request
+    is closed.) A squash merge has no head among its parents; main's earlier commits count with
+    their push runs."""
+    parents = git_lines(["rev-list", "--parents", "-n", "1", head], repository)[1:]
+    if len(parents) > 2:
+        raise Doubt(f"{head[:8]} has {len(parents)} parents")
+    found, notes = [], []
+    if len(parents) == 2:
+        base, merged = parents
+        held = subprocess.run(["git", "merge-base", "--is-ancestor", base, merged], cwd=repository,
+                              capture_output=True).returncode
+        if held == 0:
+            found.append((merged, "pull_request"))
+        elif held == 1:
+            notes.append(f"The merged head {merged[:8]} didn't hold main's {base[:8]}, so its pull request runs tested other files.")
+        else:
+            raise Doubt(f"git couldn't tell whether {merged[:8]} holds {base[:8]}")
+    if parents:
+        found += [(commit, "push") for commit in git_lines(["rev-list", "--first-parent", f"--max-count={depth}", parents[0]], repository)]
+    return found, notes
+
+
+def same_for_ios(commit, head, repository=ROOT):
+    """Whether everything the iPhone checks read is the same at `commit` and at `head`."""
+    files = git_lines(["diff", "--name-only", "--no-renames", commit, head], repository)
+    return not sides(files)[0]
+
+
+def passes(commit, event, github):
+    """The iPhone jobs that really passed on `commit`, in a run of `event` on main's checks, each
+    with where: {job: run}."""
+    passed = {}
+    for run in github.runs(commit):
+        if run.get("head_sha") != commit or run.get("event") != event:
+            continue
+        if event == "push" and run.get("head_branch") != "main":
+            continue
+        for job in github.jobs(run["id"]):
+            name = job.get("name")
+            if name in IOS_JOBS and job.get("conclusion") == "success" and name not in passed:
+                passed[name] = run
+    return passed
+
+
+def repeats(head, github, repository=ROOT):
+    """For each iPhone job, the commit and run whose pass a push of `head` to main stands on, or
+    None when the job must run; with notes for the log. Raises Doubt."""
+    found, notes = candidates(head, repository)
+    relied = {job: None for job in IOS_JOBS}
+    asked = 0
+    for commit, event in found:
+        if all(relied.values()) or asked == MOST_ASKED:
+            break
+        if not same_for_ios(commit, head, repository):
+            continue
+        asked += 1
+        for job, run in passes(commit, event, github).items():
+            if relied[job] is None:
+                relied[job] = (commit, run)
+    return relied, notes
+
+
+class GitHubRuns:
+    """main's runs of the checks, read from GitHub's API with the job's token (actions: read)."""
+
+    def __init__(self, repository, token, api="https://api.github.com"):
+        self.base = f"{api}/repos/{repository}"
+        self.token = token
+
+    def get_all(self, path, key):
+        import json
+        import urllib.request
+        items, page = [], 1
+        while True:
+            request = urllib.request.Request(f"{self.base}/{path}&per_page=100&page={page}", headers={
+                "Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28"})
+            try:
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    body = json.load(response)
+            except (OSError, ValueError) as error:
+                raise Doubt(f"GitHub didn't answer for {path}: {error}") from error
+            if not isinstance(body, dict) or not isinstance(body.get(key), list) or not isinstance(body.get("total_count"), int):
+                raise Doubt(f"GitHub's answer for {path} isn't one this script reads")
+            items += body[key]
+            if len(items) >= body["total_count"] or not body[key]:
+                if len(items) != body["total_count"]:
+                    raise Doubt(f"GitHub listed {len(items)} of {body['total_count']} for {path}")
+                return items
+            page += 1
+
+    def runs(self, commit):
+        return self.get_all(f"actions/workflows/{CHECKS_WORKFLOW}/runs?head_sha={commit}", "workflow_runs")
+
+    def jobs(self, run_id):
+        return self.get_all(f"actions/runs/{run_id}/jobs?filter=all", "jobs")
+
+
+def main_push(head, github, repository=ROOT):
+    """What a push of `head` to main runs: (ios, android, {job: runs}, lines saying why)."""
+    try:
+        relied, notes = repeats(head, github, repository)
+    except Doubt as doubt:
+        return {job: True for job in IOS_JOBS}, [f"Every iPhone job runs: {doubt}."]
+    except Exception as error:  # An answer of a shape this script doesn't read: run, never guess.
+        return {job: True for job in IOS_JOBS}, [f"Every iPhone job runs: GitHub's answer couldn't be read ({type(error).__name__})."]
+    lines = list(notes)
+    for job in IOS_JOBS:
+        if relied[job] is None:
+            lines.append(f"{job} runs: no pass of it found on files the same as these for the iPhone checks.")
+        else:
+            commit, run = relied[job]
+            where = run.get("html_url") or f"run {run.get('id')}"
+            lines.append(f"{job} is skipped: it passed on {commit[:8]} ({run.get('event')} run, {where}), "
+                         f"and nothing the iPhone checks read differs between {commit[:8]} and {head[:8]}.")
+    return {job: relied[job] is None for job in IOS_JOBS}, lines
 
 
 # --- Self-test ------------------------------------------------------------------------------
@@ -255,6 +423,126 @@ def a_move_counts_both_ways():
     return files is not None and sorted(files) == ["android/Moved.swift", "ios/Moved.swift"] and sides(files) == (True, True), files
 
 
+class FakeRuns:
+    """GitHub's runs of the checks, made up for the self-test; `answers` False stands for no answer."""
+
+    def __init__(self, runs, answers=True):
+        self.all, self.answers = runs, answers
+
+    def runs(self, commit):
+        if not self.answers:
+            raise Doubt("GitHub didn't answer")
+        return [run for run in self.all if run["head_sha"] == commit]
+
+    def jobs(self, run_id):
+        return next(run["jobs"] for run in self.all if run["id"] == run_id)
+
+
+def repeat_cases():
+    """Each push to main the self-test makes up, in a throwaway repository: (what it is, its
+    head, the runs GitHub has, the jobs that must run, the commit each skip stands on)."""
+    import tempfile
+    folder = tempfile.mkdtemp()
+
+    def git(*args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@exemplu.ro", *args], cwd=folder,
+                              capture_output=True, check=True, text=True).stdout.strip()
+
+    def commit(parent, path, text):
+        if parent:
+            git("checkout", "-q", "--detach", parent)
+        Path(folder, path).parent.mkdir(parents=True, exist_ok=True)
+        Path(folder, path).write_text(text)
+        git("add", "-A")
+        git("commit", "-qm", path)
+        return git("rev-parse", "HEAD")
+
+    def merge(base, head):
+        git("checkout", "-q", "--detach", base)
+        git("merge", "-q", "--no-ff", "-m", "Merge pull request", head)
+        return git("rev-parse", "HEAD")
+
+    runs = []
+
+    def run(commit_id, event, **conclusions):
+        runs.append({"id": len(runs) + 1, "head_sha": commit_id, "event": event,
+                     "head_branch": "main" if event == "push" else "topic",
+                     "html_url": f"https://github.invalid/runs/{len(runs) + 1}",
+                     "jobs": [{"name": job.replace("_", "-"), "conclusion": c} for job, c in conclusions.items()]})
+
+    git("init", "-q")
+    first = commit(None, "ios/App.swift", "1")
+    main = commit(first, "android/App.kt", "1")
+    run(main, "push", build_and_test="success", release_build="success")
+
+    same = commit(main, "ios/App.swift", "same")
+    run(same, "pull_request", build_and_test="failure", release_build="success")
+    run(same, "pull_request", build_and_test="success")
+    android_only = commit(main, "android/App.kt", "android only")
+    run(android_only, "pull_request", build_and_test="skipped", release_build="skipped")
+    skipped = commit(main, "ios/App.swift", "skipped")
+    run(skipped, "pull_request", build_and_test="skipped", release_build="skipped")
+    cancelled = commit(main, "ios/App.swift", "cancelled")
+    run(cancelled, "pull_request", build_and_test="cancelled", release_build="cancelled")
+    one = commit(main, "ios/App.swift", "one of two")
+    run(one, "pull_request", build_and_test="success", release_build="cancelled")
+    # A commit whose push run was on another branch, then pushed to main with a note.
+    elsewhere = commit(first, "README.md", "pushed elsewhere first")
+    run(elsewhere, "push", build_and_test="success", release_build="success")
+    runs[-1]["head_branch"] = "topic"
+    # main moves on with Android alone while a pull request that passed hasn't taken it in.
+    moved = commit(main, "android/App.kt", "main moved")
+    behind = commit(main, "ios/App.swift", "behind")
+    run(behind, "pull_request", build_and_test="success", release_build="success")
+    # Each job stands on the newest pass of its own: the head's for one, main's for the other.
+    newest = commit(main, "android/App.kt", "newest")
+    run(newest, "pull_request", build_and_test="success", release_build="cancelled")
+    # A commit that reached main as it was, whose only pass is a pull request run's: on main's
+    # commits only push runs count, since the base a pull request run merged with isn't known.
+    as_it_was = commit(main, "ios/App.swift", "reached main as it was")
+    run(as_it_was, "pull_request", build_and_test="success", release_build="success")
+    # A note changed after a pass on main itself.
+    noted = commit(main, "README.md", "a note")
+
+    both = ("build-and-test", "release-build")
+    return folder, runs, [
+        ("the same files passed in the pull request", merge(main, same), (), {"build-and-test": same, "release-build": same}),
+        ("an Android-only change after a real pass on main", merge(main, android_only), (), {job: main for job in both}),
+        ("a note after a real pass on main, pushed straight", noted, (), {job: main for job in both}),
+        ("each job's newest pass", merge(main, newest), (), {"build-and-test": newest, "release-build": main}),
+        ("a pull request run on main's own commit", commit(as_it_was, "README.md", "a note after"), both, {}),
+        ("a skipped run", merge(main, skipped), both, {}),
+        ("a cancelled run", merge(main, cancelled), both, {}),
+        ("one job passed and the other not", merge(main, one), ("release-build",), {"build-and-test": one}),
+        ("a push run on another branch", commit(elsewhere, "README.md", "then on main"), both, {}),
+        ("a head that didn't hold its base", merge(moved, behind), both, {}),
+    ]
+
+
+def repeats_hold():
+    """The failures of the skip-on-main rule against the made-up pushes."""
+    import shutil
+    folder, runs, cases = repeat_cases()
+    failures = []
+    try:
+        for what, head, must_run, stands_on in cases:
+            jobs, lines = main_push(head, FakeRuns(runs), folder)
+            ran = tuple(job for job in IOS_JOBS if jobs[job])
+            if ran != tuple(must_run):
+                failures.append(f"Repeats on main, {what}: ran {ran}, expected {tuple(must_run)}: {lines}")
+                continue
+            for job, commit in stands_on.items():
+                if not any(line.startswith(f"{job} is skipped: it passed on {commit[:8]} ") for line in lines):
+                    failures.append(f"Repeats on main, {what}: {job} doesn't say it stood on {commit[:8]}: {lines}")
+        head = cases[0][1]
+        jobs, lines = main_push(head, FakeRuns(runs, answers=False), folder)
+        if not all(jobs.values()) or "GitHub didn't answer" not in lines[0]:
+            failures.append(f"Repeats on main, no answer from GitHub: {jobs}, {lines}")
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    return failures, len(cases) + 1
+
+
 def self_test():
     failures = []
     ok, files = a_move_counts_both_ways()
@@ -263,6 +551,8 @@ def self_test():
     ok, found = reads_a_new_file_found()
     if not ok:
         failures.append(f"android_reads on a made-up tree found {sorted(found)}")
+    repeat_failures, repeat_count = repeats_hold()
+    failures += repeat_failures
     for files, ios, android in FIXTURES:
         got = sides(files)
         if got != (ios, android):
@@ -288,7 +578,7 @@ def self_test():
     if failures:
         print("changed-sides self-test failed:", *failures, sep="\n  ", file=sys.stderr)
         return 1
-    print(f"changed-sides self-test: every rule holds ({len(FIXTURES)} cases, {len(reads)} reads Android makes outside android/ listed)")
+    print(f"changed-sides self-test: every rule holds ({len(FIXTURES)} cases, {repeat_count} pushes to main, {len(reads)} reads Android makes outside android/ listed)")
     return 0
 
 
@@ -297,6 +587,18 @@ def main(argv):
         return self_test()
     if argv[:1] == ["--all"]:
         answer(True, True, "Both sides: not a pull request.")
+        return 0
+    if len(argv) == 2 and argv[0] == "--main-push":
+        repository, token = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GH_TOKEN")
+        if repository and token:
+            jobs, why = main_push(argv[1], GitHubRuns(repository, token))
+        else:
+            jobs, why = {job: True for job in IOS_JOBS}, ["Every iPhone job runs: no repository or token to ask GitHub with."]
+        answer(True, True, ["Both sides: a push to main.", *why], jobs)
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            with open(summary, "a", encoding="utf-8") as f:
+                f.write("### The iPhone checks on this push\n\n" + "".join(f"- {line}\n" for line in why))
         return 0
     if argv[:1] == ["--files"]:
         files = argv[1:]
