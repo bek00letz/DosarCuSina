@@ -104,7 +104,7 @@ class DosarZipEngineTest {
     @Test
     fun `a large file is written a piece at a time and reads back exactly`() {
         // Several of the writer's pieces, compressible, handed over in small reads of uneven size.
-        val data = ByteArray(3 * (1 shl 20) + 12_345) { ((it / 7) % 61).toByte() }
+        val data = scanLike(3 * (1 shl 20) + 12_345)
         var opened = 0
         val seen = java.security.MessageDigest.getInstance("SHA-256")
         val sink = MemoryByteSink()
@@ -127,7 +127,7 @@ class DosarZipEngineTest {
 
     @Test
     fun `a file handed over in other read sizes the second time is written, not refused`() {
-        val data = ByteArray(2 * (1 shl 20) + 777) { ((it / 3) % 97).toByte() }
+        val data = scanLike(2 * (1 shl 20) + 777)
         var opened = 0
         val sink = MemoryByteSink()
         val writer = DosarZipEngine.Writer(sink)
@@ -137,6 +137,21 @@ class DosarZipEngineTest {
             if (opened == 1) TrickleStream(data, firstRead = 1_000) else TrickleStream(data, firstRead = 400_000)
         }
         writer.finish()
+        val item = DosarZipEngine.Reader(MemoryByteSource(sink.data)).items.single()
+        assertEquals(DosarZipEngine.METHOD_DEFLATE, item.method, "Both readings compressed, and found alike")
+        assertArrayEquals(data, unpackArchive(sink.data).single().data)
+    }
+
+    @Test
+    fun `a file that would grow more than 200 times as it unpacks is stored as it is, and reads back`() {
+        // Past its first megabyte, nothing compressed may grow more than 200 times: a reader would refuse it.
+        val data = ByteArray(3 * (1 shl 20))
+        val sink = MemoryByteSink()
+        val writer = DosarZipEngine.Writer(sink)
+        writer.add("files/blank.pdf", Instant.parse("2026-06-15T09:00:00Z")) { ByteArrayInputStream(data) }
+        writer.finish()
+        val item = DosarZipEngine.Reader(MemoryByteSource(sink.data)).items.single()
+        assertEquals(DosarZipEngine.METHOD_STORE, item.method)
         assertArrayEquals(data, unpackArchive(sink.data).single().data)
     }
 
@@ -171,6 +186,15 @@ class DosarZipEngineTest {
         }
         assertEquals(ZipError.FileTooLargeToWrite("files/a.pdf"), tooLarge)
         assertTrue(read <= 2L shl 20, "Stopped within a piece of the limit, never reading on")
+    }
+
+    /**
+     * A document that compresses as a scan does, a few times and never near 200 times: the same
+     * bytes each run (a fixed seed), sixteen values each, so every piece compresses.
+     */
+    private fun scanLike(size: Int): ByteArray {
+        val random = kotlin.random.Random(SEED)
+        return ByteArray(size) { random.nextInt(SCAN_VALUES).toByte() }
     }
 
     /** [data] handed over in reads of uneven sizes from [firstRead] on, as a file on a phone may be. */
@@ -348,5 +372,10 @@ class DosarZipEngineTest {
             reads += offset to count
             return inner.read(offset, count)
         }
+    }
+
+    private companion object {
+        const val SEED = 20_261_222
+        const val SCAN_VALUES = 16
     }
 }
