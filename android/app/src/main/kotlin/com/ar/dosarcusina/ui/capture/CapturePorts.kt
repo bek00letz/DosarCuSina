@@ -9,7 +9,6 @@ import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -70,6 +69,8 @@ import com.ar.dosarcusina.ui.ds.DSSecondaryButton
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
+import com.ar.dosarcusina.ui.ds.OtherAppTask
+import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -700,10 +701,13 @@ private object SystemCaptureCameraPreviewSlot : CaptureCameraPreviewSlot {
     ) {
         val context = LocalContext.current
         val available = CapturePortsRegistry.isCameraAvailable(context)
-        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        val launcher = rememberOtherAppLauncher(
+            OtherAppTask.CAMERA,
+            ActivityResultContracts.TakePicturePreview(),
+        ) { bitmap ->
             if (bitmap == null) {
                 onCancel()
-                return@rememberLauncherForActivityResult
+                return@rememberOtherAppLauncher
             }
             val bytes = ByteArrayOutputStream().use { out ->
                 bitmap.compress(Bitmap.CompressFormat.JPEG, DEFAULT_JPEG_QUALITY, out)

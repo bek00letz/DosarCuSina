@@ -356,6 +356,7 @@ private fun DocumentPictureSection(
         scope.launch {
             val outcome = DocumentSharer.share(
                 context = context,
+                toasts = toasts,
                 binder = binder,
                 session = unlockSession,
                 shareFolder = graph.places.share,

@@ -3,7 +3,7 @@ title: "Privacy policy – Dosar cu Șină"
 heading: "Privacy policy"
 description: "What Dosar cu Șină does with your data, on iPhone and Android: everything stays on your phone, with no account, no ads and no tracking."
 lead: "Dosar cu Șină keeps a household’s documents, deadlines and bills, on iPhone and on Android. Everything you put in it stays with you: on your phone and, on iPhone if you want, in your own iCloud."
-updated: 2026-12-14
+updated: 2026-12-21
 ---
 
 <div class="summary">
@@ -51,7 +51,7 @@ When you photograph or add a document, the phone reads it by itself, offline. No
 You can have a document read better by an AI service: Google Gemini, OpenAI, Anthropic Claude, or a compatible service at an address you type. The app works fully without one.
 
 - **The key is yours.** You get it from the service you choose and add it in <span class="path">Setări › Citire cu AI</span>. It stays on this phone only (in the Keychain on iPhone, encrypted with the Android Keystore on Android), never goes into a backup, and goes only to the service you chose, with each request.
-- **Only the document you choose is sent.** When you tap “Citește mai bine cu …” (read better with …) on a document, a picture of its first page goes straight from your phone to that service, without the text the phone read. The service uses what it receives under its own terms. For Google Gemini, OpenAI and Anthropic Claude, the app shows you a link to them in Settings and before you send. A compatible service is your own choice, so the app has no link to its terms: it only reminds you to read them. One on your home network may receive the picture unencrypted, over your own network.
+- **Only the document you choose is sent.** When you tap “Citește mai bine cu …” (read better with …) on a document, a picture of its first page goes straight from your phone to that service, without the text the phone read. The service uses what it receives under its own terms. For Google Gemini, OpenAI and Anthropic Claude, the app shows you a link to them in Settings and before you send. A compatible service is your own choice, so the app has no link to its terms: it only reminds you to read them. On iPhone, one on your home network may receive the picture unencrypted, over your own network. On Android, the app connects to any service only over an encrypted connection (https), one on your home network included.
 - **Nothing is sent by itself** unless you turn on “Citește automat când nu sunt sigur” (read automatically when unsure). Even then, an identity document, or one from a protected category, is sent only after the app tells you and you tap “Trimite poza” (send the photo), every time.
 - **A bank card is never sent**, nor any page on which the phone sees a whole card number.
 - When you test your key or pick a model, the app only asks the service whether the key works and which models you can use. No document is sent.

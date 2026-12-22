@@ -370,9 +370,7 @@ internal fun buildDetailActions(
             onModal(ObligationModal.RESCHEDULE)
         }
         list += DSMoreAction("calendar", Word.app("Pune în calendar").written(), DSSymbol.CALENDAR_ADD) {
-            if (!CalendarExport.launch(context, obligation, asset?.name)) {
-                toastCenter?.show(DSToast(Word.app("Nu am putut deschide").written()))
-            }
+            CalendarExport.launch(context, toastCenter, obligation, asset?.name)
         }
         list += DSMoreAction("pause", Word.app("Pune pe pauză").written(), DSSymbol.PAUSE, onClick = onTogglePause)
     } else if (obligation.status == ObligationStatus.PAUSED) {

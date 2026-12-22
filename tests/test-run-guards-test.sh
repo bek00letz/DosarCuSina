@@ -9,10 +9,14 @@
 #   - so are tests that never begin, however much they write, or that go quiet before one
 #     begins, saying the simulator never started them;
 #   - a run that outlives every signal it is sent is left behind, and the script that waits
-#     for it goes on at once, failing, so the step ends and its log is kept.
+#     for it goes on at once, failing, so the step ends and its log is kept;
+#   - a run still going at its deadline is stopped, though its tests keep moving;
+#   - a runner that stands still (its clock jumps between two looks) is said to have, with
+#     that time left out of how long the log was quiet, and counted toward the deadline.
 # The test script (tests/run_tests.sh), with a stand-in xcodebuild and xcrun: a long build, then
 # tests, passes; tests that never began are tried once more with the simulator started afresh,
-# without building again, and only once.
+# without building again, and only once; each test is given its time allowance, the run its
+# deadline from RUN_MINUTES, and the slowest tests are listed.
 # Keeping the results small (tests/keep-results-small.sh): a huge log keeps its start and its
 # end, a huge result bundle is left out with a note, and small ones are kept as they are.
 #
@@ -163,20 +167,54 @@ check "names the test that never ended" "Test wontStop()" "$(cat "$work/wont-sto
 within "the waiting script goes on at once" 10 "$(seconds_of "$out")"
 check "is still running when the script goes on" "yes" "$(pgrep -f "$marker" >/dev/null && echo yes || echo no)"
 
+# A clock that runs ahead by what a scenario writes in its file, as a runner's clock does
+# when the runner stood still.
+cat >"$work/fake-clock" <<'CLOCK'
+#!/bin/bash
+echo $(( $(date +%s) + $(cat "$1" 2>/dev/null || echo 0) ))
+CLOCK
+chmod +x "$work/fake-clock"
+
+echo "A run still going at its deadline, though its tests keep moving"
+out=$(STALL_DEADLINE=$(( $(date +%s) + 3 )) STALL_DEADLINE_MINUTES=33 scenario deadline bash -c "echo '◇ Test keepsGoing() started.'
+    i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker")
+check "is stopped at its deadline" "reported=true left=false kind=deadline" "$out"
+fails "$out"
+check "says it went past its time" "still going after the 33 min it is given" "$(cat "$work/deadline.log.report")"
+check "names the test still running" "Test keepsGoing()" "$(cat "$work/deadline.log.report")"
+within "at its deadline, one look and one signal" 8 "$(seconds_of "$out")"
+
+echo "A runner that stands still while a test runs, then goes on"
+out=$(STALL_CLOCK="$work/fake-clock $work/stands-still.offset" STOOD_STILL_SECONDS=60 scenario stands-still bash -c "echo '◇ Test slow() started.'; sleep 0.5
+    echo 600 >'$work/stands-still.offset'; sleep 1; echo '✔ Test slow() passed after 600 seconds.'")
+check "is left alone: the time it stood still isn't the log's quiet" "status=0 reported=false left=false" "$out"
+check "says the runner stood still, and how long" "The runner stood still for 10 min" "$(cat "$work/stands-still.log.report")"
+
+echo "A runner that stands still past the run's deadline"
+out=$(STALL_CLOCK="$work/fake-clock $work/past-deadline.offset" STOOD_STILL_SECONDS=60 STALL_DEADLINE=$(( $(date +%s) + 300 )) STALL_DEADLINE_MINUTES=5 \
+    scenario past-deadline bash -c "echo '◇ Test caughtOut() started.'; sleep 0.5; echo 600 >'$work/past-deadline.offset'
+    i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker")
+check "is stopped at once" "reported=true left=false kind=deadline" "$out"
+check "says the runner stood still" "The runner stood still" "$(cat "$work/past-deadline.log.report")"
+within "on its first look after, and one signal" 6 "$(seconds_of "$out")"
+
 echo "The test script: a long build, then tests; a second try when the tests never began"
 fake="$work/fake-bin"
 mkdir -p "$fake"
 cat >"$fake/xcodebuild" <<'FAKE'
 #!/bin/bash
-# Stands in for xcodebuild. build-for-testing writes for longer than the first test is given;
+# Stands in for xcodebuild. build-for-testing writes for FAKE_BUILD_SECONDS (the first run: longer
+# than the first test is given);
 # each test-without-building is counted, and the first FAKE_NEVER_BEGINS never start a test.
 if [[ $1 == build-for-testing ]]; then
     echo build >>"$FAKE_STATE/builds"
-    for i in $(seq 1 12); do echo "Compiling file $i"; sleep 1; done
+    for i in $(seq 1 "${FAKE_BUILD_SECONDS:-1}"); do echo "Compiling file $i"; sleep 1; done
     echo "** TEST BUILD SUCCEEDED **"
     exit 0
 fi
 [[ $1 == test-without-building ]] || { echo "unexpected: $1" >&2; exit 64; }
+echo "$*" >"$FAKE_STATE/test-args"
+echo "${STALL_DEADLINE:-}" >"$FAKE_STATE/deadline"
 count=$(( $(cat "$FAKE_STATE/calls" 2>/dev/null || echo 0) + 1 ))
 echo "$count" >"$FAKE_STATE/calls"
 if (( count <= FAKE_NEVER_BEGINS )); then
@@ -184,6 +222,8 @@ if (( count <= FAKE_NEVER_BEGINS )); then
 fi
 echo "◇ Test works() started."
 echo "✔ Test works() passed after 0.1 seconds."
+echo "◇ Test takesItsTime() started."
+echo "✔ Test takesItsTime() passed after 2.5 seconds."
 echo "** TEST SUCCEEDED **"
 FAKE
 cat >"$fake/xcrun" <<'FAKE'
@@ -192,17 +232,25 @@ echo "$*" >>"$FAKE_STATE/xcrun"
 FAKE
 chmod +x "$fake/xcodebuild" "$fake/xcrun"
 test_script() {
-    local name=$1 never=$2 state="$work/$1"
+    local name=$1 never=$2 build=${3:-1} state="$work/$1"
     mkdir -p "$state/results"
     set +e
-    out=$(PATH="$fake:$PATH" FAKE_STATE="$state" FAKE_NEVER_BEGINS="$never" SIMULATOR_ID=FAKE-DEVICE \
-        RESULTS_DIR="$state/results" STALL_SECONDS=2 STALL_LOOK_EVERY=1 STALL_GRACE=1 FIRST_TEST_SECONDS=8 \
+    out=$(PATH="$fake:$PATH" FAKE_STATE="$state" FAKE_NEVER_BEGINS="$never" FAKE_BUILD_SECONDS="$build" SIMULATOR_ID=FAKE-DEVICE \
+        RESULTS_DIR="$state/results" STALL_SECONDS=2 STALL_LOOK_EVERY=1 STALL_GRACE=1 FIRST_TEST_SECONDS=8 RUN_MINUTES=5 \
         bounded 75 bash -c '"$0"/tests/run_tests.sh >"$1/stdout" 2>"$1/stderr"; echo "exit=$?"' "$REPO_ROOT" "$state")
     set -e
 }
-test_script first 0
+started_at=$(date +%s)
+test_script first 0 12
 check "a build longer than the first test is given, then tests, passes" "exit=0" "$out"
 check "the tests ran once" "1" "$(cat "$work/first/calls")"
+check "each test has its time allowance" "-test-timeouts-enabled YES -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 180" "$(cat "$work/first/test-args")"
+deadline=$(cat "$work/first/deadline")
+gap=$(( ${deadline:-0} - started_at ))
+check "the run's deadline is RUN_MINUTES from its start" "yes" "$( (( gap >= 300 && gap <= 302 )) && echo yes || echo "no: $gap s")"
+check "the slowest tests are listed, the slowest first" "The slowest tests, in seconds:
+  2.5 Test takesItsTime()
+  0.1 Test works()" "$(cat "$work/first/stdout")"
 test_script once 1
 check "the second try passes" "exit=0" "$out"
 check "without building again" "1" "$(grep -c build "$work/once/builds")"

@@ -3,7 +3,7 @@ title: "Politica de confidențialitate – Dosar cu Șină"
 heading: "Politica de confidențialitate"
 description: "Ce face Dosar cu Șină cu datele tale, pe iPhone și pe Android: totul stă pe telefonul tău, fără cont, fără reclame și fără urmărire."
 lead: "Dosar cu Șină îți ține actele, termenele și facturile casei, pe iPhone și pe Android. Tot ce pui în el stă la tine: pe telefonul tău și, pe iPhone, dacă vrei, în iCloud-ul tău."
-updated: 2026-12-14
+updated: 2026-12-21
 ---
 
 <div class="summary">
@@ -51,7 +51,7 @@ Când fotografiezi sau încarci un act, telefonul îl citește singur, fără in
 Poți citi un act mai bine cu un serviciu AI: Google Gemini, OpenAI, Anthropic Claude sau un serviciu compatibil, la adresa pe care o scrii tu. Aplicația merge complet și fără.
 
 - **Cheia e a ta.** O iei de la serviciul ales și o pui în <span class="path">Setări › Citire cu AI</span>. Stă doar pe acest telefon (în Keychain pe iPhone, criptată cu Android Keystore pe Android), nu intră niciodată într-o copie de siguranță și merge doar la serviciul ales, cu fiecare cerere.
-- **Pleacă doar actul pe care îl alegi.** Când apeși „Citește mai bine cu …” pe un act, poza primei pagini merge direct de pe telefon la serviciul ales, fără textul citit de telefon. Serviciul folosește ce primește după regulile lui. Pentru Google Gemini, OpenAI și Anthropic Claude, aplicația îți arată linkul către ele în Setări și înainte să trimiți. Un serviciu compatibil îl alegi tu, așa că aplicația nu are un link către regulile lui: îți amintește doar să le citești. Unul de pe rețeaua ta de acasă poate primi poza necriptată, prin rețeaua ta.
+- **Pleacă doar actul pe care îl alegi.** Când apeși „Citește mai bine cu …” pe un act, poza primei pagini merge direct de pe telefon la serviciul ales, fără textul citit de telefon. Serviciul folosește ce primește după regulile lui. Pentru Google Gemini, OpenAI și Anthropic Claude, aplicația îți arată linkul către ele în Setări și înainte să trimiți. Un serviciu compatibil îl alegi tu, așa că aplicația nu are un link către regulile lui: îți amintește doar să le citești. Pe iPhone, unul de pe rețeaua ta de acasă poate primi poza necriptată, prin rețeaua ta. Pe Android, aplicația se conectează la orice serviciu doar printr-o conexiune criptată (https), și la unul de pe rețeaua ta de acasă.
 - **Nimic nu pleacă de la sine**, decât dacă pornești „Citește automat când nu sunt sigur”. Chiar și atunci, un act de identitate sau unul dintr-o categorie protejată pleacă doar după ce îți spune și apeși „Trimite poza”, de fiecare dată.
 - **Un card bancar nu se trimite niciodată**, nici o pagină pe care telefonul vede un număr de card întreg.
 - Când testezi cheia sau alegi modelul, aplicația întreabă serviciul doar dacă cheia merge și ce modele poți folosi. Nu trimite niciun act.

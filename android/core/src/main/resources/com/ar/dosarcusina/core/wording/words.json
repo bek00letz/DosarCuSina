@@ -1812,7 +1812,7 @@
    "Pe pagina secțiunii găsești ce poți adăuga.": {"name": "app_pe_pagina_sectiunii_gasesti_ce_7744a4", "args": [], "text": "Pe pagina secțiunii găsești ce poți adăuga."},
    "Pe pauză": {"name": "app_pe_pauza_8e60dc", "args": [], "text": "Pe pauză"},
    "Pe pauză · %@": {"name": "app_pe_pauza_x_80dea4", "args": ["text"], "text": "Pe pauză · %1$s"},
-   "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.": {"name": "app_pe_reteaua_de_acasa_merge_si_cf98fc", "args": [], "text": "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio."},
+   "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.": {"name": "app_pe_reteaua_de_acasa_merge_si_cf98fc", "args": [], "text": "Merge doar o adresă https://, și pe rețeaua de acasă."},
    "Pe spatele documentului scrie: %@": {"name": "app_pe_spatele_documentului_scrie_x_ddf511", "args": ["text"], "text": "Pe spatele documentului scrie: %1$s"},
    "Pe telefon am citit: %@": {"name": "app_pe_telefon_am_citit_x_3852b3", "args": ["text"], "text": "Pe telefon am citit: %1$s"},
    "Pe telefon apare dosarul din contul acesta. Dosarul de acum rămâne într-o copie, pe care o poți adăuga apoi de aici.": {"name": "app_pe_telefon_apare_dosarul_din_b8febe", "args": [], "text": "Pe telefon apare dosarul din contul acesta. Dosarul de acum rămâne într-o copie, pe care o poți adăuga apoi de aici."},
@@ -2486,7 +2486,18 @@
    "La baterie, alege «Neoptimizată».": {"name": "app_la_baterie_alege_neoptimizata_a2abc7", "args": [], "text": "La baterie, alege «Neoptimizată»."},
    "Lasă aplicația activă": {"name": "app_lasa_aplicatia_activa_02c3e2", "args": [], "text": "Lasă aplicația activă"},
    "Notificările se pot opri dacă Android pune aplicația în repaus.": {"name": "app_notificarile_se_pot_opri_daca_e0e818", "args": [], "text": "Notificările se pot opri dacă Android pune aplicația în repaus."},
-   "Oprește întreruperea aplicației când nu e folosită.": {"name": "app_opreste_intreruperea_aplicatiei_c09658", "args": [], "text": "Oprește întreruperea aplicației când nu e folosită."}
+   "Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv.": {"name": "app_nu_am_gasit_o_aplicatie_care_sa_9628e6", "args": [], "text": "Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv."},
+   "Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou.": {"name": "app_nu_am_gasit_o_aplicatie_de_28f8da", "args": [], "text": "Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou."},
+   "Nu am găsit o aplicație de cameră. Alege o poză a actului din poze sau din Fișiere.": {"name": "app_nu_am_gasit_o_aplicatie_de_48460e", "args": [], "text": "Nu am găsit o aplicație de cameră. Alege o poză a actului din poze sau din Fișiere."},
+   "Nu am găsit o aplicație de contacte. Scrie numele și numărul mai jos.": {"name": "app_nu_am_gasit_o_aplicatie_de_eaf2b9", "args": [], "text": "Nu am găsit o aplicație de contacte. Scrie numele și numărul mai jos."},
+   "Nu am găsit o aplicație din care să aleg o poză. Verifică în setările telefonului că aplicația Fișiere e pornită.": {"name": "app_nu_am_gasit_o_aplicatie_din_care_ae2950", "args": [], "text": "Nu am găsit o aplicație din care să aleg o poză. Verifică în setările telefonului că aplicația Fișiere e pornită."},
+   "Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi încearcă din nou.": {"name": "app_nu_am_gasit_o_aplicatie_prin_dbb899", "args": [], "text": "Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi încearcă din nou."},
+   "Nu am putut deschide aplicația Fișiere. Verifică în setările telefonului că e pornită.": {"name": "app_nu_am_putut_deschide_aplicatia_58123c", "args": [], "text": "Nu am putut deschide aplicația Fișiere. Verifică în setările telefonului că e pornită."},
+   "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.": {"name": "app_nu_am_putut_deschide_setarile_012c28", "args": [], "text": "Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații."},
+   "Oprește întreruperea aplicației când nu e folosită.": {"name": "app_opreste_intreruperea_aplicatiei_c09658", "args": [], "text": "Oprește întreruperea aplicației când nu e folosită."},
+   "Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon.": {"name": "app_pe_acest_dispozitiv_nu_am_gasit_5ad820", "args": [], "text": "Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon."},
+   "Pe acest dispozitiv nu am găsit o aplicație pentru mesaje. Copiază numărul și scrie de pe telefon.": {"name": "app_pe_acest_dispozitiv_nu_am_gasit_2ba1c6", "args": [], "text": "Pe acest dispozitiv nu am găsit o aplicație pentru mesaje. Copiază numărul și scrie de pe telefon."},
+   "Telefonul nu a putut cere permisiunea. Dă-o din setările telefonului, la Dosar cu Șină.": {"name": "app_telefonul_nu_a_putut_cere_8ad025", "args": [], "text": "Telefonul nu a putut cere permisiunea. Dă-o din setările telefonului, la Dosar cu Șină."}
   },
   "shared": {
    "%@ și %@": {"name": "shared_x_si_x_495641", "args": ["text", "text"], "text": "%1$s și %2$s"},

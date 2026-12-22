@@ -1,7 +1,5 @@
 package com.ar.dosarcusina.ui.settings
 
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -13,7 +11,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.net.toUri
 import com.ar.dosarcusina.app.BuildConfig
 import com.ar.dosarcusina.app.PublicPages
 import com.ar.dosarcusina.app.wording.AppFieldFormatter
@@ -34,6 +31,7 @@ import com.ar.dosarcusina.ui.ds.DSUndo
 import com.ar.dosarcusina.ui.ds.DSValueAction
 import com.ar.dosarcusina.ui.ds.DSActionValueRow
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.rememberBinderView
@@ -131,6 +129,7 @@ fun ExamplesSettingsSection() {
 @Composable
 fun AboutSettingsSection(onOpenShareProblems: () -> Unit = {}) {
     val context = LocalContext.current
+    val toasts = LocalToastCenter.current
     val shareProblems = rememberShareProblems()
     val privacyText = Word.app(
         "Fără cont, fără reclame, fără urmărire. Copia de siguranță o faci tu, când vrei. Internetul îl folosesc doar dacă pui cheia ta de la un serviciu AI (%@). Atunci actele citite cu el ajung la acel serviciu.",
@@ -150,20 +149,20 @@ fun AboutSettingsSection(onOpenShareProblems: () -> Unit = {}) {
         SettingsNavigationRow(
             title = Word.app("Politica de confidențialitate").written(),
             symbol = DSSymbol.SHIELD,
-            onClick = { openExternalUrl(context, PublicPages.PRIVACY_POLICY) },
+            onClick = { OtherApps.webPage(context, toasts, PublicPages.PRIVACY_POLICY) },
         )
         SettingsRowDivider()
         SettingsNavigationRow(
             title = Word.app("Ajutor").written(),
             symbol = DSSymbol.INFO,
-            onClick = { openExternalUrl(context, PublicPages.HELP) },
+            onClick = { OtherApps.webPage(context, toasts, PublicPages.HELP) },
         )
         SettingsRowDivider()
         // With this build's version and the phone's model filled in, so the report says which.
         SettingsNavigationRow(
             title = Word.app("Raportează o problemă").written(),
             symbol = DSSymbol.EDIT,
-            onClick = { openExternalUrl(context, PublicPages.reportProblem()) },
+            onClick = { OtherApps.webPage(context, toasts, PublicPages.reportProblem()) },
         )
         // Only while a file shared from another app didn't arrive: fewer rows otherwise. Its page,
         // once open, stays open when emptied there (it sits above Despre in the pages' stack).
@@ -190,11 +189,6 @@ private fun removedExamplesToast(keptNames: List<String>): String = if (keptName
 } else {
     val names = AppFieldFormatter.formatList(keptNames)
     "${Word.app("Am șters exemplele. Ce ai pus tu în ele a rămas al tău.").written()} ($names)"
-}
-
-private fun openExternalUrl(context: Context, url: String) {
-    val intent = Intent(Intent.ACTION_VIEW, url.toUri())
-    context.startActivity(intent)
 }
 
 private fun UndoReceipt.asDSUndo(): DSUndo = object : DSUndo {

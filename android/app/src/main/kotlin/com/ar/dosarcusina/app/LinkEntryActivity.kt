@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import com.ar.dosarcusina.ui.ds.OwnScreens
 
 /**
  * Where a `dosarcusina://` link another app opens arrives: no screen of its own (the manifest gives it
@@ -17,7 +18,7 @@ import android.os.Bundle
 class LinkEntryActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        intent?.data?.let { startActivity(forwarding(this, it)) }
+        intent?.data?.let { OwnScreens.open(this, forwarding(this, it)) }
         finish()
     }
 

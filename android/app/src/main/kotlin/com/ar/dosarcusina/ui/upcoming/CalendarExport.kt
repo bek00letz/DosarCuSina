@@ -1,6 +1,5 @@
 package com.ar.dosarcusina.ui.upcoming
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.CalendarContract
@@ -8,6 +7,9 @@ import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.store.obligations.dueDay
 import com.ar.dosarcusina.store.schema.Obligation
+import com.ar.dosarcusina.ui.ds.DSToastCenter
+import com.ar.dosarcusina.ui.ds.OtherAppTask
+import com.ar.dosarcusina.ui.ds.OtherApps
 import java.time.ZoneId
 
 /**
@@ -86,19 +88,15 @@ object CalendarExport {
     ): Intent = insertIntent(spec(obligation, assetName, note, zone))
 
     /**
-     * Opens the system calendar insert UI for [obligation]. Returns `false` if no calendar app
-     * can handle the intent, instead of crashing.
+     * Opens the phone's calendar to add [obligation], through [OtherApps]: a device with no calendar
+     * app says so in the failure toast. Whether it opened.
      */
     fun launch(
         context: Context,
+        toasts: DSToastCenter?,
         obligation: Obligation,
         assetName: String? = null,
         note: String? = null,
         zone: ZoneId = DosarCalendar.zone(),
-    ): Boolean = try {
-        context.startActivity(insertIntent(obligation, assetName, note, zone))
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    }
+    ): Boolean = OtherApps.open(context, toasts, OtherAppTask.CALENDAR, insertIntent(obligation, assetName, note, zone))
 }

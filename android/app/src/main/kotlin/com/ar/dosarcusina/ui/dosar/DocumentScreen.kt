@@ -160,7 +160,7 @@ private fun DocumentViewerContent(attachment: Attachment, snap: BinderSnapshot) 
         onShare = {
             scope.launch {
                 val outcome = DocumentSharer.share(
-                    context, binder, unlockSession, graph.places.share, attachment, snap, Word.app("Trimite").written(),
+                    context, toasts, binder, unlockSession, graph.places.share, attachment, snap, Word.app("Trimite").written(),
                 )
                 if (outcome == DocumentSharer.Outcome.FAILED) {
                     errorMessage = Word.app("Încearcă din nou. Dacă nu merge, verifică dacă telefonul mai are spațiu liber.").written()
