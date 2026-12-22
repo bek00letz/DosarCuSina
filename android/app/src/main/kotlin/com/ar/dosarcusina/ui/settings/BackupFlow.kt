@@ -1,5 +1,8 @@
 package com.ar.dosarcusina.ui.settings
 
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
 import com.ar.dosarcusina.app.BuildConfig
 import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.OpenBinder
@@ -165,6 +168,47 @@ object BackupOperations {
     fun discardExport(file: File) {
         val folder = file.parentFile
         if (folder != null && folder.name.startsWith(EXPORT_PREFIX)) folder.deleteRecursively() else file.delete()
+    }
+
+    /** How writing a made copy into the place the person chose ended. */
+    sealed interface SavedCopy {
+        data object Saved : SavedCopy
+
+        /** The copy made was gone before the choice came back ([EXPORT_KEPT_FOR] had passed). */
+        data object CopyGone : SavedCopy
+
+        data class Failed(val error: Throwable) : SavedCopy
+    }
+
+    /**
+     * Writes the copy [made] into [uri], the file the picker made where the person chose, then lets
+     * the copy go. A copy that can't go into it (no longer here, or the write failed) takes the
+     * picker's file away again: never an empty .dosar that looks like a backup.
+     */
+    suspend fun saveCopyInto(context: Context, uri: Uri, made: File?): SavedCopy = withContext(Dispatchers.IO) {
+        val copy = made?.takeIf(File::exists)
+        if (copy == null) {
+            removeChosenFile(context, uri)
+            return@withContext SavedCopy.CopyGone
+        }
+        val saved = runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                copy.inputStream().use { input -> input.copyTo(out) }
+            } ?: error("The picker's file can't be written")
+        }
+        discardExport(copy)
+        saved.fold(
+            onSuccess = { SavedCopy.Saved },
+            onFailure = { error ->
+                removeChosenFile(context, uri)
+                SavedCopy.Failed(error)
+            },
+        )
+    }
+
+    /** Takes away the file the picker made for a copy that didn't go into it. */
+    private fun removeChosenFile(context: Context, uri: Uri) {
+        runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
     }
 
     /** How long a copy made for saving or sending is kept for the person's choice of where it goes. */

@@ -3,7 +3,6 @@ package com.ar.dosarcusina.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.DocumentsContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,9 +68,7 @@ import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import java.io.File
@@ -181,6 +178,7 @@ private class BackupScreenState(
      * the copy made is found by its path ([pendingSave]) and is written now; one already gone (kept
      * for [BackupOperations.EXPORT_KEPT_FOR]) takes the file away and says the copy wasn't made.
      */
+    @Suppress("MaxLineLength") // Long Romanian String Catalog keys must remain single literals for UiWordsTest.
     fun handleSaveUri(uri: Uri?) {
         val file = pendingSave.value?.let(::File)
         pendingSave.value = null
@@ -194,46 +192,25 @@ private class BackupScreenState(
         if (marks) work = BackupWorkKind.EXPORTING
         scope.launch {
             try {
-                saveInto(uri, file)
+                when (val outcome = BackupOperations.saveCopyInto(context, uri, file)) {
+                    BackupOperations.SavedCopy.Saved -> Unit
+                    BackupOperations.SavedCopy.CopyGone -> problem = BackupProblem(
+                        Word.app(
+                            "Copia s-a oprit înainte să fie gata și nu a rămas nimic pe jumătate. Fă-o din nou când vrei.",
+                        ).written(),
+                        makingACopy = true,
+                    )
+                    is BackupOperations.SavedCopy.Failed -> failed(outcome.error, makingACopy = true)
+                }
             } finally {
                 if (marks) work = null
             }
         }
     }
 
-    /** Writes the copy [file] made into the place the person chose ([uri]), then lets the copy go. */
-    @Suppress("MaxLineLength") // Long Romanian String Catalog keys must remain single literals for UiWordsTest.
-    private suspend fun saveInto(uri: Uri, file: File?) {
-        val made = withContext(Dispatchers.IO) { file?.takeIf(File::exists) }
-        if (made == null) {
-            withContext(Dispatchers.IO) { removeChosenFile(uri) }
-            problem = BackupProblem(
-                Word.app(
-                    "Copia s-a oprit înainte să fie gata și nu a rămas nimic pe jumătate. Fă-o din nou când vrei.",
-                ).written(),
-                makingACopy = true,
-            )
-            return
-        }
-        val saved = withContext(Dispatchers.IO) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    made.inputStream().use { input -> input.copyTo(out) }
-                } ?: error("The picker's file can't be written")
-            }.onFailure { removeChosenFile(uri) }
-        }
-        withContext(Dispatchers.IO) { BackupOperations.discardExport(made) }
-        saved.onFailure { failed(it, makingACopy = true) }
-    }
-
     /** Says what went wrong, making a copy or putting one back, in plain words. */
     private fun failed(error: Throwable, makingACopy: Boolean) {
         problem = BackupProblem(SaveFailureWording.message(error, formKept = false), makingACopy)
-    }
-
-    /** Takes away the file the picker made for a copy that didn't go into it. */
-    private fun removeChosenFile(uri: Uri) {
-        runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
     }
 
     fun startExport(
