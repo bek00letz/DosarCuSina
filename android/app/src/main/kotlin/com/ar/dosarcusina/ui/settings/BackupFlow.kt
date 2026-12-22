@@ -17,6 +17,8 @@ import com.ar.dosarcusina.archive.ArchiveImportResult
 import com.ar.dosarcusina.archive.ArchiveSummary
 import com.ar.dosarcusina.archive.DosarArchiveFormat
 import com.ar.dosarcusina.archive.DosarZipEngine
+import com.ar.dosarcusina.archive.DossierArchiveService
+import com.ar.dosarcusina.archive.DossierArchiveWriter
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
@@ -150,20 +152,6 @@ object BackupOperations {
         return "DosarCuSina-$day.dosar"
     }
 
-    /**
-     * Removes the copies made for „Trimite” or „Salvează pe telefon” that an earlier run left in the
-     * backups folder (the whole binder, maybe without a password), once [EXPORT_KEPT_FOR] has passed
-     * since each was written: long enough for the person to choose where a copy goes even when the
-     * phone lets the app go meanwhile, so the copy is still there when their choice comes back. Each
-     * copy is a folder of its own ([exportToBackupsCache]); a copy an earlier version wrote is a file.
-     */
-    fun removeLeftoverExports(backups: File, now: Instant) {
-        backups.listFiles().orEmpty()
-            .filter { it.name.startsWith(EXPORT_PREFIX) && (it.isDirectory || it.name.endsWith(EXPORT_SUFFIX)) }
-            .filter { Duration.between(Instant.ofEpochMilli(it.lastModified()), now) > EXPORT_KEPT_FOR }
-            .forEach { it.deleteRecursively() }
-    }
-
     /** Takes away a copy made for saving or sending, with the folder of its own it was written in. */
     fun discardExport(file: File) {
         val folder = file.parentFile
@@ -213,9 +201,9 @@ object BackupOperations {
 
     /** How long a copy made for saving or sending is kept for the person's choice of where it goes. */
     val EXPORT_KEPT_FOR: Duration = Duration.ofHours(1)
-    private const val EXPORT_PREFIX = "export-"
-    private const val IMPORT_PREFIX = "import-"
-    private const val EXPORT_SUFFIX = ".dosar"
+    internal const val EXPORT_PREFIX = "export-"
+    internal const val IMPORT_PREFIX = "import-"
+    internal const val EXPORT_SUFFIX = ".dosar"
 
     /**
      * Writes the whole binder for „Trimite” or „Salvează pe telefon”, in a folder of its own in the
@@ -337,4 +325,59 @@ object BackupOperations {
                 }
             }
         }
+}
+
+/**
+ * What backups leave in the app's folders, removed at launch (the iOS app's `BackupFiles`): the
+ * names [BackupOperations] gives what it writes, read back.
+ */
+object BackupLeftovers {
+    /**
+     * What a backup step of an earlier run left, at launch before any step of this run (the iOS
+     * app's `BackupFiles.removeLeftovers`): the working copies of backups being brought in and the
+     * folders their documents' files are read into ([BackupOperations.stageBackup],
+     * [DossierArchiveService.isStagingFolder]), which only the run that made them reads; a backup
+     * whose writing stopped part way ([DossierArchiveWriter.isUnfinished]), in the backups folder
+     * or among the copies kept before replacing ([keptCopies]); and the copies made for saving or
+     * sending once [BackupOperations.EXPORT_KEPT_FOR] has passed ([removeLeftoverExports]).
+     */
+    fun removeLeftovers(backups: File, keptCopies: File, now: Instant) {
+        backups.listFiles().orEmpty()
+            .filter { isLeftover(it.name) }
+            .forEach { it.deleteRecursively() }
+        keptCopies.listFiles().orEmpty()
+            .filter { it.isFile && DossierArchiveWriter.isUnfinished(it.name) }
+            .forEach { it.delete() }
+        removeLeftoverExports(backups, now)
+    }
+
+    /**
+     * Removes the copies made for „Trimite” or „Salvează pe telefon” that an earlier run left in the
+     * backups folder (the whole binder, maybe without a password), once
+     * [BackupOperations.EXPORT_KEPT_FOR] has passed since each was written: long enough for the
+     * person to choose where a copy goes even when the phone lets the app go meanwhile, so the copy
+     * is still there when their choice comes back. Each copy is a folder of its own
+     * ([BackupOperations.exportToBackupsCache]); a copy an earlier version wrote is a file.
+     */
+    fun removeLeftoverExports(backups: File, now: Instant) {
+        backups.listFiles().orEmpty()
+            .filter { isExportCopy(it) }
+            .filter { Duration.between(Instant.ofEpochMilli(it.lastModified()), now) > keptFor }
+            .forEach { it.deleteRecursively() }
+    }
+
+    private val keptFor: Duration get() = BackupOperations.EXPORT_KEPT_FOR
+
+    /** What an import or a backup being written leaves in the backups folder, never a finished copy. */
+    private fun isLeftover(name: String): Boolean =
+        isImportCopy(name) || DossierArchiveService.isStagingFolder(name) || DossierArchiveWriter.isUnfinished(name)
+
+    /** A working copy of a backup being brought in ([BackupOperations.stageBackup]). */
+    private fun isImportCopy(name: String): Boolean =
+        name.startsWith(BackupOperations.IMPORT_PREFIX) && name.endsWith(BackupOperations.EXPORT_SUFFIX)
+
+    /** A copy made for saving or sending: a folder of its own, or a file an earlier version wrote. */
+    private fun isExportCopy(file: File): Boolean =
+        file.name.startsWith(BackupOperations.EXPORT_PREFIX) &&
+            (file.isDirectory || file.name.endsWith(BackupOperations.EXPORT_SUFFIX))
 }

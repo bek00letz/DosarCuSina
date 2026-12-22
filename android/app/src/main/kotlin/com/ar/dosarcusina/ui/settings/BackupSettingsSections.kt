@@ -57,6 +57,7 @@ import com.ar.dosarcusina.ui.ds.OtherAppTask
 import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
+import com.ar.dosarcusina.ui.locks.AppLockChoice
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.locks.UnlockSession
@@ -65,12 +66,9 @@ import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalAppNavigator
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
-import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import java.io.File
 
 private const val STREAM_MODE = "application/octet-stream"
@@ -136,7 +134,7 @@ private class BackupScreenState(
      * even with the session open, which it leaves as it is. The work is already marked started.
      */
     private suspend fun confirmWholeBinder(reason: String): Boolean = unlockSession.confirmWholeBinder(
-        appLockOn = (graph.preferences.values.value[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true,
+        appLockOn = AppLockChoice.isOn(graph.preferences.values.value),
         anySectionLocked = anySectionLocked(),
         reason = reason,
     ) == UnlockResult.SUCCESS
