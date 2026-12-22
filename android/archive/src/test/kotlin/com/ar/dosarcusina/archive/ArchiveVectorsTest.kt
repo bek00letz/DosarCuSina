@@ -82,7 +82,8 @@ class ArchiveVectorsTest {
 
     /**
      * A protected vector opens with its password (written in either form), holds the vector, is
-     * written as the app writes one, and refuses every change the iOS tests try.
+     * written as the app writes one, and refuses every change in `password-refusals.tsv` with the
+     * failure the iOS app gives.
      */
     private fun assertProtectedVector(file: File) {
         val sealed = file.readBytes()
@@ -102,21 +103,38 @@ class ArchiveVectorsTest {
             assertEquals(ArchiveError.NoPasswordTyped, opening(""))
             assertEquals(ArchiveError.WrongPassword, opening("alta-parola"))
         }
-        fun refusedAs(changed: ByteArray): ArchiveError = assertThrows<ArchiveError> {
-            ArchiveOpening.opened(MemoryByteSource(changed), ArchiveVectors.PASSWORD) { plain ->
-                val reader = DosarZipEngine.Reader(plain)
-                reader.items.forEach { item -> reader.stream(item) {} }
-            }
+        // A download that didn't finish says so in the archive's own words, with the right password.
+        val half = MemoryByteSource(sealed.copyOf(sealed.size / 2))
+        assertEquals(
+            ArchiveError.Incomplete,
+            assertThrows<ArchiveError> { ArchiveOpening.opened(half, ArchiveVectors.PASSWORD) {} },
+        )
+        for (refusal in ArchiveVectors.passwordRefusals()) {
+            assertEquals(
+                refusal.kind,
+                failure(refusal.applied(sealed), refusal.password),
+                "${file.name}, ${refusal.name}: ${refusal.what}",
+            )
         }
-        val inFirstChunk = ArchiveEncryption.HEADER_SIZE + 10
-        val firstChunk = sealed.copyOf().also { it[inFirstChunk] = (it[inFirstChunk].toInt() xor 1).toByte() }
-        assertEquals(ArchiveError.WrongPassword, refusedAs(firstChunk), "A byte of the first chunk changed")
-        val cut = sealed.copyOf(ArchiveEncryption.HEADER_SIZE + chunk + ArchiveEncryption.TAG_SIZE)
-        assertEquals(ArchiveError.WrongPassword, refusedAs(cut), "Cut after its first chunk")
-        val noRounds = sealed.copyOf().also { it.fill(0, 10, 14) }
-        assertEquals(ArchiveError.NotADossier, refusedAs(noRounds), "A header that asks for no rounds")
-        val newerVersion = sealed.copyOf().also { it[8] = 2 }
-        assertEquals(ArchiveError.NotADossier, refusedAs(newerVersion), "A version this app doesn't know")
+    }
+
+    /**
+     * The failure opening [changed] and reading every file in it is refused with, named as the iOS
+     * app's `ArchiveEncryption.Failure` names it; null when it opens.
+     */
+    private fun failure(changed: ByteArray, password: String): String? = try {
+        val reader = DosarZipEngine.Reader(ArchiveEncryption.DecryptingSource(MemoryByteSource(changed), password))
+        reader.items.forEach { item -> reader.stream(item) {} }
+        null
+    } catch (failure: ArchiveEncryption.Failure) {
+        when (failure) {
+            ArchiveEncryption.Failure.WrongPassword -> "wrongPassword"
+            ArchiveEncryption.Failure.Incomplete -> "incomplete"
+            ArchiveEncryption.Failure.Changed -> "changed"
+            ArchiveEncryption.Failure.Damaged -> "damaged"
+        }
+    } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+        error::class.simpleName
     }
 
     private fun write(file: File, sealing: (ArchiveByteSink) -> ArchiveByteSink) {

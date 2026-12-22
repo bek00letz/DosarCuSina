@@ -9,11 +9,16 @@ import org.junit.jupiter.api.assertThrows
 import java.util.HexFormat
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
+import kotlin.random.Random
 
 // The iOS app's ArchiveEncryptionTests ("Password-protected backups"), the protected cases of
 // ValuesFromOutsideTests and the opening rule of DossierArchiveReader, case for case.
 class ArchiveEncryptionTest {
-    private val plain = ByteArray(5_000) { (it % 251).toByte() }
+    /**
+     * What a protected archive holds is a ZIP, which starts with its local header: the reader
+     * checks the password on those bytes.
+     */
+    private val plain = ArchiveEncryption.plainStart + ByteArray(5_000) { (it % 251).toByte() }
     private val password = "parola-exemplu"
 
     @Test
@@ -29,20 +34,25 @@ class ArchiveEncryptionTest {
     @Test
     fun `refuses any change, reordering or cut`() {
         val sealed = encrypt(plain, password, iterations = 1_000, chunkSize = 1_024)
-        val flipped = sealed.copyOf().also { it[it.size - 30] = (it[it.size - 30].toInt() xor 1).toByte() }
-        assertThrows<ArchiveEncryption.Failure.WrongPassword> { decrypt(flipped, password) }
-
         val chunk = 1_024 + ArchiveEncryption.TAG_SIZE
-        val cut = sealed.copyOf(ArchiveEncryption.HEADER_SIZE + 2 * chunk)
-        assertThrows<ArchiveEncryption.Failure.WrongPassword> { decrypt(cut, password) }
+        val middle = sealed.copyOf().also { it.flip(ArchiveEncryption.HEADER_SIZE + 2 * chunk + 10) }
+        assertThrows<ArchiveEncryption.Failure.Changed> { decrypt(middle, password) }
 
-        // Two chunks swapped: each is opened at its place, so both fail.
+        // Changed at its very end reads as a file that stops early: the advice is the same.
+        val end = sealed.copyOf().also { it.flip(it.size - 30) }
+        assertThrows<ArchiveEncryption.Failure.Incomplete> { decrypt(end, password) }
+
+        val cut = sealed.copyOf(ArchiveEncryption.HEADER_SIZE + 2 * chunk)
+        assertThrows<ArchiveEncryption.Failure.Incomplete> { decrypt(cut, password) }
+        assertThrows<ArchiveEncryption.Failure.WrongPassword> { decrypt(cut, "alta-parola") }
+
+        // Two chunks swapped: each is opened at its place, so both fail where they are read.
         val swapped = sealed.copyOf()
-        val first = ArchiveEncryption.HEADER_SIZE
-        sealed.copyInto(swapped, first, first + chunk, first + 2 * chunk)
-        sealed.copyInto(swapped, first + chunk, first, first + chunk)
+        val second = ArchiveEncryption.HEADER_SIZE + chunk
+        sealed.copyInto(swapped, second, second + chunk, second + 2 * chunk)
+        sealed.copyInto(swapped, second + chunk, second, second + chunk)
         val source = ArchiveEncryption.DecryptingSource(MemoryByteSource(swapped), password)
-        assertThrows<ArchiveEncryption.Failure.WrongPassword> { source.read(0, 10) }
+        assertThrows<ArchiveEncryption.Failure.Changed> { source.read(1_024, 10) }
 
         val header = sealed.copyOf().also { it[8 + 2] = (it[8 + 2].toInt() xor 1).toByte() } // iterations
         assertThrows<Exception> { decrypt(header, password) }
@@ -50,8 +60,8 @@ class ArchiveEncryptionTest {
 
     @Test
     fun `empty and exact chunk sizes round-trip`() {
-        for (size in listOf(0, 1, 1_024, 2_048, 2_049)) {
-            val data = ByteArray(size) { 7 }
+        for (size in listOf(4, 5, 1_024, 2_048, 2_049)) {
+            val data = ArchiveEncryption.plainStart + ByteArray(size - 4) { 7 }
             val sealed = encrypt(data, password, iterations = 1_000, chunkSize = 1_024)
             assertArrayEquals(data, decrypt(sealed, password), "$size bytes")
             val chunks = maxOf(1, (size + 1_023) / 1_024)
@@ -61,7 +71,7 @@ class ArchiveEncryptionTest {
 
     @Test
     fun `written in pieces, read anywhere`() {
-        val data = ByteArray(10_000) { (it * 7).toByte() }
+        val data = ByteArray(10_000) { (it * 7).toByte() }.also { ArchiveEncryption.plainStart.copyInto(it) }
         val sink = MemoryByteSink()
         val sealing = ArchiveEncryption.EncryptingSink(sink, password, iterations = 1_000, chunkSize = 1_024)
         var at = 0
@@ -114,9 +124,24 @@ class ArchiveEncryptionTest {
             patched(10, 0, 0x0F, 0x42, 0x41), // 1 000 001 rounds
             patched(30, 0, 0, 0, 0), // chunks of no bytes
             patched(30, 0x01, 0, 0, 1), // chunks past 16 MiB
-            sealed.copyOf(ArchiveEncryption.HEADER_SIZE + ArchiveEncryption.TAG_SIZE - 1), // shorter than one tag
         )
         for (case in cases) assertThrows<ArchiveEncryption.Failure.Damaged> { decrypt(case, password) }
+    }
+
+    @Test
+    fun `a file cut short is incomplete wherever it stops, and a wrong password is still wrong`() {
+        val sealed = encrypt(plain, password, iterations = 1_000, chunkSize = 1_024)
+        val cuts = listOf(
+            20, // inside its header
+            ArchiveEncryption.HEADER_SIZE, // its header and nothing of the archive inside
+            ArchiveEncryption.HEADER_SIZE + 3, // fewer bytes than the archive's start
+            ArchiveEncryption.HEADER_SIZE + ArchiveEncryption.TAG_SIZE - 1, // a last chunk shorter than its tag
+            ArchiveEncryption.HEADER_SIZE + 1_024 + ArchiveEncryption.TAG_SIZE, // right after its first chunk
+        )
+        for (cut in cuts) {
+            assertThrows<ArchiveEncryption.Failure.Incomplete>("Cut at $cut") { decrypt(sealed.copyOf(cut), password) }
+        }
+        assertThrows<ArchiveEncryption.Failure.WrongPassword> { decrypt(sealed.copyOf(cuts.last()), "alta-parola") }
     }
 
     @Test
@@ -153,9 +178,11 @@ class ArchiveEncryptionTest {
     }
 
     @Test
-    fun `a chunk changed after opening fails as a wrong password where it is read`() {
-        val zip = createArchive(listOf(Entry("vault/a.bin", ByteArray(5_000) { (it % 249).toByte() })))
+    fun `a chunk changed after it was made is a damaged part, found where it is read`() {
+        // Bytes that don't compress, so the archive spans several chunks and the first is not the last.
+        val zip = createArchive(listOf(Entry("vault/a.bin", Random(7).nextBytes(5_000))))
         val sealed = encrypt(zip, password, iterations = 1_000, chunkSize = 1_024)
+        assertTrue(sealed.size - ArchiveEncryption.HEADER_SIZE > 2 * (1_024 + ArchiveEncryption.TAG_SIZE))
         val at = ArchiveEncryption.HEADER_SIZE + 100
         sealed[at] = (sealed[at].toInt() xor 1).toByte()
         val error = assertThrows<ArchiveError> {
@@ -164,6 +191,11 @@ class ArchiveEncryptionTest {
                 reader.items.forEach { reader.data(it) }
             }
         }
-        assertEquals(ArchiveError.WrongPassword, error)
+        assertEquals(ArchiveError.ChecksumMismatch(ArchiveOpening.PROTECTED_CHUNK), error)
     }
+}
+
+/** Flips the lowest bit of the byte at [at]. */
+private fun ByteArray.flip(at: Int) {
+    this[at] = (this[at].toInt() xor 1).toByte()
 }
