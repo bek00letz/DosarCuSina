@@ -25,6 +25,9 @@ public enum ShareFailureWording {
         case .tooLarge:
             String(localized: "Cele \(count) fișiere sunt prea mari", table: "Shared", locale: .dosarDefault,
                    comment: "Share failed: the files or the share are too large. Plural variations without the number: one „Fișierul e prea mare”, several „Fișierele sunt prea mari”.")
+        case .textTooLong:
+            String(localized: "Cele \(count) texte sunt prea lungi", table: "Shared", locale: .dosarDefault,
+                   comment: "Share failed: the texts are longer than the app reads. Plural variations without the number: one „Textul e prea lung”, several „Textele sunt prea lungi”.")
         case .notHandedOver, .couldNotCopy:
             String(localized: "Cele \(count) fișiere nu s-au trimis", table: "Shared", locale: .dosarDefault,
                    comment: "Share failed: the copy failed. Plural variations without the number: one „Nu s-a trimis”, several „Nu s-au trimis”.")
@@ -57,6 +60,9 @@ public enum ShareFailureWording {
                    comment: "Share failed: what to do when the files can't be read. Plural variations without the number: one „Aplicația din care l-ai trimis nu mi-a dat voie să-l citesc. Salvează-l întâi în Fișiere, apoi trimite-l de acolo.”, several with „le”.")
         case .tooLarge:
             String(localized: "Trimite actele câte unul, sau ca poze în loc de un PDF mare.", table: "Shared", comment: "Share sheet: what to do with a file that is too large.")
+        case .textTooLong:
+            String(localized: "Pot citi cel mult \(ShareInbox.textLimitWords) de text. Păstrează doar partea cu documentul și trimite-o din nou.", table: "Shared",
+                   comment: "Share sheet: what to do with text longer than the app reads. The argument is the limit, such as 1 MB.")
         case .notHandedOver:
             String(localized: "Telefonul nu mi-a dat cele \(count) fișiere. Încearcă din nou din aplicația din care le-ai trimis.", table: "Shared", locale: .dosarDefault,
                    comment: "Share failed: the sending app handed over nothing. Plural variations without the number: one „Telefonul nu mi-a dat fișierul. Încearcă din nou din aplicația din care l-ai trimis.”, several „Telefonul nu mi-a dat fișierele. … le-ai trimis.”")
@@ -90,6 +96,9 @@ public enum ShareFailureWording {
         case .tooLarge:
             String(localized: "\(count) fișiere sunt prea mari.", table: "Shared", locale: .dosarDefault,
                    comment: "Share sheet, after some files arrived: how many are too large. One is a word: „Un fișier e prea mare.”")
+        case .textTooLong:
+            String(localized: "\(count) texte sunt prea lungi.", table: "Shared", locale: .dosarDefault,
+                   comment: "Share sheet, after some files arrived: how many texts are longer than the app reads. One is a word: „Un text e prea lung.”")
         case .notHandedOver, .couldNotCopy:
             String(localized: "\(count) fișiere nu au ajuns.", table: "Shared", locale: .dosarDefault,
                    comment: "Share sheet, after some files arrived: how many didn't. One is a word: „Un fișier nu a ajuns.”")

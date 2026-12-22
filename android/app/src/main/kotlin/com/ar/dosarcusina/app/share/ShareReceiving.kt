@@ -129,6 +129,11 @@ object ShareReceiving {
     /** The way text the sender wrote is kept, in the share log. */
     const val TEXT_WAY: String = "data"
 
+    private const val UTF8_ONE_BYTE = 0x80
+    private const val UTF8_TWO_BYTES = 0x800
+    private const val UTF8_THREE_BYTES = 3L
+    private const val UTF8_PAIR = 4L
+
     /**
      * Receives one item into [holding] as `received-<index + 1>`, within [room] bytes. With no room
      * left, the item is refused as too large without being opened. „Renunță” ([stop]) ends it between
@@ -153,9 +158,13 @@ object ShareReceiving {
         room: Long,
         stop: ShareCancellation?,
     ): Outcome {
-        val bytes = item.text.toByteArray(Charsets.UTF_8)
         if (item.text.isBlank()) return refused(TEXT_WAY, ShareFailure.NOT_HANDED_OVER)
+        // The text came inside the share itself (the system holds it under about a megabyte): its
+        // size is counted before a second copy of it is made, as a file's is before it is read.
+        val size = utf8Size(item.text)
+        if (size > room) return failed(TEXT_WAY, ShareInbox.TooLarge())
         return try {
+            val bytes = item.text.toByteArray(Charsets.UTF_8)
             val file = File(holding, "$base.txt")
             val copied = ShareInbox.copyStreaming(bytes.inputStream(), file, room, bytes.size.toLong(), stop)
             Outcome.Arrived(Received(file, ShareInbox.IncomingKind.TEXT, copied, null))
@@ -164,6 +173,26 @@ object ShareReceiving {
         } catch (error: IOException) {
             failed(TEXT_WAY, error)
         }
+    }
+
+    /** How many bytes [text] takes in UTF-8, counted without writing it. */
+    internal fun utf8Size(text: CharSequence): Long {
+        var size = 0L
+        var at = 0
+        while (at < text.length) {
+            val char = text[at]
+            val pair = Character.isHighSurrogate(char) && at + 1 < text.length &&
+                Character.isLowSurrogate(text[at + 1])
+            size += when {
+                pair -> UTF8_PAIR
+                // A half of a pair alone is written as one „?”, as the encoder writes it.
+                char.code < UTF8_ONE_BYTE || Character.isSurrogate(char) -> 1L
+                char.code < UTF8_TWO_BYTES -> 2L
+                else -> UTF8_THREE_BYTES
+            }
+            at += if (pair) 2 else 1
+        }
+        return size
     }
 
     private fun receiveStream(
