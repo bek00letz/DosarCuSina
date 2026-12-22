@@ -25,6 +25,14 @@
 #                            shared/fixtures/golden/ios/) when GoldenArchiveTests finds them
 #                            out of date
 #   STALL_MINUTES=<n>        stop the run when its log hasn't grown for n minutes (default 10)
+#   RUN_MINUTES=<n>          stop the build and tests still going n minutes after this script
+#                            started, by the clock, so the job keeps time for its results
+#                            (default: no limit)
+#
+# Each test has TEST_MINUTES (default 3) to end, locally and on GitHub alike: xcodebuild's own
+# time allowance fails a test that runs longer, by its name ("Time limit was exceeded"), stops
+# the test host and starts it again for the tests after it, so one slow or stuck test costs
+# minutes, not the run.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -81,6 +89,13 @@ else
 fi
 trap 'rm -rf "$SCRATCH"' EXIT
 
+# The run's deadline counts from here, the build included.
+if [[ -n "${RUN_MINUTES:-}" ]]; then
+    export STALL_DEADLINE=$(( $(date +%s) + RUN_MINUTES * 60 ))
+    export STALL_DEADLINE_MINUTES="$RUN_MINUTES"
+fi
+TEST_SECONDS=$(( ${TEST_MINUTES:-3} * 60 ))
+
 RESULTS="${RESULTS_DIR:-$SCRATCH}"
 mkdir -p "$RESULTS"
 BUILD_LOG="$RESULTS/build.log"
@@ -103,9 +118,9 @@ fi
 # is watched for what can go wrong in it: the watchdog (tests/stall-watchdog.sh) stops a build
 # whose log stays quiet for STALL_MINUTES, however long it takes while it writes, and tests
 # whose log stays quiet, or that stop moving, for STALL_MINUTES, or whose first test doesn't
-# begin within FIRST_TEST_MINUTES of their start; it says which test hung, and never waits
-# for a run that won't stop. (STALL_SECONDS and FIRST_TEST_SECONDS, in seconds, are for its
-# test, tests/test-run-guards-test.sh.)
+# begin within FIRST_TEST_MINUTES of their start, or a run still going at RUN_MINUTES; it says
+# which test hung, and never waits for a run that won't stop. (STALL_SECONDS and
+# FIRST_TEST_SECONDS, in seconds, are for its test, tests/test-run-guards-test.sh.)
 STALL_SECONDS="${STALL_SECONDS:-$(( ${STALL_MINUTES:-10} * 60 ))}"
 FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-$(( ${FIRST_TEST_MINUTES:-10} * 60 ))}"
 # shellcheck source=tests/stall-watchdog.sh
@@ -126,7 +141,22 @@ run_the_tests() {
     rm -rf "$RESULT_BUNDLE"
     run_watched tests xcodebuild_for test-without-building \
         -resultBundlePath "$RESULT_BUNDLE" \
-        -parallel-testing-enabled NO
+        -parallel-testing-enabled NO \
+        -test-timeouts-enabled YES \
+        -default-test-execution-time-allowance "$TEST_SECONDS" \
+        -maximum-test-execution-time-allowance "$TEST_SECONDS"
+}
+
+# The five tests that took longest, from Swift Testing's "passed after N seconds", so every
+# run shows where its time went.
+slowest_tests() {
+    [[ -f "$1" ]] || return 0
+    local lines
+    lines=$(sed -nE 's/.*(✔|✘) (Test .*) (passed|failed) after ([0-9.]+) seconds.*/\4 \2/p' "$1" |
+        grep -vE '^[0-9.]+ Test run with' | sort -rn | head -n 5 || true)
+    [[ -n "$lines" ]] || return 0
+    echo "The slowest tests, in seconds:"
+    sed 's/^/  /' <<<"$lines"
 }
 
 echo "iOS tests on $DESCRIPTION"
@@ -148,16 +178,25 @@ if [[ $STATUS -eq 0 ]]; then
     STATUS=$WATCHED_STATUS
 fi
 set -e
+# Why the watchdog stopped the run, in a few words.
+stopped_because() {
+    if [[ $STALL_KIND == deadline ]]; then
+        echo "the run was still going after its $RUN_MINUTES min"
+    else
+        echo "something hung for $(stall_minutes)"
+    fi
+}
 if [[ $STALL_LEFT_BEHIND == true ]]; then
     # Something of the run is still there; nothing after it can be trusted to finish.
     grep -E "^✘ |^↳ " "$LOG" || true
-    echo "iOS tests stopped: something hung for $(stall_minutes) and didn't stop when asked (which test is said above)." >&2
+    echo "iOS tests stopped: $(stopped_because) and didn't stop when asked (which test is said above)." >&2
     [[ -n "${RESULTS_DIR:-}" ]] && echo "The full log is $LOG." >&2
     exit 1
 fi
 # Build errors and warnings, each failed test with what it expected, and the verdict.
 grep -hE "failed on|error:|warning:|\*\* (TEST|BUILD)" "$BUILD_LOG" "$TEST_LOG" 2>/dev/null | sort -u || true
 grep -E "^✘ |^↳ " "$TEST_LOG" 2>/dev/null || true
+slowest_tests "$TEST_LOG"
 
 # Every string is in its String Catalog, and every counted one has plural forms.
 # The build wrote each file's localizable strings, integers marked, to DerivedData;
@@ -174,7 +213,7 @@ fi
 
 if [[ $STATUS -ne 0 ]]; then
     if [[ $STALL_REPORTED == true ]]; then
-        echo "iOS tests stopped: something hung for $(stall_minutes) (which test is said above)." >&2
+        echo "iOS tests stopped: $(stopped_because) (which test is said above)." >&2
     else
         echo "iOS tests failed (exit $STATUS)." >&2
     fi

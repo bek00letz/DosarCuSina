@@ -10,6 +10,11 @@
 #   - once tests have begun, no test starts or ends for STALL_SECONDS, though the log may keep
 #     growing (a test or the simulator writing the same thing over and over).
 # A build is never held to when a test begins: it takes as long as it takes while it writes.
+# The watchdog also stops a run still going at STALL_DEADLINE, by the clock, so the step ends
+# with time left to keep its results. Its limits count only the time the runner ran: a look
+# that takes far longer than asked means the runner itself stood still (every process on it
+# waited, this watchdog too), which it says, with how much memory was left, and leaves out of
+# how long the log was quiet; the deadline counts it, since the hour went by all the same.
 # The watchdog then says which tests started and never ended, keeps the stacks of this
 # simulator's test host in the results, and stops the run. A run that
 # outlives every signal it is sent (a process stuck inside the system) is left behind: the
@@ -19,7 +24,7 @@
 #                            runs the command with its output in $LOG, watched as a build or
 #                            as the tests, and sets WATCHED_STATUS (non-zero when the watchdog
 #                            stopped it), STALL_REPORTED, STALL_LEFT_BEHIND and STALL_KIND
-#                            (build, log, tests, or never-started: no test began)
+#                            (build, log, tests, never-started: no test began, or deadline)
 #
 # Read from the caller:
 #   LOG                the log the command writes, the one watched
@@ -31,12 +36,40 @@
 #   STALL_GRACE        seconds each stop signal is given (default 30)
 #   STALL_SIGNALS      the signals sent, in order (default "TERM KILL"; a test that stands for a
 #                      process KILL can't end leaves KILL out, since no process can ignore it)
+#   STALL_DEADLINE     the time (seconds since 1970) by which the run must have ended, or ""
+#   STALL_DEADLINE_MINUTES  how many minutes that is from the start of the whole run, for the report
+#   STOOD_STILL_SECONDS     how long one look must take to mean the runner stood still (default 120)
+#   STALL_CLOCK        the command that says the time in seconds (default "date +%s"; its test
+#                      gives one that jumps, as a runner's clock does when it stood still)
 
 STALL_SECONDS="${STALL_SECONDS:-600}"
 FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-600}"
 STALL_LOOK_EVERY="${STALL_LOOK_EVERY:-30}"
 STALL_GRACE="${STALL_GRACE:-30}"
 STALL_SIGNALS="${STALL_SIGNALS:-TERM KILL}"
+STALL_DEADLINE="${STALL_DEADLINE:-}"
+STOOD_STILL_SECONDS="${STOOD_STILL_SECONDS:-120}"
+STALL_CLOCK="${STALL_CLOCK:-date +%s}"
+
+clock_now() {
+    $STALL_CLOCK
+}
+
+# A time of day, in UTC as GitHub's log shows it (macOS's date, then Linux's).
+clock_text() {
+    date -u -r "$1" +%H:%M:%S 2>/dev/null || date -u -d "@$1" +%H:%M:%S 2>/dev/null || echo "$1"
+}
+
+# How much memory the runner had left, where it can say: a runner that runs out of memory
+# stands still while it swaps.
+memory_now() {
+    local free swap
+    free=$(memory_pressure -Q 2>/dev/null | sed -n 's/.*free percentage: //p' || true)
+    swap=$(sysctl -n vm.swapusage 2>/dev/null || true)
+    [[ -n "$free" ]] && echo "Memory free on the runner: $free."
+    [[ -n "$swap" ]] && echo "Swap: $swap."
+    return 0
+}
 
 # Swift Testing's "◇ Test x() started." with no "✔/✘/➜ Test x() passed/failed/skipped" after it.
 unfinished_tests() {
@@ -73,12 +106,14 @@ report_stall() {
         first) echo "No test began within $(minutes_of "$FIRST_TEST_SECONDS") of the tests' start: the simulator never started the tests. Stopping the run." >&2 ;;
         quiet-before-tests) echo "Nothing new in the test log for $(stall_minutes), and no test had begun: the simulator never started the tests. Stopping the run." >&2 ;;
         build) echo "Nothing new in the build log for $(stall_minutes), so the build hangs. Stopping it." >&2 ;;
+        deadline) echo "The run is still going after the ${STALL_DEADLINE_MINUTES:-?} min it is given, so it is stopped while there is time to keep its results." >&2 ;;
         *) echo "Nothing new in the test log for $(stall_minutes), so something hangs. Stopping the run." >&2 ;;
     esac
     echo "Tests that started and never ended:" >&2
     unfinished_tests "$LOG" >&2
     echo "The last lines of the log:" >&2
     tail -n 30 "$LOG" >&2 || true
+    memory_now >&2
     [[ -n "${DEVICE:-}" ]] || return 0
     # Only this run's simulator: its test host runs from that device's own folder.
     local pid
@@ -91,26 +126,40 @@ report_stall() {
 
 # Watches $LOG while the run ($1) lives. On a hang: reports, sends each signal with its grace,
 # and if the run is still there after the last, tells the waiting script ($2) to stop waiting.
+# quiet, still and elapsed count the time the runner ran; the deadline goes by the clock.
 watch_for_stall() {
     local phase=$1 run=$2 waiting=$3 last=0 quiet=0 testing=false still=0 elapsed=0
-    local size signal why kind
+    local size signal why kind before after took ran
     while kill -0 "$run" 2>/dev/null; do
+        before=$(clock_now)
         sleep "$STALL_LOOK_EVERY"
-        elapsed=$((elapsed + STALL_LOOK_EVERY))
+        after=$(clock_now)
+        took=$((after - before))
+        ran=$took
+        if (( took >= STOOD_STILL_SECONDS )); then
+            ran=$STALL_LOOK_EVERY
+            {
+                echo "The runner stood still for $(( (took + 30) / 60 )) min (from $(clock_text "$before") to $(clock_text "$after") UTC): every process on it waited, this watchdog too, so a test that seems slow across that time is the runner's, not the test's."
+                memory_now
+            } >&2
+        fi
+        elapsed=$((elapsed + ran))
         size=$(wc -c <"$LOG" 2>/dev/null | tr -d ' ' || echo 0)
         if (( size > last )); then
             quiet=0
             if [[ $phase == tests ]] && (( $(lines_in "$last" "$((size - last))" "$test_events") > 0 )); then
                 testing=true; still=0
             else
-                still=$((still + STALL_LOOK_EVERY))
+                still=$((still + ran))
             fi
             last=$size
         else
-            quiet=$((quiet + STALL_LOOK_EVERY))
-            still=$((still + STALL_LOOK_EVERY))
+            quiet=$((quiet + ran))
+            still=$((still + ran))
         fi
-        if [[ $phase == build ]]; then
+        if [[ -n "$STALL_DEADLINE" ]] && (( after >= STALL_DEADLINE )); then
+            why=deadline; kind=deadline
+        elif [[ $phase == build ]]; then
             (( quiet >= STALL_SECONDS )) || continue
             why=build; kind=build
         elif [[ $testing == true ]]; then
