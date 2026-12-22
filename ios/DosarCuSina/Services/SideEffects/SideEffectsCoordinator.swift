@@ -203,6 +203,10 @@ public final class SideEffectsCoordinator: ContainerHolder {
     }
 
     private func runPass(prompt: PermissionPrompt) async {
+        // While this device's choices can't be read, nothing outside the app is touched: the
+        // reminders, the badge, the widget, the share's notice and the indexes stay as the last
+        // pass left them. Reading them runs a pass (`AppPreferences.didChangeNotification`).
+        guard !preferences.isUnread else { return }
         let notifies = preferences.notificationsOn
         // The share's notice has done its job once nothing it announced still waits, or once
         // notifications are off. Outside the database, so a store that can't be read doesn't keep it up.

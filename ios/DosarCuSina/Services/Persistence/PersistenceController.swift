@@ -120,6 +120,10 @@ public final class PersistenceController {
     @ObservationIgnored private let makeContainer: @MainActor (URL, Bool) throws -> ModelContainer
     @ObservationIgnored private let buildSyncs: Bool
     @ObservationIgnored private let personWantsSync: @MainActor () -> Bool
+    /// Reads this device's choices again if they couldn't be read before
+    /// (`AppPreferences.readAgainIfUnread`): in the same step that opens the store, before it asks
+    /// whether the person wants sync, so an unread „off” is never taken for the default „on”.
+    @ObservationIgnored private let readChoices: @MainActor () -> Void
     @ObservationIgnored private let holdsExamples: @Sendable (ModelContainer) -> Bool
     @ObservationIgnored private let account: any ICloudAccountReader
     @ObservationIgnored private let memory: SyncMemory
@@ -144,6 +148,7 @@ public final class PersistenceController {
             makeContainer: { try Self.makeContainer(storeURL: $0, syncs: $1) },
             buildSyncs: builtIn,
             personWantsSync: { AppPreferences.shared.syncsWithICloud },
+            readChoices: { AppPreferences.shared.readAgainIfUnread() },
             holdsExamples: { Self.anyExamples(in: $0) },
             account: SystemICloudAccountReader(),
             memory: DeviceSyncMemory.shared,
@@ -159,6 +164,7 @@ public final class PersistenceController {
         makeContainer: @escaping @MainActor (URL, Bool) throws -> ModelContainer,
         buildSyncs: Bool = false,
         personWantsSync: @escaping @MainActor () -> Bool = { true },
+        readChoices: @escaping @MainActor () -> Void = {},
         holdsExamples: @escaping @Sendable (ModelContainer) -> Bool = { _ in false },
         account: any ICloudAccountReader = SignedIn(),
         memory: SyncMemory = InMemorySyncMemory(),
@@ -170,6 +176,7 @@ public final class PersistenceController {
         self.makeContainer = makeContainer
         self.buildSyncs = buildSyncs
         self.personWantsSync = personWantsSync
+        self.readChoices = readChoices
         self.holdsExamples = holdsExamples
         self.account = account
         self.memory = memory
@@ -418,6 +425,7 @@ public final class PersistenceController {
 
     /// Opens the store on the phone alone, then settles whether it syncs.
     private func open() {
+        readChoices()
         do {
             let local = try makeContainer(storeURL, false)
             let previous = container
@@ -565,6 +573,10 @@ public final class PersistenceController {
     private func observeTheSystem() {
         let center = NotificationCenter.default
         systemObservers.append(center.addObserver(forName: .CKAccountChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applySyncChoice() }
+        })
+        // Choices that couldn't be read are known now: sync was held off until then.
+        systemObservers.append(center.addObserver(forName: AppPreferences.didReadNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.applySyncChoice() }
         })
         systemObservers.append(center.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil, queue: .main) { [weak self] note in

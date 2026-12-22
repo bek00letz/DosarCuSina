@@ -118,6 +118,8 @@ struct NotificationSettings: View {
                             .dsFont(.footnote)
                     }
                 }
+                // Waits while this device's choices can't be read (`AppPreferences.isUnread`).
+                .disabled(preferences.isUnread)
                 .frame(minHeight: 44)
             case .denied:
                 VStack(alignment: .leading, spacing: DS.Space.xs) {
@@ -152,7 +154,7 @@ struct NotificationSettings: View {
             }
             .frame(minHeight: 44)
             // While the app's switch is off there is nothing to time.
-            .disabled(sideEffects?.reminderAuthorization == .authorized && !preferences.notificationsOn)
+            .disabled(preferences.isUnread || sideEffects?.reminderAuthorization == .authorized && !preferences.notificationsOn)
         } header: {
             Text("Notificări", comment: "Settings section.")
         } footer: {
@@ -217,6 +219,7 @@ struct LockSettings: View {
                 }
             }
             .frame(minHeight: 44)
+            .disabled(preferences.isUnread)
         } header: {
             Text(verbatim: vault.biometryName)
         }
@@ -362,6 +365,7 @@ struct SpotlightSettings: View {
                 Text("Arată în căutarea iPhone-ului", comment: "Setting: show sections, deadlines and documents in Spotlight.")
             }
             .frame(minHeight: 44)
+            .disabled(preferences.isUnread)
         } footer: {
             Text("Numele secțiunilor, termenele și titlurile actelor apar când cauți pe iPhone. Ce e protejat cu \(vault.biometryName), codurile, numerele de pe acte și exemplele nu apar niciodată. Cât timp toată aplicația e blocată, nu apare nimic.", comment: "Footer of the Spotlight setting: what appears, what never does, and that nothing appears while the whole app is locked.")
         }
@@ -439,6 +443,7 @@ struct ICloudSyncSettings: View {
             Text("Sincronizează cu iCloud", comment: "Setting: sync the binder with the person's own iCloud.")
         }
         .frame(minHeight: DS.Control.minimumHitTarget)
+        .disabled(preferences.isUnread)
         .onAppear { keptCopies = KeptCopies.everyKept() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { keptCopies = KeptCopies.everyKept() } }
         .userErrorAlert($error)
