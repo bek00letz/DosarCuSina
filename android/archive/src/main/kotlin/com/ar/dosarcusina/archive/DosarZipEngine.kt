@@ -1,7 +1,9 @@
 package com.ar.dosarcusina.archive
 
 import com.ar.dosarcusina.core.values.DosarCalendar
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.text.Normalizer
 import java.time.Instant
 import java.time.LocalDate
@@ -17,8 +19,8 @@ import java.util.zip.Deflater
  * DEFLATE or STORE entries, CRC-32, UTF-8 names, never ZIP64. It uses only `java.util.zip`'s
  * `Deflater`, `Inflater` and `CRC32`, which the JVM and Android both have.
  *
- * Both sides stream: the writer takes one file at a time and never keeps what it wrote, the
- * reader reads the directory and then one file at a time, in pieces. Both read the same
+ * Both sides stream: the writer reads one file at a time, in pieces, and never keeps what it
+ * wrote; the reader reads the directory and then one file at a time, in pieces. Both read the same
  * [Limits], so whatever this app can write, it can read back, and what the iOS app refuses,
  * this refuses. The reader checks its whole directory against them (every file's size, all of
  * them together, each file's place) before it hands out a byte, so a summary refuses what an
@@ -122,29 +124,7 @@ object DosarZipEngine {
     fun startsLikeZip(header: ByteArray): Boolean =
         header.size >= Int.SIZE_BYTES && header.u32(0).let { it == LOCAL_SIGNATURE || it == END_SIGNATURE }
 
-    // Checksums and compression
-
-    /** IEEE 802.3 CRC-32 of [data]. */
-    fun computeCRC32(data: ByteArray): Long = CRC32().apply { update(data) }.value
-
-    /** Compresses one file with raw DEFLATE, as PKZip stores it (zlib's default level, no header). */
-    fun deflateRaw(data: ByteArray): ByteArray {
-        if (data.isEmpty()) return ByteArray(0)
-        val deflater = Deflater(Deflater.DEFAULT_COMPRESSION, true)
-        try {
-            deflater.setInput(data)
-            deflater.finish()
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(DEFLATE_BUFFER)
-            while (!deflater.finished()) {
-                val written = deflater.deflate(buffer)
-                out.write(buffer, 0, written)
-            }
-            return out.toByteArray()
-        } finally {
-            deflater.end()
-        }
-    }
+    // Unpacking
 
     /** Raw INFLATE fed a piece at a time; what comes out goes to `emit`, a piece at a time. */
     internal class Inflater : AutoCloseable {
@@ -210,23 +190,38 @@ object DosarZipEngine {
         /** How many files are written so far. */
         val count: Int get() = records.size
 
-        fun add(path: String, data: ByteArray, modified: Instant) {
+        /** One file already in memory: the small files an archive describes itself with. */
+        fun add(path: String, data: ByteArray, modified: Instant) =
+            add(path, modified, open = { ByteArrayInputStream(data) })
+
+        /**
+         * One file read from [open] a piece at a time, twice: once to measure it (its size, its
+         * CRC-32, its size once compressed, and whatever [observe] takes of each piece), then once
+         * to write it after its header. Nothing holds the whole file, so a document as large as
+         * a file may be takes the memory a small one does, and the bytes written are the ones
+         * writing it whole made. A file that reads differently the second time throws
+         * [ZipError.FileCorrupted], and one past [Limits.maxEntryBytes] stops being read there.
+         */
+        fun add(
+            path: String,
+            modified: Instant,
+            observe: (piece: ByteArray, count: Int) -> Unit = { _, _ -> },
+            open: () -> InputStream,
+        ) {
             check(!finished) { "An archive takes no file once finished." }
             ensure(isSafeEntryPath(path)) { ZipError.UnsafeEntryPath(path) }
             val pathBytes = path.encodeToByteArray()
             ensure(pathBytes.size <= limits.maxPathBytes) { ZipError.UnsafeEntryPath(path) }
             ensure(pathKey(path) !in paths) { ZipError.DuplicateEntry(path) }
             ensure(records.size < limits.maxEntries) { ZipError.TooManyFilesToWrite }
-            ensure(data.size <= limits.maxEntryBytes) { ZipError.FileTooLargeToWrite(path) }
-            // What the reader would unpack in all stays within what it unpacks.
-            ensure(unpackedBytes + data.size <= limits.maxUnpackedBytes) { ZipError.TooLargeToWrite }
 
-            val crc = computeCRC32(data)
-            val compressed = deflateRaw(data)
-            val useCompression = data.isNotEmpty() && compressed.size < data.size &&
-                limits.admitsExpansion(stored = compressed.size.toLong(), size = data.size.toLong())
-            val payload = if (useCompression) compressed else data
-            val entryBytes = LOCAL_HEADER_SIZE + pathBytes.size + payload.size.toLong()
+            val measured = open().use { pass(it, path, compress = true, observe = observe, emit = { _, _ -> }) }
+            // What the reader would unpack in all stays within what it unpacks.
+            ensure(unpackedBytes + measured.size <= limits.maxUnpackedBytes) { ZipError.TooLargeToWrite }
+            val useCompression = measured.size > 0 && measured.written < measured.size &&
+                limits.admitsExpansion(stored = measured.written, size = measured.size)
+            val payloadSize = if (useCompression) measured.written else measured.size
+            val entryBytes = LOCAL_HEADER_SIZE + pathBytes.size + payloadSize
             val recordBytes = DIRECTORY_RECORD_SIZE + pathBytes.size.toLong()
             // Every offset, the directory and its end record stay inside what a plain zip describes.
             ensure(offset + entryBytes + directoryBytes + recordBytes + END_RECORD_SIZE <= limits.maxArchiveBytes) {
@@ -236,22 +231,82 @@ object DosarZipEngine {
             val (dosTime, dosDate) = dosDateTime(modified, zone)
             val record = Record(
                 pathBytes = pathBytes,
-                uncompressedSize = data.size.toLong(),
-                compressedSize = payload.size.toLong(),
-                crc = crc,
+                uncompressedSize = measured.size,
+                compressedSize = payloadSize,
+                crc = measured.crc,
                 compressionMethod = if (useCompression) METHOD_DEFLATE else METHOD_STORE,
                 dosTime = dosTime,
                 dosDate = dosDate,
                 localHeaderOffset = offset,
             )
             sink.write(localHeader(record))
-            sink.write(payload)
+            val written = open().use { input ->
+                pass(input, path, useCompression, observe = { _, _ -> }) { piece, count ->
+                    sink.write(piece.copyOf(count))
+                }
+            }
+            ensure(written == Pass(measured.size, measured.crc, payloadSize)) { ZipError.FileCorrupted(path) }
 
             offset += entryBytes
             directoryBytes += recordBytes
-            unpackedBytes += data.size
+            unpackedBytes += measured.size
             paths += pathKey(path)
             records += record
+        }
+
+        /** What one reading of a file came to: its size, its CRC-32, and how many bytes it gave out. */
+        private data class Pass(val size: Long, val crc: Long, val written: Long)
+
+        /**
+         * [input] read a piece at a time: each piece counted, checked against [Limits.maxEntryBytes],
+         * shown to [observe], and handed to [emit] as it is or, when [compress], as raw DEFLATE
+         * (zlib's default level, no header, as PKZip stores it).
+         */
+        private fun pass(
+            input: InputStream,
+            path: String,
+            compress: Boolean,
+            observe: (ByteArray, Int) -> Unit,
+            emit: (ByteArray, Int) -> Unit,
+        ): Pass {
+            val checksum = CRC32()
+            var size = 0L
+            var written = 0L
+            val deflater = if (compress) Deflater(Deflater.DEFAULT_COMPRESSION, true) else null
+            val out = ByteArray(DEFLATE_BUFFER)
+            fun deflateWhile(more: (Deflater) -> Boolean) {
+                val engine = deflater ?: return
+                while (more(engine)) {
+                    val count = engine.deflate(out)
+                    if (count > 0) {
+                        written += count
+                        emit(out, count)
+                    }
+                }
+            }
+            try {
+                val piece = ByteArray(PIECE_SIZE)
+                while (true) {
+                    val read = input.read(piece)
+                    if (read < 0) break
+                    size += read
+                    ensure(size <= limits.maxEntryBytes) { ZipError.FileTooLargeToWrite(path) }
+                    checksum.update(piece, 0, read)
+                    observe(piece, read)
+                    if (deflater == null) {
+                        written += read
+                        emit(piece, read)
+                    } else {
+                        deflater.setInput(piece, 0, read)
+                        deflateWhile { !it.needsInput() }
+                    }
+                }
+                deflater?.finish()
+                deflateWhile { !it.finished() }
+            } finally {
+                deflater?.end()
+            }
+            return Pass(size, checksum.value, written)
         }
 
         /** Writes the directory and its end record. Returns the archive's size in bytes. */

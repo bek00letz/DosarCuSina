@@ -102,6 +102,92 @@ class DosarZipEngineTest {
     }
 
     @Test
+    fun `a large file is written a piece at a time, as writing it whole would write it`() {
+        // Several of the writer's pieces, compressible, handed over in small reads of uneven size.
+        val data = ByteArray(3 * (1 shl 20) + 12_345) { ((it / 7) % 61).toByte() }
+        var opened = 0
+        val seen = java.security.MessageDigest.getInstance("SHA-256")
+        val sink = MemoryByteSink()
+        val writer = DosarZipEngine.Writer(sink)
+        writer.add("files/big.pdf", Instant.parse("2026-06-15T09:00:00Z"), observe = { piece, count ->
+            seen.update(piece, 0, count)
+        }) {
+            opened += 1
+            TrickleStream(data)
+        }
+        writer.finish()
+
+        assertEquals(2, opened, "Read once to measure it and once to write it, never kept whole")
+        assertArrayEquals(java.security.MessageDigest.getInstance("SHA-256").digest(data), seen.digest())
+        val archive = sink.data
+        assertTrue(sink.largestWrite <= 1 shl 16, "Written in pieces, never the whole file at once")
+        val item = DosarZipEngine.Reader(MemoryByteSource(archive)).items.single()
+        val whole = java.util.zip.Deflater(java.util.zip.Deflater.DEFAULT_COMPRESSION, true).run {
+            setInput(data)
+            finish()
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(1 shl 16)
+            while (!finished()) out.write(buffer, 0, deflate(buffer))
+            end()
+            out.toByteArray()
+        }
+        val start = (30 + "files/big.pdf".length).toLong() + item.localHeaderOffset
+        assertArrayEquals(whole, archive.copyOfRange(start.toInt(), start.toInt() + whole.size))
+        assertEquals(whole.size.toLong(), item.compressedSize)
+        assertArrayEquals(data, unpackArchive(archive).single().data)
+    }
+
+    @Test
+    fun `a file that reads differently the second time is refused`() {
+        var opened = 0
+        val writer = DosarZipEngine.Writer(MemoryByteSink())
+        val changed = assertThrows<ZipError> {
+            writer.add("files/a.jpg", Instant.now()) {
+                opened += 1
+                ByteArrayInputStream(ByteArray(1_000) { opened.toByte() })
+            }
+        }
+        assertEquals(ZipError.FileCorrupted("files/a.jpg"), changed)
+    }
+
+    @Test
+    fun `a file past the limit stops being read there`() {
+        val limits = Limits(maxEntries = 2, maxEntryBytes = 100)
+        var read = 0L
+        val endless = object : java.io.InputStream() {
+            override fun read(): Int = 1.also { read += 1 }
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                b.fill(1, off, off + len)
+                read += len
+                return len
+            }
+        }
+        val tooLarge = assertThrows<ZipError> {
+            DosarZipEngine.Writer(MemoryByteSink(), limits).add("files/a.pdf", Instant.now()) { endless }
+        }
+        assertEquals(ZipError.FileTooLargeToWrite("files/a.pdf"), tooLarge)
+        assertTrue(read <= 2L shl 20, "Stopped within a piece of the limit, never reading on")
+    }
+
+    /** [data] handed over in reads of uneven, small sizes, as a file on a phone may be. */
+    private class TrickleStream(private val data: ByteArray) : java.io.InputStream() {
+        private var at = 0
+        private var turn = 0
+
+        override fun read(): Int = if (at < data.size) data[at++].toInt() and 0xFF else -1
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (at >= data.size) return -1
+            turn += 1
+            val count = minOf(len, data.size - at, 1_000 + (turn * 7_919) % 50_000)
+            data.copyInto(b, off, at, at + count)
+            at += count
+            return count
+        }
+    }
+
+    @Test
     fun `detects damaged data`() {
         val archive = createArchive(listOf(Entry("a.txt", ByteArray(64) { 65 })))
         // Flip a byte inside the payload (after the 30-byte local header and the name).
