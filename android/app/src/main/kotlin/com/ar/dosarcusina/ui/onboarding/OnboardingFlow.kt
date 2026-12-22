@@ -49,21 +49,19 @@ import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.dosar.AddSectionFlow
+import com.ar.dosarcusina.ui.locks.AppLockChoice
 import com.ar.dosarcusina.ui.locks.AppLockGate
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.LockedWording
-import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.shell.AddSectionRequest
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalLockGate
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
-import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Calm first-run onboarding flow: welcome, optional device lock preference, and choosing between
@@ -82,26 +80,24 @@ fun OnboardingFlow(onFinish: () -> Unit) {
     val toasts = remember { DSToastCenter() }
     lockGate.syncState(snap, lockGen)
 
-    var state by remember { mutableStateOf(OnboardingState()) }
+    // The switch starts as the lock is kept: on, if a preferences file that can't be read keeps it on.
+    var state by remember {
+        mutableStateOf(OnboardingState(appLockEnabled = AppLockChoice.isOn(graph.preferences.values.value)))
+    }
     var showAddSection by remember { mutableStateOf(false) }
 
     fun toggleAppLock(enable: Boolean) {
-        if (!enable) {
-            graph.preferences[PREF_APP_LOCK] = JsonPrimitive(false)
-            state = state.copy(appLockEnabled = false, errorMessage = null)
-            return
-        }
         scope.launch {
-            val result = session.unlock(Word.app("Confirmă că ești tu.").written())
-            if (result == UnlockResult.SUCCESS) {
-                graph.preferences[PREF_APP_LOCK] = JsonPrimitive(true)
-                state = state.copy(appLockEnabled = true, errorMessage = null)
-            } else {
-                val msg = Word.app(
-                    "Nu te-am recunoscut. Încearcă din nou sau folosește codul telefonului.",
-                ).written()
-                state = state.copy(appLockEnabled = false, errorMessage = msg)
+            val choice = AppLockChoice(graph.preferences, session)
+            val message = when (val outcome = choice.set(enable, Word.app("Confirmă că ești tu.").written())) {
+                AppLockChoice.Outcome.Kept -> null
+                is AppLockChoice.Outcome.NotConfirmed -> outcome.result?.let {
+                    Word.app("Nu te-am recunoscut. Încearcă din nou sau folosește codul telefonului.").written()
+                }
+                is AppLockChoice.Outcome.NotKept -> outcome.message
             }
+            // The switch shows the lock as kept, whatever happened.
+            state = state.copy(appLockEnabled = choice.isOn, errorMessage = message)
         }
     }
 

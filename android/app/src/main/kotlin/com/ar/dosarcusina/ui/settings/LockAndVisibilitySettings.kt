@@ -51,15 +51,14 @@ import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.OtherAppTask
 import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
+import com.ar.dosarcusina.ui.locks.AppLockChoice
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.LockedWording
-import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.locks.UnlockSession
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
-import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ASKED
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import com.ar.dosarcusina.ui.shell.rememberBinderView
@@ -264,32 +263,14 @@ private class ProtectionController(
         scope.launch {
             isConfirming = true
             try {
-                if (next) {
-                    val result = unlockSession.unlock(confirmReason)
-                    if (result == UnlockResult.SUCCESS) {
-                        keepAppLock(true)
-                    } else {
-                        result.feedbackMessage?.let { errorMessage = it }
-                    }
-                } else {
-                    unlockSession.confirmLowering(confirmReason) ?: return@launch
-                    keepAppLock(false)
+                when (val outcome = AppLockChoice(graph.preferences, unlockSession).set(next, confirmReason)) {
+                    AppLockChoice.Outcome.Kept -> Unit
+                    is AppLockChoice.Outcome.NotConfirmed -> outcome.result?.feedbackMessage?.let { errorMessage = it }
+                    is AppLockChoice.Outcome.NotKept -> errorMessage = outcome.message
                 }
             } finally {
                 isConfirming = false
             }
-        }
-    }
-
-    /**
-     * The whole-app lock, on disk before it counts: a choice that can't be kept leaves the lock as it
-     * was and says so, never a lock that reads as on now and off after the app restarts.
-     */
-    private suspend fun keepAppLock(on: Boolean) {
-        try {
-            withContext(Dispatchers.IO) { graph.preferences.keep(PREF_APP_LOCK, JsonPrimitive(on)) }
-        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            errorMessage = SaveFailureWording.message(error, formKept = false)
         }
     }
 
@@ -340,7 +321,7 @@ fun ProtectionSettingsSection() {
     val lockGeneration by binder.locks.choices.generation.collectAsState()
 
     val controller = remember(binder) { ProtectionController(graph, binder, unlockSession, scope) }
-    val appLockOn = (prefs[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
+    val appLockOn = AppLockChoice.isOn(prefs)
     val waiting = remember(lockGeneration) { binder.locks.choices.needsChoosingAgain }
     val templates = remember(snapshot, lockGeneration) {
         val used = snapshot.all(Tables.assets).map { it.templateKey }.toSet()

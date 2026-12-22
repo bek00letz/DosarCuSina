@@ -33,9 +33,9 @@ import com.ar.dosarcusina.store.repairs.DataRepairs
 import com.ar.dosarcusina.store.security.SecretSealer
 import com.ar.dosarcusina.ui.capture.InboxPreviewing
 import com.ar.dosarcusina.ui.capture.IntakeInbox
+import com.ar.dosarcusina.ui.locks.AppLockChoice
 import com.ar.dosarcusina.ui.settings.BackupOperations
 import com.ar.dosarcusina.ui.shell.InboxLanding
-import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,7 +47,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -109,7 +108,7 @@ class AppGraph(
         preferencesWriter,
         log,
         // A file that can't be read never opens the app: the whole-app lock reads as on.
-        whenUnreadable = mapOf(PREF_APP_LOCK to JsonPrimitive(true)),
+        whenUnreadable = AppLockChoice.WHEN_UNREADABLE,
     )
 
     /** What other apps shared, waiting for De verificat: one inbox, written by the share, read by the app. */
