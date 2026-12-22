@@ -42,6 +42,25 @@ class ArchiveFixturesTest {
         service(binder).importArchive(MemoryByteSource(archive), mode = mode, staging = staging)
 
     @Test
+    fun anImportReadsIntoAFolderTheLaunchCleanupKnows() {
+        val archive = fixtureArchive("dosar-v3/household")
+        val seen = sortedSetOf<String>()
+        val watched = object : ArchiveByteSource {
+            private val inner = MemoryByteSource(archive)
+            override val size: Long get() = inner.size
+
+            override fun read(offset: Long, count: Int): ByteArray {
+                staging.list()?.let(seen::addAll)
+                return inner.read(offset, count)
+            }
+        }
+        service(testBinder()).importArchive(watched, mode = ArchiveImportMode.REPLACE, staging = staging)
+        assertTrue(seen.isNotEmpty(), "The backup's files were read into a folder of their own")
+        assertTrue(seen.all(DossierArchiveService::isStagingFolder), "Every one the cleanup at launch removes: $seen")
+        assertTrue(staging.list().orEmpty().isEmpty(), "And it goes when the import ends")
+    }
+
+    @Test
     fun theV3FixtureImportsCompletely() {
         val archive = fixtureArchive("dosar-v3/household")
         val binder = testBinder()

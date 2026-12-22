@@ -13,7 +13,7 @@ import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.StoredDay
 import com.ar.dosarcusina.ui.dosar.DosarSnapshotQueries
-import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
+import com.ar.dosarcusina.ui.locks.AppLockChoice
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +79,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         val prefs = graph.preferences.values.value
         val notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true
         if (!notificationsOn) return
-        val appLockOn = (prefs[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
+        val appLockOn = AppLockChoice.isOn(prefs)
         val zone = DosarCalendar.zone()
         val binder = graph.ready()
         val deadlines = binder?.let {
