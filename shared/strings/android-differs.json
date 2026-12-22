@@ -27,6 +27,12 @@
     },
     {
       "book": "app",
+      "key": "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și cele secrete intră doar într-o copie cu parolă.",
+      "android": "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea.",
+      "why": "Android doesn't carry the codes in a backup yet, so it keeps saying they stay out; its codes pull request takes this entry out."
+    },
+    {
+      "book": "app",
       "key": "Copiat. Se șterge singur din memorie într-un minut.",
       "android": "Copiat. Se șterge din memorie când revii în aplicație.",
       "why": "Android can't give a copy an expiry, and lets an app read the clipboard only while it is in front: the app takes the copy off when the person comes back to it (or after a minute while they stay), only if the clipboard still holds it (PersonalCopies)."
@@ -150,6 +156,12 @@
       "key": "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.",
       "android": "Merge doar o adresă https://, și pe rețeaua de acasă.",
       "why": "Android connects only over https (its default for the whole app since Android 9), a server on the home network included, so the iPhone's promise of http:// at home isn't true here."
+    },
+    {
+      "book": "app",
+      "key": "Ascuns ca un PIN. Nu intră în căutare, iar într-o copie de siguranță intră doar dacă are parolă.",
+      "android": "Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.",
+      "why": "Android doesn't carry the codes in a backup yet, so it keeps saying they stay out; its codes pull request takes this entry out."
     },
     {
       "book": "app",
@@ -283,20 +295,6 @@
       "android": "La baterie, alege «Neoptimizată».",
       "own": true,
       "why": "The same line on Android 11, whose battery setting for an app is the optimization list, where leaving it out reads „Neoptimizată” (the owner's choice, 21 December 2026)."
-    },
-    {
-      "book": "app",
-      "own": true,
-      "key": "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea.",
-      "android": "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea.",
-      "why": "Android doesn't carry the codes in a backup yet, so its screens keep saying they stay out; its codes pull request takes this entry out and says the catalog's new sentence."
-    },
-    {
-      "book": "app",
-      "own": true,
-      "key": "Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.",
-      "android": "Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.",
-      "why": "Android doesn't carry the codes in a backup yet, so its screens keep saying they stay out; its codes pull request takes this entry out and says the catalog's new sentence."
     }
   ]
 }

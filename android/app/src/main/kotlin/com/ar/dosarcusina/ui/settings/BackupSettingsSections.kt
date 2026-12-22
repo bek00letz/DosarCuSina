@@ -352,7 +352,7 @@ private fun BackupMainCard(
     SettingsSectionBlock(
         header = Word.app("Copie de siguranță").written(),
         footer = Word.app(
-            "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea.",
+            "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și cele secrete intră doar într-o copie cu parolă.",
         ).written(),
     ) {
         SettingsNavigationRow(
@@ -599,7 +599,7 @@ private fun BackupPasswordFieldsBody(
     ) {
         DSText(
             Word.app(
-                "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea.",
+                "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și cele secrete intră doar într-o copie cu parolă.",
             ).written(),
             DSTextStyle.BODY,
         )
