@@ -16,7 +16,12 @@
 # waited, this watchdog too), which it says, with how much memory was left, and leaves out of
 # how long the log was quiet; the deadline counts it, since the hour went by all the same.
 # The watchdog then says which tests started and never ended, keeps the stacks of this
-# simulator's test host in the results, and stops the run. A run that
+# simulator's test host in the results, and stops the run. That report is given
+# REPORT_SECONDS and no more: on a runner that crawls, finding and sampling a stuck test host
+# can take longer than the job has left, so the report is cut short and the run is stopped
+# all the same. The deadline is kept by a timer of its own, apart from the watch over the log,
+# so nothing the watch does can hold it up. A run is stopped with everything it started
+# (xcodebuild's own diagnostics collection included). A run that
 # outlives every signal it is sent (a process stuck inside the system) is left behind: the
 # watchdog stops waiting for it, so the step still ends and its log is still kept.
 #
@@ -34,6 +39,7 @@
 #   FIRST_TEST_SECONDS how long after the tests' start the first test must begin (default 600)
 #   STALL_LOOK_EVERY   seconds between two looks at the log (default 30)
 #   STALL_GRACE        seconds each stop signal is given (default 30)
+#   REPORT_SECONDS     the most seconds the report before a stop is given (default 45)
 #   STALL_SIGNALS      the signals sent, in order (default "TERM KILL"; a test that stands for a
 #                      process KILL can't end leaves KILL out, since no process can ignore it)
 #   STALL_DEADLINE     the time (seconds since 1970) by which the run must have ended, or ""
@@ -46,6 +52,7 @@ STALL_SECONDS="${STALL_SECONDS:-600}"
 FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-600}"
 STALL_LOOK_EVERY="${STALL_LOOK_EVERY:-30}"
 STALL_GRACE="${STALL_GRACE:-30}"
+REPORT_SECONDS="${REPORT_SECONDS:-45}"
 STALL_SIGNALS="${STALL_SIGNALS:-TERM KILL}"
 STALL_DEADLINE="${STALL_DEADLINE:-}"
 STOOD_STILL_SECONDS="${STOOD_STILL_SECONDS:-120}"
@@ -124,12 +131,72 @@ report_stall() {
     done
 }
 
+# Sends a signal to a process and everything it started, so it stops whatever it is doing.
+# Its children are found before it is signalled: once it is gone, they belong to no one.
+signal_tree() {
+    local signal=$1 pid=$2 child children
+    children=$(pgrep -P "$pid" 2>/dev/null || true)
+    kill "-$signal" "$pid" 2>/dev/null || true
+    for child in $children; do signal_tree "$signal" "$child"; done
+}
+
+# Writes why the run is stopped ($1), given REPORT_SECONDS: what can take long on a runner that
+# crawls (looking for the test host, sampling it, reading a long log) is cut short then, and
+# the stop goes on without the rest.
+report_within_time() {
+    report_stall "$1" &
+    local reporter=$! waited=0
+    while kill -0 "$reporter" 2>/dev/null && (( waited < REPORT_SECONDS )); do
+        sleep 1
+        waited=$((waited + 1))
+    done
+    if kill -0 "$reporter" 2>/dev/null; then
+        signal_tree KILL "$reporter"
+        echo "The report took longer than ${REPORT_SECONDS} s, so the run is stopped without the rest of it." >&2
+    fi
+    wait "$reporter" 2>/dev/null || true
+}
+
+# Stops the run ($1), saying why ($3) once: the first to stop it marks why and reports; the
+# deadline, coming after, stops it again without a second report. Each signal is sent with its
+# grace; a run still there after the last is left behind, and the waiting script ($2) is told
+# to stop waiting.
+stop_run() {
+    local run=$1 waiting=$2 why=$3 kind=$4 signal
+    # The watch and the deadline may both come at once: making the folder is the one that can't.
+    if mkdir "$STALL_MARK.first" 2>/dev/null; then
+        echo "$kind" >"$STALL_MARK"
+        report_within_time "$why" || true
+    fi
+    for signal in $STALL_SIGNALS; do
+        signal_tree "$signal" "$run"
+        sleep "$STALL_GRACE"
+        kill -0 "$run" 2>/dev/null || return 0
+    done
+    echo "The run didn't stop when asked (process $run); leaving it behind so the step can end." >&2
+    touch "$STALL_ABANDONED"
+    kill -USR1 "$waiting" 2>/dev/null || true
+}
+
+# Keeps the run's deadline (STALL_DEADLINE, by the clock) apart from the watch over the log:
+# at the deadline the run ($1) is stopped, whatever else is happening.
+keep_deadline() {
+    local run=$1 waiting=$2
+    while kill -0 "$run" 2>/dev/null; do
+        if (( $(clock_now) >= STALL_DEADLINE )); then
+            stop_run "$run" "$waiting" deadline deadline
+            return 0
+        fi
+        sleep "$STALL_LOOK_EVERY"
+    done
+}
+
 # Watches $LOG while the run ($1) lives. On a hang: reports, sends each signal with its grace,
 # and if the run is still there after the last, tells the waiting script ($2) to stop waiting.
-# quiet, still and elapsed count the time the runner ran; the deadline goes by the clock.
+# quiet, still and elapsed count the time the runner ran.
 watch_for_stall() {
     local phase=$1 run=$2 waiting=$3 last=0 quiet=0 testing=false still=0 elapsed=0
-    local size signal why kind before after took ran
+    local size why kind before after took ran
     while kill -0 "$run" 2>/dev/null; do
         before=$(clock_now)
         sleep "$STALL_LOOK_EVERY"
@@ -157,9 +224,7 @@ watch_for_stall() {
             quiet=$((quiet + ran))
             still=$((still + ran))
         fi
-        if [[ -n "$STALL_DEADLINE" ]] && (( after >= STALL_DEADLINE )); then
-            why=deadline; kind=deadline
-        elif [[ $phase == build ]]; then
+        if [[ $phase == build ]]; then
             (( quiet >= STALL_SECONDS )) || continue
             why=build; kind=build
         elif [[ $testing == true ]]; then
@@ -175,17 +240,7 @@ watch_for_stall() {
             fi
             kind=never-started
         fi
-        echo "$kind" >"$STALL_MARK"
-        report_stall "$why" || true
-        for signal in $STALL_SIGNALS; do
-            pkill "-$signal" -P "$run" 2>/dev/null || true
-            kill "-$signal" "$run" 2>/dev/null || true
-            sleep "$STALL_GRACE"
-            kill -0 "$run" 2>/dev/null || return 0
-        done
-        echo "The run didn't stop when asked (process $run); leaving it behind so the step can end." >&2
-        touch "$STALL_ABANDONED"
-        kill -USR1 "$waiting" 2>/dev/null || true
+        stop_run "$run" "$waiting" "$why" "$kind"
         return 0
     done
 }
@@ -193,26 +248,34 @@ watch_for_stall() {
 run_watched() {
     STALL_MARK="$(mktemp "${TMPDIR:-/tmp}/stall-mark.XXXXXX")"
     STALL_ABANDONED="$STALL_MARK.abandoned"
-    rm -f "$STALL_MARK" "$STALL_ABANDONED"
+    rm -f "$STALL_ABANDONED"
+    rmdir "$STALL_MARK.first" 2>/dev/null || true
+    : >"$STALL_MARK"
     local phase=$1; shift
     "$@" >"$LOG" 2>&1 &
     local run=$!
     watch_for_stall "$phase" "$run" "$$" &
-    local watchdog=$!
+    local watchdog=$! deadline=""
+    if [[ -n "$STALL_DEADLINE" ]]; then
+        keep_deadline "$run" "$$" &
+        deadline=$!
+    fi
     # A script's background work doesn't get Ctrl-C or the runner's stop: pass them on.
-    trap 'kill "$run" "$watchdog" 2>/dev/null; exit 130' INT TERM
+    trap 'signal_tree KILL "$run"; signal_tree KILL "$watchdog"; [[ -z "$deadline" ]] || signal_tree KILL "$deadline"; exit 130' INT TERM
     # The watchdog's word that the run is left behind: wait returns, and the step goes on.
     trap ':' USR1
     wait "$run"
     WATCHED_STATUS=$?
-    kill "$watchdog" 2>/dev/null
-    pkill -P "$watchdog" 2>/dev/null
+    # Whatever the watch and the deadline were doing (a report, a sample) ends with the run.
+    signal_tree KILL "$watchdog"
+    [[ -z "$deadline" ]] || signal_tree KILL "$deadline"
     wait "$watchdog" 2>/dev/null
+    [[ -z "$deadline" ]] || wait "$deadline" 2>/dev/null
     trap - INT TERM USR1
     STALL_REPORTED=false
     STALL_LEFT_BEHIND=false
     STALL_KIND=""
-    if [[ -f "$STALL_MARK" ]]; then
+    if [[ -s "$STALL_MARK" ]]; then
         STALL_REPORTED=true
         STALL_KIND=$(cat "$STALL_MARK")
         [[ $WATCHED_STATUS -ne 0 ]] || WATCHED_STATUS=1
@@ -221,5 +284,6 @@ run_watched() {
         STALL_LEFT_BEHIND=true
     fi
     rm -f "$STALL_MARK" "$STALL_ABANDONED"
+    rmdir "$STALL_MARK.first" 2>/dev/null || true
     return 0
 }

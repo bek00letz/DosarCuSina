@@ -158,17 +158,20 @@ jobs:
           RUN_MINUTES: 33
         run: ./tests/run_tests.sh
 
-      # A run that was stopped may leave xcodebuild and its simulator running (an xcodebuild
-      # that outlived the step's limit kept testing) and a log of gigabytes: stop them so the
-      # machine is free again, giving the simulators a minute, and keep what is uploaded small.
+      # A run that was stopped may leave the test script, xcodebuild and its simulator running
+      # (the script outlives the step's limit, and would start a second try after it) and a
+      # log of gigabytes: stop the script first, so nothing starts again, then xcodebuild, so
+      # the machine is free again, giving the simulators half a minute, and keep what is
+      # uploaded small.
       - name: Stop the simulators and keep the results small
         if: failure() || cancelled()
         timeout-minutes: 2
         run: |
+          pkill -KILL -f tests/run_tests.sh || true
           pkill -KILL -x xcodebuild || true
           xcrun simctl shutdown all &
           shutting=$!
-          for _ in $(seq 1 60); do kill -0 "$shutting" 2>/dev/null || break; sleep 1; done
+          for _ in $(seq 1 30); do kill -0 "$shutting" 2>/dev/null || break; sleep 1; done
           kill -KILL "$shutting" 2>/dev/null || true
           tests/keep-results-small.sh "$RUNNER_TEMP/results"
 

@@ -11,11 +11,14 @@
 #   - a run that outlives every signal it is sent is left behind, and the script that waits
 #     for it goes on at once, failing, so the step ends and its log is kept;
 #   - a run still going at its deadline is stopped, though its tests keep moving;
+#   - a report that never ends (finding or sampling a stuck test host, on a runner that crawls)
+#     is cut short and the run stopped all the same, by the watch and by the deadline alike,
+#     and a run is stopped with everything it started;
 #   - a runner that stands still (its clock jumps between two looks) is said to have, with
 #     that time left out of how long the log was quiet, and counted toward the deadline.
 # The test script (tests/run_tests.sh), with a stand-in xcodebuild and xcrun: a long build, then
 # tests, passes; tests that never began are tried once more with the simulator started afresh,
-# without building again, and only once; each test is given its time allowance, the run its
+# without building again, only once, and only when the run has time left for it; each test is given its time allowance, the run its
 # deadline from RUN_MINUTES, and the slowest tests are listed.
 # Keeping the results small (tests/keep-results-small.sh): a huge log keeps its start and its
 # end, a huge result bundle is left out with a note, and small ones are kept as they are.
@@ -33,8 +36,9 @@ if [[ "${1:-}" == --scenario ]]; then
     shift
     LOG="$1"; shift
     RESULTS="$(dirname "$LOG")"
-    DEVICE=""
+    DEVICE="${FAKE_DEVICE:-}"
     STALL_SECONDS=2
+    REPORT_SECONDS="${REPORT_SECONDS:-2}"
     STALL_LOOK_EVERY=1
     STALL_GRACE=1
     FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-8}"
@@ -53,6 +57,8 @@ marker="test-run-guards-test-$$"
 cleanup() {
     pkill -KILL -f "$marker" 2>/dev/null || true
     pkill -KILL -f "$work/fake-bin" 2>/dev/null || true
+    pkill -KILL -f "$work/hang-bin" 2>/dev/null || true
+    pkill -KILL -f "$work/FAKE-DEVICE" 2>/dev/null || true
     rm -rf "$work"
 }
 trap cleanup EXIT
@@ -184,6 +190,53 @@ check "says it went past its time" "still going after the 33 min it is given" "$
 check "names the test still running" "Test keepsGoing()" "$(cat "$work/deadline.log.report")"
 within "at its deadline, one look and one signal" 8 "$(seconds_of "$out")"
 
+# What the report asks the system (how much memory is free, a stack of the test host) stands
+# for one that never answers, as on a runner that crawls.
+hang="$work/hang-bin"
+mkdir -p "$hang"
+for tool in memory_pressure sample; do
+    printf '#!/bin/bash\nexec sleep 600 # %s\n' "$hang" >"$hang/$tool"
+    chmod +x "$hang/$tool"
+done
+
+echo "A run that hangs while the report never ends"
+out=$(PATH="$hang:$PATH" scenario report-hangs bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker")
+check "is stopped all the same" "reported=true left=false kind=log" "$out"
+fails "$out"
+check "says the report was cut short" "The report took longer than 2 s" "$(cat "$work/report-hangs.log.report")"
+within "within the quiet time, the report's time and one signal" 10 "$(seconds_of "$out")"
+
+echo "Tests that never begin while sampling their test host never ends"
+# A test host of the run's simulator, as the report looks for it, and a sample that hangs on it.
+bash -c "exec -a '$work/FAKE-DEVICE/data/DosarCuSina.app/DosarCuSina' sleep 600" &
+host=$!
+out=$(PATH="$hang:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" FIRST_TEST_SECONDS=3 scenario sample-hangs \
+    bash -c "while :; do echo 'connecting to the simulator again'; sleep 0.3; done # $marker")
+kill -KILL "$host" 2>/dev/null || true
+check "are stopped as never started" "reported=true left=false kind=never-started" "$out"
+check "says the report was cut short" "The report took longer than 2 s" "$(cat "$work/sample-hangs.log.report")"
+within "within the first test's time, the report's time and one signal" 10 "$(seconds_of "$out")"
+
+echo "A run at its deadline while the report never ends"
+out=$(PATH="$hang:$PATH" STALL_DEADLINE=$(( $(date +%s) + 3 )) STALL_DEADLINE_MINUTES=33 scenario deadline-report-hangs bash -c "
+    i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker")
+check "is stopped at its deadline all the same" "reported=true left=false kind=deadline" "$out"
+check "says the report was cut short" "The report took longer than 2 s" "$(cat "$work/deadline-report-hangs.log.report")"
+within "at its deadline, the report's time and one signal" 9 "$(seconds_of "$out")"
+
+echo "A run at its deadline while the watch is busy stopping it for a hang"
+# The watch finds the hang first and is held in its report; the deadline still stops the run.
+out=$(PATH="$hang:$PATH" REPORT_SECONDS=20 STALL_DEADLINE=$(( $(date +%s) + 5 )) STALL_DEADLINE_MINUTES=33 \
+    scenario deadline-while-watching bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker")
+check "is stopped at its deadline, said once" "reported=true left=false kind=log" "$out"
+within "at its deadline and one signal, not after the report's time" 10 "$(seconds_of "$out")"
+
+echo "A run stopped with everything it started"
+out=$(scenario with-children bash -c "sleep 600 & # $marker-child
+    echo '◇ Test hangs() started.'; wait")
+check "is stopped" "reported=true left=false" "$out"
+check "and what it started is gone too" "gone" "$(pgrep -f "$marker-child" >/dev/null && echo "still running" || echo gone)"
+
 echo "A runner that stands still while a test runs, then goes on"
 out=$(STALL_CLOCK="$work/fake-clock $work/stands-still.offset" STOOD_STILL_SECONDS=60 scenario stands-still bash -c "echo '◇ Test slow() started.'; sleep 0.5
     echo 600 >'$work/stands-still.offset'; sleep 1; echo '✔ Test slow() passed after 600 seconds.'")
@@ -232,11 +285,12 @@ echo "$*" >>"$FAKE_STATE/xcrun"
 FAKE
 chmod +x "$fake/xcodebuild" "$fake/xcrun"
 test_script() {
-    local name=$1 never=$2 build=${3:-1} state="$work/$1"
+    local name=$1 never=$2 build=${3:-1} second=${4:-30} state="$work/$1"
     mkdir -p "$state/results"
     set +e
     out=$(PATH="$fake:$PATH" FAKE_STATE="$state" FAKE_NEVER_BEGINS="$never" FAKE_BUILD_SECONDS="$build" SIMULATOR_ID=FAKE-DEVICE \
-        RESULTS_DIR="$state/results" STALL_SECONDS=2 STALL_LOOK_EVERY=1 STALL_GRACE=1 FIRST_TEST_SECONDS=8 RUN_MINUTES=5 \
+        RESULTS_DIR="$state/results" STALL_SECONDS=2 STALL_LOOK_EVERY=1 STALL_GRACE=1 REPORT_SECONDS=2 FIRST_TEST_SECONDS=8 RUN_MINUTES=5 \
+        SECOND_TRY_SECONDS="$second" \
         bounded 75 bash -c '"$0"/tests/run_tests.sh >"$1/stdout" 2>"$1/stderr"; echo "exit=$?"' "$REPO_ROOT" "$state")
     set -e
 }
@@ -261,6 +315,10 @@ check "the tests ran twice" "2" "$(cat "$work/once/calls")"
 test_script twice 2
 check "two tries that never begin fail" "failed" "$([[ $out == exit=0 || $out == "never ended" ]] && echo "not failed: $out" || echo failed)"
 check "and there is no third" "2" "$(cat "$work/twice/calls")"
+test_script no-time 1 1 400
+check "no second try without the time for a whole one" "1" "$(cat "$work/no-time/calls")"
+check "fails" "failed" "$([[ $out == exit=0 || $out == "never ended" ]] && echo "not failed: $out" || echo failed)"
+check "saying why" "No second try: 4 min of the run's 5 min is left, and a try needs 6 min" "$(cat "$work/no-time/stderr")"
 
 echo "Keeping the results small"
 keep="$REPO_ROOT/tests/keep-results-small.sh"
