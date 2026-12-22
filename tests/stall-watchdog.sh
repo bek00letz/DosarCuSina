@@ -24,6 +24,11 @@
 # (xcodebuild's own diagnostics collection included). A run that
 # outlives every signal it is sent (a process stuck inside the system) is left behind: the
 # watchdog stops waiting for it, so the step still ends and its log is still kept.
+# A test that runs for SLOW_TEST_SECONDS, though nothing hangs, has the test host sampled once,
+# its call graph written to the log beside the test's name, so a stall that comes and goes
+# shows where it waits on a run that passes too. That has a timer of its own, so it never holds
+# up the watch or a stop; at most SLOW_SAMPLES_MOST a run, each cut short after
+# SLOW_SAMPLE_SECONDS; it ends with the run and never changes its result.
 #
 #   run_watched build|tests <command…>
 #                            runs the command with its output in $LOG, watched as a build or
@@ -47,6 +52,10 @@
 #   STOOD_STILL_SECONDS     how long one look must take to mean the runner stood still (default 120)
 #   STALL_CLOCK        the command that says the time in seconds (default "date +%s"; its test
 #                      gives one that jumps, as a runner's clock does when it stood still)
+#   SLOW_TEST_SECONDS  how long a test runs before the test host is sampled (default 20)
+#   SLOW_LOOK_EVERY    seconds between two looks for a slow test (default 5)
+#   SLOW_SAMPLES_MOST  the most samples of slow tests a run takes (default 3)
+#   SLOW_SAMPLE_SECONDS  the most seconds one sample is given (default 20)
 
 STALL_SECONDS="${STALL_SECONDS:-600}"
 FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-600}"
@@ -57,6 +66,10 @@ STALL_SIGNALS="${STALL_SIGNALS:-TERM KILL}"
 STALL_DEADLINE="${STALL_DEADLINE:-}"
 STOOD_STILL_SECONDS="${STOOD_STILL_SECONDS:-120}"
 STALL_CLOCK="${STALL_CLOCK:-date +%s}"
+SLOW_TEST_SECONDS="${SLOW_TEST_SECONDS:-20}"
+SLOW_LOOK_EVERY="${SLOW_LOOK_EVERY:-5}"
+SLOW_SAMPLES_MOST="${SLOW_SAMPLES_MOST:-3}"
+SLOW_SAMPLE_SECONDS="${SLOW_SAMPLE_SECONDS:-20}"
 
 clock_now() {
     $STALL_CLOCK
@@ -122,12 +135,67 @@ report_stall() {
     tail -n 30 "$LOG" >&2 || true
     memory_now >&2
     [[ -n "${DEVICE:-}" ]] || return 0
-    # Only this run's simulator: its test host runs from that device's own folder.
     local pid
-    for pid in $(pgrep -f "$DEVICE/.*DosarCuSina\.app/DosarCuSina" || true); do
+    for pid in $(test_hosts); do
         sample "$pid" 5 -file "$RESULTS/hang-stacks-$pid.txt" >/dev/null 2>&1 || continue
         echo "Where the test host (process $pid) is, kept in $RESULTS/hang-stacks-$pid.txt:" >&2
-        sed -n '/^Call graph:/,/^Total number in stack/p' "$RESULTS/hang-stacks-$pid.txt" | head -n 150 >&2
+        call_graph "$RESULTS/hang-stacks-$pid.txt" >&2
+    done
+}
+
+# This run's test hosts: only this run's simulator, whose test host runs from that device's own
+# folder.
+test_hosts() {
+    pgrep -f "$DEVICE/.*DosarCuSina\.app/DosarCuSina" || true
+}
+
+# A sample's call graph, without its header or the list of binaries, at most 150 lines.
+call_graph() {
+    awk '/^Call graph:/ { on = 1 } /^(Total number in stack|Sort by top of stack|Binary Images:)/ { exit } on' "$1" | head -n 150 | cut -c1-200
+}
+
+# Every SLOW_LOOK_EVERY seconds while the run ($1) lives: a test that has run SLOW_TEST_SECONDS
+# since it was first seen running has the test host sampled, once a test and at most
+# SLOW_SAMPLES_MOST times, each sample cut short after SLOW_SAMPLE_SECONDS by the clock. Tests
+# running side by side share one sample.
+sample_slow_tests() {
+    local run=$1 seen="$STALL_MARK.running" taken=0 now name since slow file pid sampler ends
+    : >"$seen"
+    while kill -0 "$run" 2>/dev/null && (( taken < SLOW_SAMPLES_MOST )); do
+        sleep "$SLOW_LOOK_EVERY"
+        now=$SECONDS
+        # Each running test, with when it was first seen running: "seconds<TAB>name". Only the
+        # tests running now can be slow.
+        unfinished_tests "$LOG" | sed 's/^  //' | { grep -v '^(none' || true; } >"$seen.now"
+        while IFS= read -r name; do
+            since=$(awk -F '\t' -v n="$name" '$2 == n { print $1; exit }' "$seen")
+            [[ -n "$since" ]] || printf '%s\t%s\n' "$now" "$name" >>"$seen"
+        done <"$seen.now"
+        slow=$(awk -F '\t' -v now="$now" -v most="$SLOW_TEST_SECONDS" 'FILENAME == ARGV[1] { running[$0] = 1; next } running[$2] && $3 != "sampled" && now - $1 >= most { print $2 }' "$seen.now" "$seen")
+        [[ -n "$slow" ]] || continue
+        # Each of them is sampled once, whatever the sample gives.
+        awk -F '\t' -v now="$now" -v most="$SLOW_TEST_SECONDS" 'BEGIN { OFS = "\t" } FILENAME == ARGV[1] { running[$0] = 1; next } running[$2] && $3 != "sampled" && now - $1 >= most { $3 = "sampled" } { print }' "$seen.now" "$seen" >"$seen.next" && mv "$seen.next" "$seen"
+        taken=$((taken + 1))
+        for pid in $(test_hosts); do
+            file="$STALL_MARK.slow-$pid-$taken.txt"
+            sample "$pid" 3 -file "$file" >/dev/null 2>&1 &
+            sampler=$!
+            ends=$((SECONDS + SLOW_SAMPLE_SECONDS))
+            while kill -0 "$sampler" 2>/dev/null && (( SECONDS < ends )); do sleep 1; done
+            if kill -0 "$sampler" 2>/dev/null; then
+                signal_tree KILL "$sampler"
+                echo "$(echo "$slow" | head -n 1) is slow, and sampling the test host took longer than ${SLOW_SAMPLE_SECONDS} s; going on without it." >&2
+                continue
+            fi
+            {
+                echo "$slow" | while IFS= read -r name; do
+                    since=$(awk -F '\t' -v n="$name" '$2 == n { print $1; exit }' "$seen")
+                    echo "$name has run for $((now - since)) s; where the test host (process $pid) is:"
+                done
+                call_graph "$file"
+            } >&2
+            rm -f "$file"
+        done
     done
 }
 
@@ -151,8 +219,8 @@ signal_tree() {
 report_within_time() {
     report_stall "$1" &
     # Counted by the clock, not by looks: on a runner that crawls, a second's sleep lasts longer.
-    local reporter=$! until=$((SECONDS + REPORT_SECONDS))
-    while kill -0 "$reporter" 2>/dev/null && (( SECONDS < until )); do
+    local reporter=$! ends=$((SECONDS + REPORT_SECONDS))
+    while kill -0 "$reporter" 2>/dev/null && (( SECONDS < ends )); do
         sleep 1
     done
     if kill -0 "$reporter" 2>/dev/null; then
@@ -270,13 +338,17 @@ run_watched() {
     "$@" >"$LOG" 2>&1 &
     local run=$!
     watch_for_stall "$phase" "$run" "$$" &
-    local watchdog=$! deadline="" pid
+    local watchdog=$! deadline="" sampler="" pid
     if [[ -n "$STALL_DEADLINE" ]]; then
         keep_deadline "$run" "$$" &
         deadline=$!
     fi
+    if [[ $phase == tests && -n "${DEVICE:-}" ]]; then
+        sample_slow_tests "$run" &
+        sampler=$!
+    fi
     # A script's background work doesn't get Ctrl-C or the runner's stop: pass them on.
-    trap 'signal_tree KILL "$run"; signal_tree KILL "$watchdog"; [[ -z "$deadline" ]] || signal_tree KILL "$deadline"; exit 130' INT TERM
+    trap 'signal_tree KILL "$run"; signal_tree KILL "$watchdog"; [[ -z "$deadline" ]] || signal_tree KILL "$deadline"; [[ -z "$sampler" ]] || signal_tree KILL "$sampler"; exit 130' INT TERM
     # The watchdog's word that the run is left behind: wait returns, and the step goes on.
     trap ':' USR1
     wait "$run"
@@ -290,8 +362,10 @@ run_watched() {
     # Whatever the watch and the deadline were doing (a report, a sample) ends with the run.
     signal_tree KILL "$watchdog"
     [[ -z "$deadline" ]] || signal_tree KILL "$deadline"
+    [[ -z "$sampler" ]] || signal_tree KILL "$sampler"
     wait "$watchdog" 2>/dev/null
     [[ -z "$deadline" ]] || wait "$deadline" 2>/dev/null
+    [[ -z "$sampler" ]] || wait "$sampler" 2>/dev/null
     trap - INT TERM USR1
     STALL_REPORTED=false
     STALL_LEFT_BEHIND=false
@@ -304,7 +378,7 @@ run_watched() {
     if [[ -f "$STALL_ABANDONED" ]]; then
         STALL_LEFT_BEHIND=true
     fi
-    rm -f "$STALL_MARK" "$STALL_ABANDONED" "$STALL_MARK.tree"
+    rm -f "$STALL_MARK" "$STALL_ABANDONED" "$STALL_MARK.tree" "$STALL_MARK.running" "$STALL_MARK.running.next" "$STALL_MARK.running.now" "$STALL_MARK".slow-*
     rmdir "$STALL_MARK.first" 2>/dev/null || true
     return 0
 }

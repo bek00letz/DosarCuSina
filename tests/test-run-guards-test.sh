@@ -11,6 +11,9 @@
 #   - a run that outlives every signal it is sent is left behind, and the script that waits
 #     for it goes on at once, failing, so the step ends and its log is kept;
 #   - a run still going at its deadline is stopped, though its tests keep moving;
+#   - a test that runs long, though nothing hangs, has the test host sampled once, its call
+#     graph in the log, at most three times a run, and the run still passes; a quick one isn't
+#     sampled; a sample that never answers delays neither the run nor its stop;
 #   - a report that never ends (finding or sampling a stuck test host, on a runner that crawls)
 #     is cut short and the run stopped all the same, by the watch and by the deadline alike,
 #     and a run is stopped with everything it started;
@@ -37,7 +40,9 @@ if [[ "${1:-}" == --scenario ]]; then
     LOG="$1"; shift
     RESULTS="$(dirname "$LOG")"
     DEVICE="${FAKE_DEVICE:-}"
-    STALL_SECONDS=2
+    STALL_SECONDS="${SCENARIO_STALL_SECONDS:-2}"
+    SLOW_LOOK_EVERY=1
+    SLOW_SAMPLE_SECONDS=2
     REPORT_SECONDS="${REPORT_SECONDS:-2}"
     STALL_LOOK_EVERY=1
     STALL_GRACE=1
@@ -142,6 +147,26 @@ for tool in memory_pressure sample; do
     chmod +x "$hang/$tool"
 done
 
+# A sample that answers at once, with a header and binaries around its call graph.
+sampler="$work/sample-bin"
+mkdir -p "$sampler"
+cat >"$sampler/sample" <<'SAMPLE'
+#!/bin/bash
+# sample <pid> <seconds> -file <file>
+{
+    echo "Analysis of sampling DosarCuSina (pid $1) every 1 millisecond"
+    echo "Call graph:"
+    echo "    3 Thread_1   DispatchQueue_1: com.apple.main-thread  (serial)"
+    echo "    + 3 waitsHere  (in DosarCuSina)"
+    echo "Total number in stack (recursive counted multiple, when >=5):"
+    echo "Binary Images:"
+    echo "       0x100000000 - DosarCuSina"
+} >"$4"
+SAMPLE
+chmod +x "$sampler/sample"
+# Tests that take as long as asked, one after the other: tests <how many> <seconds each> <name>.
+tests_taking='for i in $(seq 1 "$0"); do echo "◇ Test $2$i() started."; sleep "$1"; echo "✔ Test $2$i() passed after $1 seconds."; done'
+
 # A test host of the run's simulator, as the report looks for it, and a sample that hangs on it.
 bash -c "exec -a '$work/FAKE-DEVICE/data/DosarCuSina.app/DosarCuSina' sleep 600" &
 host=$!
@@ -194,6 +219,16 @@ STALL_CLOCK="$work/fake-clock $work/stands-still.offset" STOOD_STILL_SECONDS=60 
 STALL_CLOCK="$work/fake-clock $work/past-deadline.offset" STOOD_STILL_SECONDS=60 STALL_DEADLINE=$(( $(date +%s) + 300 )) STALL_DEADLINE_MINUTES=5 \
     launch past-deadline bash -c "echo '◇ Test caughtOut() started.'; sleep 0.5; echo 600 >'$work/past-deadline.offset'
     i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker"
+# A slow test is sampled once a test, at most three a run (the look for them comes every second,
+# and a test is slow after two).
+PATH="$sampler:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SCENARIO_STALL_SECONDS=10 \
+    launch slow-tests bash -c "$tests_taking" 4 4 slow
+PATH="$sampler:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SCENARIO_STALL_SECONDS=10 \
+    launch quick-tests bash -c "$tests_taking" 8 0.5 quick
+PATH="$hang:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SCENARIO_STALL_SECONDS=10 \
+    launch slow-sample bash -c "$tests_taking" 1 6 slowSample
+PATH="$hang:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SCENARIO_STALL_SECONDS=4 \
+    launch hang-while-sampling bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker"
 
 wait_for_launched
 { kill -KILL "$host"; wait "$host"; } 2>/dev/null || true
@@ -294,6 +329,32 @@ out=$(result with-children)
 check "is stopped" "reported=true left=false" "$out"
 check "and what it started is gone too" "gone" "$(pgrep -f "$marker-child" >/dev/null && echo "still running" || echo gone)"
 check "even what ignored TERM" "gone" "$(pgrep -f "$marker-stubborn" >/dev/null && echo "still running" || echo gone)"
+
+echo "Slow tests, though nothing hangs"
+out=$(result slow-tests)
+check "pass" "status=0 reported=false left=false" "$out"
+report=$(cat "$work/slow-tests.log.report")
+check "the test host is sampled, its call graph in the log" "+ 3 waitsHere" "$report"
+check "beside the test's name and how long it has run" "Test slow1() has run for" "$report"
+check "without the sample's header or binaries" "neither" "$([[ $report == *"Analysis of sampling"* || $report == *"Binary Images"* ]] && echo "one is there" || echo neither)"
+check "each test once, at most three a run" "3 3" "$(grep -c "has run for" <<<"$report") $(grep "has run for" <<<"$report" | sort -u | wc -l | tr -d ' ')"
+within "and the run takes its own time" 19 "$(seconds_of "$out")"
+
+echo "Quick tests"
+out=$(result quick-tests)
+check "pass" "status=0 reported=false left=false" "$out"
+check "are never sampled" "none" "$(grep -q "has run for" "$work/quick-tests.log.report" && echo sampled || echo none)"
+
+echo "A slow test whose sample never answers"
+out=$(result slow-sample)
+check "passes" "status=0 reported=false left=false" "$out"
+check "says the sample was cut short" "took longer than 2 s" "$(cat "$work/slow-sample.log.report")"
+within "in its own time" 8 "$(seconds_of "$out")"
+
+echo "A test that hangs while its sample never answers"
+out=$(result hang-while-sampling)
+check "is stopped all the same" "reported=true left=false kind=log" "$out"
+within "within the quiet time, the report's time and one signal" 10 "$(seconds_of "$out")"
 
 echo "A runner that stands still while a test runs, then goes on"
 out=$(result stands-still)
