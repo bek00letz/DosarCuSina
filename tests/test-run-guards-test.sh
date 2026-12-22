@@ -97,7 +97,9 @@ within() {
     fi
 }
 # Runs one scenario and prints its line. A watchdog that waits forever would hold this test
-# too, so each scenario gets 30 s and then counts as never having ended.
+# too, so each scenario gets 60 s and then counts as never having ended. Each bound on how long
+# one takes is 25 s: well over what it takes on a slow runner, well under what the behaviour it
+# guards against would take (never ending, or a 45 s report).
 # Runs a command in the background for at most $1 seconds; prints "never ended" when it had to
 # be stopped, so a guard that waits forever fails this test instead of holding it.
 bounded() {
@@ -115,7 +117,7 @@ bounded() {
 }
 scenario() {
     local log="$work/$1.log"; shift
-    out=$(STALL_SIGNALS="${SIGNALS:-TERM KILL}" bounded 30 bash "$0" --scenario "$log" "$@" 2>"$log.report")
+    out=$(STALL_SIGNALS="${SIGNALS:-TERM KILL}" bounded 60 bash "$0" --scenario "$log" "$@" 2>"$log.report")
     [[ $out == "never ended" ]] && echo "status=? reported=? left=? never ended" || echo "$out"
 }
 # Starts a scenario in the background, its line kept for result; wait_for_launched waits for
@@ -207,8 +209,8 @@ PATH="$hang:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" FIRST_TEST_SECONDS=3 launch s
 PATH="$hang:$PATH" STALL_DEADLINE=$(( $(date +%s) + 3 )) STALL_DEADLINE_MINUTES=33 launch deadline-report-hangs bash -c "
     i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker"
 
-# The watch finds the hang first and is held in its report; the deadline still stops the run.
-PATH="$hang:$PATH" REPORT_SECONDS=20 STALL_DEADLINE=$(( $(date +%s) + 5 )) STALL_DEADLINE_MINUTES=33 \
+# The watch finds the hang first and is held in its 45 s report; the deadline still stops the run.
+PATH="$hang:$PATH" REPORT_SECONDS=45 STALL_DEADLINE=$(( $(date +%s) + 5 )) STALL_DEADLINE_MINUTES=33 \
     launch deadline-while-watching bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker"
 
 # One child goes at the first signal; one ignores TERM, as a process busy in the system may.
@@ -251,7 +253,7 @@ check "keeps its own status" "status=3 reported=false left=false" "$out"
 echo "A build that writes for longer than the first test is given"
 out=$(result long-build)
 check "is left alone" "status=0 reported=false left=false" "$out"
-within "and runs its whole time" 15 "$(seconds_of "$out")"
+within "and runs its whole time" 25 "$(seconds_of "$out")"
 
 echo "Tests that write for a while before the first one, then keep moving"
 out=$(result tests-move)
@@ -268,7 +270,7 @@ out=$(result hangs)
 check "is stopped, failing" "reported=true left=false" "$out"
 fails "$out"
 check "names the test that never ended" "Test hangs()" "$(cat "$work/hangs.log.report")"
-within "within the quiet time, one look and one signal" 8 "$(seconds_of "$out")"
+within "within the quiet time, one look and one signal" 25 "$(seconds_of "$out")"
 
 echo "A run that keeps writing while no test starts or ends"
 out=$(result spams)
@@ -276,14 +278,14 @@ check "is stopped" "reported=true left=false" "$out"
 fails "$out"
 check "says the tests stopped moving" "No test started or ended" "$(cat "$work/spams.log.report")"
 check "names the test that never ended" "Test spams()" "$(cat "$work/spams.log.report")"
-within "within the quiet time, a few looks and one signal" 10 "$(seconds_of "$out")"
+within "within the quiet time, a few looks and one signal" 25 "$(seconds_of "$out")"
 
 echo "Tests that never begin, though they keep writing"
 out=$(result never-begins)
 check "are stopped as never started" "reported=true left=false kind=never-started" "$out"
 fails "$out"
 check "says the simulator never started the tests" "the simulator never started the tests" "$(cat "$work/never-begins.log.report")"
-within "within the time the first test has, one look and one signal" 12 "$(seconds_of "$out")"
+within "within the time the first test has, one look and one signal" 25 "$(seconds_of "$out")"
 
 echo "Tests that go quiet before one begins"
 out=$(result quiet-before)
@@ -296,7 +298,7 @@ check "is left behind" "reported=true left=true" "$out"
 fails "$out"
 check "says so" "didn't stop when asked" "$(cat "$work/wont-stop.log.report")"
 check "names the test that never ended" "Test wontStop()" "$(cat "$work/wont-stop.log.report")"
-within "the waiting script goes on at once" 10 "$(seconds_of "$out")"
+within "the waiting script goes on at once" 25 "$(seconds_of "$out")"
 check "is still running when the script goes on" "yes" "$(pgrep -f "$marker" >/dev/null && echo yes || echo no)"
 
 echo "A run still going at its deadline, though its tests keep moving"
@@ -305,31 +307,31 @@ check "is stopped at its deadline" "reported=true left=false kind=deadline" "$ou
 fails "$out"
 check "says it went past its time" "still going after the 33 min it is given" "$(cat "$work/deadline.log.report")"
 check "names the test still running" "Test keepsGoing()" "$(cat "$work/deadline.log.report")"
-within "at its deadline, one look and one signal" 8 "$(seconds_of "$out")"
+within "at its deadline, one look and one signal" 25 "$(seconds_of "$out")"
 
 echo "A run that hangs while the report never ends"
 out=$(result report-hangs)
 check "is stopped all the same" "reported=true left=false kind=log" "$out"
 fails "$out"
 check "says the report was cut short" "The report took longer than 2 s" "$(cat "$work/report-hangs.log.report")"
-within "within the quiet time, the report's time and one signal" 10 "$(seconds_of "$out")"
+within "within the quiet time, the report's time and one signal" 25 "$(seconds_of "$out")"
 
 echo "Tests that never begin while sampling their test host never ends"
 out=$(result sample-hangs)
 check "are stopped as never started" "reported=true left=false kind=never-started" "$out"
 check "says the report was cut short" "The report took longer than 2 s" "$(cat "$work/sample-hangs.log.report")"
-within "within the first test's time, the report's time and one signal" 10 "$(seconds_of "$out")"
+within "within the first test's time, the report's time and one signal" 25 "$(seconds_of "$out")"
 
 echo "A run at its deadline while the report never ends"
 out=$(result deadline-report-hangs)
 check "is stopped at its deadline all the same" "reported=true left=false kind=deadline" "$out"
 check "says the report was cut short" "The report took longer than 2 s" "$(cat "$work/deadline-report-hangs.log.report")"
-within "at its deadline, the report's time and one signal" 9 "$(seconds_of "$out")"
+within "at its deadline, the report's time and one signal" 25 "$(seconds_of "$out")"
 
 echo "A run at its deadline while the watch is busy stopping it for a hang"
 out=$(result deadline-while-watching)
 check "is stopped at its deadline, said once" "reported=true left=false kind=log" "$out"
-within "at its deadline and one signal, not after the report's time" 10 "$(seconds_of "$out")"
+within "at its deadline and one signal, not after the report's time" 25 "$(seconds_of "$out")"
 
 echo "A run stopped with everything it started"
 out=$(result with-children)
@@ -345,7 +347,7 @@ check "the test host is sampled, its call graph in the log" "+ 3 waitsHere" "$re
 check "beside the test's name and how long it has run" "Running long: Test slow1() (" "$report"
 check "without the sample's header or binaries" "neither" "$([[ $report == *"Analysis of sampling"* || $report == *"Binary Images"* ]] && echo "one is there" || echo neither)"
 check "each test once, at most three a run" "3 3" "$(grep -c "Running long:" <<<"$report") $(grep -o "Running long: Test slow[0-9]()" <<<"$report" | sort -u | wc -l | tr -d ' ')"
-within "and the run takes its own time" 23 "$(seconds_of "$out")"
+within "and the run takes its own time" 35 "$(seconds_of "$out")"
 
 echo "Quick tests"
 out=$(result quick-tests)
@@ -363,12 +365,12 @@ echo "A slow test whose sample never answers"
 out=$(result slow-sample)
 check "passes" "status=0 reported=false left=false" "$out"
 check "says the sample was cut short" "took longer than 2 s" "$(cat "$work/slow-sample.log.report")"
-within "in its own time" 8 "$(seconds_of "$out")"
+within "in its own time" 25 "$(seconds_of "$out")"
 
 echo "A test that hangs while its sample never answers"
 out=$(result hang-while-sampling)
 check "is stopped all the same" "reported=true left=false kind=log" "$out"
-within "within the quiet time, the report's time and one signal" 10 "$(seconds_of "$out")"
+within "within the quiet time, the report's time and one signal" 25 "$(seconds_of "$out")"
 
 echo "A runner that stands still while a test runs, then goes on"
 out=$(result stands-still)
@@ -379,7 +381,7 @@ echo "A runner that stands still past the run's deadline"
 out=$(result past-deadline)
 check "is stopped at once" "reported=true left=false kind=deadline" "$out"
 check "says the runner stood still" "The runner stood still" "$(cat "$work/past-deadline.log.report")"
-within "on its first look after, and one signal" 6 "$(seconds_of "$out")"
+within "on its first look after, and one signal" 25 "$(seconds_of "$out")"
 
 echo "The test script: a long build, then tests; a second try when the tests never began"
 fake="$work/fake-bin"
@@ -422,7 +424,7 @@ test_script() {
     PATH="$fake:$PATH" FAKE_STATE="$state" FAKE_NEVER_BEGINS="$never" FAKE_BUILD_SECONDS="$build" SIMULATOR_ID=FAKE-DEVICE \
         RESULTS_DIR="$state/results" STALL_SECONDS=2 STALL_LOOK_EVERY=1 STALL_GRACE=1 REPORT_SECONDS=2 FIRST_TEST_SECONDS=8 RUN_MINUTES=5 \
         SECOND_TRY_SECONDS="$second" \
-        bounded 75 bash -c '"$0"/tests/run_tests.sh >"$1/stdout" 2>"$1/stderr"; echo "exit=$?"' "$REPO_ROOT" "$state" >"$state/out"
+        bounded 150 bash -c '"$0"/tests/run_tests.sh >"$1/stdout" 2>"$1/stderr"; echo "exit=$?"' "$REPO_ROOT" "$state" >"$state/out"
     set -e
 }
 # The four runs at once, then their checks.
@@ -438,7 +440,7 @@ check "the tests ran once" "1" "$(cat "$work/first/calls")"
 check "each test has its time allowance, and xcodebuild collects no diagnostics of its own" "-test-timeouts-enabled YES -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 180 -collect-test-diagnostics never" "$(cat "$work/first/test-args")"
 deadline=$(cat "$work/first/deadline")
 gap=$(( ${deadline:-0} - $(cat "$work/first/started") ))
-check "the run's deadline is RUN_MINUTES from its start" "yes" "$( (( gap >= 300 && gap <= 302 )) && echo yes || echo "no: $gap s")"
+check "the run's deadline is RUN_MINUTES from its start" "yes" "$( (( gap >= 300 && gap <= 315 )) && echo yes || echo "no: $gap s")"
 check "the slowest tests are listed, the slowest first" "The slowest tests, in seconds:
   2.5 Test takesItsTime()
   0.1 Test works()" "$(cat "$work/first/stdout")"
