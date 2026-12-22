@@ -49,7 +49,7 @@ class BackupOpensFromAnotherAppTest {
             .getOrThrow()
         // In Downloads, as a file another app hands over: the app never takes one of its own files.
         val download = downloaded(backup.readBytes())
-        backup.delete()
+        BackupOperations.discardExport(backup)
         try {
             // Another app, in a process of its own, given the file as Files is, opens it with the app.
             context.startActivity(
