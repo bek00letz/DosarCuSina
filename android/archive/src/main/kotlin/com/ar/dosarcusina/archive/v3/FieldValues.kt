@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.archive.v3
 
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.JsonCodec
 import com.ar.dosarcusina.core.values.JsonTrees
@@ -188,7 +189,7 @@ data class CustomFact(
             listOf("parola", "pin", "puk", "wifi", "wi-fi", "alarma", "interfon", "poarta", "seif", "acces")
 
         /** What stands between two words of a label: anything but a letter, a digit or a hyphen. */
-        private val WORD_BREAKS = Regex("[^\\p{L}\\p{N}-]+")
+        private val WORD_BREAKS = UnicodePattern.regex("[^\\p{L}\\p{N}-]+")
 
         /** A code word this long or longer also names a code at the start of a longer word („Seiful”). */
         const val CODE_WORD_STEM_FROM = 4
