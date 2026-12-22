@@ -39,7 +39,7 @@ class DossierArchiveService(
         mode: ArchiveImportMode,
         staging: File,
     ): ArchiveImportResult {
-        val folder = File(staging, "import-${UUID.randomUUID()}.files")
+        val folder = File(staging, "$STAGING_PREFIX${UUID.randomUUID()}$STAGING_SUFFIX")
         try {
             return importPackage(DossierArchiveReader.read(source, builtIns, password, folder), mode)
         } finally {
@@ -96,5 +96,17 @@ internal object Links {
                 )
             },
         )
+    }
+
+    companion object {
+        private const val STAGING_PREFIX = "import-"
+        private const val STAGING_SUFFIX = ".files"
+
+        /**
+         * Whether a file named [name] is a folder an import reads a backup's documents into
+         * ([importArchive]): only the import that made it reads it, so one an earlier run left is
+         * only removed.
+         */
+        fun isStagingFolder(name: String): Boolean = name.startsWith(STAGING_PREFIX) && name.endsWith(STAGING_SUFFIX)
     }
 }

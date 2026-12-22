@@ -17,6 +17,7 @@ import com.ar.dosarcusina.archive.ArchiveImportResult
 import com.ar.dosarcusina.archive.ArchiveSummary
 import com.ar.dosarcusina.archive.DosarArchiveFormat
 import com.ar.dosarcusina.archive.DosarZipEngine
+import com.ar.dosarcusina.archive.DossierArchiveService
 import com.ar.dosarcusina.archive.DossierArchiveWriter
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.DosarFormat
@@ -202,7 +203,6 @@ object BackupOperations {
     val EXPORT_KEPT_FOR: Duration = Duration.ofHours(1)
     internal const val EXPORT_PREFIX = "export-"
     internal const val IMPORT_PREFIX = "import-"
-    internal const val IMPORT_FILES_SUFFIX = ".files"
     internal const val EXPORT_SUFFIX = ".dosar"
 
     /**
@@ -334,16 +334,16 @@ object BackupOperations {
 object BackupLeftovers {
     /**
      * What a backup step of an earlier run left, at launch before any step of this run (the iOS
-     * app's `BackupFiles.removeLeftovers`): the working copies of backups being brought in and
-     * their documents' files ([BackupOperations.stageBackup], `import-….files`), which only the run
-     * that made them reads; a backup whose writing stopped part way
-     * ([DossierArchiveWriter.isUnfinished]), in the backups folder or among the copies kept before
-     * replacing ([keptCopies]); and the copies made for saving or sending once
-     * [BackupOperations.EXPORT_KEPT_FOR] has passed ([removeLeftoverExports]).
+     * app's `BackupFiles.removeLeftovers`): the working copies of backups being brought in and the
+     * folders their documents' files are read into ([BackupOperations.stageBackup],
+     * [DossierArchiveService.isStagingFolder]), which only the run that made them reads; a backup
+     * whose writing stopped part way ([DossierArchiveWriter.isUnfinished]), in the backups folder
+     * or among the copies kept before replacing ([keptCopies]); and the copies made for saving or
+     * sending once [BackupOperations.EXPORT_KEPT_FOR] has passed ([removeLeftoverExports]).
      */
     fun removeLeftovers(backups: File, keptCopies: File, now: Instant) {
         backups.listFiles().orEmpty()
-            .filter { isImportCopy(it.name) || DossierArchiveWriter.isUnfinished(it.name) }
+            .filter { isLeftover(it.name) }
             .forEach { it.deleteRecursively() }
         keptCopies.listFiles().orEmpty()
             .filter { it.isFile && DossierArchiveWriter.isUnfinished(it.name) }
@@ -368,10 +368,13 @@ object BackupLeftovers {
 
     private val keptFor: Duration get() = BackupOperations.EXPORT_KEPT_FOR
 
-    /** A working copy of a backup being brought in, or the folder its documents' files are read into. */
+    /** What an import or a backup being written leaves in the backups folder, never a finished copy. */
+    private fun isLeftover(name: String): Boolean =
+        isImportCopy(name) || DossierArchiveService.isStagingFolder(name) || DossierArchiveWriter.isUnfinished(name)
+
+    /** A working copy of a backup being brought in ([BackupOperations.stageBackup]). */
     private fun isImportCopy(name: String): Boolean =
-        name.startsWith(BackupOperations.IMPORT_PREFIX) &&
-            (name.endsWith(BackupOperations.EXPORT_SUFFIX) || name.endsWith(BackupOperations.IMPORT_FILES_SUFFIX))
+        name.startsWith(BackupOperations.IMPORT_PREFIX) && name.endsWith(BackupOperations.EXPORT_SUFFIX)
 
     /** A copy made for saving or sending: a folder of its own, or a file an earlier version wrote. */
     private fun isExportCopy(file: File): Boolean =
