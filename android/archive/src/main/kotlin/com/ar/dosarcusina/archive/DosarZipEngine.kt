@@ -254,6 +254,21 @@ object DosarZipEngine {
             records += record
         }
 
+        /**
+         * Fills [piece] from [input], short only at its end; 0 once it has ended. Both readings of a
+         * file are cut into the same pieces however the stream hands its bytes over, so they compress
+         * alike and a file that hasn't changed is never taken for one that has.
+         */
+        private fun fill(input: InputStream, piece: ByteArray): Int {
+            var filled = 0
+            while (filled < piece.size) {
+                val read = input.read(piece, filled, piece.size - filled)
+                if (read < 0) break
+                filled += read
+            }
+            return filled
+        }
+
         /** What one reading of a file came to: its size, its CRC-32, and how many bytes it gave out. */
         private data class Pass(val size: Long, val crc: Long, val written: Long)
 
@@ -287,8 +302,8 @@ object DosarZipEngine {
             try {
                 val piece = ByteArray(PIECE_SIZE)
                 while (true) {
-                    val read = input.read(piece)
-                    if (read < 0) break
+                    val read = fill(input, piece)
+                    if (read == 0) break
                     size += read
                     ensure(size <= limits.maxEntryBytes) { ZipError.FileTooLargeToWrite(path) }
                     checksum.update(piece, 0, read)

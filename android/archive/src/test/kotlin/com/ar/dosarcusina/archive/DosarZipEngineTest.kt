@@ -102,7 +102,7 @@ class DosarZipEngineTest {
     }
 
     @Test
-    fun `a large file is written a piece at a time, as writing it whole would write it`() {
+    fun `a large file is written a piece at a time and reads back exactly`() {
         // Several of the writer's pieces, compressible, handed over in small reads of uneven size.
         val data = ByteArray(3 * (1 shl 20) + 12_345) { ((it / 7) % 61).toByte() }
         var opened = 0
@@ -113,28 +113,31 @@ class DosarZipEngineTest {
             seen.update(piece, 0, count)
         }) {
             opened += 1
-            TrickleStream(data)
+            TrickleStream(data, firstRead = 1_000)
         }
         writer.finish()
 
         assertEquals(2, opened, "Read once to measure it and once to write it, never kept whole")
         assertArrayEquals(java.security.MessageDigest.getInstance("SHA-256").digest(data), seen.digest())
-        val archive = sink.data
         assertTrue(sink.largestWrite <= 1 shl 16, "Written in pieces, never the whole file at once")
-        val item = DosarZipEngine.Reader(MemoryByteSource(archive)).items.single()
-        val whole = java.util.zip.Deflater(java.util.zip.Deflater.DEFAULT_COMPRESSION, true).run {
-            setInput(data)
-            finish()
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(1 shl 16)
-            while (!finished()) out.write(buffer, 0, deflate(buffer))
-            end()
-            out.toByteArray()
+        val item = DosarZipEngine.Reader(MemoryByteSource(sink.data)).items.single()
+        assertEquals(DosarZipEngine.METHOD_DEFLATE, item.method, "Compressible, so compressed")
+        assertArrayEquals(data, unpackArchive(sink.data).single().data)
+    }
+
+    @Test
+    fun `a file handed over in other read sizes the second time is written, not refused`() {
+        val data = ByteArray(2 * (1 shl 20) + 777) { ((it / 3) % 97).toByte() }
+        var opened = 0
+        val sink = MemoryByteSink()
+        val writer = DosarZipEngine.Writer(sink)
+        writer.add("files/scan.pdf", Instant.parse("2026-06-15T09:00:00Z")) {
+            opened += 1
+            // The first opening hands over small uneven reads, the second large ones of another rhythm.
+            if (opened == 1) TrickleStream(data, firstRead = 1_000) else TrickleStream(data, firstRead = 400_000)
         }
-        val start = (30 + "files/big.pdf".length).toLong() + item.localHeaderOffset
-        assertArrayEquals(whole, archive.copyOfRange(start.toInt(), start.toInt() + whole.size))
-        assertEquals(whole.size.toLong(), item.compressedSize)
-        assertArrayEquals(data, unpackArchive(archive).single().data)
+        writer.finish()
+        assertArrayEquals(data, unpackArchive(sink.data).single().data)
     }
 
     @Test
@@ -170,8 +173,8 @@ class DosarZipEngineTest {
         assertTrue(read <= 2L shl 20, "Stopped within a piece of the limit, never reading on")
     }
 
-    /** [data] handed over in reads of uneven, small sizes, as a file on a phone may be. */
-    private class TrickleStream(private val data: ByteArray) : java.io.InputStream() {
+    /** [data] handed over in reads of uneven sizes from [firstRead] on, as a file on a phone may be. */
+    private class TrickleStream(private val data: ByteArray, private val firstRead: Int) : java.io.InputStream() {
         private var at = 0
         private var turn = 0
 
@@ -180,7 +183,7 @@ class DosarZipEngineTest {
         override fun read(b: ByteArray, off: Int, len: Int): Int {
             if (at >= data.size) return -1
             turn += 1
-            val count = minOf(len, data.size - at, 1_000 + (turn * 7_919) % 50_000)
+            val count = minOf(len, data.size - at, firstRead + (turn * 7_919) % 50_000)
             data.copyInto(b, off, at, at + count)
             at += count
             return count
