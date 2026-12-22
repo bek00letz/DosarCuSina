@@ -11,6 +11,9 @@
 #   - a run that outlives every signal it is sent is left behind, and the script that waits
 #     for it goes on at once, failing, so the step ends and its log is kept;
 #   - a run still going at its deadline is stopped, though its tests keep moving;
+#   - Swift Testing's lines are read as they are written: a test with arguments, the
+#     zero-width space before some marks, a mark glued after other output, a test case (no test
+#     to wait for), an issue recorded before the verdict, and a test host that started again;
 #   - a test that runs long, though nothing hangs, has the test host sampled once, its call
 #     graph in the log, at most three times a run, and the run still passes; a quick one isn't
 #     sampled; a sample that never answers delays neither the run nor its stop;
@@ -41,7 +44,7 @@ if [[ "${1:-}" == --scenario ]]; then
     RESULTS="$(dirname "$LOG")"
     DEVICE="${FAKE_DEVICE:-}"
     STALL_SECONDS="${SCENARIO_STALL_SECONDS:-2}"
-    SLOW_LOOK_EVERY=1
+    SLOW_LOOK_EVERY="${SLOW_LOOK_EVERY:-1}"
     SLOW_SAMPLE_SECONDS=2
     REPORT_SECONDS="${REPORT_SECONDS:-2}"
     STALL_LOOK_EVERY=1
@@ -222,7 +225,11 @@ STALL_CLOCK="$work/fake-clock $work/past-deadline.offset" STOOD_STILL_SECONDS=60
 # A slow test is sampled once a test, at most three a run (the look for them comes every second,
 # and a test is slow after two).
 PATH="$sampler:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SCENARIO_STALL_SECONDS=10 \
-    launch slow-tests bash -c "$tests_taking" 4 4 slow
+    launch slow-tests bash -c "$tests_taking" 4 5 slow
+# Seven tests at once, each long, then their ends: the look comes after all have begun.
+PATH="$sampler:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SLOW_LOOK_EVERY=3 SCENARIO_STALL_SECONDS=10 \
+    launch side-by-side bash -c 'for i in 1 2 3 4 5 6 7; do echo "◇ Test wide$i() started."; done; sleep 9
+        for i in 1 2 3 4 5 6 7; do echo "✔ Test wide$i() passed after 9 seconds."; done'
 PATH="$sampler:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SCENARIO_STALL_SECONDS=10 \
     launch quick-tests bash -c "$tests_taking" 8 0.5 quick
 PATH="$hang:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SCENARIO_STALL_SECONDS=10 \
@@ -335,15 +342,22 @@ out=$(result slow-tests)
 check "pass" "status=0 reported=false left=false" "$out"
 report=$(cat "$work/slow-tests.log.report")
 check "the test host is sampled, its call graph in the log" "+ 3 waitsHere" "$report"
-check "beside the test's name and how long it has run" "Test slow1() has run for" "$report"
+check "beside the test's name and how long it has run" "Running long: Test slow1() (" "$report"
 check "without the sample's header or binaries" "neither" "$([[ $report == *"Analysis of sampling"* || $report == *"Binary Images"* ]] && echo "one is there" || echo neither)"
-check "each test once, at most three a run" "3 3" "$(grep -c "has run for" <<<"$report") $(grep "has run for" <<<"$report" | sort -u | wc -l | tr -d ' ')"
-within "and the run takes its own time" 19 "$(seconds_of "$out")"
+check "each test once, at most three a run" "3 3" "$(grep -c "Running long:" <<<"$report") $(grep -o "Running long: Test slow[0-9]()" <<<"$report" | sort -u | wc -l | tr -d ' ')"
+within "and the run takes its own time" 23 "$(seconds_of "$out")"
 
 echo "Quick tests"
 out=$(result quick-tests)
 check "pass" "status=0 reported=false left=false" "$out"
-check "are never sampled" "none" "$(grep -q "has run for" "$work/quick-tests.log.report" && echo sampled || echo none)"
+check "are never sampled" "none" "$(grep -q "Running long:" "$work/quick-tests.log.report" && echo sampled || echo none)"
+
+echo "Tests that run long side by side"
+out=$(result side-by-side)
+check "pass" "status=0 reported=false left=false" "$out"
+report=$(cat "$work/side-by-side.log.report")
+check "are named on one line, five and how many more" "and 2 more. Where the test host" "$report"
+check "with one call graph" "1" "$(grep -c "waitsHere" <<<"$report")"
 
 echo "A slow test whose sample never answers"
 out=$(result slow-sample)
@@ -442,6 +456,34 @@ out=$(cat "$work/no-time/out")
 check "no second try without the time for a whole one" "1" "$(cat "$work/no-time/calls")"
 check "fails" "failed" "$([[ $out == exit=0 || $out == "never ended" ]] && echo "not failed: $out" || echo failed)"
 check "saying why" "No second try: 4 min of the run's 5 min is left, and a try needs 6 min" "$(cat "$work/no-time/stderr")"
+
+echo "Swift Testing's lines, as they are written"
+zws=$(printf '\342\200\213') # the zero-width space, as bash 3.2 can write it
+cat >"$work/swift-testing.log" <<LINES
+◇ Test run started.
+◇ Suite "Shapes" started.
+◇ Test plain() started.
+✔ Test plain() passed after 0.1 seconds.
+◇ Test lostInARestart() started.
+◇ Test run started.
+◇ Test withArguments(size:) started.
+◇ Test case passing 1 argument size → .large to withArguments(size:) started.
+${zws}◇ Test case passing 1 argument size → .small to withArguments(size:) started.
+${zws}✔ Test withArguments(size:) with 2 test cases passed after 0.2 seconds.
+◇ Test "A name in quotes" started.
+unrecognised property key✔ Test "A name in quotes" passed after 1.1 seconds.
+◇ Test failing() started.
+✘ Test failing() recorded an issue at Shapes.swift:1:1: Expectation failed: "passed after" in a message
+✘ Test failing() failed after 0.3 seconds with 1 issue.
+◇ Test "A name in quotes, still running" started.
+${zws}◇ Test stillRunning(size:) started.
+◇ Test case passing 1 argument size → .large to stillRunning(size:) started.
+◇ Test plainer() started.
+✔ Test plainer() passed after 0.1 seconds.
+LINES
+check "only the tests truly running, in the order they began" "  Test \"A name in quotes, still running\"
+  Test stillRunning(size:)" "$(bash -c 'source "$0/tests/stall-watchdog.sh"; unfinished_tests "$1"' "$REPO_ROOT" "$work/swift-testing.log")"
+check "every line that moves the tests counts, and only those" "19" "$(LOG="$work/swift-testing.log" bash -c 'source "$0/tests/stall-watchdog.sh"; test_events_in 0 "$(wc -c <"$LOG")"' "$REPO_ROOT")"
 
 echo "Keeping the results small"
 keep="$REPO_ROOT/tests/keep-results-small.sh"

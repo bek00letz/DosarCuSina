@@ -91,17 +91,66 @@ memory_now() {
     return 0
 }
 
-# Swift Testing's "◇ Test x() started." with no "✔/✘/➜ Test x() passed/failed/skipped" after it.
-unfinished_tests() {
-    awk '
-        /^◇ Test .* started\.$/ { name = $0; sub(/^◇ /, "", name); sub(/ started\.$/, "", name); open[name] = 1; next }
-        /^(✔|✘|➜) Test / {
-            for (name in open) {
-                if (index($0, name " passed") || index($0, name " failed") || index($0, name " skipped")) delete open[name]
-            }
+# Reads Swift Testing's lines as events, one a line: "start<TAB>Test x()", "end<TAB>Test x()",
+# "run" (a test run starts: a test host that started again after a time-out never ends what it
+# was running), and "moved" for any other line that says the tests moved on (a suite, a test
+# case). The one reader of those lines, for the watch, the report and the sampler. It finds a
+# mark anywhere in a line (output glued before it), with or without the zero-width space Swift
+# Testing puts before some, and reads a test with arguments ("Test x(a:) with 3 test cases
+# passed after…") as the test; a test case ("◇ Test case passing…") is no test to wait for.
+# shellcheck disable=SC2016 # awk's own dollars
+swift_testing_events='
+    function verdict(rest, kind,    name, after, stop, n, i, ends, at) {
+        if (rest ~ /^"/) {
+            # A display name, in quotes: it ends at the quote before what is said of it.
+            stop = 0
+            n = split("\" started.|\" passed after|\" failed after|\" skipped|\" with |\" recorded ", ends, "|")
+            for (i = 1; i <= n; i++) if ((at = index(rest, ends[i])) && (!stop || at < stop)) stop = at
+            if (!stop) return
+            name = substr(rest, 1, stop); after = substr(rest, stop + 1)
+        } else {
+            # A function, with its labels: no space in it.
+            stop = index(rest, " "); if (!stop) return
+            name = substr(rest, 1, stop - 1); after = substr(rest, stop)
         }
-        END { found = 0; for (name in open) { print "  " name; found = 1 } if (!found) print "  (none: no test was running)" }
-    ' "$1"
+        sub(/^ with [0-9]+ test cases?/, "", after)
+        if (kind == "◇" && after ~ /^ started\./) print "start\tTest " name
+        else if (kind != "◇" && after ~ /^ (passed after|failed after|skipped)/) print "end\tTest " name
+        else if (after !~ /^ recorded /) print "moved"
+    }
+    {
+        line = $0
+        while (1) {
+            first = 0
+            for (k = 1; k <= 4; k++) {
+                at = index(line, marks[k] " ")
+                if (at && (!first || at < first)) { first = at; mark = marks[k] }
+            }
+            if (!first) break
+            rest = substr(line, first + length(mark) + 1)
+            line = rest
+            if (rest ~ /^Suite /) { print "moved"; continue }
+            if (rest !~ /^Test /) continue
+            rest = substr(rest, 6)
+            if (rest ~ /^run started\./) { print "run"; continue }
+            if (rest ~ /^run /) continue
+            if (rest ~ /^case /) { print "moved"; continue }
+            verdict(rest, mark)
+        }
+    }
+'
+# The marks, set apart so awk reads them as text: ◇ ✔ ✘ ➜.
+swift_testing_marks='BEGIN { marks[1] = "◇"; marks[2] = "✔"; marks[3] = "✘"; marks[4] = "➜" }'
+
+# The tests that started and haven't ended since the test run (or the host) last started, one
+# a line, as "  Test x()".
+unfinished_tests() {
+    awk "$swift_testing_marks $swift_testing_events" "$1" | awk -F '\t' '
+        $1 == "run" { for (name in open) delete open[name]; n = 0; next }
+        $1 == "start" { if (!($2 in open)) order[++n] = $2; open[$2] = 1; next }
+        $1 == "end" { delete open[$2] }
+        END { found = 0; for (i = 1; i <= n; i++) if (order[i] in open) { print "  " order[i]; found = 1; delete open[order[i]] } if (!found) print "  (none: no test was running)" }
+    '
 }
 
 minutes_of() {
@@ -112,13 +161,12 @@ stall_minutes() {
     minutes_of "$STALL_SECONDS"
 }
 
-# How many lines of what the log gained match a pattern.
-lines_in() {
-    local from=$1 count=$2 pattern=$3
-    tail -c "+$((from + 1))" "$LOG" 2>/dev/null | head -c "$count" | grep -cE "$pattern" || true
+# How many times what the log gained says the tests moved: a test, a test case or a suite
+# starting or ending, or the test run starting.
+test_events_in() {
+    local from=$1 count=$2
+    tail -c "+$((from + 1))" "$LOG" 2>/dev/null | head -c "$count" | awk "$swift_testing_marks $swift_testing_events" | grep -c . || true
 }
-# Swift Testing's lines for a test or a suite starting or ending.
-test_events='^(◇|✔|✘|➜) (Test|Suite) '
 
 report_stall() {
     case "$1" in
@@ -171,7 +219,9 @@ sample_slow_tests() {
             since=$(awk -F '\t' -v n="$name" '$2 == n { print $1; exit }' "$seen")
             [[ -n "$since" ]] || printf '%s\t%s\n' "$now" "$name" >>"$seen"
         done <"$seen.now"
-        slow=$(awk -F '\t' -v now="$now" -v most="$SLOW_TEST_SECONDS" 'FILENAME == ARGV[1] { running[$0] = 1; next } running[$2] && $3 != "sampled" && now - $1 >= most { print $2 }' "$seen.now" "$seen")
+        # The slow ones on one line, longest running first, five at most and how many more.
+        slow=$(awk -F '\t' -v now="$now" -v most="$SLOW_TEST_SECONDS" 'FILENAME == ARGV[1] { running[$0] = 1; next } running[$2] && $3 != "sampled" && now - $1 >= most { print now - $1 "\t" $2 }' "$seen.now" "$seen" \
+            | sort -t "$(printf '\t')" -k1,1nr | awk -F '\t' 'NR <= 5 { line = line (NR > 1 ? ", " : "") $2 " (" $1 " s)" } END { if (NR > 5) line = line " and " NR - 5 " more"; if (NR) print line }')
         [[ -n "$slow" ]] || continue
         # Each of them is sampled once, whatever the sample gives.
         awk -F '\t' -v now="$now" -v most="$SLOW_TEST_SECONDS" 'BEGIN { OFS = "\t" } FILENAME == ARGV[1] { running[$0] = 1; next } running[$2] && $3 != "sampled" && now - $1 >= most { $3 = "sampled" } { print }' "$seen.now" "$seen" >"$seen.next" && mv "$seen.next" "$seen"
@@ -184,14 +234,11 @@ sample_slow_tests() {
             while kill -0 "$sampler" 2>/dev/null && (( SECONDS < ends )); do sleep 1; done
             if kill -0 "$sampler" 2>/dev/null; then
                 signal_tree KILL "$sampler"
-                echo "$(echo "$slow" | head -n 1) is slow, and sampling the test host took longer than ${SLOW_SAMPLE_SECONDS} s; going on without it." >&2
+                echo "Running long: $slow. Sampling the test host took longer than ${SLOW_SAMPLE_SECONDS} s; going on without it." >&2
                 continue
             fi
             {
-                echo "$slow" | while IFS= read -r name; do
-                    since=$(awk -F '\t' -v n="$name" '$2 == n { print $1; exit }' "$seen")
-                    echo "$name has run for $((now - since)) s; where the test host (process $pid) is:"
-                done
+                echo "Running long: $slow. Where the test host (process $pid) is:"
                 call_graph "$file"
             } >&2
             rm -f "$file"
@@ -297,7 +344,7 @@ watch_for_stall() {
         size=$(wc -c <"$LOG" 2>/dev/null | tr -d ' ' || echo 0)
         if (( size > last )); then
             quiet=0
-            if [[ $phase == tests ]] && (( $(lines_in "$last" "$((size - last))" "$test_events") > 0 )); then
+            if [[ $phase == tests ]] && (( $(test_events_in "$last" "$((size - last))") > 0 )); then
                 testing=true; still=0
             else
                 still=$((still + ran))
