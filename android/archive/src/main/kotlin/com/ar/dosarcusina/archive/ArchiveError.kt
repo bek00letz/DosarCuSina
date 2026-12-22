@@ -21,6 +21,9 @@ sealed class ArchiveError : Exception() {
     /** The password given doesn't open the archive. */
     data object WrongPassword : ArchiveError()
 
+    /** A protected archive stops before its end: it didn't arrive whole (a download that didn't finish). */
+    data object Incomplete : ArchiveError()
+
     /** A protected archive was given an empty password: nothing was typed. */
     data object NoPasswordTyped : ArchiveError()
 
@@ -36,11 +39,15 @@ sealed class ArchiveError : Exception() {
  * a protected one with its password, a plain one as it is.
  */
 object ArchiveOpening {
+    /** Where a changed chunk is said to be, for tests and the log: the iOS app's words. */
+    const val PROTECTED_CHUNK = "a protected chunk"
+
     /**
      * Hands [body] the archive's plain bytes, opened with [password] when it is protected. A
-     * protected archive's failures, anywhere in [body] too, come out as the archive's own: a
-     * wrong password as [ArchiveError.WrongPassword], a header that isn't one as
-     * [ArchiveError.NotADossier].
+     * protected archive's failures, anywhere in [body] too, come out as the archive's own, as on
+     * the iPhone: a wrong password as [ArchiveError.WrongPassword], a file that stops before its
+     * end as [ArchiveError.Incomplete], a chunk changed after it was made as a damaged part
+     * ([ArchiveError.ChecksumMismatch]), a header that isn't one as [ArchiveError.NotADossier].
      */
     fun <T> opened(source: ArchiveByteSource, password: String?, body: (ArchiveByteSource) -> T): T {
         var plain = source
@@ -60,6 +67,10 @@ object ArchiveOpening {
         body()
     } catch (error: ArchiveEncryption.Failure.WrongPassword) {
         throw ArchiveError.WrongPassword
+    } catch (error: ArchiveEncryption.Failure.Incomplete) {
+        throw ArchiveError.Incomplete
+    } catch (error: ArchiveEncryption.Failure.Changed) {
+        throw ArchiveError.ChecksumMismatch(PROTECTED_CHUNK)
     } catch (error: ArchiveEncryption.Failure.Damaged) {
         throw ArchiveError.NotADossier
     }

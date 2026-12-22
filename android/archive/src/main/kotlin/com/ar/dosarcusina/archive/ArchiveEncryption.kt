@@ -7,6 +7,7 @@ import java.text.Normalizer
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
@@ -70,12 +71,30 @@ object ArchiveEncryption {
 
     /** What can go wrong opening one, the iOS app's `ArchiveEncryption.Failure`. */
     sealed class Failure : Exception() {
-        /** The password doesn't open this archive (or the archive was changed after it was made). */
+        /**
+         * The password doesn't open this archive (or its very first bytes were changed, which can't
+         * be told from it).
+         */
         data object WrongPassword : Failure()
 
-        /** The file says it is protected but can't be read as such. */
+        /**
+         * The password is right, or nothing was there to check it on, but the file stops before its
+         * end (or was changed at its end, which reads the same): it didn't arrive whole.
+         */
+        data object Incomplete : Failure()
+
+        /** The password is right and the file is whole, but a chunk was changed after it was made. */
+        data object Changed : Failure()
+
+        /** The file says it is protected but its header can't be read as such. */
         data object Damaged : Failure()
     }
+
+    /** The bytes every plain archive starts with: a ZIP's local file header, which both apps' writers put first. */
+    private val PLAIN_START = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
+
+    /** [PLAIN_START], for tests. */
+    internal val plainStart: ByteArray get() = PLAIN_START.copyOf()
 
     /** Whether the source is a password-protected archive. */
     fun isEncrypted(source: ArchiveByteSource): Boolean =
@@ -153,9 +172,11 @@ object ArchiveEncryption {
     // Reading
 
     /**
-     * The plain archive inside a protected one, opened a chunk at a time where it is read.
-     * Opening checks the password on the last chunk, so a wrong one fails at once; every chunk
-     * read afterwards is checked too, and its place: one changed, moved or cut off fails.
+     * The plain archive inside a protected one, opened a chunk at a time where it is read. Opening
+     * tells its failures apart in the format's order (shared/schemas/dosar-v3.md, „Password-protected
+     * archives”), as the iOS app does: the header, then the password on the archive's first bytes,
+     * then whether the file is whole by its last chunk. Every chunk read afterwards is checked
+     * too, and its place: one changed or moved fails.
      */
     class DecryptingSource(private val inner: ArchiveByteSource, password: String) : ArchiveByteSource {
         private val header: ByteArray
@@ -172,9 +193,10 @@ object ArchiveEncryption {
         private val opened = ArrayDeque<Pair<Long, ByteArray>>()
 
         init {
-            ensure(inner.size >= HEADER_SIZE + TAG_SIZE) { Failure.Damaged }
+            ensure(isEncrypted(inner)) { Failure.Damaged }
+            // Protected, by its first bytes, but cut before its header ends.
+            ensure(inner.size >= HEADER_SIZE) { Failure.Incomplete }
             header = inner.read(0, HEADER_SIZE)
-            ensure(header.copyOf(MAGIC.size).contentEquals(MAGIC)) { Failure.Damaged }
             ensure(header[MAGIC.size] == VERSION && header[MAGIC.size + 1] == PBKDF2_SHA256) { Failure.Damaged }
             val iterations = header.u32BigEndian(ITERATIONS_AT)
             val salt = header.copyOfRange(SALT_AT, SALT_AT + SALT_SIZE)
@@ -188,12 +210,24 @@ object ArchiveEncryption {
             body = inner.size - HEADER_SIZE
             val sealedChunk = chunkSize + TAG_SIZE
             chunkCount = (body + sealedChunk - 1) / sealedChunk
-            ensure(body - (chunkCount - 1) * sealedChunk >= TAG_SIZE) { Failure.Damaged }
             // More chunks than a nonce can count: larger than any protected archive can be.
             ensure(chunkCount <= MAX_CHUNKS) { DosarZipEngine.ZipError.SizeLimitExceeded }
-            size = body - chunkCount * TAG_SIZE
+            // The archive's first bytes that its first chunk holds: all four but in the tiniest chunks.
+            val checked = minOf(PLAIN_START.size.toLong(), chunkSize).toInt()
+            // Cut before anything of the archive inside it.
+            ensure(body >= checked) { Failure.Incomplete }
             key = deriveKey(password, salt, iterations)
-            chunk(chunkCount - 1)
+            // The password first, whatever else is wrong with the file.
+            ensure(passwordOpens(inner.read(HEADER_SIZE.toLong(), checked), key, prefix)) { Failure.WrongPassword }
+            // A last chunk shorter than its tag is a chunk cut off.
+            ensure(body - (chunkCount - 1) * sealedChunk >= TAG_SIZE) { Failure.Incomplete }
+            size = body - chunkCount * TAG_SIZE
+            // Whole only if its last chunk says it is the last.
+            try {
+                chunk(chunkCount - 1)
+            } catch (@Suppress("SwallowedException") error: Failure.Changed) {
+                throw Failure.Incomplete
+            }
         }
 
         override fun read(offset: Long, count: Int): ByteArray {
@@ -224,8 +258,8 @@ object ArchiveEncryption {
                 cipher.updateAAD(header + byteArrayOf(if (index == chunkCount - 1) 1 else 0))
                 cipher.doFinal(sealed)
             } catch (@Suppress("SwallowedException") error: GeneralSecurityException) {
-                // The tag doesn't match: the key is another one, or the chunk was changed or moved.
-                throw Failure.WrongPassword
+                // The password opened the archive's first bytes: this chunk was changed or moved.
+                throw Failure.Changed
             }
             opened.addLast(index to plain)
             if (opened.size > 2) opened.removeFirst()
@@ -259,6 +293,19 @@ object ArchiveEncryption {
         return SecretKeySpec(derived, "AES")
     }
 
+    /**
+     * Whether [key] opens the archive: [start], the first bytes of its first chunk, decrypted with
+     * the keystream AES-GCM encrypts them with (AES in counter mode from the counter block
+     * `prefix ‖ 0 ‖ 2` of a 12-byte nonce), are a ZIP's local header. Checked before any tag, so a
+     * file cut short, whose last chunk can't be checked, still tells a wrong password apart.
+     */
+    internal fun passwordOpens(start: ByteArray, key: SecretKeySpec, prefix: ByteArray): Boolean {
+        val counter = prefix + bigEndian(0) + bigEndian(2)
+        val cipher = Cipher.getInstance(AES_CTR)
+        cipher.init(Cipher.DECRYPT_MODE, key, IvParameterSpec(counter))
+        return cipher.doFinal(start).contentEquals(PLAIN_START.copyOf(start.size))
+    }
+
     private fun nonce(prefix: ByteArray, index: Long): ByteArray {
         ensure(index in 0..DosarZipEngine.UINT32_MAX) { Failure.Damaged }
         return prefix + bigEndian(index)
@@ -268,6 +315,7 @@ object ArchiveEncryption {
     private fun randomBytes(count: Int): ByteArray = ByteArray(count).also { SecureRandom().nextBytes(it) }
 
     private const val AES_GCM = "AES/GCM/NoPadding"
+    private const val AES_CTR = "AES/CTR/NoPadding"
     private const val HMAC_SHA256 = "HmacSHA256"
 }
 
