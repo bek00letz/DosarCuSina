@@ -1,6 +1,8 @@
 # The Android app's checks (android/), beside the four iOS checks. Runs on every pull
 # request and every push to main, with no path filters: a required check must always
-# run, or GitHub waits for it forever.
+# report, or GitHub waits for it forever. A pull request that doesn't touch what Android's
+# checks read skips the jobs instead (android-changes, scripts/changed-sides.py), which
+# reports them as passed.
 #   android-build-and-test  builds the app (debug, and the release build unsigned, shrunk
 #                           as Google Play gets it) and runs every module's unit tests
 #                           on the JVM
@@ -39,8 +41,43 @@ defaults:
     working-directory: android
 
 jobs:
+  # Which side's checks this pull request needs (scripts/changed-sides.py, where what each side
+  # reads is listed once): the three Android jobs run only when Android's side is touched, which takes in the iPhone files Android reads (the String Catalogs, the models' shape, the repairs, the readiness sentences). A job its `if` leaves out counts as passed, so the
+  # required checks never wait. A push to main, a file on no list, or an answer that didn't come
+  # (this job failed) runs everything.
+  android-changes:
+    name: android-changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: .
+    outputs:
+      ios: ${{ steps.sides.outputs.ios }}
+      android: ${{ steps.sides.outputs.android }}
+    steps:
+      - name: Check out the full history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Work out which side changed
+        id: sides
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ $EVENT == pull_request ]]; then
+            python3 scripts/changed-sides.py --base "$BASE_SHA" --head "$HEAD_SHA"
+          else
+            python3 scripts/changed-sides.py --all
+          fi
+
   android-build-and-test:
     name: android-build-and-test
+    needs: android-changes
+    if: ${{ !cancelled() && needs.android-changes.outputs.android != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -83,6 +120,8 @@ jobs:
 
   android-lint:
     name: android-lint
+    needs: android-changes
+    if: ${{ !cancelled() && needs.android-changes.outputs.android != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -137,6 +176,8 @@ jobs:
   # emulator's log as android-launch-logs-<level>.
   android-launch:
     name: android-launch (API ${{ matrix.api-level }})
+    needs: android-changes
+    if: ${{ !cancelled() && needs.android-changes.outputs.android != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
