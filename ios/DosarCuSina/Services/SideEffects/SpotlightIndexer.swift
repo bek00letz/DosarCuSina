@@ -17,6 +17,14 @@ import UniformTypeIdentifiers
 ///
 /// With "Arată în căutarea iPhone-ului" off, or with the whole app locked, the app's whole
 /// index is deleted once and nothing is written until that changes (`showsAnything`).
+///
+/// A pass only reads what the index should show, where the binder lives, and hands it on: it
+/// never waits for Core Spotlight, which answers on its own queue (`SystemSpotlightIndex`), so
+/// an index that is slow to answer, or never does, holds up neither the screen nor the
+/// coordinator's next pass (reminders, the badge, widgets). One batch is sent at a time, and
+/// always the newest state asked for: a state asked for while a batch was out replaces any
+/// other still waiting, and is sent as soon as the index answers. The ledger is written only
+/// for a batch the index kept.
 @MainActor
 public final class SpotlightIndexer: SideEffectIndexer {
     /// What the last pass did, for Settings and tests.
@@ -26,12 +34,22 @@ public final class SpotlightIndexer: SideEffectIndexer {
         public var removedEverything = false
     }
 
+    /// What the index should show: these entries, or nothing of the app at all.
+    enum Wanted: Sendable {
+        case entries([SpotlightEntry])
+        case nothing
+    }
+
     public private(set) var lastChange: Change?
 
     private let index: any SpotlightIndexClient
     private let ledger: SpotlightLedgerStore
     private let isEnabled: @MainActor () -> Bool
     private let locale: Locale
+    /// The newest state asked for and not yet sent; a newer one replaces it.
+    private var wanted: Wanted?
+    /// The one batch on its way, if any.
+    private var writing: Task<Void, Never>?
 
     public init(
         index: any SpotlightIndexClient = SystemSpotlightIndex(),
@@ -51,12 +69,38 @@ public final class SpotlightIndexer: SideEffectIndexer {
         preferences.showsInSpotlight && SearchPrivacy.outsideListsAnything(appLockEnabled: preferences.appLockEnabled)
     }
 
+    /// Reads what the index should show and hands it on, without waiting for the index.
     public func reconcile(obligations: [ObligationSnapshot], context: ModelContext) async {
-        guard isEnabled() else {
-            await removeEverything()
-            return
-        }
+        guard isEnabled() else { return want(.nothing) }
         guard let entries = try? SpotlightCatalog.entries(obligations: obligations, in: context, locale: locale) else { return }
+        want(.entries(entries))
+    }
+
+    /// Returns once every state asked for so far has been sent, or given up on: for tests, which
+    /// read the index after a pass. Nothing in the app waits for it.
+    public func written() async {
+        while let writing { await writing.value }
+    }
+
+    private func want(_ state: Wanted) {
+        wanted = state
+        guard writing == nil else { return }
+        writing = Task { [weak self] in await self?.sendWhatIsWanted() }
+    }
+
+    /// Sends the newest state asked for, one batch at a time, until none is waiting.
+    private func sendWhatIsWanted() async {
+        while let next = wanted {
+            wanted = nil
+            switch next {
+            case .entries(let entries): await show(entries)
+            case .nothing: await removeEverything()
+            }
+        }
+        writing = nil
+    }
+
+    private func show(_ entries: [SpotlightEntry]) async {
         var known = ledger.load()
         var change = Change()
         do {
@@ -66,14 +110,20 @@ public final class SpotlightIndexer: SideEffectIndexer {
                 known = .empty
                 change.removedEverything = true
             }
-            let wanted = Dictionary(entries.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
-            let upserts = wanted.values.filter { known.entries[$0.identifier] != $0.fingerprint }
+            // A newer state was asked for while the index answered: that one is sent instead, from
+            // what is in the index now.
+            if wanted != nil {
+                if change.removedEverything { ledger.save(.empty) }
+                return
+            }
+            let wantedEntries = Dictionary(entries.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
+            let upserts = wantedEntries.values.filter { known.entries[$0.identifier] != $0.fingerprint }
                 .sorted { $0.identifier < $1.identifier }
-            let removals = known.entries.keys.filter { wanted[$0] == nil }.sorted()
+            let removals = known.entries.keys.filter { wantedEntries[$0] == nil }.sorted()
             if !upserts.isEmpty || !removals.isEmpty {
                 let state = Data(UUID().uuidString.utf8)
                 try await index.apply(upserts: upserts, removals: removals, state: state)
-                known = SpotlightLedger(entries: wanted.mapValues(\.fingerprint), state: state, isCleared: false)
+                known = SpotlightLedger(entries: wantedEntries.mapValues(\.fingerprint), state: state, isCleared: false)
                 change.indexed = upserts.map(\.identifier)
                 change.removed = removals
             }
@@ -101,9 +151,10 @@ public final class SpotlightIndexer: SideEffectIndexer {
 
 // MARK: - The index
 
-/// The part of Core Spotlight the indexer uses, so tests can stand in for it.
-@MainActor
-public protocol SpotlightIndexClient: AnyObject {
+/// The part of Core Spotlight the indexer uses, so tests can stand in for it. Its calls may take
+/// as long as the system's index takes to answer, or never return: the indexer never waits for
+/// them on the main thread or inside a pass.
+public protocol SpotlightIndexClient: Sendable {
     /// The token written with the last batch, or nil when there is none.
     func lastState() async throws -> Data?
     /// Writes and deletes in one batch, then records `state`.
@@ -115,16 +166,38 @@ public protocol SpotlightIndexClient: AnyObject {
 /// The app's Core Spotlight index. Its items are readable only while the phone is
 /// unlocked (complete file protection), never expire on their own, and a deadline is
 /// linked to its Siri and Shortcuts entity on iOS 27.
-@MainActor
-public final class SystemSpotlightIndex: SpotlightIndexClient {
-    private let index: CSSearchableIndex
+///
+/// Every call to Core Spotlight, making the index and asking whether indexing is available
+/// included, runs on a queue of its own, never the main thread and never one of Swift's shared
+/// threads: when the system's index is busy and a call waits for it, only this queue waits.
+public actor SystemSpotlightIndex: SpotlightIndexClient {
+    private let name: String
+    private let queue: DispatchSerialQueue
+    /// Made on the queue, the first time it is needed.
+    private var made: CSSearchableIndex?
+
+    public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
     public init(name: String = "DosarCuSina") {
-        index = CSSearchableIndex(name: name, protectionClass: .complete)
+        self.name = name
+        queue = DispatchSerialQueue(label: "com.ar.dosarcusina.spotlight", qos: .utility)
+    }
+
+    private var index: CSSearchableIndex {
+        if let made { return made }
+        let index = CSSearchableIndex(name: name, protectionClass: .complete)
+        made = index
+        return index
+    }
+
+    /// Whether its calls run away from the main thread, as they all do: for tests.
+    func runsAwayFromTheMainThread() -> Bool {
+        !Thread.isMainThread
     }
 
     public func lastState() async throws -> Data? {
         guard CSSearchableIndex.isIndexingAvailable() else { return nil }
+        let index = self.index
         return try await withCheckedThrowingContinuation { continuation in
             index.fetchLastClientState { state, error in
                 if let error { continuation.resume(throwing: error) } else { continuation.resume(returning: state) }
@@ -134,7 +207,11 @@ public final class SystemSpotlightIndex: SpotlightIndexClient {
 
     public func apply(upserts: [SpotlightEntry], removals: [String], state: Data) async throws {
         guard CSSearchableIndex.isIndexingAvailable() else { return }
-        stage(upserts.map(Self.item), removals: removals)
+        let index = self.index
+        index.beginBatch()
+        if !upserts.isEmpty { index.indexSearchableItems(upserts.map(Self.item), completionHandler: nil) }
+        if !removals.isEmpty { index.deleteSearchableItems(withIdentifiers: removals, completionHandler: nil) }
+        // Ending the batch with the token commits it and reports whether it was kept.
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             index.endBatch(withClientState: state) { error in
                 if let error { continuation.resume(throwing: error) } else { continuation.resume() }
@@ -142,16 +219,9 @@ public final class SystemSpotlightIndex: SpotlightIndexClient {
         }
     }
 
-    /// Opens a batch with the writes and deletions; ending it with the token commits them
-    /// and reports whether they were kept.
-    private func stage(_ items: [CSSearchableItem], removals: [String]) {
-        index.beginBatch()
-        if !items.isEmpty { index.indexSearchableItems(items, completionHandler: nil) }
-        if !removals.isEmpty { index.deleteSearchableItems(withIdentifiers: removals, completionHandler: nil) }
-    }
-
     public func deleteAll() async throws {
         guard CSSearchableIndex.isIndexingAvailable() else { return }
+        let index = self.index
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             index.deleteAllSearchableItems { error in
                 if let error { continuation.resume(throwing: error) } else { continuation.resume() }

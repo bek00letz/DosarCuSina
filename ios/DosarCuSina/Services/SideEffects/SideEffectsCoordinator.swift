@@ -9,6 +9,8 @@ import UIKit
 /// app (`ObligationSnapshot.fetchForOutside`), never examples.
 @MainActor
 public protocol SideEffectIndexer: AnyObject {
+    /// Reads what it needs from `context` and returns: it never waits for a service outside the
+    /// app, which may never answer, so the pass that called it, and every pass after it, goes on.
     func reconcile(obligations: [ObligationSnapshot], context: ModelContext) async
 }
 

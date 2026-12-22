@@ -77,8 +77,10 @@ struct SpotlightTests {
         try SpotlightCatalog.entries(obligations: ObligationSnapshot.fetchForOutside(in: context, calendar: calendar), in: context)
     }
 
+    /// A pass, and the batch it asked for written.
     private func pass(_ h: Household) async throws {
         await h.indexer.reconcile(obligations: try ObligationSnapshot.fetchForOutside(in: h.context, calendar: calendar), context: h.context)
+        await h.indexer.written()
     }
 
     private func routes(_ entries: [SpotlightEntry]) -> Set<AppRoute> {
@@ -346,7 +348,82 @@ struct SpotlightTests {
                                                  widgetWriter: WidgetSnapshotWriter(directory: folder))
         coordinator.register(h.indexer)
         await coordinator.reconcileNow()
+        await h.indexer.written()
         #expect(h.index.items[id(.obligation(h.rca.id))]?.title == "RCA – VW Golf")
+    }
+
+    // MARK: An index that doesn't answer
+
+    @Test("An index that never answers holds up no pass: reminders and the widget go on")
+    func anIndexThatNeverAnswersHoldsUpNothing() async throws {
+        let h = try household()
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let center = FakeNotificationCenter(status: .authorized)
+        let defaults = try #require(UserDefaults(suiteName: "SpotlightTests.\(UUID().uuidString)"))
+        let coordinator = SideEffectsCoordinator(container: h.container, notificationClient: center,
+                                                 widgetWriter: WidgetSnapshotWriter(directory: folder),
+                                                 inboxNotices: FakeInboxNoticeCenter(allowed: false), waitingInboxItems: { nil },
+                                                 preferences: AppPreferences(defaults: defaults), calendar: { calendar }, now: { today })
+        coordinator.register(h.indexer)
+        h.index.answers = false
+
+        // Each pass gets to its end: before, the first waited for the index, and every later one
+        // for the first.
+        await coordinator.reconcileNow()
+        try await waitUntil("the index is asked") { h.index.waiting > 0 }
+        let reminders = await center.pending()
+        #expect(!reminders.isEmpty, "Reminders were planned")
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: WidgetFeed.fileName).path(percentEncoded: false)),
+                "The widget's snapshot was written")
+
+        // Another save, another pass, while the index still hasn't answered.
+        try AssetActions(context: h.context, calendar: calendar, now: { today })
+            .update(h.car, name: "VW Passat", values: h.car.values, notes: nil)
+        await coordinator.reconcileNow()
+        #expect(coordinator.lastReconciledAt == today)
+        #expect(h.index.waiting == 1, "One call out at a time")
+        #expect(h.index.items.isEmpty)
+
+        h.index.answerAgain()
+        await h.indexer.written()
+        #expect(h.index.items[id(.obligation(h.rca.id))]?.title == "RCA – VW Passat", "The newest state, once it answers")
+        #expect(h.index.applied.count == 1, "The older state was never sent")
+    }
+
+    @Test("A lock turned on while the index doesn't answer takes its entries out as soon as it does")
+    func aLockWhileTheIndexWaitsWinsOnceItAnswers() async throws {
+        let h = try household()
+        try await pass(h)
+        let carRoutes: [AppRoute] = [.asset(h.car.id), .obligation(h.rca.id), .document(h.policy.id)]
+        for route in carRoutes { #expect(h.index.items[id(route)] != nil) }
+
+        // A rename goes out, and the index stops answering in the middle of its batch.
+        try AssetActions(context: h.context, calendar: calendar, now: { today })
+            .update(h.car, name: "VW Passat", values: h.car.values, notes: nil)
+        h.index.answers = false
+        h.index.holdsApply = true
+        await h.indexer.reconcile(obligations: try ObligationSnapshot.fetchForOutside(in: h.context, calendar: calendar), context: h.context)
+        try await waitUntil("the rename's batch is out") { h.index.waiting > 0 }
+
+        // The car's category is locked meanwhile.
+        try TemplateStore(context: h.context).setSensitive(try template(BuiltInTemplates.Key.vehicle, in: h.context), true)
+        await h.indexer.reconcile(obligations: try ObligationSnapshot.fetchForOutside(in: h.context, calendar: calendar), context: h.context)
+
+        h.index.answerAgain()
+        await h.indexer.written()
+        for route in carRoutes { #expect(h.index.items[id(route)] == nil, "Nothing of the locked car stays") }
+        #expect(h.index.applied.count == 3, "The first batch, the rename, then the lock: never the rename after the lock")
+        #expect(h.index.applied.last.map { Set($0.removals) } == Set(carRoutes.map(id)))
+        #expect(h.index.items[id(.asset(h.home.id))] != nil, "The rest stays")
+    }
+
+    @Test("Core Spotlight is called on a queue of its own, never the main thread")
+    func theSystemIndexRunsAwayFromTheMainThread() async {
+        // Made, never asked: nothing reaches the phone's own index.
+        let index = SystemSpotlightIndex(name: "tests-\(UUID().uuidString)")
+        #expect(await index.runsAwayFromTheMainThread())
     }
 
     // MARK: Opening a result
@@ -369,7 +446,9 @@ struct SpotlightTests {
     }
 }
 
-/// Stands in for Core Spotlight: keeps what was written, the batch token and the calls.
+/// Stands in for Core Spotlight: keeps what was written, the batch token and the calls. It can
+/// stop answering (`answers`), as the system's index sometimes does, until `answerAgain()`: every
+/// call, or with `holdsApply` only a batch, which it keeps once it answers.
 @MainActor
 final class FakeSpotlightIndex: SpotlightIndexClient {
     struct Failure: Error {}
@@ -377,12 +456,35 @@ final class FakeSpotlightIndex: SpotlightIndexClient {
     var items: [String: SpotlightEntry] = [:]
     var state: Data?
     var failsNext = false
+    /// False: calls wait until `answerAgain()`.
+    var answers = true
+    /// With `answers` false, only batches wait; the token is read at once.
+    var holdsApply = false
     private(set) var applied: [(upserts: [String], removals: [String])] = []
     private(set) var deleteAllCount = 0
+    private var held: [CheckedContinuation<Void, Never>] = []
+    /// Calls waiting for an answer right now.
+    var waiting: Int { held.count }
 
-    func lastState() async throws -> Data? { state }
+    func answerAgain() {
+        answers = true
+        let waiting = held
+        held = []
+        for call in waiting { call.resume() }
+    }
+
+    private func answer(isBatch: Bool = false) async {
+        guard !answers, isBatch || !holdsApply else { return }
+        await withCheckedContinuation { held.append($0) }
+    }
+
+    func lastState() async throws -> Data? {
+        await answer()
+        return state
+    }
 
     func apply(upserts: [SpotlightEntry], removals: [String], state: Data) async throws {
+        await answer(isBatch: true)
         if failsNext {
             failsNext = false
             throw Failure()
@@ -394,6 +496,7 @@ final class FakeSpotlightIndex: SpotlightIndexClient {
     }
 
     func deleteAll() async throws {
+        await answer()
         items = [:]
         state = nil
         deleteAllCount += 1
