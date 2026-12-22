@@ -94,7 +94,10 @@ else
 fi
 trap 'rm -rf "$SCRATCH"' EXIT
 
-# The run's deadline counts from here, the build included.
+# The run's deadline counts from here, the build included, and so does the time each line on
+# the runner's load gives.
+PACE_START=$(date +%s)
+export PACE_START
 if [[ -n "${RUN_MINUTES:-}" ]]; then
     export STALL_DEADLINE=$(( $(date +%s) + RUN_MINUTES * 60 ))
     export STALL_DEADLINE_MINUTES="$RUN_MINUTES"
@@ -171,6 +174,7 @@ set +e
 LOG="$BUILD_LOG"
 run_watched build xcodebuild_for build-for-testing
 STATUS=$WATCHED_STATUS
+pace_line "The build has ended."
 if [[ $STATUS -eq 0 ]]; then
     LOG="$TEST_LOG"
     run_the_tests

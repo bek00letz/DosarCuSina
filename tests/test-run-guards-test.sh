@@ -21,11 +21,16 @@
 #     is cut short and the run stopped all the same, by the watch and by the deadline alike,
 #     and a run is stopped with everything it started;
 #   - a runner that stands still (its clock jumps between two looks) is said to have, with
-#     that time left out of how long the log was quiet, and counted toward the deadline.
+#     that time left out of how long the log was quiet, and counted toward the deadline;
+#   - while the tests run, the runner's load is written as it happens, one line each, once the
+#     simulator has booted, when the first test begins and at each interval; a reading that
+#     fails, or a simulator that never answers, holds up neither those lines nor the run, and
+#     the lines end with the run however it ends: it passes, fails, is stopped, or is cancelled.
 # The test script (tests/run_tests.sh), with a stand-in xcodebuild and xcrun: a long build, then
 # tests, passes; tests that never began are tried once more with the simulator started afresh,
 # without building again, only once, and only when the run has time left for it; each test is given its time allowance, the run its
-# deadline from RUN_MINUTES, and the slowest tests are listed.
+# deadline from RUN_MINUTES, the slowest tests are listed, and the build's end is said with the
+# runner's load.
 # Keeping the results small (tests/keep-results-small.sh): a huge log keeps its start and its
 # end, a huge result bundle is left out with a note, and small ones are kept as they are.
 #
@@ -50,6 +55,8 @@ if [[ "${1:-}" == --scenario ]]; then
     STALL_LOOK_EVERY=1
     STALL_GRACE=1
     FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-8}"
+    PACE_LOOK_EVERY=1
+    PACE_EVERY="${PACE_EVERY:-600}"
     # shellcheck source=tests/stall-watchdog.sh
     source "$REPO_ROOT/tests/stall-watchdog.sh"
     started=$SECONDS
@@ -66,6 +73,7 @@ cleanup() {
     pkill -KILL -f "$marker" 2>/dev/null || true
     pkill -KILL -f "$work/fake-bin" 2>/dev/null || true
     pkill -KILL -f "$work/hang-bin" 2>/dev/null || true
+    pkill -KILL -f "$work/pace-stuck-bin" 2>/dev/null || true
     pkill -KILL -f "$work/FAKE-DEVICE" 2>/dev/null || true
     rm -rf "$work"
 }
@@ -115,11 +123,15 @@ bounded() {
     fi
     wait "$run" || true
 }
+# Its line ends with how many of the scenario's own processes (each has its log in its command
+# line: the watch, the deadline, the sampler, the pace) outlived it.
 scenario() {
-    local log="$work/$1.log"; shift
+    local log="$work/$1.log" outlived; shift
     out=$(STALL_SIGNALS="${SIGNALS:-TERM KILL}" bounded 60 bash "$0" --scenario "$log" "$@" 2>"$log.report")
-    [[ $out == "never ended" ]] && echo "status=? reported=? left=? never ended" || echo "$out"
+    outlived=$(pgrep -f "$log" | grep -c . || true)
+    [[ $out == "never ended" ]] && echo "status=? reported=? left=? never ended outlived=$outlived" || echo "$out outlived=$outlived"
 }
+outlived_of() { sed -n 's/.*outlived=\([0-9]*\).*/\1/p' <<<"$1"; }
 # Starts a scenario in the background, its line kept for result; wait_for_launched waits for
 # all of them.
 launched=""
@@ -210,7 +222,7 @@ PATH="$hang:$PATH" STALL_DEADLINE=$(( $(date +%s) + 3 )) STALL_DEADLINE_MINUTES=
     i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker"
 
 # The watch finds the hang first and is held in its 45 s report; the deadline still stops the run.
-PATH="$hang:$PATH" REPORT_SECONDS=45 STALL_DEADLINE=$(( $(date +%s) + 5 )) STALL_DEADLINE_MINUTES=33 \
+PATH="$hang:$PATH" REPORT_SECONDS=45 STALL_DEADLINE=$(( $(date +%s) + 8 )) STALL_DEADLINE_MINUTES=33 \
     launch deadline-while-watching bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker"
 
 # One child goes at the first signal; one ignores TERM, as a process busy in the system may.
@@ -218,8 +230,10 @@ launch with-children bash -c "sleep 600 & # $marker-child
     bash -c \"trap '' TERM; while :; do sleep 1; done # $marker-stubborn\" &
     echo '◇ Test hangs() started.'; wait"
 
-STALL_CLOCK="$work/fake-clock $work/stands-still.offset" STOOD_STILL_SECONDS=60 launch stands-still bash -c "echo '◇ Test slow() started.'; sleep 0.5
-    echo 600 >'$work/stands-still.offset'; sleep 1; echo '✔ Test slow() passed after 600 seconds.'"
+# The clock jumps 2 s in, once a busy runner's watch has surely made its first look, and the
+# test goes on 3 s after, so the watch looks across the jump.
+STALL_CLOCK="$work/fake-clock $work/stands-still.offset" STOOD_STILL_SECONDS=60 SCENARIO_STALL_SECONDS=12 launch stands-still bash -c "echo '◇ Test slow() started.'; sleep 2
+    echo 600 >'$work/stands-still.offset'; sleep 3; echo '✔ Test slow() passed after 600 seconds.'"
 
 STALL_CLOCK="$work/fake-clock $work/past-deadline.offset" STOOD_STILL_SECONDS=60 STALL_DEADLINE=$(( $(date +%s) + 300 )) STALL_DEADLINE_MINUTES=5 \
     launch past-deadline bash -c "echo '◇ Test caughtOut() started.'; sleep 0.5; echo 600 >'$work/past-deadline.offset'
@@ -239,8 +253,45 @@ PATH="$hang:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SCENARIO_
 PATH="$hang:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SCENARIO_STALL_SECONDS=4 \
     launch hang-while-sampling bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker"
 
+# The runner's load while the tests run. A simulator that boots at once; one that never answers
+# (asked for 40 s at a time, longer than these runs: lines that waited for it, or a question that
+# outlived its run, would show); and a runner whose load can't be read.
+pace="$work/pace-bin" stuck="$work/pace-stuck-bin"
+mkdir -p "$pace" "$stuck"
+printf '#!/bin/bash\necho "    iPhone 18 Pro ($FAKE_DEVICE) (Booted)"\n' >"$pace/xcrun"
+# The question that never answers keeps the stand-in's path in its name, so one that outlives its
+# run can be found.
+printf '#!/bin/bash\nexec -a "$0 asked" sleep 600\n' >"$stuck/xcrun"
+printf '#!/bin/bash\nexit 1\n' >"$stuck/sysctl"
+chmod +x "$pace/xcrun" "$stuck/xcrun" "$stuck/sysctl"
+paced='sleep 2; echo "◇ Test paced() started."; sleep 4; echo "✔ Test paced() passed after 4 seconds."'
+PATH="$pace:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" PACE_EVERY=2 SCENARIO_STALL_SECONDS=10 launch pace bash -c "$paced"
+PATH="$stuck:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" PACE_EVERY=2 PACE_ASK_SECONDS=40 SCENARIO_STALL_SECONDS=10 launch pace-stuck bash -c "$paced"
+# Thousands of tests already in the log at the first look that finds one (this script runs
+# with pipefail, as the test script does).
+PATH="$pace:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SCENARIO_STALL_SECONDS=10 launch pace-long bash -c 'sleep 1
+    for i in $(seq 1 3000); do echo "◇ Test t$i() started."; echo "✔ Test t$i() passed after 0.1 seconds."; done; sleep 4'
+PATH="$stuck:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" PACE_ASK_SECONDS=40 launch pace-fails \
+    bash -c 'echo "◇ Test broken() started."; sleep 2; echo "✘ Test broken() failed after 2 seconds."; exit 3'
+PATH="$stuck:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" PACE_ASK_SECONDS=40 launch pace-stopped \
+    bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker"
+# Cancelled, as the runner cancels a job: the script that waits is sent TERM.
+cancelled_log="$work/pace-cancelled.log"
+PATH="$stuck:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" PACE_ASK_SECONDS=40 SCENARIO_STALL_SECONDS=60 \
+    bash "$0" --scenario "$cancelled_log" bash -c "echo '◇ Test cancelled() started.'; exec sleep 600 # $marker" \
+    >"$work/pace-cancelled.out" 2>"$cancelled_log.report" &
+cancelled=$!
+sleep 4
+kill -TERM "$cancelled" 2>/dev/null || true
+cancelled_at=$SECONDS
+waited=0
+while kill -0 "$cancelled" 2>/dev/null && (( waited < 60 )); do sleep 1; waited=$((waited + 1)); done
+cancelled_took=$((SECONDS - cancelled_at))
+cancelled_outlived=$(pgrep -f "$cancelled_log" | grep -c . || true)
+
 wait_for_launched
 { kill -KILL "$host"; wait "$host"; } 2>/dev/null || true
+questions_outlived=$(pgrep -f "$stuck/xcrun" | grep -c . || true)
 
 echo "A run that ends by itself"
 out=$(result ends)
@@ -383,6 +434,32 @@ check "is stopped at once" "reported=true left=false kind=deadline" "$out"
 check "says the runner stood still" "The runner stood still" "$(cat "$work/past-deadline.log.report")"
 within "on its first look after, and one signal" 25 "$(seconds_of "$out")"
 
+echo "The runner's load while the tests run"
+out=$(result pace)
+check "passes" "status=0" "$out"
+report=$(cat "$work/pace.log.report")
+check "says when the simulator has booted" "The simulator has booted." "$report"
+check "and when the first test began" "The first test began." "$report"
+check "and again at each interval" "The tests are running." "$report"
+odd=$(grep 'Pace, ' <<<"$report" | grep -vE '^Pace, [0-9]+ min [0-9]+ s into the run: load (unknown|[0-9.,]+ over the last minute, [0-9.,]+ over 5 min, [0-9.,]+ over 15 min(, on [0-9]+ cores)?)\. [A-Z]' || true)
+check "each one line: how long the run has gone, then the load" "none" "${odd:-none}"
+check "and nothing of it outlives the run" "0" "$(outlived_of "$out")"
+check "a log already long at the first look still says the first test began" "The first test began." "$(cat "$work/pace-long.log.report")"
+out=$(result pace-stuck)
+check "a simulator that never answers and a load that can't be read: the run still passes" "status=0" "$out"
+within "on time" 25 "$(seconds_of "$out")"
+check "the first test is still said" "The first test began." "$(cat "$work/pace-stuck.log.report")"
+check "and the question doesn't outlive the run" "0" "$(outlived_of "$out")"
+out=$(result pace-fails)
+fails "$out"
+check "the lines end with a run that fails" "0" "$(outlived_of "$out")"
+out=$(result pace-stopped)
+check "the lines end with a run the watchdog stops" "reported=true" "$out"
+check "with nothing left over" "0" "$(outlived_of "$out")"
+check "and with a run that is cancelled" "0" "$cancelled_outlived"
+within "at once" 25 "$cancelled_took"
+check "no question to the simulator outlives its run" "0" "$questions_outlived"
+
 echo "The test script: a long build, then tests; a second try when the tests never began"
 fake="$work/fake-bin"
 mkdir -p "$fake"
@@ -441,6 +518,7 @@ check "each test has its time allowance, and xcodebuild collects no diagnostics 
 deadline=$(cat "$work/first/deadline")
 gap=$(( ${deadline:-0} - $(cat "$work/first/started") ))
 check "the run's deadline is RUN_MINUTES from its start" "yes" "$( (( gap >= 300 && gap <= 315 )) && echo yes || echo "no: $gap s")"
+check "the build's end is said with the runner's load" "into the run: load" "$(grep 'The build has ended.' "$work/first/stderr")"
 check "the slowest tests are listed, the slowest first" "The slowest tests, in seconds:
   2.5 Test takesItsTime()
   0.1 Test works()" "$(cat "$work/first/stdout")"

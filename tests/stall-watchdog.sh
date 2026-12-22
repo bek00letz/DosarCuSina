@@ -29,6 +29,10 @@
 # shows where it waits on a run that passes too. That has a timer of its own, so it never holds
 # up the watch or a stop; at most SLOW_SAMPLES_MOST a run, each cut short after
 # SLOW_SAMPLE_SECONDS; it ends with the run and never changes its result.
+# While the tests run, how busy the runner is (its load average) is written to the log as it
+# happens, with how long the run has gone: once the simulator has booted, when the first test
+# begins, and every PACE_EVERY seconds (pace_line, which the script also calls when the build
+# ends). It only writes: a reading that fails or hangs is left out, and it ends with the run.
 #
 #   run_watched build|tests <command…>
 #                            runs the command with its output in $LOG, watched as a build or
@@ -56,6 +60,10 @@
 #   SLOW_LOOK_EVERY    seconds between two looks for a slow test (default 5)
 #   SLOW_SAMPLES_MOST  the most samples of slow tests a run takes (default 3)
 #   SLOW_SAMPLE_SECONDS  the most seconds one sample is given (default 20)
+#   PACE_START         when the whole run started (seconds since 1970; default: when this is read)
+#   PACE_EVERY         seconds between two lines on the runner's load while the tests run (default 300)
+#   PACE_LOOK_EVERY    seconds between two looks for the simulator's boot and the first test (default 15)
+#   PACE_ASK_SECONDS   the most seconds one question to the simulator is given (default 20)
 
 STALL_SECONDS="${STALL_SECONDS:-600}"
 FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-600}"
@@ -70,6 +78,10 @@ SLOW_TEST_SECONDS="${SLOW_TEST_SECONDS:-20}"
 SLOW_LOOK_EVERY="${SLOW_LOOK_EVERY:-5}"
 SLOW_SAMPLES_MOST="${SLOW_SAMPLES_MOST:-3}"
 SLOW_SAMPLE_SECONDS="${SLOW_SAMPLE_SECONDS:-20}"
+PACE_START="${PACE_START:-$(date +%s)}"
+PACE_EVERY="${PACE_EVERY:-300}"
+PACE_LOOK_EVERY="${PACE_LOOK_EVERY:-15}"
+PACE_ASK_SECONDS="${PACE_ASK_SECONDS:-20}"
 
 clock_now() {
     $STALL_CLOCK
@@ -89,6 +101,73 @@ memory_now() {
     [[ -n "$free" ]] && echo "Memory free on the runner: $free."
     [[ -n "$swap" ]] && echo "Swap: $swap."
     return 0
+}
+
+# How busy the runner is, in a few words: its load average over 1, 5 and 15 minutes (macOS's,
+# then Linux's), against its cores. Never fails: what can't be read is said to be unknown.
+load_now() {
+    local load cores
+    load=$(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' || true)
+    [[ -n "$load" ]] || load=$(cut -d ' ' -f 1-3 /proc/loadavg 2>/dev/null || true)
+    cores=$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || true)
+    # shellcheck disable=SC2086 # the three numbers, apart
+    set -- $load
+    if (( $# >= 3 )); then
+        echo "load $1 over the last minute, $2 over 5 min, $3 over 15 min${cores:+, on $cores cores}"
+    else
+        echo "load unknown"
+    fi
+}
+
+# One line on the runner's load, as it happens, with how long the run has gone and what just
+# happened ($1). Only writes.
+pace_line() {
+    local gone=$(( $(date +%s) - PACE_START ))
+    echo "Pace, $((gone / 60)) min $((gone % 60)) s into the run: $(load_now). $1" >&2 || true
+}
+
+# While the tests ($1) run: a line on the runner's load once the simulator ($DEVICE) shows as
+# booted, when the first test begins, and every PACE_EVERY seconds. The simulator is asked apart
+# from the rest, PACE_ASK_SECONDS at most a time: on a runner that crawls an answer can take
+# minutes, and one that doesn't come counts as not booted yet.
+print_pace() {
+    local run=$1 booted=false began=false next=$((SECONDS + PACE_EVERY)) asker="" asked=0
+    local answer="$STALL_MARK.booted"
+    [[ -n "${DEVICE:-}" ]] || booted=true
+    while kill -0 "$run" 2>/dev/null; do
+        if [[ $booted == false && -n "$asker" ]]; then
+            if ! kill -0 "$asker" 2>/dev/null; then
+                wait "$asker" 2>/dev/null || true
+                asker=""
+                if grep -qF "$DEVICE" "$answer" 2>/dev/null; then
+                    booted=true
+                    pace_line "The simulator has booted."
+                fi
+            elif (( SECONDS - asked >= PACE_ASK_SECONDS )); then
+                signal_tree KILL "$asker"
+                wait "$asker" 2>/dev/null || true
+                asker=""
+            fi
+        fi
+        if [[ $booted == false && -z "$asker" ]]; then
+            xcrun simctl list devices booted >"$answer" 2>/dev/null &
+            asker=$!
+            asked=$SECONDS
+        fi
+        # grep reads all of it: one that stopped at the first match would cut the reader short,
+        # and with pipefail a long log would never count as begun.
+        if [[ $began == false ]] && (( $(awk "$swift_testing_marks $swift_testing_events" "$LOG" 2>/dev/null | grep -c '^start' || true) > 0 )); then
+            began=true
+            pace_line "The first test began."
+        fi
+        if (( SECONDS >= next )); then
+            next=$((next + PACE_EVERY))
+            if [[ $began == true ]]; then pace_line "The tests are running."; else pace_line "No test has begun yet."; fi
+        fi
+        sleep "$PACE_LOOK_EVERY"
+    done
+    # A question still out when the run ended goes with it.
+    [[ -z "$asker" ]] || signal_tree KILL "$asker"
 }
 
 # Reads Swift Testing's lines as events, one a line: "start<TAB>Test x()", "end<TAB>Test x()",
@@ -385,7 +464,7 @@ run_watched() {
     "$@" >"$LOG" 2>&1 &
     local run=$!
     watch_for_stall "$phase" "$run" "$$" &
-    local watchdog=$! deadline="" sampler="" pid
+    local watchdog=$! deadline="" sampler="" pacer="" pid
     if [[ -n "$STALL_DEADLINE" ]]; then
         keep_deadline "$run" "$$" &
         deadline=$!
@@ -394,8 +473,12 @@ run_watched() {
         sample_slow_tests "$run" &
         sampler=$!
     fi
+    if [[ $phase == tests ]]; then
+        print_pace "$run" &
+        pacer=$!
+    fi
     # A script's background work doesn't get Ctrl-C or the runner's stop: pass them on.
-    trap 'signal_tree KILL "$run"; signal_tree KILL "$watchdog"; [[ -z "$deadline" ]] || signal_tree KILL "$deadline"; [[ -z "$sampler" ]] || signal_tree KILL "$sampler"; exit 130' INT TERM
+    trap 'signal_tree KILL "$run"; signal_tree KILL "$watchdog"; [[ -z "$deadline" ]] || signal_tree KILL "$deadline"; [[ -z "$sampler" ]] || signal_tree KILL "$sampler"; [[ -z "$pacer" ]] || signal_tree KILL "$pacer"; exit 130' INT TERM
     # The watchdog's word that the run is left behind: wait returns, and the step goes on.
     trap ':' USR1
     wait "$run"
@@ -406,13 +489,16 @@ run_watched() {
     if [[ -s "$STALL_MARK.tree" ]] && ! kill -0 "$run" 2>/dev/null; then
         for pid in $(sort -u "$STALL_MARK.tree"); do kill -KILL "$pid" 2>/dev/null || true; done
     fi
-    # Whatever the watch and the deadline were doing (a report, a sample) ends with the run.
+    # Whatever the watch, the deadline and the pace were doing (a report, a sample, a question
+    # to the simulator) ends with the run.
     signal_tree KILL "$watchdog"
     [[ -z "$deadline" ]] || signal_tree KILL "$deadline"
     [[ -z "$sampler" ]] || signal_tree KILL "$sampler"
+    [[ -z "$pacer" ]] || signal_tree KILL "$pacer"
     wait "$watchdog" 2>/dev/null
     [[ -z "$deadline" ]] || wait "$deadline" 2>/dev/null
     [[ -z "$sampler" ]] || wait "$sampler" 2>/dev/null
+    [[ -z "$pacer" ]] || wait "$pacer" 2>/dev/null
     trap - INT TERM USR1
     STALL_REPORTED=false
     STALL_LEFT_BEHIND=false
@@ -425,7 +511,7 @@ run_watched() {
     if [[ -f "$STALL_ABANDONED" ]]; then
         STALL_LEFT_BEHIND=true
     fi
-    rm -f "$STALL_MARK" "$STALL_ABANDONED" "$STALL_MARK.tree" "$STALL_MARK.running" "$STALL_MARK.running.next" "$STALL_MARK.running.now" "$STALL_MARK".slow-*
+    rm -f "$STALL_MARK" "$STALL_ABANDONED" "$STALL_MARK.tree" "$STALL_MARK.running" "$STALL_MARK.running.next" "$STALL_MARK.running.now" "$STALL_MARK.booted" "$STALL_MARK".slow-*
     rmdir "$STALL_MARK.first" 2>/dev/null || true
     return 0
 }
