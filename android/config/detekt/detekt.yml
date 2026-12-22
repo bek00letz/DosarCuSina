@@ -78,3 +78,7 @@ dosar:
     excludes:
       - '**/ui/add/PickedFileStorage.kt'
       - '**/ui/capture/CapturePorts.kt'
+  DosarActivityOutsideOtherApps:
+    # The one way the app hands something to another app or starts a system picker, which says when
+    # the device has no app for it, and the one way it opens its own screens (OwnScreens).
+    excludes: ['**/ui/ds/OtherApps.kt']

@@ -42,6 +42,8 @@ import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSTopBar
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSSheet
@@ -184,6 +186,7 @@ fun ProviderPocketRow(
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
+    val toasts = LocalToastCenter.current
     val tradeLine = remember(provider) { ProviderSummary.tradeLine(provider) }
     val rating = remember(snap, provider) { DosarSnapshotQueries.providerRating(snap, provider) }
     val lastJob = remember(snap, provider, locks) { ProviderSummary.lastJobLine(snap, provider, locks) }
@@ -223,11 +226,11 @@ fun ProviderPocketRow(
                 DSCompactButton(
                     title = Word.app("Sună").written(),
                     symbol = DSSymbol.PHONE,
-                    onClick = { DocumentSharer.dial(context, phone) },
+                    onClick = { OtherApps.call(context, toasts, phone) },
                 )
                 DSCompactButton(
                     title = Word.app("Mesaj").written(),
-                    onClick = { DocumentSharer.message(context, phone) },
+                    onClick = { OtherApps.message(context, toasts, phone) },
                 )
             }
         }

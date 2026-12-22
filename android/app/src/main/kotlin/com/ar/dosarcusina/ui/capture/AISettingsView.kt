@@ -2,8 +2,6 @@
 
 package com.ar.dosarcusina.ui.capture
 
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,7 +20,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.net.toUri
 import com.ar.dosarcusina.app.ai.AIClient
 import com.ar.dosarcusina.app.ai.AIKeyStatus
 import com.ar.dosarcusina.app.ai.AIModel
@@ -53,6 +50,9 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.DSValidation
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import kotlinx.serialization.SerializationException
 import java.io.IOException
@@ -78,6 +78,21 @@ object AIKeyWording {
         }
     }
 
+    /**
+     * The line under the service's address. Android connects only over https, a home server included
+     * (android-differs.json words this key so on Android: „Merge doar o adresă https://, și pe rețeaua
+     * de acasă.”); an `http://` address shows it as the field's problem.
+     */
+    val addressFootnote: String
+        get() = Word.app("Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.").written()
+
+    /** An `http://` address is refused under the field, in the footnote's words. */
+    fun addressValidation(address: String): DSValidation = if (AISettingsStore.isClearText(address)) {
+        DSValidation.Invalid(addressFootnote)
+    } else {
+        DSValidation.Valid
+    }
+
     val ownServiceRules: String
         get() = Word.app("Serviciul ales are regulile lui pentru ce trimiți. Citește-le înainte să trimiți acte.").written()
 
@@ -100,6 +115,7 @@ fun AISettingsContent(
 ) {
     val context = LocalContext.current
     val graph = LocalAppGraph.current
+    val toasts = LocalToastCenter.current
     val scope = rememberCoroutineScope()
     val settings = remember(context, graph.preferences) {
         AISettingsStore.forGraph(context, graph.preferences)
@@ -130,6 +146,11 @@ fun AISettingsContent(
     }
 
     fun saveAndTest() {
+        // An address Android won't connect to is refused before anything is kept.
+        if (provider == AIProvider.OPEN_AI_COMPATIBLE && !settings.keepBaseURL(baseURL)) {
+            status = AIKeyStatus.Failed(AIProviderError.NOT_CONFIGURED)
+            return
+        }
         val trimmed = typedKey.trim()
         if (trimmed.isNotEmpty()) {
             if (!settings.saveKey(trimmed, provider)) {
@@ -140,9 +161,6 @@ fun AISettingsContent(
             hasKey = true
         }
         settings.setCustomModel(model, provider)
-        if (provider == AIProvider.OPEN_AI_COMPATIBLE) {
-            settings.baseURLText = baseURL
-        }
         val config = settings.config(provider)
         if (config == null) {
             status = AIKeyStatus.Failed(AIProviderError.NOT_CONFIGURED)
@@ -185,7 +203,7 @@ fun AISettingsContent(
                         settings.deleteKey(provider)
                         reloadFor(provider)
                     },
-                    onOpenKeyPage = { url -> openExternalUrl(context, url) },
+                    onOpenKeyPage = { url -> OtherApps.webPage(context, toasts, url) },
                 )
 
                 if (provider == AIProvider.OPEN_AI_COMPATIBLE) {
@@ -194,12 +212,11 @@ fun AISettingsContent(
                         value = baseURL,
                         onValueChange = {
                             baseURL = it
-                            settings.baseURLText = it
+                            settings.keepBaseURL(it)
                         },
+                        validation = AIKeyWording.addressValidation(baseURL),
                         placeholder = Word.app("https://…/v1").written(),
-                        footnote = Word.app(
-                            "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.",
-                        ).written(),
+                        footnote = AIKeyWording.addressFootnote,
                     )
                 }
 
@@ -234,7 +251,7 @@ fun AISettingsContent(
                         }
                     },
                     onTest = ::saveAndTest,
-                    onOpenPolicy = { url -> openExternalUrl(context, url) },
+                    onOpenPolicy = { url -> OtherApps.webPage(context, toasts, url) },
                 )
             }
         }
@@ -409,10 +426,6 @@ private fun ModelOptionRow(
             null
         },
     )
-}
-
-private fun openExternalUrl(context: Context, url: String) {
-    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
 }
 
 private suspend fun fetchPickerModels(

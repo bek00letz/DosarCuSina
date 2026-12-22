@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
-import androidx.core.net.toUri
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.phone.ShareFileProvider
 import com.ar.dosarcusina.archive.v3.Digests
@@ -30,6 +29,8 @@ import com.ar.dosarcusina.store.locks.isLocked
 import com.ar.dosarcusina.store.schema.Attachment
 import com.ar.dosarcusina.store.schema.keptFraming
 import com.ar.dosarcusina.store.schema.keptValues
+import com.ar.dosarcusina.ui.ds.DSToastCenter
+import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.locks.UnlockSession
 import kotlinx.coroutines.Dispatchers
@@ -48,8 +49,6 @@ private const val SAMPLE_STEP = 2
 private const val SHORT_ID_LENGTH = 8
 private const val SHARE_ROOT = "share"
 private const val PHOTO_MAX_SIDE = 1600
-private const val TEL_SCHEME = "tel:"
-private const val SMS_SCHEME = "smsto:"
 
 /** Safe off-thread bitmap loading, framing crop/rotation, and PDF page rendering. */
 object DocumentMedia {
@@ -195,8 +194,11 @@ object DocumentSharer {
         return types.isSharedWithCare(asset.keptValues.value[types.typeField]?.textValue)
     }
 
-    /** How a „Trimite” ended: the share sheet opened, the person didn't confirm, or the files failed. */
-    enum class Outcome { SENT, NOT_CONFIRMED, FAILED }
+    /**
+     * How a „Trimite” ended: the share sheet opened, the person didn't confirm, the files failed, or
+     * the device has no app to send with (the failure toast already said so, [OtherApps]).
+     */
+    enum class Outcome { SENT, NOT_CONFIRMED, FAILED, NO_APP }
 
     /**
      * Sends [attachment] out of the phone: the one way a document leaves. A document a locked section
@@ -206,6 +208,7 @@ object DocumentSharer {
     @Suppress("LongParameterList")
     suspend fun share(
         context: Context,
+        toasts: DSToastCenter?,
         binder: OpenBinder,
         session: UnlockSession,
         shareFolder: File,
@@ -218,19 +221,21 @@ object DocumentSharer {
         if (session.confirmSharing(fromLockedCategory = locked, reason = reason) != UnlockResult.SUCCESS) {
             return Outcome.NOT_CONFIRMED
         }
-        return if (open(context, binder, shareFolder, attachment, snap, chooserTitle)) Outcome.SENT else Outcome.FAILED
+        return open(context, toasts, binder, shareFolder, attachment, snap, chooserTitle)
     }
 
     @Suppress("LongParameterList")
     private suspend fun open(
         context: Context,
+        toasts: DSToastCenter?,
         binder: OpenBinder,
         shareFolder: File,
         attachment: Attachment,
         snap: BinderSnapshot,
         chooserTitle: String,
-    ): Boolean = withContext(Dispatchers.IO) {
-        val prepared = prepareShareFiles(context, binder, shareFolder, attachment, snap) ?: return@withContext false
+    ): Outcome = withContext(Dispatchers.IO) {
+        val prepared = prepareShareFiles(context, binder, shareFolder, attachment, snap)
+            ?: return@withContext Outcome.FAILED
         withContext(Dispatchers.Main) {
             val (uris, mime) = prepared
             val intent = if (uris.size == 1) {
@@ -246,9 +251,8 @@ object DocumentSharer {
             }.apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(intent, chooserTitle))
+            if (OtherApps.share(context, toasts, intent, chooserTitle)) Outcome.SENT else Outcome.NO_APP
         }
-        true
     }
 
     /**
@@ -289,17 +293,5 @@ object DocumentSharer {
             framed.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, out)
             out.toByteArray()
         }
-    }
-
-    fun dial(context: Context, phone: String) {
-        val digits = phone.filter { it.isDigit() || it == '+' }
-        if (digits.isEmpty()) return
-        context.startActivity(Intent(Intent.ACTION_DIAL, "$TEL_SCHEME$digits".toUri()))
-    }
-
-    fun message(context: Context, phone: String) {
-        val digits = phone.filter { it.isDigit() || it == '+' }
-        if (digits.isEmpty()) return
-        context.startActivity(Intent(Intent.ACTION_SENDTO, "$SMS_SCHEME$digits".toUri()))
     }
 }

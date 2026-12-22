@@ -2342,7 +2342,8 @@
     <string name="app_pe_pauza_8e60dc">Pe pauză</string>
     <!-- iOS: Pe pauză · %@ -->
     <string name="app_pe_pauza_x_80dea4">Pe pauză · %1$s</string>
-    <string name="app_pe_reteaua_de_acasa_merge_si_cf98fc">Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.</string>
+    <!-- iOS: Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio. · Android says it differently: Android connects only over https (its default for the whole app since Android 9), a server on the home network included, so the iPhone's promise of http:// at home isn't true here. -->
+    <string name="app_pe_reteaua_de_acasa_merge_si_cf98fc">Merge doar o adresă https://, și pe rețeaua de acasă.</string>
     <!-- iOS: Pe spatele documentului scrie: %@ -->
     <string name="app_pe_spatele_documentului_scrie_x_ddf511">Pe spatele documentului scrie: %1$s</string>
     <!-- iOS: Pe telefon am citit: %@ -->
@@ -3141,8 +3142,30 @@
     <string name="app_lasa_aplicatia_activa_02c3e2">Lasă aplicația activă</string>
     <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
     <string name="app_notificarile_se_pot_opri_daca_e0e818">Notificările se pot opri dacă Android pune aplicația în repaus.</string>
+    <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
+    <string name="app_nu_am_gasit_o_aplicatie_care_sa_9628e6">Nu am găsit o aplicație care să deschidă pagina. Copiază adresa și deschide-o pe alt dispozitiv.</string>
+    <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
+    <string name="app_nu_am_gasit_o_aplicatie_de_28f8da">Nu am găsit o aplicație de calendar. Instalează una, apoi încearcă din nou.</string>
+    <!-- Android's own, said on no iPhone screen: An Android device can be without a camera app, or have it turned off, and the app says so with what to do instead. The iPhone always has its camera, so no iPhone screen says it. -->
+    <string name="app_nu_am_gasit_o_aplicatie_de_48460e">Nu am găsit o aplicație de cameră. Alege o poză a actului din poze sau din Fișiere.</string>
+    <!-- Android's own, said on no iPhone screen: An Android device can be without a contacts app, or have it turned off, and the app says so, pointing to the fields under the picker. The iPhone's contact picker is part of the system, so no iPhone screen says it. -->
+    <string name="app_nu_am_gasit_o_aplicatie_de_eaf2b9">Nu am găsit o aplicație de contacte. Scrie numele și numărul mai jos.</string>
+    <!-- Android's own, said on no iPhone screen: On Android the photo picker goes through the phone's own apps, which can be turned off, and the app says so with what to do. The iPhone's photo picker is part of the system, so no iPhone screen says it. -->
+    <string name="app_nu_am_gasit_o_aplicatie_din_care_ae2950">Nu am găsit o aplicație din care să aleg o poză. Verifică în setările telefonului că aplicația Fișiere e pornită.</string>
+    <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
+    <string name="app_nu_am_gasit_o_aplicatie_prin_dbb899">Nu am găsit o aplicație prin care să trimit. Instalează una, de exemplu pentru e-mail, apoi încearcă din nou.</string>
+    <!-- Android's own, said on no iPhone screen: On Android the Files app that picks and saves files can be turned off, and the app says so with what to do. On the iPhone it can't, so no iPhone screen says it. -->
+    <string name="app_nu_am_putut_deschide_aplicatia_58123c">Nu am putut deschide aplicația Fișiere. Verifică în setările telefonului că e pornită.</string>
+    <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
+    <string name="app_nu_am_putut_deschide_setarile_012c28">Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.</string>
     <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
     <string name="app_opreste_intreruperea_aplicatiei_c09658">Oprește întreruperea aplicației când nu e folosită.</string>
+    <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
+    <string name="app_pe_acest_dispozitiv_nu_am_gasit_5ad820">Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon.</string>
+    <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
+    <string name="app_pe_acest_dispozitiv_nu_am_gasit_2ba1c6">Pe acest dispozitiv nu am găsit o aplicație pentru mesaje. Copiază numărul și scrie de pe telefon.</string>
+    <!-- Android's own, said on no iPhone screen: On Android a permission is asked through a system screen that a phone's maker can change or turn off, and the app says so with where to give it instead. On the iPhone the system always asks, so no iPhone screen says it. -->
+    <string name="app_telefonul_nu_a_putut_cere_8ad025">Telefonul nu a putut cere permisiunea. Dă-o din setările telefonului, la Dosar cu Șină.</string>
     <!-- shared -->
     <!-- iOS: %@ și %@ -->
     <string name="shared_x_si_x_495641">%1$s și %2$s</string>

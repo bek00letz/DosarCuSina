@@ -2,7 +2,6 @@
 
 package com.ar.dosarcusina.ui.dosar
 
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -84,8 +83,10 @@ import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.DSValueAction
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
+import com.ar.dosarcusina.ui.ds.OtherAppTask
 import com.ar.dosarcusina.ui.ds.SecretRevealOutcome
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.SecretReveal
 import com.ar.dosarcusina.ui.locks.SectionRowGate
@@ -195,8 +196,8 @@ fun AssetEditSheet(
     var examplePrompt by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
+    val photoPicker = rememberOtherAppLauncher(OtherAppTask.PHOTOS, ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri ?: return@rememberOtherAppLauncher
         scope.launch {
             val file = DocumentMedia.readPickedPhoto(context, uri) ?: return@launch
             runCatching { binder.assets.setPhoto(asset, file) }

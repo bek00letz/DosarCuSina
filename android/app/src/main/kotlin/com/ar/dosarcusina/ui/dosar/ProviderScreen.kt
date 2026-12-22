@@ -59,6 +59,7 @@ import com.ar.dosarcusina.ui.ds.DSToggleField
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
+import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.LockedRow
 import com.ar.dosarcusina.ui.locks.LockedWording
@@ -153,8 +154,8 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot) {
             ProviderHeaderCard(provider)
             ProviderContactCard(
                 phone = provider.phone,
-                onCall = { provider.phone?.let { DocumentSharer.dial(context, it) } },
-                onMessage = { provider.phone?.let { DocumentSharer.message(context, it) } },
+                onCall = { provider.phone?.let { OtherApps.call(context, toasts, it) } },
+                onMessage = { provider.phone?.let { OtherApps.message(context, toasts, it) } },
                 onCopy = {
                     provider.phone?.let {
                         Clipboard.copy(context, it, Clipboard.Kind.ORDINARY)

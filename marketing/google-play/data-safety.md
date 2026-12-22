@@ -20,7 +20,7 @@ The owner's choice (December 2026), by Play's words:
 | Question | Answer |
 | :--- | :--- |
 | Does your app collect or share any of the required user data types? | Yes |
-| Is all of the user data collected by your app encrypted in transit? | Yes (HTTPS to the provider) |
+| Is all of the user data collected by your app encrypted in transit? | Yes (HTTPS to the provider: the Android app connects to an AI service only over https, one on the home network included) |
 | Do you provide a way for users to request that their data is deleted? | No: we hold none; what is on the phone goes when the person deletes it or the app |
 | Data types | **Photos and videos › Photos** and **Files and docs**: collected, not shared |
 | Is this data processed ephemerally? | No (we can't speak for the provider) |

@@ -22,6 +22,7 @@ import com.ar.dosarcusina.app.MainActivity
 import com.ar.dosarcusina.app.appGraph
 import com.ar.dosarcusina.app.locale.AppLocale
 import com.ar.dosarcusina.ui.ds.DosarTheme
+import com.ar.dosarcusina.ui.ds.OwnScreens
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -128,7 +129,7 @@ class ShareReceiveModel(application: Application) : AndroidViewModel(application
             }
             if (alone != null && destination == OpenedFile.Destination.RESTORE) {
                 if (!cancellation.isStopped) {
-                    app.startActivity(MainActivity.openBackupIntent(app, alone.uri))
+                    OwnScreens.open(app, MainActivity.openBackupIntent(app, alone.uri))
                     handOver.value = true
                 }
                 return@launch

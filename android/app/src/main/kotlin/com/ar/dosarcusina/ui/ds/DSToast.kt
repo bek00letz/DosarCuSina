@@ -63,8 +63,16 @@ data class DSToast(
         fun undoDeletion(title: String, receipt: DSUndo): DSToast =
             DSToast(title, tone = DSToastTone.DELETED, undo = receipt, durationMillis = LONGER_MILLIS)
 
-        /** A failed save or undo, said in plain words with what to do next ([message], the caller's). */
-        fun failure(message: String): DSToast = DSToast(message, tone = DSToastTone.FAILURE)
+        /**
+         * A failed save or undo, said in plain words with what to do next ([message], the caller's),
+         * and the next step itself when there is one ([offer]: „Copiază” where no app could call).
+         */
+        fun failure(message: String, offer: Offer? = null): DSToast = DSToast(
+            message,
+            tone = DSToastTone.FAILURE,
+            offer = offer,
+            durationMillis = if (offer == null) STANDARD_MILLIS else LONGER_MILLIS,
+        )
 
         /** The words of an undo that didn't work. */
         internal val undoFailed: String
