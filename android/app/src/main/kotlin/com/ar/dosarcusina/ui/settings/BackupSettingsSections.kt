@@ -109,6 +109,27 @@ private class BackupScreenState(
     var keptRefreshTick by mutableIntStateOf(0)
 
     /**
+     * Starts [body] as [kind] unless other work is under way: the work is marked started before the
+     * first frame after the tap, so a second quick tap finds it running and starts nothing. [body]
+     * ends the work itself ([work] back to null) where it hands over to the person or to more work.
+     */
+    private fun startOnce(kind: BackupWorkKind, body: suspend CoroutineScope.() -> Unit) {
+        if (work != null) return
+        work = kind
+        scope.launch {
+            try {
+                body()
+            } catch (
+                // Work that stops on an error ends, so the buttons come back; the error goes on as it was.
+                @Suppress("TooGenericExceptionCaught") error: Throwable,
+            ) {
+                work = null
+                throw error
+            }
+        }
+    }
+
+    /**
      * The phone's lock for the whole binder, whenever any lock is on, as iOS's `BackupFlow`: every time,
      * even with the session open, which it leaves as it is. The work is already marked started.
      */
@@ -119,8 +140,7 @@ private class BackupScreenState(
     ) == UnlockResult.SUCCESS
 
     fun inspectFile(file: File, password: String?) {
-        scope.launch {
-            work = BackupWorkKind.READING
+        startOnce(BackupWorkKind.READING) {
             val outcome = BackupOperations.inspectWithService(binder, file, password)
             work = null
             when (outcome) {
@@ -140,8 +160,7 @@ private class BackupScreenState(
      */
     fun handlePickedUri(uri: Uri?) {
         if (uri == null) return
-        scope.launch {
-            work = BackupWorkKind.READING
+        startOnce(BackupWorkKind.READING) {
             val staged = BackupOperations.stageBackup(graph.places) { context.contentResolver.openInputStream(uri) }
             work = null
             staged.onSuccess { file -> inspectFile(file, password = null) }
@@ -162,7 +181,7 @@ private class BackupScreenState(
         val file = pendingSave.value?.let(::File)
         pendingSave.value = null
         if (uri == null) {
-            file?.delete()
+            file?.let(BackupOperations::discardExport)
             return
         }
         scope.launch {
@@ -184,7 +203,7 @@ private class BackupScreenState(
                     } ?: error("The picker's file can't be written")
                 }.onFailure { removeChosenFile(uri) }
             }
-            made.delete()
+            withContext(Dispatchers.IO) { BackupOperations.discardExport(made) }
             saved.onFailure { failed(it, makingACopy = true) }
         }
     }
@@ -205,12 +224,10 @@ private class BackupScreenState(
         saveLauncher: OtherAppLauncher<String>,
         toasts: DSToastCenter?,
     ) {
-        if (work != null) return
-        scope.launch {
-            work = BackupWorkKind.CONFIRMING
+        startOnce(BackupWorkKind.CONFIRMING) {
             if (!confirmWholeBinder(Word.app("Fă o copie de siguranță a dosarului.").written())) {
                 work = null
-                return@launch
+                return@startOnce
             }
             work = BackupWorkKind.EXPORTING
             val outcome = BackupOperations.exportToBackupsCache(binder, graph.places, password)
@@ -231,8 +248,7 @@ private class BackupScreenState(
     fun runImport(pending: BackupOperations.PendingImport, mode: ArchiveImportMode) {
         if (work != null) return
         pendingImport = null
-        scope.launch {
-            work = BackupWorkKind.CONFIRMING
+        startOnce(BackupWorkKind.CONFIRMING) {
             val reason = when (mode) {
                 ArchiveImportMode.REPLACE -> Word.app("Înlocuiește tot dosarul cu copia.").written()
                 ArchiveImportMode.MERGE -> Word.app("Adaugă în dosar ce e în copie.").written()
@@ -241,7 +257,7 @@ private class BackupScreenState(
                 // Not confirmed: the backup's choice comes back, as on the iPhone.
                 pendingImport = pending
                 work = null
-                return@launch
+                return@startOnce
             }
             work = BackupWorkKind.IMPORTING
             val outcome = BackupOperations.importPending(binder, graph.places, pending, mode)
@@ -253,8 +269,7 @@ private class BackupScreenState(
     }
 
     fun restoreKeptCopy(copy: File) {
-        scope.launch {
-            work = BackupWorkKind.READING
+        startOnce(BackupWorkKind.READING) {
             val staged = BackupOperations.copyIntoStaging(graph.places) { dst ->
                 copy.copyTo(dst, overwrite = true)
             }
@@ -266,12 +281,11 @@ private class BackupScreenState(
 
     fun resetBinder() {
         isConfirmingReset = false
-        scope.launch {
-            work = BackupWorkKind.CONFIRMING
+        startOnce(BackupWorkKind.CONFIRMING) {
             // The whole binder is set aside, as „Înlocuiește tot” replaces it: the same ask.
             if (!confirmWholeBinder(Word.app("Confirmă că ești tu.").written())) {
                 work = null
-                return@launch
+                return@startOnce
             }
             work = BackupWorkKind.RESETTING
             // The old binder is set aside whole, its codes included (AppGraph.resetBinder): no copy
