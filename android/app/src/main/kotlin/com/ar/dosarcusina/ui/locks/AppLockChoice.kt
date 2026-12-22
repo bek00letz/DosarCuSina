@@ -32,20 +32,24 @@ class AppLockChoice(private val preferences: PhonePreferences, private val sessi
     val isOn: Boolean get() = isOn(preferences.values.value)
 
     /** Turns the lock [on] or off, asking first with [reason]. */
-    suspend fun set(on: Boolean, reason: String): Outcome {
+    suspend fun set(on: Boolean, reason: String): Outcome = confirm(on, reason) ?: keep(on)
+
+    /** Asks the person for the change: null once they confirmed, else how it ended. */
+    private suspend fun confirm(on: Boolean, reason: String): Outcome.NotConfirmed? =
         if (on) {
-            val result = session.unlock(reason)
-            if (result != UnlockResult.SUCCESS) return Outcome.NotConfirmed(result)
+            session.unlock(reason).takeUnless { it == UnlockResult.SUCCESS }?.let { Outcome.NotConfirmed(it) }
         } else {
-            session.confirmLowering(reason) ?: return Outcome.NotConfirmed(null)
+            if (session.confirmLowering(reason) == null) Outcome.NotConfirmed(null) else null
         }
-        return try {
+
+    /** Keeps the confirmed choice on disk before it counts. */
+    private suspend fun keep(on: Boolean): Outcome =
+        try {
             withContext(Dispatchers.IO) { preferences.keep(PREF_APP_LOCK, JsonPrimitive(on)) }
             Outcome.Kept
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
             Outcome.NotKept(SaveFailureWording.message(error, formKept = false))
         }
-    }
 
     companion object {
         /** What a preferences file that is there and can't be read stands for: the lock on. */
