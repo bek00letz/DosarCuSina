@@ -11,7 +11,9 @@
 #                       development build's, so a build in Xcode of either leaves the
 #                       catalogs as they are, and checks the bundle the way App Store
 #                       Connect will (scripts/bundle-check.sh)
-# The privacy check has its own workflow (privacy-check.yml).
+# The privacy check has its own workflow (privacy-check.yml). build-and-test and release-build
+# run only when the pull request touches what the iPhone app's checks read (the `changes` job,
+# scripts/changed-sides.py); the architecture check always runs.
 name: Checks
 
 on:
@@ -28,6 +30,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Which side's checks this pull request needs (scripts/changed-sides.py, where what each side
+  # reads is listed once): build-and-test and release-build run only when the iPhone app's side is
+  # touched. A job its `if` leaves out counts as passed, so the required checks never wait. A push
+  # to main, a file on no list, or an answer that didn't come (this job failed) runs everything.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.sides.outputs.ios }}
+      android: ${{ steps.sides.outputs.android }}
+    steps:
+      - name: Check out the full history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Work out which side changed
+        id: sides
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ $EVENT == pull_request ]]; then
+            python3 scripts/changed-sides.py --base "$BASE_SHA" --head "$HEAD_SHA"
+          else
+            python3 scripts/changed-sides.py --all
+          fi
+
   architecture-check:
     name: architecture-check
     runs-on: ubuntu-latest
@@ -44,6 +76,7 @@ jobs:
       - name: Check the rules against their fixtures
         run: |
           scripts/architecture-check.sh --self-test
+          python3 scripts/changed-sides.py --self-test
           python3 scripts/plural-check.py --self-test
           python3 scripts/catalog-check.py --self-test
 
@@ -77,6 +110,8 @@ jobs:
 
   build-and-test:
     name: build-and-test
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
     # The app uses the iOS 27 SDK, so it needs Xcode 27. GitHub keys its Mac images by
     # Xcode major version; the standard size is free for public repositories.
     runs-on: xcode-27
@@ -191,6 +226,8 @@ jobs:
 
   release-build:
     name: release-build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
     # The configuration TestFlight and the App Store get: code that only builds in
     # development (inside `#if DEBUG`, for example) must not break it.
     runs-on: xcode-27
