@@ -58,6 +58,10 @@ struct UpcomingRoot: View {
         .onReceive(NotificationCenter.default.publisher(for: OutsideActionFailures.didChange)) { _ in reload() }
         // A lock turned on or off in Setări changes what each row may say: read again at once.
         .onReceive(NotificationCenter.default.publisher(for: SectionLocks.didChange)) { _ in reload() }
+        // A deadline whose section is gone changes nothing in the store when the first download
+        // finishes, so the list reads again once the binder is whole (never before that download
+        // has finished) to move it under „Rămase fără secțiune”.
+        .onReceive(NotificationCenter.default.publisher(for: CloudArrival.didBecomeWhole)) { _ in reload() }
         .confirmationDialog(
             Text("Amâni până când?"),
             isPresented: Binding(get: { snoozing != nil }, set: { if !$0 { snoozing = nil } }),
