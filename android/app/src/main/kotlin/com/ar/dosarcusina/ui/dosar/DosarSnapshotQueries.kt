@@ -22,6 +22,7 @@ import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.locks.DocumentSections
 import com.ar.dosarcusina.store.locks.RecordLock
+import com.ar.dosarcusina.store.locks.isLocked
 import com.ar.dosarcusina.store.locks.lock
 import com.ar.dosarcusina.store.obligations.completion
 import com.ar.dosarcusina.store.obligations.cycleReminders

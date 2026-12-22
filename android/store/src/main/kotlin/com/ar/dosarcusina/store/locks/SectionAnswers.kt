@@ -170,10 +170,15 @@ class DocumentSections(
      */
     internal fun lock(document: Attachment, isLocked: (Asset) -> Boolean): RecordLock {
         val belongs = of(document)
-        belongs.firstOrNull(isLocked)?.let { return RecordLock.Section(it.id) }
-        if (document.asset == null && document.assetID != null) return RecordLock.UnknownSection
-        belongs.firstOrNull()?.let { return RecordLock.Section(it.id) }
-        return if (belongsToTheHousehold(document)) RecordLock.Open else RecordLock.UnknownSection
+        val lockedSection = belongs.firstOrNull(isLocked)
+        val lostItsOwn = document.asset == null && document.assetID != null
+        return when {
+            lockedSection != null -> RecordLock.Section(lockedSection.id)
+            lostItsOwn -> RecordLock.UnknownSection
+            belongs.isNotEmpty() -> RecordLock.Section(belongs.first().id)
+            belongsToTheHousehold(document) -> RecordLock.Open
+            else -> RecordLock.UnknownSection
+        }
     }
 }
 
