@@ -1,6 +1,9 @@
 package com.ar.dosarcusina.ui.ds
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,6 +26,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -30,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import com.ar.dosarcusina.core.text.SealedText
 import com.ar.dosarcusina.core.wording.Word
 
 // The fields, one per kind of value, as the iPhone app's DS…Field controls: Android's own outlined
@@ -61,8 +66,12 @@ fun DSTextField(
 }
 
 /**
- * A field for a secret such as an API key or a PIN code, as the iPhone app's `DSSecureField`:
- * hidden while typing unless the person shows it, never corrected or suggested.
+ * Typing a secret such as a PIN code or an API key, hidden while typing unless the person shows it
+ * and never corrected or suggested, as the iOS app's `DSSecretField`. A code already kept
+ * ([value] sealed) is never shown here, not even as hidden characters: the field says it is kept
+ * and offers „Schimbă”, which empties it for a new code, and „Scoate”, which empties it. A new code
+ * is typed with its characters hidden. [value] holds the stored (sealed) text, or what the person
+ * typed; saving seals it.
  */
 @Composable
 fun DSSecretField(
@@ -73,6 +82,25 @@ fun DSSecretField(
     validation: DSValidation = DSValidation.Valid,
     footnote: String? = null,
 ) {
+    var isReplacing by rememberSaveable { mutableStateOf(false) }
+    var wantsFocus by remember { mutableStateOf(false) }
+    if (SealedText.isSealed(value) && !isReplacing) {
+        KeptSecret(
+            title = title,
+            footnote = footnote,
+            modifier = modifier,
+            onChange = {
+                isReplacing = true
+                wantsFocus = true
+                onValueChange("")
+            },
+            onRemove = {
+                isReplacing = true
+                onValueChange("")
+            },
+        )
+        return
+    }
     var isShown by rememberSaveable { mutableStateOf(false) }
     val toggle = Word.app(if (isShown) "Ascunde" else "Arată").written()
     val chrome = rememberFieldChrome(
@@ -81,6 +109,12 @@ fun DSSecretField(
         onValueChange,
         modifier,
     )
+    LaunchedEffect(wantsFocus) {
+        if (wantsFocus) {
+            chrome.focus.requestFocus()
+            wantsFocus = false
+        }
+    }
     OutlinedSecureTextField(
         state = chrome.state,
         modifier = chrome.modifier,
@@ -102,6 +136,34 @@ fun DSSecretField(
     )
 }
 
+/** A code kept from before: „Păstrat, ascuns”, with „Schimbă” and „Scoate”. */
+@Composable
+private fun KeptSecret(
+    title: String,
+    footnote: String?,
+    modifier: Modifier,
+    onChange: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val colors = DS.colors
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(DSSpace.xxs)) {
+        DSText(title, DSTextStyle.SUBHEADLINE, color = colors.secondaryLabel)
+        DSAdaptiveStack(spacing = DSSpace.s) {
+            Row(
+                modifier = Modifier.heightIn(min = DSControl.minimumHitTarget).semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(DSSpace.xs),
+            ) {
+                DSIcon(DSSymbol.LOCK, colors.secondaryLabel)
+                DSText(Word.app("Păstrat, ascuns").written(), DSTextStyle.BODY)
+            }
+            DSLinkButton(title = Word.app("Schimbă").written(), onClick = onChange)
+            DSLinkButton(title = Word.app("Scoate").written(), onClick = onRemove, role = DSButtonRole.DESTRUCTIVE)
+        }
+        footnote?.let { DSText(it, DSTextStyle.FOOTNOTE, color = colors.secondaryLabel) }
+    }
+}
+
 /** What a field says around its value. */
 internal data class FieldLook(
     val title: String,
@@ -112,6 +174,8 @@ internal data class FieldLook(
 
 private class FieldChrome(
     val state: TextFieldState,
+    /** Brings the field into focus, as „Schimbă” does for a new code. */
+    val focus: FocusRequester,
     val modifier: Modifier,
     val isError: Boolean,
     val placeholder: (@Composable () -> Unit)?,
@@ -151,6 +215,7 @@ private fun rememberFieldChrome(
     )
     return FieldChrome(
         state = state,
+        focus = focus,
         modifier = fieldModifier,
         isError = shown is DSValidation.Invalid,
         placeholder = if (hint != null) {
