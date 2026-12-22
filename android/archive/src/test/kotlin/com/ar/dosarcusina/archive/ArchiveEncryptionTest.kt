@@ -9,6 +9,7 @@ import org.junit.jupiter.api.assertThrows
 import java.util.HexFormat
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
+import kotlin.random.Random
 
 // The iOS app's ArchiveEncryptionTests ("Password-protected backups"), the protected cases of
 // ValuesFromOutsideTests and the opening rule of DossierArchiveReader, case for case.
@@ -178,8 +179,10 @@ class ArchiveEncryptionTest {
 
     @Test
     fun `a chunk changed after it was made is a damaged part, found where it is read`() {
-        val zip = createArchive(listOf(Entry("vault/a.bin", ByteArray(5_000) { (it % 249).toByte() })))
+        // Bytes that don't compress, so the archive spans several chunks and the first is not the last.
+        val zip = createArchive(listOf(Entry("vault/a.bin", Random(7).nextBytes(5_000))))
         val sealed = encrypt(zip, password, iterations = 1_000, chunkSize = 1_024)
+        assertTrue(sealed.size - ArchiveEncryption.HEADER_SIZE > 2 * (1_024 + ArchiveEncryption.TAG_SIZE))
         val at = ArchiveEncryption.HEADER_SIZE + 100
         sealed[at] = (sealed[at].toInt() xor 1).toByte()
         val error = assertThrows<ArchiveError> {
