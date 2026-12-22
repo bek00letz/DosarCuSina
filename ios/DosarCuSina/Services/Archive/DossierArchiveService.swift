@@ -17,8 +17,8 @@ public enum ArchiveError: LocalizedError, Equatable {
     case wrongPassword
     /// A protected archive was given an empty password: nothing was typed.
     case noPasswordTyped
-    /// A document, by its title, is bigger than one file of a backup may be.
-    case documentTooLarge(String)
+    /// A document, by its title, is bigger than one file of a backup may be; its id opens its page.
+    case documentTooLarge(String, attachmentID: UUID)
     /// A section's photo, by the section's name, is bigger than one file of a backup may be.
     case photoTooLarge(String)
 
@@ -44,7 +44,7 @@ public enum ArchiveError: LocalizedError, Equatable {
             return String(localized: "Parola nu deschide copia. Verifică literele mari și mici și încearcă din nou.")
         case .noPasswordTyped:
             return String(localized: "Nu ai scris nicio parolă. Scrie parola cu care a fost făcută copia.", comment: "Backup: a protected backup was opened with nothing typed for its password.")
-        case .documentTooLarge(let title):
+        case .documentTooLarge(let title, _):
             return String(localized: "„\(title)” e prea mare pentru o copie de siguranță. Scoate-l din dosar și păstrează-l în altă parte, apoi fă copia din nou.", comment: "Backup: one document is larger than a backup's file may be. The argument is the document's title.")
         case .photoTooLarge(let name):
             return String(localized: "Poza secțiunii „\(name)” e prea mare pentru o copie de siguranță. Pune o poză mai mică, apoi fă copia din nou.", comment: "Backup: a section's photo is larger than a backup's file may be. The argument is the section's name.")

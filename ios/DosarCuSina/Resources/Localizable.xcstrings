@@ -9321,6 +9321,9 @@
     "Vezi ce-ți trebuie" : {
 
     },
+    "Vezi documentul" : {
+      "comment" : "Opens the document a backup stopped on because it is too large."
+    },
     "Vezi documentul mare" : {
       "comment" : "VoiceOver label of the document thumbnail in the review."
     },

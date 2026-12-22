@@ -2455,6 +2455,7 @@
    "Vezi actul": {"name": "app_vezi_actul_8b9954", "args": [], "text": "Vezi actul"},
    "Vezi ce am învățat din documentele protejate": {"name": "app_vezi_ce_am_invatat_din_d5576c", "args": [], "text": "Vezi ce am învățat din documentele protejate"},
    "Vezi ce-ți trebuie": {"name": "app_vezi_ce_ti_trebuie_2aaa80", "args": [], "text": "Vezi ce-ți trebuie"},
+   "Vezi documentul": {"name": "app_vezi_documentul_f71184", "args": [], "text": "Vezi documentul"},
    "Vezi documentul mare": {"name": "app_vezi_documentul_mare_52c8c3", "args": [], "text": "Vezi documentul mare"},
    "Vezi factura": {"name": "app_vezi_factura_d9b593", "args": [], "text": "Vezi factura"},
    "Vezi termenul": {"name": "app_vezi_termenul_6948eb", "args": [], "text": "Vezi termenul"},
