@@ -655,6 +655,64 @@
         }
       }
     },
+    "%lld coduri din copie nu au intrat în dosar; ce aveai pe telefon a rămas." : {
+      "comment" : "After importing a backup: codes it carried that didn't come back (another device's key, or a section that isn't there); the phone's own stayed. Romanian plural forms.",
+      "localizations" : {
+        "ro" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld coduri din copie nu au intrat în dosar; ce aveai pe telefon a rămas."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Un cod din copie nu a intrat în dosar; ce aveai pe telefon a rămas."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de coduri din copie nu au intrat în dosar; ce aveai pe telefon a rămas."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld coduri sunt în secțiuni pe care copia nu le are; rămân doar în copia păstrată acum." : {
+      "comment" : "Before replacing everything with a backup: codes kept in sections the backup lacks, with Romanian plural forms.",
+      "localizations" : {
+        "ro" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld coduri sunt în secțiuni pe care copia nu le are; rămân doar în copia păstrată acum."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Un cod e într-o secțiune pe care copia nu o are; rămâne doar în copia păstrată acum."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de coduri sunt în secțiuni pe care copia nu le are; rămân doar în copia păstrată acum."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld contacte" : {
       "comment" : "Agenda box: how many people and firms are saved.",
       "localizations" : {
@@ -3435,8 +3493,8 @@
     "Copia are parolă" : {
       "comment" : "Title of the prompt for a backup's password."
     },
-    "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea." : {
-      "comment" : "What a backup contains, said before every backup."
+    "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și cele secrete intră doar într-o copie cu parolă." : {
+      "comment" : "What a backup contains, said before every backup: the codes go only into one with a password."
     },
     "Copia de siguranță" : {
       "comment" : "Title of the system's progress while a backup step runs in the background."
@@ -3502,7 +3560,7 @@
         }
       }
     },
-    "Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete nu intră în copie." : {
+    "Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete intră doar într-o copie cu parolă." : {
       "comment" : "Footer of the backup section."
     },
     "Copia nu s-a făcut" : {
@@ -3679,10 +3737,10 @@
     "Dacă ai plătit ceva." : {
       "comment" : "Under a visit's optional cost."
     },
-    "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân." : {
+    "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță." : {
       "comment" : "Warning before replacing everything with a backup."
     },
-    "Dacă alegi „Înlocuiește”, ce ai acum se șterge de pe toate dispozitivele tale și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân." : {
+    "Dacă alegi „Înlocuiește”, ce ai acum se șterge de pe toate dispozitivele tale și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță." : {
       "comment" : "Warning before replacing everything with a backup while the binder syncs with iCloud."
     },
     "Dacă e un contor nou, cele vechi rămân în istoric." : {

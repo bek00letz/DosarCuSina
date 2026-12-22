@@ -9,8 +9,12 @@ import SwiftData
 ///   field types, reminders); an archive brings only their order, whether they
 ///   show on the binder and their lock;
 /// - a lock is never made weaker: a category or field locked on this phone stays locked;
-/// - secrets (PIN codes, secret rows) never come from an archive, and the ones
-///   this phone keeps for the same records stay, in both modes;
+/// - codes (PIN codes, secret rows) come only from the archive's own list of them
+///   (`DossierV3.Secret`), with the record they belong to: the archive's code where the
+///   archive's copy of the record is written (always in "Înlocuiește tot", when it changed
+///   later when adding), sealed with this phone's key; an archive never clears a code, so the
+///   phone's own stay wherever the archive carries none, and one the phone can't open, or for
+///   a field or a section that isn't there, is left out and counted (`codesNotBack`);
 /// - parents follow the same rule as "Mută la…", so nothing ends up filed under itself;
 /// - no record's last change is later than now;
 /// - a record that is both here and in the archive is merged by one rule, whatever its
@@ -36,6 +40,8 @@ struct DossierImporter {
     /// False for a binder that syncs: a backup's examples stay out, so none reaches the person's
     /// other devices (`PersistenceController.syncs`).
     var keepsExamples = true
+    /// Seals the codes the archive carries as the code itself, and opens those it carries sealed.
+    var sealer: SecretSealer = .device
     var now = Date()
     /// Every record the archive's records were written onto, or a built-in it didn't mention:
     /// what "Înlocuiește tot" keeps.
@@ -69,6 +75,9 @@ struct DossierImporter {
         let measurements = try importMeasurements(&result, assets: assets)
         try importAttachments(&result, assets: assets, obligations: obligations, entries: entries, serviceItems: serviceItems, measurements: measurements, providers: providers)
         try importIssuerLessons(&result)
+        // The codes for sections the archive doesn't have, and those it can't read, don't come back.
+        let archived = Set(package.assets.compactMap { uuid($0.id) })
+        result.codesNotBack += package.secretsNotRead + package.secrets.filter { uuid($0.asset).map { !archived.contains($0) } ?? true }.count
         if mode == .replace { try removeWhatTheArchiveLacks() }
         // The app's own step inside the import's writer, which gives no change times: what it
         // changes keeps the time it had (the archive's, or the phone's), and the deadline it
@@ -312,6 +321,7 @@ struct DossierImporter {
     private func importAssets(_ result: inout ArchiveImportResult, definitions: [String: TemplateDefinition], phone: PhoneKeeps) throws -> [UUID: Asset] {
         var map = try existing(Asset.self, id: \.id)
         var written: [(Asset, DossierV3.Asset)] = []
+        let codes = Dictionary(grouping: package.secrets) { uuid($0.asset) }
         for dto in package.assets where keepsExamples || !dto.isExample {
             guard let id = uuid(dto.id) else { throw ArchiveError.brokenReference(DossierV3.Path.assets) }
             guard let asset = place(id, changedAt: dto.updatedAt, in: &map, &result, make: {
@@ -329,6 +339,8 @@ struct DossierImporter {
             // Secrets this phone keeps for the record stay; an archive never brings any.
             asset.keptValues = SecretFields.keepingLocalSecrets(values, from: phone.secrets[id] ?? FieldValues(), definition: definition)
             asset.keptFacts = SecretFields.keepingLocalSecretFacts(dto.customFacts ?? KeptList(), from: phone.secretFacts[id] ?? KeptList())
+            // The archive's codes over the phone's, for this copy of the record.
+            result.codesNotBack += lay(codes[id] ?? [], on: asset, definition: definition)
             asset.photoData = try dto.photoPath.flatMap { try package.files.data(at: $0) }
             asset.isExample = dto.isExample
             asset.createdAt = clamped(dto.createdAt)
@@ -348,6 +360,49 @@ struct DossierImporter {
             }
         }
         return map
+    }
+
+    /// Lays the archive's codes for `asset` over what it keeps: each code the archive carries
+    /// takes the place of the phone's for the same field or row, sealed with this phone's key, and
+    /// the phone's other codes stay. Returns how many didn't come: a code sealed with a key this
+    /// phone doesn't have, one for a field the section's category doesn't keep secret, an entry
+    /// that names neither a field nor a row.
+    private func lay(_ entries: [DossierV3.Secret], on asset: Asset, definition: TemplateDefinition?) -> Int {
+        var notBack = 0
+        var values = asset.keptValues
+        var facts = asset.keptFacts
+        let secretKeys = Set(definition.map(SecretFields.fields(in:))?.map(\.key) ?? [])
+        for entry in entries {
+            guard let sealed = sealedCode(entry) else {
+                if entry.value?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != true { notBack += 1 }
+                continue
+            }
+            switch (entry.field, entry.fact) {
+            case (let field?, nil) where secretKeys.contains(field):
+                values.value[field] = .text(sealed)
+            case (nil, var row?):
+                row.isSecret = true
+                row.isSensitive = true
+                row.value = sealed
+                facts = facts.replacingEntries(with: KeptList([row]))
+            default:
+                notBack += 1
+            }
+        }
+        asset.keptValues = values
+        asset.keptFacts = facts
+        return notBack
+    }
+
+    /// An entry's code as this phone keeps it: the code itself sealed with its key, or a sealed
+    /// code it can open. Nil for one it can't, or an empty one.
+    private func sealedCode(_ entry: DossierV3.Secret) -> String? {
+        if let sealed = entry.sealed {
+            return (try? sealer.open(sealed)) == nil ? nil : sealed
+        }
+        let plain = PaymentCardNumbers.redact(entry.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
+        guard !plain.isEmpty else { return nil }
+        return try? sealer.seal(plain)
     }
 
     private func importObligations(_ result: inout ArchiveImportResult, assets: [UUID: Asset]) throws -> [UUID: Obligation] {

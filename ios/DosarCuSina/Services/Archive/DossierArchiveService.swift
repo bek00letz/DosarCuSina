@@ -64,11 +64,14 @@ public struct ArchiveSummary: Hashable, Sendable {
     public var platform: String
     public var exportedAt: Date
     public var counts: DossierV3.Manifest.Counts
+    /// The sections it has, when read from the archive (`DossierArchiveReader.summary`).
+    public var sectionIDs: Set<UUID>?
 }
 
 extension ArchiveSummary {
     public init(_ package: DossierV3.Package) {
         self.init(package.manifest)
+        sectionIDs = Set(package.assets.compactMap { UUID(uuidString: $0.id) })
     }
 
     /// What a manifest says the archive holds.
@@ -87,6 +90,9 @@ public struct ArchiveImportResult: Hashable, Sendable {
     /// Sections whose place in the archive couldn't be used (filed under
     /// themselves, or under something missing): they are at the top of the binder.
     public var movedToTop = 0
+    /// Codes the backup carried that didn't come back: one sealed with a key this phone doesn't
+    /// have, or for a field or section that isn't there. The phone's own code stays.
+    public var codesNotBack = 0
 }
 
 // MARK: - Reading
@@ -95,7 +101,9 @@ public struct ArchiveImportResult: Hashable, Sendable {
 /// file once, its checksum worked out as it is read. Thread-safe; nothing touches the
 /// database. Memory doesn't grow with the archive: every file is checked as it streams by,
 /// within the one set of limits both ways (`DosarZipEngine.Limits.standard`). Checking a
-/// backup (`summary`) keeps none of them, only the manifest; bringing one in (`read`) writes
+/// backup (`summary`) keeps only the manifest and the sections' file, read for which sections it
+/// has (the codes „Înlocuiește tot” would take away), as bringing it in holds that file whole
+/// too; bringing one in (`read`) writes
 /// each to a folder of its own, then decodes the files that describe the household
 /// (`data/*.json`) one at a time, so only one is ever held whole.
 public enum DossierArchiveReader {
@@ -119,8 +127,8 @@ public enum DossierArchiveReader {
     }
 
     static func summary(_ source: ArchiveByteSource, password: String?, limits: DosarZipEngine.Limits, run: BackupRun = BackupRun()) throws -> ArchiveSummary {
-        try opened(source, password: password) { plain in
-            switch try readPlain(plain, limits: limits, keeping: .checkOnly, run: run) {
+        try opened(source, password: password) { plain, isProtected in
+            switch try readPlain(plain, isProtected: isProtected, limits: limits, keeping: .checkOnly, run: run) {
             case .summary(let summary): return summary
             case .package(let package): return ArchiveSummary(package)
             }
@@ -128,25 +136,27 @@ public enum DossierArchiveReader {
     }
 
     static func read(_ source: ArchiveByteSource, password: String?, limits: DosarZipEngine.Limits, extractingTo directory: URL, run: BackupRun = BackupRun()) throws -> DossierV3.Package {
-        try opened(source, password: password) { plain in
-            switch try readPlain(plain, limits: limits, keeping: .extract(into: directory), run: run) {
+        try opened(source, password: password) { plain, isProtected in
+            switch try readPlain(plain, isProtected: isProtected, limits: limits, keeping: .extract(into: directory), run: run) {
             case .package(let package): return package
             case .summary: throw ArchiveError.notADossier
             }
         }
     }
 
-    /// The archive's own bytes, opened with its password when it has one, handed to `body`.
-    private static func opened<T>(_ source: ArchiveByteSource, password: String?, _ body: (ArchiveByteSource) throws -> T) throws -> T {
+    /// The archive's own bytes, opened with its password when it has one, handed to `body` with
+    /// whether it had one.
+    private static func opened<T>(_ source: ArchiveByteSource, password: String?, _ body: (ArchiveByteSource, Bool) throws -> T) throws -> T {
         var plain = source
-        if ArchiveEncryption.isEncrypted(source) {
+        let isProtected = ArchiveEncryption.isEncrypted(source)
+        if isProtected {
             guard let password else { throw ArchiveError.needsPassword }
             // No archive is protected with an empty password (`ArchiveEncryption.minimumPasswordLength`):
             // nothing was typed, which says nothing about the file.
             guard !password.isEmpty else { throw ArchiveError.noPasswordTyped }
             plain = try inArchiveWords { try ArchiveEncryption.DecryptingSource(source, password: password) }
         }
-        return try inArchiveWords { try body(plain) }
+        return try inArchiveWords { try body(plain, isProtected) }
     }
 
     /// A protected archive's failures, anywhere in it, as the archive's own.
@@ -166,7 +176,7 @@ public enum DossierArchiveReader {
         case package(DossierV3.Package)
     }
 
-    private static func readPlain(_ source: ArchiveByteSource, limits: DosarZipEngine.Limits, keeping: Keeping, run: BackupRun) throws -> Reading {
+    private static func readPlain(_ source: ArchiveByteSource, isProtected: Bool, limits: DosarZipEngine.Limits, keeping: Keeping, run: BackupRun) throws -> Reading {
         let zip = try DosarZipEngine.Reader(source: source, limits: limits)
         guard let manifestItem = zip.item(at: DossierV3.Path.manifest) else { throw ArchiveError.notADossier }
         let manifestData = try zip.data(of: manifestItem)
@@ -193,9 +203,17 @@ public enum DossierArchiveReader {
         guard let manifest = try? decoder.decode(DossierV3.Manifest.self, from: manifestData) else {
             throw ArchiveError.unreadableFile(DossierV3.Path.manifest)
         }
-        let checked = try check(zip, checksums: manifest.checksums, dataFiles: Set(DossierV3.Path.dataFiles), refusingUnlisted: true,
-                                keeping: keeping, holdingData: false, run: run)
-        guard case .extract = keeping else { return .summary(ArchiveSummary(manifest)) }
+        let checked = try check(zip, checksums: manifest.checksums, dataFiles: Set(DossierV3.Path.readDataFiles), refusingUnlisted: true,
+                                keeping: keeping, holdingData: false, holding: [DossierV3.Path.assets], run: run)
+        guard case .extract = keeping else {
+            // Which sections it has, for what „Înlocuiește tot” would take away (`BackupWording`).
+            struct Section: Decodable { let id: String }
+            var summary = ArchiveSummary(manifest)
+            summary.sectionIDs = checked.data[DossierV3.Path.assets]
+                .flatMap { try? decoder.decode([Section].self, from: $0) }
+                .map { Set($0.compactMap { UUID(uuidString: $0.id) }) }
+            return .summary(summary)
+        }
 
         /// Each file read from where it was written, decoded, and let go before the next.
         func decode<T: Decodable>(_ type: [T].Type, _ path: String) throws -> [T] {
@@ -203,7 +221,7 @@ public enum DossierArchiveReader {
             defer { try? FileManager.default.removeItem(at: url) }
             do { return try decoder.decode(type, from: try Data(contentsOf: url)) } catch { throw ArchiveError.unreadableFile(path) }
         }
-        let package = DossierV3.Package(
+        var package = DossierV3.Package(
             manifest: manifest,
             templates: try decode([DossierV3.Template].self, DossierV3.Path.templates),
             assets: try decode([DossierV3.Asset].self, DossierV3.Path.assets),
@@ -216,6 +234,11 @@ public enum DossierArchiveReader {
             issuerLessons: try decode([DossierV3.IssuerLesson].self, DossierV3.Path.issuerLessons),
             files: checked.vault
         )
+        // The codes: an entry this build can't read, and the code itself outside a password (no
+        // backup this app makes holds one), are left out and counted.
+        let entries = try decode([DossierV3.Readable<DossierV3.Secret>].self, DossierV3.Path.secrets)
+        package.secrets = entries.compactMap(\.value).filter { isProtected || $0.value == nil }
+        package.secretsNotRead = entries.count - package.secrets.count
         try validateReferences(package)
         return .package(package)
     }
@@ -240,6 +263,7 @@ public enum DossierArchiveReader {
         refusingUnlisted: Bool,
         keeping: Keeping,
         holdingData: Bool,
+        holding: Set<String> = [],
         run: BackupRun = BackupRun()
     ) throws -> Checked {
         for path in checksums.keys.sorted() where zip.item(at: path) == nil {
@@ -266,7 +290,7 @@ public enum DossierArchiveReader {
             defer { run.did() }
             var hasher = SHA256()
             let isData = dataFiles.contains(item.path)
-            if isData, holdingData {
+            if isData, holdingData || (holding.contains(item.path) && folder == nil) {
                 let bytes = try zip.data(of: item)
                 hasher.update(data: bytes)
                 data[item.path] = bytes
@@ -323,6 +347,8 @@ public struct DossierArchiveService {
     private let calendar: Calendar
     /// The repair list every import looks at again (`DataRepairs`).
     var repairs: DataRepairCenter = .shared
+    /// Opens the codes a backup with a password carries, and seals those it brings in.
+    var sealer: SecretSealer = .device
 
     public init(container: ModelContainer, calendar: Calendar = .dosar) {
         self.container = container
@@ -334,10 +360,14 @@ public struct DossierArchiveService {
     /// Writes an archive to a file ready to share, protected while the device is locked.
     /// With a password, the whole archive is encrypted with it. Everything runs away from
     /// the main thread.
-    /// `run` keeps its progress and can stop it (`BackupRun`).
-    func export(to directory: URL = .temporaryDirectory, password: String? = nil, exportedAt: Date = Date(), run: BackupRun = BackupRun()) async throws -> URL {
+    /// `run` keeps its progress and can stop it (`BackupRun`). The codes go inside a password,
+    /// opened (`BinderCodes.Carrying.opened`), and are left out without one; a copy kept on the
+    /// phone asks for them as kept (`codes`).
+    func export(to directory: URL = .temporaryDirectory, password: String? = nil, codes: BinderCodes.Carrying? = nil, exportedAt: Date = Date(), run: BackupRun = BackupRun()) async throws -> URL {
         let url = exportURL(in: directory, exportedAt: exportedAt)
-        let writer = self.writer(exportedAt: exportedAt)
+        var configured = self.writer(exportedAt: exportedAt)
+        configured.codes = codes ?? (password == nil ? .leftOut : .opened(sealer))
+        let writer = configured
         try await run.perform {
             try writer.write(to: url, password: password, run: run)
         }
@@ -345,9 +375,11 @@ public struct DossierArchiveService {
     }
 
     /// The same, on the calling thread.
-    func exportFile(to directory: URL = .temporaryDirectory, password: String? = nil, appVersion: String = Bundle.main.shortVersion, exportedAt: Date = Date()) throws -> URL {
+    func exportFile(to directory: URL = .temporaryDirectory, password: String? = nil, codes: BinderCodes.Carrying? = nil, appVersion: String = Bundle.main.shortVersion, exportedAt: Date = Date()) throws -> URL {
         let url = exportURL(in: directory, exportedAt: exportedAt)
-        try writer(appVersion: appVersion, exportedAt: exportedAt).write(to: url, password: password)
+        var writer = writer(appVersion: appVersion, exportedAt: exportedAt)
+        writer.codes = codes ?? (password == nil ? .leftOut : .opened(sealer))
+        try writer.write(to: url, password: password)
         return url
     }
 
@@ -374,7 +406,7 @@ public struct DossierArchiveService {
     /// everything or nothing. Then the repair list looks again (`lookForRepairs`).
     @discardableResult
     public func importPackage(_ package: DossierV3.Package, mode: ArchiveImportMode) throws -> ArchiveImportResult {
-        let result = try Self.write(package, mode: mode, container: container, calendar: calendar, keepsExamples: !PersistenceController.syncs(container))
+        let result = try Self.write(package, mode: mode, container: container, calendar: calendar, keepsExamples: !PersistenceController.syncs(container), sealer: sealer)
         lookForRepairs()
         return result
     }
@@ -391,9 +423,10 @@ public struct DossierArchiveService {
         let container = container
         let calendar = calendar
         let keepsExamples = !PersistenceController.syncs(container)
+        let sealer = sealer
         run.expect(1)
         let result = try await run.perform {
-            try run.writing { try Self.write(package, mode: mode, container: container, calendar: calendar, keepsExamples: keepsExamples) }
+            try run.writing { try Self.write(package, mode: mode, container: container, calendar: calendar, keepsExamples: keepsExamples, sealer: sealer) }
         }
         run.did()
         lookForRepairs()
@@ -412,10 +445,10 @@ public struct DossierArchiveService {
 
     /// The one way a package is written: on a context of its own, saved once,
     /// everything or nothing.
-    nonisolated static func write(_ package: DossierV3.Package, mode: ArchiveImportMode, container: ModelContainer, calendar: Calendar, keepsExamples: Bool = true) throws -> ArchiveImportResult {
+    nonisolated static func write(_ package: DossierV3.Package, mode: ArchiveImportMode, container: ModelContainer, calendar: Calendar, keepsExamples: Bool = true, sealer: SecretSealer = .device) throws -> ArchiveImportResult {
         let context = PersistenceController.context(in: container)
         return try UnitOfWork.performPrivate(in: context) {
-            try DossierImporter(context: context, package: package, mode: mode, calendar: calendar, keepsExamples: keepsExamples).run()
+            try DossierImporter(context: context, package: package, mode: mode, calendar: calendar, keepsExamples: keepsExamples, sealer: sealer).run()
         }
     }
 }

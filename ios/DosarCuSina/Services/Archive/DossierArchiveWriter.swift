@@ -19,6 +19,10 @@ struct DossierArchiveWriter: Sendable {
     let calendar: Calendar
     let appVersion: String
     let exportedAt: Date
+    /// How the sections' codes go (`BinderCodes.Carrying`): opened inside a backup with a
+    /// password, as kept in a copy kept on the phone, else left out. A backup without a password
+    /// never carries them, whatever this says.
+    var codes: BinderCodes.Carrying = .leftOut
     var limits = DosarZipEngine.Limits.standard
 
     /// How much of the documents' contents one batch reads before its context goes.
@@ -44,7 +48,10 @@ struct DossierArchiveWriter: Sendable {
                 try write(into: sealed, run: run)
                 try sealed.finish()
             } else {
-                try write(into: file, run: run)
+                // The codes themselves go only inside a password: without one, at most as kept.
+                var plain = self
+                if case .opened = codes { plain.codes = .leftOut }
+                try plain.write(into: file, run: run)
             }
             try file.close()
             try run.checkpoint(needsProtectedData: true)
@@ -89,8 +96,9 @@ struct DossierArchiveWriter: Sendable {
         // A section, a document, the data files with the manifest, and handing the file out.
         run.expect(assetIDs.count + attachmentIDs.count + 2)
 
-        // Sections, with their photos, in batches.
+        // Sections, with their photos, in batches; their codes as `codes` says.
         var assetDTOs: [DossierV3.Asset] = []
+        var secretDTOs: [DossierV3.Secret] = []
         try inBatches(assetIDs, run: run, fetch: { context, ids in
             try context.fetch(FetchDescriptor<Asset>(predicate: #Predicate { ids.contains($0.id) }))
         }, id: \.id) { asset in
@@ -104,6 +112,7 @@ struct DossierArchiveWriter: Sendable {
                 bytes = photo.count
             }
             assetDTOs.append(Self.asset(asset, photoPath: photoPath, definitions: definitions))
+            secretDTOs += BinderCodes.entries(of: asset, carrying: codes)
             return bytes
         }
 
@@ -154,6 +163,8 @@ struct DossierArchiveWriter: Sendable {
         try add(DossierV3.Path.measurements, try encoder.encode(measurementDTOs))
         try add(DossierV3.Path.attachments, try encoder.encode(attachmentDTOs))
         try add(DossierV3.Path.issuerLessons, try encoder.encode(lessonDTOs))
+        // Only when there are codes to carry: a backup without them has no such file.
+        if !secretDTOs.isEmpty { try add(DossierV3.Path.secrets, try encoder.encode(secretDTOs)) }
 
         let manifest = DossierV3.Manifest(
             format: DossierV3.format,
@@ -164,7 +175,8 @@ struct DossierArchiveWriter: Sendable {
             counts: .init(
                 templates: templateDTOs.count, assets: assetDTOs.count, obligations: obligationDTOs.count,
                 historyEntries: historyDTOs.count, serviceItems: serviceDTOs.count, providers: providerDTOs.count,
-                measurements: measurementDTOs.count, attachments: attachmentDTOs.count, issuerLessons: lessonDTOs.count
+                measurements: measurementDTOs.count, attachments: attachmentDTOs.count, issuerLessons: lessonDTOs.count,
+                secrets: secretDTOs.isEmpty ? nil : secretDTOs.count
             ),
             checksums: checksums
         )
@@ -219,7 +231,8 @@ struct DossierArchiveWriter: Sendable {
         )
     }
 
-    /// Secrets (PIN codes, secret rows, anything sealed) never leave the phone: an archive carries none.
+    /// Secrets (PIN codes, secret rows, anything sealed) never go with the section's values: the
+    /// codes travel apart, in `data/secrets.json`, only as `codes` says.
     private static func asset(_ asset: Asset, photoPath: String?, definitions: [String: TemplateDefinition]) -> DossierV3.Asset {
         DossierV3.Asset(
             id: DossierV3.id(asset.id), templateKey: asset.templateKey, name: asset.name,

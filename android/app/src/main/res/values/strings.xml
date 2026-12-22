@@ -179,6 +179,18 @@
         <item quantity="few">%1$,d categorii ascunse</item>
         <item quantity="other">%1$,d de categorii ascunse</item>
     </plurals>
+    <!-- iOS: %lld coduri din copie nu au intrat în dosar; ce aveai pe telefon a rămas. -->
+    <plurals name="app_n_coduri_din_copie_nu_au_intrat_e05df9">
+        <item quantity="one">Un cod din copie nu a intrat în dosar; ce aveai pe telefon a rămas.</item>
+        <item quantity="few">%1$,d coduri din copie nu au intrat în dosar; ce aveai pe telefon a rămas.</item>
+        <item quantity="other">%1$,d de coduri din copie nu au intrat în dosar; ce aveai pe telefon a rămas.</item>
+    </plurals>
+    <!-- iOS: %lld coduri sunt în secțiuni pe care copia nu le are; rămân doar în copia păstrată acum. -->
+    <plurals name="app_n_coduri_sunt_in_sectiuni_pe_354c9d">
+        <item quantity="one">Un cod e într-o secțiune pe care copia nu o are; rămâne doar în copia păstrată acum.</item>
+        <item quantity="few">%1$,d coduri sunt în secțiuni pe care copia nu le are; rămân doar în copia păstrată acum.</item>
+        <item quantity="other">%1$,d de coduri sunt în secțiuni pe care copia nu le are; rămân doar în copia păstrată acum.</item>
+    </plurals>
     <!-- iOS: %lld contacte -->
     <plurals name="app_n_contacte_50a11f">
         <item quantity="one">un contact</item>
@@ -1082,7 +1094,7 @@
     <string name="app_control_stomatologic_1fc08c">Control stomatologic</string>
     <string name="app_contul_bancar_incepe_cu_ro_02e93f">Contul bancar, începe cu RO.</string>
     <string name="app_copia_are_parola_669577">Copia are parolă</string>
-    <string name="app_copia_contine_tot_dosarul_607ab6">Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea.</string>
+    <string name="app_copia_contine_tot_dosarul_bd6d35">Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și cele secrete intră doar într-o copie cu parolă.</string>
     <string name="app_copia_de_siguranta_2952e0">Copia de siguranță</string>
     <string name="app_copia_de_siguranta_a_fost_facuta_1598b3">Copia de siguranță a fost făcută de o versiune mai nouă a aplicației. Actualizează aplicația și încearcă din nou.</string>
     <string name="app_copia_de_siguranta_ar_ocupa_prea_c5e545">Copia de siguranță ar ocupa prea mult loc pe telefon odată deschisă. Fă copia din nou din aplicație și încearcă iar.</string>
@@ -1101,7 +1113,7 @@
     <string name="app_copia_e_protejata_cu_o_parola_18cab6">Copia e protejată cu o parolă. Scrie parola cu care a fost făcută.</string>
     <!-- iOS: Copia e pusă înapoi. Noi: %lld. Actualizate: %lld. -->
     <string name="app_copia_e_pusa_inapoi_noi_n_fac312">Copia e pusă înapoi. Noi: %1$,d. Actualizate: %2$,d.</string>
-    <string name="app_copia_e_un_singur_fisier_cu_tot_e281af">Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete nu intră în copie.</string>
+    <string name="app_copia_e_un_singur_fisier_cu_tot_029ac7">Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete intră doar într-o copie cu parolă.</string>
     <string name="app_copia_nu_s_a_facut_ac362e">Copia nu s-a făcut</string>
     <string name="app_copia_nu_s_a_pus_inapoi_b0babc">Copia nu s-a pus înapoi</string>
     <string name="app_copia_nu_se_deschide_e7238a">Copia nu se deschide</string>
@@ -1167,9 +1179,9 @@
     <string name="app_daca_a_costat_ceva_d247de">Dacă a costat ceva.</string>
     <string name="app_daca_ai_deja_un_dosar_pe_alt_3c2908">Dacă ai deja un dosar pe alt dispozitiv, apare aici. Dacă e gol, poți încărca exemplele după.</string>
     <string name="app_daca_ai_platit_ceva_8cf677">Dacă ai plătit ceva.</string>
-    <!-- iOS: Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân. · Android says it differently: Android has no iCloud sync (DECISIONS, 25 November 2026); the backup page in Setări is called „Copie de siguranță”. -->
-    <string name="app_daca_alegi_inlocuieste_ce_ai_9f018d">Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › Copie de siguranță. Codurile PIN de pe acest telefon rămân.</string>
-    <string name="app_daca_alegi_inlocuieste_ce_ai_f41826">Dacă alegi „Înlocuiește”, ce ai acum se șterge de pe toate dispozitivele tale și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân.</string>
+    <!-- iOS: Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. · Android says it differently: Android has no iCloud sync (DECISIONS, 25 November 2026); the backup page in Setări is called „Copie de siguranță”. -->
+    <string name="app_daca_alegi_inlocuieste_ce_ai_e71a3a">Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › Copie de siguranță.</string>
+    <string name="app_daca_alegi_inlocuieste_ce_ai_4268bc">Dacă alegi „Înlocuiește”, ce ai acum se șterge de pe toate dispozitivele tale și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță.</string>
     <string name="app_daca_e_un_contor_nou_cele_vechi_facb89">Dacă e un contor nou, cele vechi rămân în istoric.</string>
     <string name="app_daca_era_o_estimare_ramane_in_6a2769">Dacă era o estimare, rămâne în istoric, dar nu se mai socotește.</string>
     <string name="app_daca_intarzii_pot_veni_ed9a84">Dacă întârzii, pot veni penalități sau bani pierduți.</string>

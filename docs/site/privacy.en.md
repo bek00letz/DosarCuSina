@@ -3,7 +3,7 @@ title: "Privacy policy – Dosar cu Șină"
 heading: "Privacy policy"
 description: "What Dosar cu Șină does with your data, on iPhone and Android: everything stays on your phone, with no account, no ads and no tracking."
 lead: "Dosar cu Șină keeps a household’s documents, deadlines and bills, on iPhone and on Android. Everything you put in it stays with you: on your phone and, on iPhone if you want, in your own iCloud."
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 <div class="summary">
@@ -63,9 +63,9 @@ From a bank card, the app keeps only the last four digits. A whole card number, 
 
 ## Backups
 
-A backup is a file you make yourself, whenever you want, and put wherever you choose: in Files, in an email, in a folder of your own. You can protect it with a password; then the whole file is encrypted, and a forgotten password can’t be recovered. Secret codes and AI keys are never written to a backup. A backup made on one phone opens on the other kind too.
+A backup is a file you make yourself, whenever you want, and put wherever you choose: in Files, in an email, in a folder of your own. You can protect it with a password; then the whole file is encrypted, and a forgotten password can’t be recovered. On iPhone, secret codes go into a backup only when it has a password, encrypted with the rest of the file, and only after Face ID or the passcode; a backup without a password leaves them out, and the app says so. On Android they aren’t written to a backup yet. AI keys are never written to a backup. A backup made on one phone opens on the other kind too.
 
-Before “Înlocuiește tot” (replace everything) puts a backup in place of the binder, the app keeps a copy of the binder as it was, inside its own space on the phone, so you can go back.
+Before “Înlocuiește tot” (replace everything) puts a backup in place of the binder, the app keeps a copy of the binder as it was, inside its own space on the phone, so you can go back. On iPhone, that copy keeps the secret codes too, encrypted as they are on the phone.
 
 ## When you send a document
 

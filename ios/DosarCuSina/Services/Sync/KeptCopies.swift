@@ -6,7 +6,8 @@ import SwiftData
 /// whose binder comes down in its place, and „Înlocuiește tot” with a backup (`BackupFlow`),
 /// which deletes on every device the binder syncs to. What was there is first written as a
 /// backup (`.dosar`, through `DossierArchiveService`, without a password, like any backup kept on
-/// the phone). Settings offers each, saying why it was kept, until the person brings it in
+/// the phone), with the codes as the phone keeps them, sealed (`BinderCodes.Carrying.asKept`): a
+/// copy is only ever brought back here, never sent or saved elsewhere. Settings offers each, saying why it was kept, until the person brings it in
 /// ("Adaugă" in the backup screen) or deletes it.
 ///
 /// Every copy is a file of its own, never written over another: two account changes on one day
@@ -58,7 +59,8 @@ enum KeptCopies {
         let writing = folder.appending(path: ".writing-\(UUID().uuidString)", directoryHint: .isDirectory)
         try files.createDirectory(at: writing, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: writing) }
-        let written = try await DossierArchiveService(container: container).export(to: writing, exportedAt: now)
+        // With the codes as the phone keeps them: brought back here, they open as before.
+        let written = try await DossierArchiveService(container: container).export(to: writing, codes: .asKept, exportedAt: now)
         let kept = name(for: written, in: folder)
         try files.moveItem(at: written, to: kept)
         try? files.setAttributes([.modificationDate: now], ofItemAtPath: kept.path(percentEncoded: false))

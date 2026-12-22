@@ -6,8 +6,9 @@ import UniformTypeIdentifiers
 
 /// The iOS golden archives in `shared/fixtures/golden/ios/`: `household.dosar`, its
 /// password-protected twin `household-password.dosar`, and their contents unpacked in
-/// `expected/` (the manifest and the data files as written, the vault's files by path and
-/// SHA-256 in `vault.json`). The Android suite imports them and compares what came in with
+/// `expected/` (the plain one's manifest and data files as written, the vault's files by path
+/// and SHA-256 in `vault.json`, and `data/secrets.json`, the codes only the twin with the
+/// password carries; its manifest is the plain one's with their count and checksum). The Android suite imports them and compares what came in with
 /// `expected/`, record by record.
 ///
 /// They are made here from a placeholder household built through the app's own actions
@@ -61,7 +62,9 @@ struct GoldenArchiveTests {
     /// The household exported, plain and with the password.
     static func freshArchives() throws -> (plain: Data, protected: Data) {
         let container = try GoldenHousehold.build()
-        let service = DossierArchiveService(container: container, calendar: GoldenHousehold.calendar)
+        var service = DossierArchiveService(container: container, calendar: GoldenHousehold.calendar)
+        // The household's own key, so a backup with the password writes each code itself.
+        service.sealer = GoldenHousehold.sealer
         let folder = URL.temporaryDirectory.appending(path: "golden-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -76,8 +79,11 @@ struct GoldenArchiveTests {
     @Test("The committed iOS golden archives are what the writer makes today")
     func committedArchivesAreFresh() throws {
         let fresh = try Self.freshArchives()
-        let unpacked = try GoldenContents.unpack(fresh.plain)
-        #expect(try GoldenContents.unpack(fresh.protected, password: Self.password) == unpacked, "The twin holds the same archive")
+        let twin = try GoldenContents.unpack(fresh.protected, password: Self.password)
+        var unpacked = try GoldenContents.unpack(fresh.plain)
+        #expect(try GoldenContents.isPlainTwin(unpacked, of: twin), "The twin holds the same archive, with the codes")
+        #expect(twin.files[DossierV3.Path.secrets] != nil, "The twin with the password carries the codes")
+        unpacked.files[DossierV3.Path.secrets] = twin.files[DossierV3.Path.secrets]
         if Self.writes {
             try Self.keep(fresh, unpacked: unpacked, in: Self.ios)
         }
@@ -95,10 +101,12 @@ struct GoldenArchiveTests {
         // The archives committed beside it are the ones `expected/` unpacks.
         let plain = try Data(contentsOf: Self.ios.appending(path: "household.dosar"))
         #expect(!ArchiveEncryption.isEncrypted(plain))
-        #expect(try GoldenContents.unpack(plain) == committed, "household.dosar unpacks to expected/")
+        #expect(try GoldenContents.unpack(plain) == committed.withoutCodes, "household.dosar unpacks to expected/, without the codes")
         let protected = try Data(contentsOf: Self.ios.appending(path: "household-password.dosar"))
         #expect(ArchiveEncryption.isEncrypted(protected))
-        #expect(try GoldenContents.unpack(protected, password: Self.password) == committed, "household-password.dosar opens to expected/")
+        let opened = try GoldenContents.unpack(protected, password: Self.password)
+        #expect(try GoldenContents.isPlainTwin(committed.withoutCodes, of: opened), "household-password.dosar opens to expected/")
+        #expect(opened.files[DossierV3.Path.secrets] == committed.files[DossierV3.Path.secrets], "with the codes expected/ keeps")
         let readme = try String(contentsOf: Self.ios.appending(path: "README.md"), encoding: .utf8)
         #expect(readme.contains("`\(Self.password)`"), "The README beside them says the password")
     }
@@ -111,13 +119,21 @@ struct GoldenArchiveTests {
         let archive = try Data(contentsOf: Self.ios.appending(path: name))
         let committed = try GoldenContents.read(Self.expected)
         let container = try makeInMemoryContainer()
-        let service = DossierArchiveService(container: container, calendar: GoldenHousehold.calendar)
+        var service = DossierArchiveService(container: container, calendar: GoldenHousehold.calendar)
+        service.sealer = .ephemeral()
         try service.importArchive(archive, password: protected ? Self.password : nil, mode: .replace)
 
-        // Written out again, the binder says exactly what the archive said, record by record.
+        // Written out again, the binder says exactly what the archive said, record by record:
+        // with the password, its codes too; without one, none came, and none go.
         let manifest = try GoldenContents.manifest(committed)
-        let again = try GoldenContents.unpack(service.exportData(appVersion: manifest.appVersion, exportedAt: Self.exportedAt))
-        #expect(try GoldenContents.manifest(again).counts == manifest.counts, "\(name): every record came in")
+        let password = protected ? Self.password : nil
+        let again = try GoldenContents.unpack(service.exportData(password: password, appVersion: manifest.appVersion, exportedAt: Self.exportedAt), password: password)
+        var counts = try GoldenContents.manifest(again).counts
+        #expect(counts.secrets == (protected ? try GoldenContents.objects(committed, DossierV3.Path.secrets).count : nil), "\(name): the codes, only inside the password")
+        counts.secrets = nil
+        #expect(counts == manifest.counts, "\(name): every record came in")
+        let codes = { (contents: GoldenContents) in Set(try GoldenContents.objects(contents, DossierV3.Path.secrets).map { $0 as NSDictionary }) }
+        #expect(try codes(again) == (protected ? codes(committed) : []), "\(name): every code came in, and only inside the password")
         #expect(again.vault == committed.vault, "\(name): every page, file, thumbnail and photo came in as it was")
         for path in DossierV3.Path.dataFiles {
             let before = try GoldenContents.records(committed, path)
@@ -146,6 +162,12 @@ struct GoldenArchiveTests {
         let sections = String(decoding: unpacked.files[DossierV3.Path.assets] ?? Data(), as: UTF8.self)
         #expect(sections.contains("document.personalNumber") && !sections.contains("document.pinAuthentication"), "A PIN field's value is left out")
         #expect(!everything.contains(GoldenHousehold.secretRowLabel), "A secret row is left out")
+        // Inside the password, each code goes apart, the code itself.
+        let protected = try GoldenContents.unpack(try Self.freshArchives().protected, password: Self.password)
+        let codes = try GoldenContents.objects(protected, DossierV3.Path.secrets)
+        #expect(codes.contains { $0["field"] as? String == "document.pinAuthentication" && $0["value"] as? String == "0000" }, "A PIN, itself")
+        #expect(codes.contains { ($0["fact"] as? [String: Any])?["label"] as? String == GoldenHousehold.secretRowLabel && $0["value"] as? String == "0000" }, "A secret row, whole")
+        #expect(codes.allSatisfy { $0["sealed"] == nil }, "Nothing sealed")
         #expect(everything.contains(GoldenHousehold.openRowLabel), "Beside the rows that aren't secret")
         #expect(!everything.contains("4111 1111 1111 1111") && everything.contains("•••• 1111"), "A card number is masked to its last four digits")
 
@@ -217,6 +239,8 @@ enum GoldenHousehold {
     static let ownDeadline = "Schimbă bateria telecomenzii"
     static let openRowLabel = "Loc în port"
     static let secretRowLabel = "Cod alarmă"
+    /// The household's key: what it seals, a backup with the password opens again.
+    static let sealer = SecretSealer.ephemeral()
 
     final class Clock {
         var now: Date
@@ -237,7 +261,7 @@ enum GoldenHousehold {
         func template(_ key: String) throws -> CategoryTemplate { try #require(templates[key]) }
 
         let now = { clock.now }
-        let assets = AssetActions(context: context, calendar: calendar, now: now, sealer: .ephemeral())
+        let assets = AssetActions(context: context, calendar: calendar, now: now, sealer: sealer)
         let obligations = ObligationActions(context: context, calendar: calendar, now: now)
         let history = HistoryActions(context: context, now: now)
         let providers = ProviderActions(context: context, now: now)
@@ -520,7 +544,7 @@ struct GoldenContents: Equatable {
     static func unpack(_ archive: Data, password: String? = nil) throws -> GoldenContents {
         let plain = try password.map { try ArchiveEncryption.decrypt(archive, password: $0) } ?? archive
         var contents = GoldenContents(files: [:], vault: [:])
-        let kept = Set(DossierV3.Path.dataFiles + [DossierV3.Path.manifest])
+        let kept = Set(DossierV3.Path.readDataFiles + [DossierV3.Path.manifest])
         for entry in try DosarZipEngine.unpackArchive(plain) {
             if kept.contains(entry.path) { contents.files[entry.path] = entry.data } else { contents.vault[entry.path] = Hashing.sha256(entry.data) }
         }
@@ -530,7 +554,7 @@ struct GoldenContents: Equatable {
     /// What `expected/` holds.
     static func read(_ folder: URL) throws -> GoldenContents {
         var contents = GoldenContents(files: [:], vault: [:])
-        for path in DossierV3.Path.dataFiles + [DossierV3.Path.manifest] {
+        for path in DossierV3.Path.readDataFiles + [DossierV3.Path.manifest] {
             let url = folder.appending(path: path)
             if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) { contents.files[path] = try Data(contentsOf: url) }
         }
@@ -552,6 +576,21 @@ struct GoldenContents: Equatable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try (encoder.encode(vault) + Data("\n".utf8)).write(to: folder.appending(path: Self.listing))
+    }
+
+    /// The contents without the codes: what the archive without a password holds.
+    var withoutCodes: GoldenContents {
+        var contents = self
+        contents.files[DossierV3.Path.secrets] = nil
+        return contents
+    }
+
+    /// Whether `plain` is the archive without a password made beside `protected`: every data
+    /// file and the vault as it is, no codes, and the manifest the same but for the codes.
+    static func isPlainTwin(_ plain: GoldenContents, of protected: GoldenContents) throws -> Bool {
+        let sameFiles = DossierV3.Path.dataFiles.allSatisfy { plain.files[$0] == protected.files[$0] }
+        return sameFiles && plain.vault == protected.vault && plain.files[DossierV3.Path.secrets] == nil
+            && (try canonical(plain, leavingOutCodes: true)) == (try canonical(protected, leavingOutCodes: true))
     }
 
     static func manifest(_ contents: GoldenContents) throws -> DossierV3.Manifest {
@@ -587,7 +626,11 @@ struct GoldenContents: Equatable {
     ///   themselves); every other time is the step's own, the same each run.
     /// - **The app's version** in the manifest, and the checksums of the data files, which
     ///   follow from them (the data files themselves are compared).
-    static func canonical(_ contents: GoldenContents) throws -> [String: String] {
+    ///
+    /// With `leavingOutCodes`, the codes are left out too (`data/secrets.json` and their count),
+    /// as a backup without a password leaves them.
+    static func canonical(_ contents: GoldenContents, leavingOutCodes: Bool = false) throws -> [String: String] {
+        let paths = leavingOutCodes ? DossierV3.Path.dataFiles : DossierV3.Path.readDataFiles
         var tokens: [String: String] = [:]
         func token(_ id: String) -> String {
             let key = id.lowercased()
@@ -623,7 +666,7 @@ struct GoldenContents: Equatable {
 
         // The records of each file, in an order of their contents alone.
         var ordered: [String: [[String: Any]]] = [:]
-        for path in DossierV3.Path.dataFiles {
+        for path in paths {
             let blank = try objects(contents, path).map { (record: $0, text: try text(form($0, ids: { _ in "<id>" }))) }
             let sorted = blank.sorted { $0.text < $1.text }
             for (a, b) in zip(sorted, sorted.dropFirst()) where a.text == b.text {
@@ -632,7 +675,7 @@ struct GoldenContents: Equatable {
             ordered[path] = sorted.map(\.record)
         }
         // Every record's own id first, so a link counts the same whatever the order of the links.
-        for path in DossierV3.Path.dataFiles {
+        for path in paths {
             for record in ordered[path] ?? [] {
                 for name in ["id", "key"] {
                     for match in ((record[name] as? String) ?? "").matches(of: uuid) { _ = token(String(match.output)) }
@@ -640,14 +683,18 @@ struct GoldenContents: Equatable {
             }
         }
         var result: [String: String] = [:]
-        for path in DossierV3.Path.dataFiles {
+        for path in paths {
             result[path] = try text(form(ordered[path] ?? [], ids: token))
         }
         let manifestData = try #require(contents.files[DossierV3.Path.manifest])
         var manifest = try #require(try JSONSerialization.jsonObject(with: manifestData) as? [String: Any])
         manifest["appVersion"] = nil
         let checksums = manifest["checksums"] as? [String: String] ?? [:]
-        manifest["checksums"] = checksums.filter { !DossierV3.Path.dataFiles.contains($0.key) }
+        manifest["checksums"] = checksums.filter { !DossierV3.Path.readDataFiles.contains($0.key) }
+        if leavingOutCodes, var counts = manifest["counts"] as? [String: Any] {
+            counts["secrets"] = nil
+            manifest["counts"] = counts
+        }
         result[DossierV3.Path.manifest] = try text(form(manifest, ids: token))
         result[listing] = try text(form(contents.vault, ids: token))
         return result

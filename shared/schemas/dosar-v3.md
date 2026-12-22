@@ -26,15 +26,19 @@ plain ZIP file (DEFLATE or STORE entries) with JSON inside, readable with
 | `data/measurements.json` | Meter readings, lab values, weights, odometer readings. |
 | `data/attachments.json` | Document metadata. |
 | `data/issuer_lessons.json` | What capture learned of each issuer's papers: the label it prints a value under. |
+| `data/secrets.json` | The codes (PIN codes, secret rows): only in a password-protected archive and in a copy kept on the device. See [Codes](#codes-datasecretsjson). |
 | `vault/<id>.<ext>` | An attachment's original file. |
 | `vault/<id>/page-<n>.heic` or `.jpg` | Scanned pages of an attachment, from 1: HEIC, or JPEG where the phone can't write HEIC. |
 | `vault/<id>/thumbnail.heic` or `.jpg` | An attachment's thumbnail, HEIC or JPEG the same way. |
 | `vault/photos/<assetId>.jpg` | An asset's photo. |
 | `opis.pdf` | Optional printable table of contents. |
 
-Every `data/*.json` file is a JSON array. Writers always write all nine data
-files, even when empty. Readers treat a missing data file as an empty array:
-archives from before `data/issuer_lessons.json` have none.
+Every `data/*.json` file is a JSON array. Writers always write the first nine data
+files, even when empty, and `data/secrets.json` only when it holds a code. Readers
+treat a missing data file as an empty array: archives from before
+`data/issuer_lessons.json` have none. A reader checks a listed data file it doesn't
+know against its checksum and leaves it out, so a reader from before
+`data/secrets.json` restores everything but the codes.
 
 ## Value conventions
 
@@ -119,7 +123,7 @@ export time is `manifest.exportedAt`).
   "exportedAt": "2026-03-02T08:00:00Z",
   "counts": { "templates": 2, "assets": 2, "obligations": 2, "historyEntries": 2,
               "serviceItems": 1, "providers": 2, "measurements": 1, "attachments": 3,
-              "issuerLessons": 1 },
+              "issuerLessons": 1, "secrets": 2 },
   "checksums": { "data/assets.json": "e720…" }
 }
 ```
@@ -192,7 +196,7 @@ sides, a field that is `secret` or `isSensitive` on the device stays so.
   - **`derivation` `serviceGroup`:** `{"type": "serviceGroup", "service": "subscription.service"}`. The group a subscription is listed under in Abonamente: its service's group (`subscriptionGroup.utilities`, `.internetAndPhone`, `.transport`, `.appsAndStreaming`, `.other`). Its input is the service; a group the person chose stays until the service changes.
   - **Options:** `[{"key": "fuel.diesel", "label": "Motorină", "aliases": ["Diesel"]}]`. Readers also accept a plain array of strings, from older definitions, and use each string as both key and label. An option may carry `appliesWhen` (same shape as above): it is offered only while that value matches, so a document's variants follow its type.
   - **Types:** `text`, `longText`, `number`, `year`, `money`, `date`, `expiryDate`, `toggle`, `choice`, `multiChoice`, `url`, `phone`, `email`, `address`, `plate`, `vin`, `microchip`, `iban`, `metric`, `secret`.
-  - **`secret`:** a code kept hidden, such as an identity card's PIN. Its values are never written to an archive: writers leave them out, and readers ignore any they find and keep the ones already on the device for the same asset, in both import modes. A value sealed on the device (text starting with `sealed:v1:`) is a secret wherever it sits, so writers never write one under any field.
+  - **`secret`:** a code kept hidden, such as an identity card's PIN. Its values never go in `values`: writers leave them out, readers ignore any they find there, and the codes travel apart, in `data/secrets.json` ([Codes](#codes-datasecretsjson)). A value sealed on the device (text starting with `sealed:v1:`) is a secret wherever it sits, so writers never write one under any field.
   - **Roles:** `identifier`, `subtitle`, `heroMetric`, `keyFact`, `documentNumber`, `holder`, `issuer`, `expiryDate`, `startDate`, `purchaseDate`, `purchasePrice`, `retailer`, `warrantyUntil`, `location`.
 - **Component:** `key`, `name`, `group`, `synonyms`.
 - **Blueprint:** `key`, `title`, `kind`, `completion`?, `recurrence`, `firstDue`, `reminders`, `reminderVariants`?, `appliesWhen`?, `estimatedCost`?, `isSuggested`, `note`?, `facts`?.
@@ -247,8 +251,8 @@ sides, a field that is `secret` or `isSensitive` on the device stays so.
 `customFacts` holds free rows under Date importante:
 `[{"id": "…", "label": "Loc în port", "value": "Ponton 3", "isSensitive": false}]`.
 A secret row (`"isSecret": true`, a code such as an alarm or Wi-Fi password)
-is kept only on the device: writers leave it out, readers ignore any they
-find and keep the device's own secret rows for the same asset.
+never goes in `customFacts`: writers leave it out, readers ignore any they find
+there, and it travels apart, whole, in `data/secrets.json` ([Codes](#codes-datasecretsjson)).
 
 `parentId` files the asset under another: a tenancy under its property, a
 product under a home, a document under its holder. Deleting a parent never
@@ -355,6 +359,46 @@ diacritics, and words joined by `-`.
 - **`categoryKey`:** the category (a template key) of the section the paper it was learned from was filed in. Missing when not known (archives from before it, a paper filed in no section); a reader keeps such a lesson behind any lock the binder has.
 - `manifest.counts.issuerLessons` is missing in archives from before it.
 
+### Codes (`data/secrets.json`)
+
+The asset's codes: the values of its `secret` fields and its secret rows under Date
+importante, which `values` and `customFacts` never hold. Each entry is one code:
+
+```json
+[
+  { "asset": "6f1c…", "field": "document.pin1", "value": "0000" },
+  { "asset": "8a2d…", "fact": { "id": "1b7e…", "label": "Cod alarmă", "value": "", "isSensitive": true, "isSecret": true }, "value": "0000" }
+]
+```
+
+- **`asset`:** the asset's `id`.
+- **`field`** or **`fact`**, exactly one: a `secret` field's key, or the whole secret row
+  but its value (`fact.value` is empty), with its `id`, so the row comes back where it was.
+- **`value`** or **`sealed`**, exactly one:
+  - `value`, the code itself. Only inside a password-protected archive, which encrypts it
+    with everything else. A writer never writes it to an archive without a password, and a
+    reader takes it only from a password-protected one.
+  - `sealed`, the code as the device keeps it (`sealed:v1:…`). Only in a copy the device
+    keeps of itself before „Înlocuiește tot” or an account change, which is brought back
+    only on the person's own devices and never sent elsewhere. It opens with the person's
+    keys, as on the device.
+- **Writers:** a password-protected archive carries every code, as `value`; a code the
+  writer can't open (sealed on another device whose key hasn't reached this one) goes as
+  `sealed`. An archive without a password carries none, and the device says so before it
+  is made. The device asks for Face ID or the passcode before an archive carries codes,
+  whether or not a lock is on.
+- **Readers:** a reader seals each `value` with its own key on the way in, and keeps a
+  `sealed` code as it is. It leaves out, and counts, an entry it can't read, a `sealed`
+  code none of its keys opens, an entry for an asset or a `secret` field that isn't there,
+  and a `value` in an archive without a password; the device's own code for that field or
+  row stays. The person is told how many codes didn't come back.
+- **Which code stays** follows the record ([Import modes](#import-modes)): where the
+  archive's copy of the asset is written, each code the archive carries takes the place of
+  the device's for the same field or row. An archive never clears a code: a field or row
+  the archive carries no code for keeps the device's own, in both modes.
+- `manifest.counts.secrets` is the number of entries, and missing when the archive holds
+  none.
+
 ### Measurement (`data/measurements.json`)
 
 `id`, `assetId`?, `kind`
@@ -409,7 +453,7 @@ later. An unknown change time is older than any other; on a tie the device's
 own copy stays. In both modes a timestamp later than the moment of import is
 taken as now.
 
-- **Replace:** removes everything, then writes the archive. It is all or nothing: a failure leaves the existing data untouched. Secrets the device keeps (PIN codes, secret rows) stay with their records, and locks stay on.
+- **Replace:** removes everything, then writes the archive. It is all or nothing: a failure leaves the existing data untouched. A record on both sides takes the archive's codes and keeps the device's own wherever the archive carries none ([Codes](#codes-datasecretsjson)); the codes of a record the archive lacks go with it, and the device says how many before it replaces. Locks stay on.
 - **Merge:** keeps local data and takes the archive's newer copies. A replaced attachment takes the archive's pages and files too.
 
 Records deleted on one side aren't deleted on the other: an archive carries
@@ -424,7 +468,7 @@ new one for the same thing.
 
 - **Field values:** a value of an unknown `type` is kept under its key.
 - **Recurrence:** an unknown `type`, legal `rule`, `unit`, `anchor` or `fallbackUnit` is kept as written; the obligation behaves as one-off until the person picks a rule the reader knows.
-- **Template sections, blueprints, components and custom facts:** each entry is read on its own. An entry the reader can't read is kept in its place and written back; one it can read with the same `key` (an `id` for a custom fact) replaces it. A secret custom fact (`"isSecret": true`, or any sealed text) is left out by writers and readers, read or not.
+- **Template sections, blueprints, components and custom facts:** each entry is read on its own. An entry the reader can't read is kept in its place and written back; one it can read with the same `key` (an `id` for a custom fact) replaces it. A secret custom fact (`"isSecret": true`, or any sealed text) is left out of `customFacts` by writers and readers, read or not; the codes travel in `data/secrets.json`.
 - **Fields:** an unknown `type`, `role`, `defaultValue`, `derivation` or `appliesWhen` is kept as written; the field reads as `text`, without the part it can't read.
 - **Kinds** (`kind` of an obligation, a history entry, a measurement or an attachment), an obligation's `status`, and a custom template's `tint`, `heroStyle` and `pockets` are kept as written. An unknown status behaves as `active` (it still reminds).
 - **Inside the objects a record carries** (an asset's `values` and `customFacts`, a template's `sections` with their fields and options, `blueprints` with their `reminders`, `reminderVariants`, `firstDue` and `facts`, `components` and `behavior`, an obligation's `recurrence` and `reminders`, an attachment's `framing`): a key the reader doesn't know, at any depth, and a value it reads as something else (an unknown `consequence` read as `legal`, a `firstDue` interval in an unknown `unit` read as `ask`) are kept as written while the person leaves that part as it is. An object whose `type` changes keeps nothing of the old one; an entry of a list is known by its `key` or `id`.
