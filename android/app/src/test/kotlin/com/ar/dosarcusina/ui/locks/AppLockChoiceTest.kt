@@ -30,7 +30,7 @@ class AppLockChoiceTest {
         PhonePreferences(file, direct, PhoneLog(lines::add), AppLockChoice.WHEN_UNREADABLE)
 
     @Test
-    fun `only a lock set off reads as off; any other value kept reads as on`() {
+    fun `only a lock set off reads as off, and any other value kept reads as on`() {
         fun isOn(value: JsonElement?) =
             AppLockChoice.isOn(if (value == null) emptyMap() else mapOf(PREF_APP_LOCK to value))
         assertFalse(isOn(null), "Nothing kept: never turned on")
