@@ -25,7 +25,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
@@ -109,6 +108,12 @@ private class BackupScreenState(
     var keptRefreshTick by mutableIntStateOf(0)
 
     /**
+     * Whether a backup another app opened must wait ([WaitingBackups]): work is under way, a password
+     * is asked, or a backup is offered to put back.
+     */
+    val isBusy: Boolean get() = work != null || lockedFile != null || pendingImport != null
+
+    /**
      * Starts [body] as [kind] unless other work is under way: the work is marked started before the
      * first frame after the tap, so a second quick tap finds it running and starts nothing. [body]
      * ends the work itself ([work] back to null) where it hands over to the person or to more work.
@@ -176,7 +181,6 @@ private class BackupScreenState(
      * the copy made is found by its path ([pendingSave]) and is written now; one already gone (kept
      * for [BackupOperations.EXPORT_KEPT_FOR]) takes the file away and says the copy wasn't made.
      */
-    @Suppress("MaxLineLength") // Long Romanian String Catalog keys must remain single literals for UiWordsTest.
     fun handleSaveUri(uri: Uri?) {
         val file = pendingSave.value?.let(::File)
         pendingSave.value = null
@@ -184,28 +188,42 @@ private class BackupScreenState(
             file?.let(BackupOperations::discardExport)
             return
         }
+        // Marked as work while it lasts, so the buttons wait and a backup opened meanwhile waits too.
+        // Not startOnce: the person's choice of where the copy goes is always taken, never dropped.
+        val marks = work == null
+        if (marks) work = BackupWorkKind.EXPORTING
         scope.launch {
-            val made = withContext(Dispatchers.IO) { file?.takeIf(File::exists) }
-            if (made == null) {
-                withContext(Dispatchers.IO) { removeChosenFile(uri) }
-                problem = BackupProblem(
-                    Word.app(
-                        "Copia s-a oprit înainte să fie gata și nu a rămas nimic pe jumătate. Fă-o din nou când vrei.",
-                    ).written(),
-                    makingACopy = true,
-                )
-                return@launch
+            try {
+                saveInto(uri, file)
+            } finally {
+                if (marks) work = null
             }
-            val saved = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        made.inputStream().use { input -> input.copyTo(out) }
-                    } ?: error("The picker's file can't be written")
-                }.onFailure { removeChosenFile(uri) }
-            }
-            withContext(Dispatchers.IO) { BackupOperations.discardExport(made) }
-            saved.onFailure { failed(it, makingACopy = true) }
         }
+    }
+
+    /** Writes the copy [file] made into the place the person chose ([uri]), then lets the copy go. */
+    @Suppress("MaxLineLength") // Long Romanian String Catalog keys must remain single literals for UiWordsTest.
+    private suspend fun saveInto(uri: Uri, file: File?) {
+        val made = withContext(Dispatchers.IO) { file?.takeIf(File::exists) }
+        if (made == null) {
+            withContext(Dispatchers.IO) { removeChosenFile(uri) }
+            problem = BackupProblem(
+                Word.app(
+                    "Copia s-a oprit înainte să fie gata și nu a rămas nimic pe jumătate. Fă-o din nou când vrei.",
+                ).written(),
+                makingACopy = true,
+            )
+            return
+        }
+        val saved = withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    made.inputStream().use { input -> input.copyTo(out) }
+                } ?: error("The picker's file can't be written")
+            }.onFailure { removeChosenFile(uri) }
+        }
+        withContext(Dispatchers.IO) { BackupOperations.discardExport(made) }
+        saved.onFailure { failed(it, makingACopy = true) }
     }
 
     /** Says what went wrong, making a copy or putting one back, in plain words. */
@@ -324,13 +342,10 @@ fun BackupSettingsSection() {
     )
     val keptFiles = remember(state.keptRefreshTick, state.resultText) { KeptCopies.list(graph.places.keptCopies) }
     // A backup another app opened lands here, as one picked with „Pune înapoi o copie”, once the app
-    // lock lets it: the navigator hands nothing out while it is closed.
+    // lock is open and no other backup work or question is up: until then it waits with the navigator.
     val navigator = LocalAppNavigator.current
     LaunchedEffect(navigator, state) {
-        snapshotFlow { navigator.pendingBackup.takeIf { !navigator.isLocked } }
-            .collect { waiting ->
-                if (waiting != null) navigator.consumeBackup()?.let { state.handlePickedUri(it.toUri()) }
-            }
+        WaitingBackups.arrivals(navigator) { state.isBusy }.collect { state.handlePickedUri(it.toUri()) }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.l)) {
