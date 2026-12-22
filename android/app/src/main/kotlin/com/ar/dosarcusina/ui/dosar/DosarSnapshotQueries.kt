@@ -20,8 +20,9 @@ import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.locks.BinderLocks
-import com.ar.dosarcusina.store.locks.DocumentLock
 import com.ar.dosarcusina.store.locks.DocumentSections
+import com.ar.dosarcusina.store.locks.RecordLock
+import com.ar.dosarcusina.store.locks.isLocked
 import com.ar.dosarcusina.store.locks.lock
 import com.ar.dosarcusina.store.obligations.completion
 import com.ar.dosarcusina.store.obligations.cycleReminders
@@ -98,7 +99,7 @@ object DosarSnapshotQueries {
                 val template = asset?.let { byKey[it.templateKey] }
                 val blueprints = template?.keptBlueprints?.items.orEmpty()
                 val shape = obligation.completion(blueprints)
-                val sensitive = locks.isLocked(namesSection = obligation.asset != null, found = asset)
+                val sensitive = locks.isLocked(obligation, asset)
                 DeadlineSnapshot(
                     id = obligation.id,
                     status = obligation.status,
@@ -140,10 +141,32 @@ object DosarSnapshotQueries {
     )
 
     fun routeLockFor(attachment: Attachment, snap: BinderSnapshot, locks: BinderLocks): RouteLock =
-        when (val lock = locks.lock(attachment, documentSections(snap))) {
-            DocumentLock.Open -> RouteLock.Open
-            is DocumentLock.Section -> RouteLock.Section(lock.id)
-            DocumentLock.UnknownSection -> RouteLock.UnknownSection
+        locks.lock(attachment, documentSections(snap)).route
+
+    /**
+     * The lock a deadline's page and its sheets are behind ([lock]): its section's; none for a deadline
+     * of the whole household's; [RouteLock.UnknownSection] for one whose section can't be found, or
+     * one that isn't here any more.
+     */
+    fun routeLockFor(obligation: Obligation?, snap: BinderSnapshot): RouteLock =
+        obligation?.lock(obligation.asset?.let { snap.row(Tables.assets, it) })?.route ?: RouteLock.UnknownSection
+
+    /** The lock a record's page in Istoric and its sheets are behind ([lock]): its section's, else its deadline's. */
+    fun routeLockFor(entry: HistoryEntry, snap: BinderSnapshot): RouteLock {
+        val deadline = entry.obligation?.let { snap.row(Tables.obligations, it) }
+        return entry.lock(
+            entry.asset?.let { snap.row(Tables.assets, it) },
+            deadline,
+            deadline?.asset?.let { snap.row(Tables.assets, it) },
+        ).route
+    }
+
+    /** A record's lock ([RecordLock]) as the route it is drawn behind. */
+    private val RecordLock.route: RouteLock
+        get() = when (this) {
+            RecordLock.Open -> RouteLock.Open
+            is RecordLock.Section -> RouteLock.Section(id)
+            RecordLock.UnknownSection -> RouteLock.UnknownSection
         }
 
     fun routeLockForCategory(templateKey: String, locks: BinderLocks): RouteLock =

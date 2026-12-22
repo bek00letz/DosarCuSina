@@ -111,17 +111,84 @@ class BinderLocksTest {
         val car = Asset(pk = 1, name = "VW Golf 2018", templateKey = VEHICLE)
         everyLockOff(locks, rows)
         val open = BinderLocks.of(rows, listOf(VEHICLE), locks)
-        assertFalse(open.isLocked(namesSection = false, found = null), "One of the whole household's is open")
-        assertFalse(open.isLocked(namesSection = true, found = car), "Its section's own answer")
-        assertFalse(open.isLocked(namesSection = true, found = null), "Nothing locked: nothing to keep closed")
+        assertFalse(open.isLocked(RecordLock.Open, found = null), "One of the whole household's is open")
+        assertFalse(open.isLocked(RecordLock.Section(car.id), found = car), "Its section's own answer")
+        assertFalse(open.isLocked(RecordLock.UnknownSection, found = null), "Nothing locked: nothing to keep closed")
 
         val withPapers = BinderLocks.of(rows, listOf(VEHICLE, missing), locks)
-        assertTrue(withPapers.isLocked(namesSection = true, found = null), "Gone or not here yet: locked")
-        assertFalse(withPapers.isLocked(namesSection = false, found = null))
+        assertTrue(withPapers.isLocked(RecordLock.UnknownSection, found = null), "Gone or not here yet: locked")
+        assertTrue(withPapers.isLocked(RecordLock.Section(car.id), found = null), "A section not given: locked")
+        assertFalse(withPapers.isLocked(RecordLock.Open, found = null))
 
         val sections = mapOf(car.pk to car)
         val elsewhere = Obligation(pk = 3, title = "ITP", asset = 9)
         assertTrue(locks.isSensitive(elsewhere, sections, rows.associateBy { it.key }), "Locks fail closed")
+    }
+
+    @Test
+    fun aDeadlineThatLostItsSectionIsLockedWhileAnythingIsAndTheHouseholdsStaysOpen() {
+        val locks = rules()
+        val rows = builtIns()
+        everyLockOff(locks, rows)
+        val gone = UUID.fromString("00000000-0000-4000-8000-0000000000b1")
+        val lost = Obligation(pk = 1, title = "ITP", asset = null, assetID = gone)
+        val chore = Obligation(pk = 2, title = "Gunoi")
+        assertTrue(chore.isTheHouseholds, "No section and no id: the whole household's")
+        assertFalse(lost.isTheHouseholds, "Its id still names the section it lost")
+        assertEquals(RecordLock.UnknownSection, lost.lock(section = null))
+        assertEquals(RecordLock.Open, chore.lock(section = null))
+
+        val nothingLocked = BinderLocks.of(rows, listOf(VEHICLE), locks)
+        assertFalse(nothingLocked.isLocked(lost, section = null), "Nothing of the binder locked: nothing closed")
+        val somethingLocked = BinderLocks.of(rows, listOf(VEHICLE, missing), locks)
+        assertTrue(somethingLocked.isLocked(lost, section = null), "Locks fail closed for what lost its section")
+        assertFalse(somethingLocked.isLocked(chore, section = null), "The household's deadline stays open")
+        assertTrue(locks.isSensitive(lost, emptyMap(), rows.associateBy { it.key }), "Read now: locked")
+        assertFalse(locks.isSensitive(chore, emptyMap(), rows.associateBy { it.key }), "Read now: open")
+    }
+
+    @Test
+    fun aRecordInIstoricTakesItsSectionsLockElseItsDeadlines() {
+        val locks = rules()
+        val rows = builtIns()
+        everyLockOff(locks, rows)
+        val car = Asset(pk = 1, name = "VW Golf 2018", templateKey = VEHICLE)
+        val gone = UUID.fromString("00000000-0000-4000-8000-0000000000b2")
+        val itp = Obligation(pk = 1, title = "ITP", asset = car.pk, assetID = car.id)
+        val chore = Obligation(pk = 2, title = "Gunoi")
+        val lostDeadline = Obligation(pk = 3, title = "RCA", assetID = gone)
+
+        assertEquals(RecordLock.Section(car.id), HistoryEntry(pk = 1, asset = car.pk).lock(car, null, null))
+        assertEquals(RecordLock.UnknownSection, HistoryEntry(pk = 2, assetID = gone).lock(null, null, null))
+        assertEquals(RecordLock.Section(car.id), HistoryEntry(pk = 3, obligation = itp.pk).lock(null, itp, car))
+        assertEquals(RecordLock.Open, HistoryEntry(pk = 4, obligation = chore.pk).lock(null, chore, null))
+        val ofLostDeadline = HistoryEntry(pk = 5, obligation = lostDeadline.pk)
+        assertEquals(RecordLock.UnknownSection, ofLostDeadline.lock(null, lostDeadline, null))
+        assertEquals(RecordLock.Open, HistoryEntry(pk = 6).lock(null, null, null), "A record of the household's")
+
+        val somethingLocked = BinderLocks.of(rows, listOf(VEHICLE, missing), locks)
+        assertTrue(somethingLocked.isLocked(HistoryEntry(pk = 2, assetID = gone), null, null, null))
+        assertFalse(somethingLocked.isLocked(HistoryEntry(pk = 4, obligation = chore.pk), null, chore, null))
+    }
+
+    @Test
+    fun aPaperThatLostItsSectionOrWhoseHolderDidIsLockedWhileAnythingIs() {
+        val locks = rules()
+        val rows = builtIns()
+        everyLockOff(locks, rows)
+        val gone = UUID.fromString("00000000-0000-4000-8000-0000000000b3")
+        val chore = Obligation(pk = 1, title = "Gunoi")
+        val lostDeadline = Obligation(pk = 2, title = "RCA", assetID = gone)
+        val sections = DocumentSections(emptyList(), listOf(chore, lostDeadline), emptyList(), emptyList(), emptyList())
+        val somethingLocked = BinderLocks.of(rows, listOf(VEHICLE, missing), locks)
+
+        val choresPaper = Attachment(pk = 1, obligation = chore.pk)
+        assertEquals(RecordLock.Open, somethingLocked.lock(choresPaper, sections), "A household chore's paper")
+        val lostDeadlinesPaper = Attachment(pk = 2, obligation = lostDeadline.pk)
+        assertEquals(RecordLock.UnknownSection, somethingLocked.lock(lostDeadlinesPaper, sections))
+        assertTrue(somethingLocked.isLocked(lostDeadlinesPaper, sections), "Its deadline lost its section")
+        val lostPaper = Attachment(pk = 3, obligation = chore.pk, assetID = gone)
+        assertEquals(RecordLock.UnknownSection, somethingLocked.lock(lostPaper, sections), "Its own section lost")
     }
 
     @Test
@@ -149,24 +216,24 @@ class BinderLocksTest {
         fun lockOf(paper: Attachment) = locks.lock(paper, sections, templates)
 
         // Filed on the deadline only: its section's lock.
-        assertEquals(DocumentLock.Section(car.id), lockOf(Attachment(obligation = itp.pk)))
+        assertEquals(RecordLock.Section(car.id), lockOf(Attachment(obligation = itp.pk)))
         // A record's paper in Istoric, with no section of its own; a part's; a reading's.
-        assertEquals(DocumentLock.Section(car.id), lockOf(Attachment(historyEntry = repair.pk)))
-        assertEquals(DocumentLock.Section(car.id), lockOf(Attachment(serviceItem = part.pk)))
-        assertEquals(DocumentLock.Section(person.id), lockOf(Attachment(measurement = reading.pk)))
+        assertEquals(RecordLock.Section(car.id), lockOf(Attachment(historyEntry = repair.pk)))
+        assertEquals(RecordLock.Section(car.id), lockOf(Attachment(serviceItem = part.pk)))
+        assertEquals(RecordLock.Section(person.id), lockOf(Attachment(measurement = reading.pk)))
 
         // Two sections, one locked: the locked one decides; none locked: its own first.
         val both = Attachment(asset = flat.pk, obligation = itp.pk, measurement = reading.pk)
         assertEquals(listOf(flat.id, car.id, person.id), sections.of(both).map { it.id })
-        assertEquals(DocumentLock.Section(person.id), lockOf(both))
-        assertEquals(DocumentLock.Section(flat.id), lockOf(Attachment(asset = flat.pk, obligation = itp.pk)))
+        assertEquals(RecordLock.Section(person.id), lockOf(both))
+        assertEquals(RecordLock.Section(flat.id), lockOf(Attachment(asset = flat.pk, obligation = itp.pk)))
         val twice = Attachment(asset = car.pk, obligation = itp.pk)
         assertEquals(listOf(car.id), sections.of(twice).map { it.id }, "Each once")
 
         // The whole household's paper is open; one that names nothing fails closed.
-        assertEquals(DocumentLock.Open, lockOf(Attachment(obligation = chore.pk)))
-        assertEquals(DocumentLock.UnknownSection, lockOf(Attachment()))
-        assertEquals(DocumentLock.UnknownSection, lockOf(Attachment(asset = 99)), "A section that can't be found")
+        assertEquals(RecordLock.Open, lockOf(Attachment(obligation = chore.pk)))
+        assertEquals(RecordLock.UnknownSection, lockOf(Attachment()))
+        assertEquals(RecordLock.UnknownSection, lockOf(Attachment(asset = 99)), "A section that can't be found")
 
         // Away from its page (search), the same lock, read from the whole binder's answer.
         val binder = BinderLocks.of(templates.values.toList(), listOf(VEHICLE, HOME, DOCUMENTS), locks)
