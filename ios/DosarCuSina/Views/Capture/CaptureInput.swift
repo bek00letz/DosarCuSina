@@ -45,24 +45,38 @@ enum CaptureInput {
     }
 
     /// The text of `urls`, joined, read only up to `ShareInbox.maxTextBytes` in all: text is read
-    /// whole, so longer text is refused before it is in memory. The one way capture reads text.
+    /// whole, so longer text is refused before it is in memory. Each file must be UTF-8 on its own
+    /// (`utf8Text(_:)`), and one that isn't refuses the whole pick rather than going on without it
+    /// or reaching capture as garbled letters. The one way capture reads text.
     static func text(of urls: [URL], longest: Int = ShareInbox.maxTextBytes) throws -> String {
-        var data = Data()
+        var parts: [String] = []
+        var read = 0
         for url in urls {
-            if !data.isEmpty { data.append(0x0A) }
-            let left = longest - data.count
+            if !parts.isEmpty { read += 1 }
+            let left = longest - read
             if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > left { throw InputError.textTooLong }
             guard let handle = try? FileHandle(forReadingFrom: url) else { throw InputError.unreadable }
             defer { try? handle.close() }
             // An error is said; only the end of the file (nil) reads as nothing more.
-            let part: Data
-            do { part = try handle.read(upToCount: left + 1) ?? Data() } catch { throw InputError.unreadable }
-            guard part.count <= left else { throw InputError.textTooLong }
-            data.append(part)
+            let data: Data
+            do { data = try handle.read(upToCount: left + 1) ?? Data() } catch { throw InputError.unreadable }
+            guard data.count <= left else { throw InputError.textTooLong }
+            guard let part = utf8Text(data) else { throw InputError.unreadable }
+            parts.append(part)
+            read += data.count
         }
-        let text = String(decoding: data, as: UTF8.self)
+        let text = parts.joined(separator: "\n")
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw InputError.unreadable }
         return text
+    }
+
+    /// One file's bytes as text, only when they are UTF-8 (a byte order mark is left out): text in
+    /// another encoding (Windows-1250, UTF-16) is nil, never decoded with its letters replaced.
+    /// A zero byte is never in plain text, so UTF-16 without its mark is nil too.
+    static func utf8Text(_ data: Data) -> String? {
+        let bytes = data.starts(with: [0xEF, 0xBB, 0xBF]) ? data.dropFirst(3) : data[...]
+        guard !bytes.contains(0) else { return nil }
+        return String(validating: bytes, as: UTF8.self)
     }
 
     /// Long edge for recognition; plenty for small print, and it keeps memory low.

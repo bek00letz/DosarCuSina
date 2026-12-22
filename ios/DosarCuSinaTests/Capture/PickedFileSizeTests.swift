@@ -55,4 +55,35 @@ struct PickedFileSizeTests {
         let words = try #require(CaptureInput.InputError.textTooLong.errorDescription)
         #expect(words.contains("1 MB"))
     }
+
+    private func text(_ data: Data) throws -> URL {
+        let url = URL.temporaryDirectory.appending(path: "text-\(UUID().uuidString).txt")
+        try data.write(to: url)
+        return url
+    }
+
+    @Test("Text keeps its Romanian letters, with or without a byte order mark")
+    func utf8KeepsItsLetters() throws {
+        let plain = try text(Data("Factură: Întreținere, șină".utf8))
+        let marked = try text(Data([0xEF, 0xBB, 0xBF]) + Data("Poliță ț".utf8))
+        defer { try? FileManager.default.removeItem(at: plain); try? FileManager.default.removeItem(at: marked) }
+        #expect(try CaptureInput.text(of: [plain]) == "Factură: Întreținere, șină")
+        #expect(try CaptureInput.text(of: [plain, marked]) == "Factură: Întreținere, șină\nPoliță ț")
+    }
+
+    @Test("Text in another encoding is refused, never read with its letters replaced")
+    func otherEncodingsAreRefused() throws {
+        // „Factură” in Windows-1250 (ă is E3) and in UTF-16, with and without its mark.
+        let windows = try text(Data("Factur".utf8) + Data([0xE3]))
+        let utf16 = try text(try #require("Factură".data(using: .utf16)))
+        let utf16Bare = try text(try #require("Factură".data(using: .utf16LittleEndian)))
+        let good = try text(Data("Factură".utf8))
+        defer { for url in [windows, utf16, utf16Bare, good] { try? FileManager.default.removeItem(at: url) } }
+        for url in [windows, utf16, utf16Bare] {
+            #expect(throws: CaptureInput.InputError.unreadable) { try CaptureInput.text(of: [url]) }
+        }
+        // One file that can't be read refuses the whole pick, before or after a good one.
+        #expect(throws: CaptureInput.InputError.unreadable) { try CaptureInput.text(of: [good, windows]) }
+        #expect(throws: CaptureInput.InputError.unreadable) { try CaptureInput.text(of: [windows, good]) }
+    }
 }
