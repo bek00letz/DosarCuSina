@@ -22,6 +22,10 @@
     },
     {
       "hidden" : true,
+      "label" : "Parolă–rețea"
+    },
+    {
+      "hidden" : true,
       "label" : "Wi-Fi"
     },
     {
@@ -135,6 +139,10 @@
     {
       "hidden" : false,
       "label" : "Serie șasiu"
+    },
+    {
+      "hidden" : false,
+      "label" : "Preț abonament"
     },
     {
       "hidden" : false,
