@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.ui.locks
 
 import com.ar.dosarcusina.catalog.Role
+import com.ar.dosarcusina.core.attention.AttentionModel
 import com.ar.dosarcusina.core.wording.Word
 
 /**
@@ -22,7 +23,7 @@ object LockedWording {
      * it in „Recuperate” (the iOS app's `LockedWording.lostSection`).
      */
     val lostSection: String
-        get() = Word.app("Rămase fără secțiune").written()
+        get() = AttentionModel.lostSectionName
 
     /**
      * Where a deadline in Urmează belongs, as its group's header and its row's line say it, by one rule

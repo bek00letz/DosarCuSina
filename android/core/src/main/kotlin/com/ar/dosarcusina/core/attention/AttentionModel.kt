@@ -220,10 +220,13 @@ object AttentionModel {
         return Shown(entries, hidden)
     }
 
-    /** [entries] gathered by section, as „Curând” lists them. */
-    /** The name of the group of deadlines whose section is gone, the one it is ordered by. */
-    private val lostSectionName: String get() = Word.app("Rămase fără secțiune").written()
+    /**
+     * The name of the group of deadlines whose section is gone, the one it is ordered by, and the one
+     * every screen says for what lost its section: Urmează's group and the repair list's.
+     */
+    val lostSectionName: String get() = Word.app("Rămase fără secțiune").written()
 
+    /** [entries] gathered by section, as „Curând” lists them. */
     private fun groups(entries: List<AttentionEntry>, unassignedName: String): List<AttentionSectionGroup> {
         val byDay = compareBy<AttentionEntry> { it.deadline.dueDay }.then(RANK)
         val groups = entries.groupBy { GroupKey(it.deadline) }.map { (key, members) ->
