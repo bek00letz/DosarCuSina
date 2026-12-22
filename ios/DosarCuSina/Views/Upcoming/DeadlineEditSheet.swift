@@ -16,9 +16,12 @@ struct DeadlineEditSheet: View {
     @Environment(\.calendar) private var calendar
     @Environment(AppPreferences.self) private var preferences
 
-    /// The deadline as the sheet opened with it.
-    private let start: DeadlineEdit
+    /// The deadline as the sheet opened with it; a kept draft put back brings the start it
+    /// was typed over, so saving still lays only the person's changes (`ThreeWay`).
+    @State private var start: DeadlineEdit
     @State private var draft: DeadlineEdit
+    /// What was changed and not saved, kept on the phone until it is (`FormDraft`).
+    @State private var kept: FormDraft
     /// The due date as the field holds it: nil only while the person has cleared it.
     @State private var due: Date?
     /// "Se repetă" as the control holds it, so a number set before "Nu se repetă" comes back.
@@ -33,8 +36,9 @@ struct DeadlineEditSheet: View {
         self.obligation = obligation
         self.onClose = onClose
         let start = DeadlineEdit(obligation)
-        self.start = start
+        self._start = State(initialValue: start)
         self._draft = State(initialValue: start)
+        self._kept = State(initialValue: FormDraft(FormDrafts.Key(.deadlineEdit, obligation.id)))
         self._due = State(initialValue: start.dueDay.startDate(in: .dosar))
         self._repeatChoice = State(initialValue: RepeatChoice(rule: start.recurrence) ?? .never)
     }
@@ -43,6 +47,7 @@ struct DeadlineEditSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.Space.xl) {
+                    FormDraftNotice(kept)
                     if draft.isPersonsOwn { whatSection }
                     whenSection
                     repeatSection
@@ -75,12 +80,21 @@ struct DeadlineEditSheet: View {
                 }
             }
             .dsDiscardGuard(hasChanges: hasChanges)
+            .formDraft(kept, value: DeadlineEditDraft(edit: draft, start: start), hasChanges: draft != start,
+                       kept: { $0.kept() }, apply: putBack)
         }
         .reminderPermissionGate($saveRequest)
         .presentationDetents([.large])
     }
 
     private var hasChanges: Bool { draft != start || due == nil }
+
+    private func putBack(_ back: DeadlineEditDraft) {
+        start = back.start
+        draft = back.edit
+        due = back.edit.dueDay.startDate(in: calendar)
+        repeatChoice = RepeatChoice(rule: back.edit.recurrence) ?? .never
+    }
 
     // MARK: Sections
 
@@ -194,7 +208,7 @@ struct DeadlineEditSheet: View {
     private func save() {
         guard !isSaving else { return }
         guard draft.canSave, due != nil else { reveals.reveal(); return }
-        guard draft != start else { onClose(nil); return }
+        guard draft != start else { kept.finish(); onClose(nil); return }
         isSaving = true
         // The first save that adds or changes reminders explains the notification question
         // first; an edit that leaves them as they were saves at once.
@@ -207,6 +221,7 @@ struct DeadlineEditSheet: View {
         do {
             let receipt = try ObligationActions(context: context, calendar: calendar).edit(obligation, to: draft, startedFrom: start)
             errorMessage = nil
+            kept.finish()
             onClose(receipt.map { DSToast.undo("Am salvat „\(obligation.title)”.", receipt: $0) })
         } catch {
             errorMessage = SaveFailure.message(for: error, formKept: true)

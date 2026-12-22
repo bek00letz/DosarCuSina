@@ -107,6 +107,9 @@ struct DSNotice: View {
     var message: Text?
     var actionTitle: Text?
     var action: (() -> Void)?
+    /// A second answer beside the first („Renunță” beside „Continuă”).
+    var secondaryTitle: Text?
+    var secondary: (() -> Void)?
 
     init(
         _ kind: Kind,
@@ -123,12 +126,15 @@ struct DSNotice: View {
     }
 
     /// For words that are already localized (a wording type's).
-    init(_ kind: Kind, title: Text, message: Text? = nil, actionTitle: Text? = nil, action: (() -> Void)? = nil) {
+    init(_ kind: Kind, title: Text, message: Text? = nil, actionTitle: Text? = nil, action: (() -> Void)? = nil,
+         secondaryTitle: Text? = nil, secondary: (() -> Void)? = nil) {
         self.kind = kind
         self.title = title
         self.message = message
         self.actionTitle = actionTitle
         self.action = action
+        self.secondaryTitle = secondaryTitle
+        self.secondary = secondary
     }
 
     var body: some View {
@@ -142,7 +148,12 @@ struct DSNotice: View {
                     message.dsFont(.subheadline)
                 }
                 if let actionTitle, let action {
-                    DSLinkButton(title: actionTitle.font(.subheadline.weight(.semibold)), action: action)
+                    DSAdaptiveStack(spacing: DS.Space.l) {
+                        DSLinkButton(title: actionTitle.font(.subheadline.weight(.semibold)), action: action)
+                        if let secondaryTitle, let secondary {
+                            DSLinkButton(title: secondaryTitle.font(.subheadline), action: secondary)
+                        }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

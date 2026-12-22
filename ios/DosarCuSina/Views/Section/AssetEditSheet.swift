@@ -26,11 +26,13 @@ struct AssetEditSheet: View {
     @State private var savedCount = 0
     @State private var isMoving = false
     @State private var toast: DSToast?
+    /// What was typed and not saved, kept on the phone until it is (`FormDraft`).
+    @State private var draft: FormDraft
 
     private let originalPhoto: Data?
     /// What the form started from: saving writes only what changed from it, so a change made
-    /// meanwhile on another device stays.
-    private let start: AssetActions.SectionEditStart
+    /// meanwhile on another device stays. A draft put back brings the start it was typed over.
+    @State private var start: AssetActions.SectionEditStart
 
     init(asset: Asset, definition: TemplateDefinition, announce: @escaping (DSToast) -> Void = { _ in }) {
         self.asset = asset
@@ -41,7 +43,21 @@ struct AssetEditSheet: View {
         _notes = State(initialValue: asset.notes ?? "")
         _photoData = State(initialValue: asset.photoData)
         originalPhoto = asset.photoData
-        start = AssetActions.SectionEditStart(asset)
+        _start = State(initialValue: AssetActions.SectionEditStart(asset))
+        _draft = State(initialValue: FormDraft(FormDrafts.Key(.sectionEdit, asset.id)))
+    }
+
+    /// The form as a draft keeps it. Its photo isn't kept: a picture waits only in the form.
+    private var draftValue: SectionEditDraft {
+        SectionEditDraft(name: name, values: values, notes: notes, start: start)
+    }
+
+    private func putBack(_ kept: SectionEditDraft) {
+        let back = kept.puttingBack(over: draftValue, definition: definition)
+        name = back.name
+        values = back.values
+        notes = back.notes
+        start = back.start
     }
 
     private var hasFieldChanges: Bool {
@@ -58,6 +74,7 @@ struct AssetEditSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.Space.xl) {
+                    FormDraftNotice(draft)
                     VStack(alignment: .leading, spacing: DS.Space.m) {
                         DSTextField("Nume", text: $name, isRequired: true)
                         PhotoPickerRow(photoData: $photoData, item: $photoItem)
@@ -100,6 +117,7 @@ struct AssetEditSheet: View {
             .dsToast($toast)
         }
         .dsDiscardGuard(hasChanges: hasChanges)
+        .formDraft(draft, value: draftValue, hasChanges: hasFieldChanges, kept: { $0.kept(definition: definition) }, apply: putBack)
         .readingPrompt($readingQuestion) { save(lowerReading: $0) }
     }
 
@@ -123,7 +141,7 @@ struct AssetEditSheet: View {
     }
 
     private func save(lowerReading: LowerReadingAnswer? = nil) {
-        guard hasChanges else { dismiss(); return }
+        guard hasChanges else { draft.finish(); dismiss(); return }
         guard !trimmedName.isEmpty, FieldValuesCheck.canSave(values, fields: definition.allFields) else {
             revealsValidation.reveal()
             return
@@ -143,6 +161,7 @@ struct AssetEditSheet: View {
                                           startedFrom: start, lowerReading: lowerReading)
             }
             savedCount += 1
+            draft.finish()
             if let bill = outcome?.billReminder {
                 announce(.undo(bill.value.toastTitle, receipt: bill.receipt))
             }

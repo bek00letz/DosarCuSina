@@ -5,7 +5,7 @@ import Foundation
 /// repeats, its reminders and its reminder time. The sheet keeps the one it opened with and the
 /// one the person leaves; `ObligationActions.edit(_:to:startedFrom:)` saves the difference as one
 /// undoable step.
-struct DeadlineEdit: Equatable {
+struct DeadlineEdit: Equatable, Codable {
     var title: String
     /// How important it is, offered only for a deadline of the person's own whose kind is one of
     /// the answers (`DeadlineChoice.Importance(kind:)`); nil when it isn't offered.

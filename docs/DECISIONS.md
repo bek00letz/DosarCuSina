@@ -6,6 +6,16 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ---
 
+## 2026-12-22
+
+### What a form held and didn't save comes back (owner)
+- **Decided (owner):** a form keeps what the person typed and hasn't saved, so closing the app, the lock coming back over it or the phone stopping the app never loses it. Opened again, the form says so at its top („Ai început asta pe 21 decembrie, la 14:30, și nu ai salvat.”) with „Continuă” and „Renunță”; it blocks nothing, and nothing new is kept until the person answers. „Continuă” after they typed asks first („Înlocuiești ce ai scris acum cu ciorna?”: „Înlocuiește” or „Păstrează ce am scris”, which drops the draft). The same on both phones.
+- **Decided:** a draft is on this phone only: never synced, never in a backup, out of the phone's own backups, readable only while the phone is unlocked (written as it locks). It never holds a code (a PIN, an alarm or Wi-Fi code): after „Continuă” the form says a code must be typed again. Card numbers are masked as on any save. An edit's draft keeps what the form started from, so it still saves only the person's changes over what is stored then.
+- **Decided:** a draft lasts seven days from its last change, and goes when it is saved, given up („Renunță la modificări”), when its section or deadline is deleted, and with „Pornește cu un dosar gol”. A draft still waiting for its answer goes only with an answer: saving or giving up what was typed meanwhile leaves it. One this version can't read goes without a word; one the phone can't read just now (locked) stays as it is.
+- **Decided:** first on a section's and a document's „Editează”, a deadline's „Editează” and a new deadline. A visit, „Am rezolvat” and a document being read also hold a paper, whose pages a draft must keep too; they follow, with a capture left unsaved shown as a row in De verificat.
+- **Why:** people lose what they typed when the phone interrupts them, and a long form is the one they least want to type again.
+- **Alternative not taken:** asking before the app goes to the background, or saving half-filled records. The first can't be done (the phone doesn't wait), the second would put records nobody finished into the binder and onto every device.
+
 ## 2026-12-21
 
 ### Android's own sentences live in android-differs.json (owner)
