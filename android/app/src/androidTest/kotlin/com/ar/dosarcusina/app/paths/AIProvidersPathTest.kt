@@ -54,7 +54,8 @@ class AIProvidersPathTest {
             val outcome = extractor.readSecondOpinion(reading(), firstPageJpeg = byteArrayOf(1, 2, 3))
 
             assertEquals(provider.raw, 1, sent.size)
-            assertTrue(provider.raw, sent.single().url.startsWith(if (provider.requiresKey) "https://" else "http://localhost"))
+            // Android connects to an AI service only over https, a compatible one of the person's own included.
+            assertTrue(provider.raw, sent.single().url.startsWith("https://"))
             assertFalse("${provider.raw}: the key goes in a header", sent.single().url.contains(KEY))
             val merged = (outcome as CloudExtractionOutcome.Merged).result
             assertTrue(provider.raw, merged.readWithCloudModel)
@@ -74,7 +75,7 @@ class AIProvidersPathTest {
             this.provider = provider
             readingMode = AIReadingMode.ON_DEMAND
             if (provider == AIProvider.OPEN_AI_COMPATIBLE) {
-                baseURLText = "http://localhost:1234/v1"
+                assertTrue("An https address is kept", keepBaseURL("https://api.example.ro/v1"))
                 setCustomModel("model-exemplu", provider)
             }
         }
