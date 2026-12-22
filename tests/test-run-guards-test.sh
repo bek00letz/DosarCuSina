@@ -260,8 +260,12 @@ STALL_CLOCK="$work/fake-clock $work/past-deadline.offset" STOOD_STILL_SECONDS=60
     i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker"
 # A slow test is sampled once a test, at most three a run (the look for them comes every second,
 # and a test is slow after two).
-PATH="$simlog:$sampler:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SIM_LOGS_MOST=2 SCENARIO_STALL_SECONDS=10 \
+PATH="$simlog:$sampler:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SIM_LOGS_MOST=3 SCENARIO_STALL_SECONDS=10 \
     launch slow-tests bash -c "$tests_taking" 4 5 slow
+# Slow tests take every place but the stop's, then the run hangs: the stop still keeps one.
+PATH="$simlog:$sampler:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SIM_LOGS_MOST=2 SCENARIO_STALL_SECONDS=8 \
+    launch slow-then-stopped bash -c "for i in 1 2; do echo \"◇ Test slowFirst\$i() started.\"; sleep 4; echo \"✔ Test slowFirst\$i() passed after 4 seconds.\"; done
+        echo '◇ Test hangs() started.'; exec sleep 600 # $marker"
 # Seven tests at once, each long, then their ends: the look comes after all have begun.
 PATH="$sampler:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SLOW_LOOK_EVERY=3 SCENARIO_STALL_SECONDS=10 \
     launch side-by-side bash -c 'for i in 1 2 3 4 5 6 7; do echo "◇ Test wide$i() started."; done; sleep 9
@@ -430,7 +434,7 @@ check "beside the test's name and how long it has run" "Running long: Test slow1
 check "without the sample's header or binaries" "neither" "$([[ $report == *"Analysis of sampling"* || $report == *"Binary Images"* ]] && echo "one is there" || echo neither)"
 check "each test once, at most three a run" "3 3" "$(grep -c "Running long:" <<<"$report") $(grep -o "Running long: Test slow[0-9]()" <<<"$report" | sort -u | wc -l | tr -d ' ')"
 within "and the run takes its own time" 35 "$(seconds_of "$out")"
-check "the simulator's log kept beside each sample, at most two a run" "simulator-log-slow-1.txt simulator-log-slow-2.txt" \
+check "the simulator's log kept beside each sample, all places but the stop's" "simulator-log-slow-1.txt simulator-log-slow-2.txt" \
     "$(cd "$work/slow-tests.log.results" && ls simulator-log-*.txt | tr '\n' ' ')"
 check "naming why" "# Running long: Test slow1() (" "$(head -n 1 "$work/slow-tests.log.results/simulator-log-slow-1.txt")"
 
@@ -451,6 +455,12 @@ out=$(result slow-sample)
 check "passes" "status=0 reported=false left=false" "$out"
 check "says the sample was cut short" "took longer than 2 s" "$(cat "$work/slow-sample.log.report")"
 within "in its own time" 25 "$(seconds_of "$out")"
+
+echo "Slow tests, then a hang"
+out=$(result slow-then-stopped)
+check "is stopped" "reported=true left=false kind=log" "$out"
+check "with the simulator's log kept for a slow test and for the stop" "simulator-log-slow-1.txt simulator-log-stopped.txt" \
+    "$(cd "$work/slow-then-stopped.log.results" && ls simulator-log-*.txt | tr '\n' ' ')"
 
 echo "A test that hits its time allowance"
 out=$(result over-limit)

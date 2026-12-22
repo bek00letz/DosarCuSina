@@ -70,7 +70,7 @@
 #   SIM_LOG_MINUTES    how far back the simulator's log is kept (default 4: a test's 3 minutes and one)
 #   SIM_LOG_SECONDS    the most seconds keeping one is given (default 30)
 #   SIM_LOG_KB         the most kilobytes one keeps (default 8192)
-#   SIM_LOGS_MOST      the most a run keeps (default 4)
+#   SIM_LOGS_MOST      the most a run keeps, one of them only for a stop (default 4)
 #   PACE_START         when the whole run started (seconds since 1970; default: when this is read)
 #   PACE_EVERY         seconds between two lines on the runner's load while the tests run (default 300)
 #   PACE_LOOK_EVERY    seconds between two looks for the simulator's boot and the first test (default 15)
@@ -299,12 +299,14 @@ call_graph() {
 
 # Keeps the simulator's log of the last SIM_LOG_MINUTES for the test host and searchd in
 # $RESULTS/simulator-log-$1.txt, saying why ($2): SIM_LOG_KB at most, cut short after
-# SIM_LOG_SECONDS by the clock, at most SIM_LOGS_MOST a run (counted by the files kept).
+# SIM_LOG_SECONDS by the clock, at most SIM_LOGS_MOST a run (counted by the files kept), the last
+# of them kept for a stop ("stopped"), so slow tests and time limits never leave a stop none.
 keep_simulator_log() {
-    local name=$1 why=$2 file="$RESULTS/simulator-log-$1.txt" reader ends kept
+    local name=$1 why=$2 file="$RESULTS/simulator-log-$1.txt" reader ends kept most=$((SIM_LOGS_MOST - 1))
     [[ -n "${DEVICE:-}" ]] || return 0
+    [[ $name != stopped ]] || most=$SIM_LOGS_MOST
     kept=$(find "$RESULTS" -maxdepth 1 -name 'simulator-log-*.txt' 2>/dev/null | grep -c . || true)
-    (( kept < SIM_LOGS_MOST )) || return 0
+    (( kept < most )) || return 0
     # One process holds the whole pipe, so stopping it and what it started stops every part.
     {
         {
