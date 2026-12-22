@@ -11,10 +11,10 @@
 #     growing (a test or the simulator writing the same thing over and over).
 # A build is never held to when a test begins: it takes as long as it takes while it writes.
 # The watchdog also stops a run still going at STALL_DEADLINE, by the clock, so the step ends
-# with time left to keep its results. Its limits count only the time the runner ran: a look
-# that takes far longer than asked means the runner itself stood still (every process on it
-# waited, this watchdog too), which it says, with how much memory was left, and leaves out of
-# how long the log was quiet; the deadline counts it, since the hour went by all the same.
+# with time left to keep its results. Its limits count only the time the watchdog could look: a
+# look that takes far longer than asked means the watchdog was held up (it can't tell whether
+# the tests were too), which it says, with how much memory was left, and leaves out of how long
+# the log was quiet; the deadline counts it, since the hour went by all the same.
 # The watchdog then says which tests started and never ended, keeps the stacks of this
 # simulator's test host in the results, and stops the run. That report is given
 # REPORT_SECONDS and no more: on a runner that crawls, finding and sampling a stuck test host
@@ -29,6 +29,13 @@
 # shows where it waits on a run that passes too. That has a timer of its own, so it never holds
 # up the watch or a stop; at most SLOW_SAMPLES_MOST a run, each cut short after
 # SLOW_SAMPLE_SECONDS; it ends with the run and never changes its result.
+# The simulator's own log of the test host and of Spotlight's indexer (searchd), the last
+# SIM_LOG_MINUTES of it, is kept in the results beside each such sample, for a test that hit its
+# time allowance ("Time limit was exceeded") and for a hang before the stop: what a stack can't
+# show, which of the system's services the test host was waiting for. Each is given
+# SIM_LOG_SECONDS and SIM_LOG_KB at most, SIM_LOGS_MOST a run, and runs where nothing waits for
+# it (the slow tests' timer, or the report, which is cut short all the same). It holds only
+# those two processes' lines: the runner's paths and the tests' placeholder data.
 # While the tests run, how busy the runner is (its load average) is written to the log as it
 # happens, with how long the run has gone: once the simulator has booted, when the first test
 # begins, and every PACE_EVERY seconds (pace_line, which the script also calls when the build
@@ -53,13 +60,17 @@
 #                      process KILL can't end leaves KILL out, since no process can ignore it)
 #   STALL_DEADLINE     the time (seconds since 1970) by which the run must have ended, or ""
 #   STALL_DEADLINE_MINUTES  how many minutes that is from the start of the whole run, for the report
-#   STOOD_STILL_SECONDS     how long one look must take to mean the runner stood still (default 120)
+#   STOOD_STILL_SECONDS     how long one look must take to mean the watchdog was held up (default 120)
 #   STALL_CLOCK        the command that says the time in seconds (default "date +%s"; its test
-#                      gives one that jumps, as a runner's clock does when it stood still)
+#                      gives one that jumps, as it does when the watchdog was held up)
 #   SLOW_TEST_SECONDS  how long a test runs before the test host is sampled (default 20)
 #   SLOW_LOOK_EVERY    seconds between two looks for a slow test (default 5)
 #   SLOW_SAMPLES_MOST  the most samples of slow tests a run takes (default 3)
 #   SLOW_SAMPLE_SECONDS  the most seconds one sample is given (default 20)
+#   SIM_LOG_MINUTES    how far back the simulator's log is kept (default 4: a test's 3 minutes and one)
+#   SIM_LOG_SECONDS    the most seconds keeping one is given (default 30)
+#   SIM_LOG_KB         the most kilobytes one keeps (default 8192)
+#   SIM_LOGS_MOST      the most a run keeps (default 4)
 #   PACE_START         when the whole run started (seconds since 1970; default: when this is read)
 #   PACE_EVERY         seconds between two lines on the runner's load while the tests run (default 300)
 #   PACE_LOOK_EVERY    seconds between two looks for the simulator's boot and the first test (default 15)
@@ -78,6 +89,10 @@ SLOW_TEST_SECONDS="${SLOW_TEST_SECONDS:-20}"
 SLOW_LOOK_EVERY="${SLOW_LOOK_EVERY:-5}"
 SLOW_SAMPLES_MOST="${SLOW_SAMPLES_MOST:-3}"
 SLOW_SAMPLE_SECONDS="${SLOW_SAMPLE_SECONDS:-20}"
+SIM_LOG_MINUTES="${SIM_LOG_MINUTES:-4}"
+SIM_LOG_SECONDS="${SIM_LOG_SECONDS:-30}"
+SIM_LOG_KB="${SIM_LOG_KB:-8192}"
+SIM_LOGS_MOST="${SIM_LOGS_MOST:-4}"
 PACE_START="${PACE_START:-$(date +%s)}"
 PACE_EVERY="${PACE_EVERY:-300}"
 PACE_LOOK_EVERY="${PACE_LOOK_EVERY:-15}"
@@ -268,6 +283,7 @@ report_stall() {
         echo "Where the test host (process $pid) is, kept in $RESULTS/hang-stacks-$pid.txt:" >&2
         call_graph "$RESULTS/hang-stacks-$pid.txt" >&2
     done
+    keep_simulator_log stopped "The run was stopped: $1"
 }
 
 # This run's test hosts: only this run's simulator, whose test host runs from that device's own
@@ -281,15 +297,52 @@ call_graph() {
     awk '/^Call graph:/ { on = 1 } /^(Total number in stack|Sort by top of stack|Binary Images:)/ { exit } on' "$1" | head -n 150 | cut -c1-200
 }
 
+# Keeps the simulator's log of the last SIM_LOG_MINUTES for the test host and searchd in
+# $RESULTS/simulator-log-$1.txt, saying why ($2): SIM_LOG_KB at most, cut short after
+# SIM_LOG_SECONDS by the clock, at most SIM_LOGS_MOST a run (counted by the files kept).
+keep_simulator_log() {
+    local name=$1 why=$2 file="$RESULTS/simulator-log-$1.txt" reader ends kept
+    [[ -n "${DEVICE:-}" ]] || return 0
+    kept=$(find "$RESULTS" -maxdepth 1 -name 'simulator-log-*.txt' 2>/dev/null | grep -c . || true)
+    (( kept < SIM_LOGS_MOST )) || return 0
+    # One process holds the whole pipe, so stopping it and what it started stops every part.
+    {
+        {
+            echo "# $why. The simulator's log of the last $SIM_LOG_MINUTES min, the test host and searchd only."
+            xcrun simctl spawn "$DEVICE" log show --last "${SIM_LOG_MINUTES}m" --style compact \
+                --predicate 'process == "DosarCuSina" OR process == "searchd"' 2>/dev/null
+        } | head -c $((SIM_LOG_KB * 1024)) >"$file"
+    } &
+    reader=$!
+    ends=$((SECONDS + SIM_LOG_SECONDS))
+    while kill -0 "$reader" 2>/dev/null && (( SECONDS < ends )); do sleep 1; done
+    if kill -0 "$reader" 2>/dev/null; then
+        signal_tree KILL "$reader"
+        echo "Keeping the simulator's log took longer than ${SIM_LOG_SECONDS} s; kept what came, in $file." >&2
+    else
+        echo "The simulator's log of the test host and searchd is kept in $file." >&2
+    fi
+    wait "$reader" 2>/dev/null || true
+}
+
 # Every SLOW_LOOK_EVERY seconds while the run ($1) lives: a test that has run SLOW_TEST_SECONDS
 # since it was first seen running has the test host sampled, once a test and at most
 # SLOW_SAMPLES_MOST times, each sample cut short after SLOW_SAMPLE_SECONDS by the clock. Tests
-# running side by side share one sample.
+# running side by side share one sample. The simulator's log is kept beside each sample, and
+# whenever the log gains a test that hit its time allowance.
 sample_slow_tests() {
-    local run=$1 seen="$STALL_MARK.running" taken=0 now name since slow file pid sampler ends
+    local run=$1 seen="$STALL_MARK.running" taken=0 read=0 size limit now name since slow file pid sampler ends
     : >"$seen"
-    while kill -0 "$run" 2>/dev/null && (( taken < SLOW_SAMPLES_MOST )); do
+    while kill -0 "$run" 2>/dev/null; do
         sleep "$SLOW_LOOK_EVERY"
+        # Only what the log gained since the last look is read: a log can grow to gigabytes.
+        size=$(wc -c <"$LOG" 2>/dev/null | tr -d ' ' || echo 0)
+        if (( size > read )); then
+            limit=$(tail -c "+$((read + 1))" "$LOG" 2>/dev/null | head -c $((size - read)) | grep -m 1 'Time limit was exceeded' | cut -c1-200 || true)
+            read=$size
+            [[ -z "$limit" ]] || keep_simulator_log "limit-$size" "A test hit its time allowance: $limit"
+        fi
+        (( taken < SLOW_SAMPLES_MOST )) || continue
         now=$SECONDS
         # Each running test, with when it was first seen running: "seconds<TAB>name". Only the
         # tests running now can be slow.
@@ -322,6 +375,7 @@ sample_slow_tests() {
             } >&2
             rm -f "$file"
         done
+        keep_simulator_log "slow-$taken" "Running long: $slow"
     done
 }
 
@@ -415,7 +469,7 @@ watch_for_stall() {
         if (( took >= STOOD_STILL_SECONDS )); then
             ran=$STALL_LOOK_EVERY
             {
-                echo "The runner stood still for $(( (took + 30) / 60 )) min (from $(clock_text "$before") to $(clock_text "$after") UTC): every process on it waited, this watchdog too, so a test that seems slow across that time is the runner's, not the test's."
+                echo "The watchdog was held up for $(( (took + 30) / 60 )) min (from $(clock_text "$before") to $(clock_text "$after") UTC): it couldn't look at the log meanwhile, so that time isn't counted as the log being quiet. Whether the tests were held up too, the test log's own times say."
                 memory_now
             } >&2
         fi

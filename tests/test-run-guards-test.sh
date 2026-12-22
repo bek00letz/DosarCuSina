@@ -17,11 +17,14 @@
 #   - a test that runs long, though nothing hangs, has the test host sampled once, its call
 #     graph in the log, at most three times a run, and the run still passes; a quick one isn't
 #     sampled; a sample that never answers delays neither the run nor its stop;
+#   - the simulator's log of the test host and searchd is kept in the results beside each
+#     sample and for each test that hit its time allowance, cut to its size and its time, at
+#     most so many a run; one that never comes delays neither the run nor its stop;
 #   - a report that never ends (finding or sampling a stuck test host, on a runner that crawls)
 #     is cut short and the run stopped all the same, by the watch and by the deadline alike,
 #     and a run is stopped with everything it started;
-#   - a runner that stands still (its clock jumps between two looks) is said to have, with
-#     that time left out of how long the log was quiet, and counted toward the deadline;
+#   - a watchdog held up between two looks (its clock jumps) says so, with that time left out
+#     of how long the log was quiet, and counted toward the deadline;
 #   - while the tests run, the runner's load is written as it happens, one line each, once the
 #     simulator has booted, when the first test begins and at each interval; a reading that
 #     fails, or a simulator that never answers, holds up neither those lines nor the run, and
@@ -46,11 +49,13 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ "${1:-}" == --scenario ]]; then
     shift
     LOG="$1"; shift
-    RESULTS="$(dirname "$LOG")"
+    RESULTS="$LOG.results"
+    mkdir -p "$RESULTS"
     DEVICE="${FAKE_DEVICE:-}"
     STALL_SECONDS="${SCENARIO_STALL_SECONDS:-2}"
     SLOW_LOOK_EVERY="${SLOW_LOOK_EVERY:-1}"
     SLOW_SAMPLE_SECONDS=2
+    SIM_LOG_SECONDS="${SIM_LOG_SECONDS:-2}"
     REPORT_SECONDS="${REPORT_SECONDS:-2}"
     STALL_LOOK_EVERY=1
     STALL_GRACE=1
@@ -74,6 +79,7 @@ cleanup() {
     pkill -KILL -f "$work/fake-bin" 2>/dev/null || true
     pkill -KILL -f "$work/hang-bin" 2>/dev/null || true
     pkill -KILL -f "$work/pace-stuck-bin" 2>/dev/null || true
+    pkill -KILL -f "$work/simlog-stuck-bin" 2>/dev/null || true
     pkill -KILL -f "$work/FAKE-DEVICE" 2>/dev/null || true
     rm -rf "$work"
 }
@@ -148,7 +154,7 @@ result() { cat "$work/$1.out"; }
 
 # Every scenario runs at once, since they mostly wait; their checks follow, in order.
 # A clock that runs ahead by what a scenario writes in its file, as a runner's clock does
-# when the runner stood still.
+# when the watchdog was held up.
 cat >"$work/fake-clock" <<'CLOCK'
 #!/bin/bash
 echo $(( $(date +%s) + $(cat "$1" 2>/dev/null || echo 0) ))
@@ -181,6 +187,20 @@ cat >"$sampler/sample" <<'SAMPLE'
 } >"$4"
 SAMPLE
 chmod +x "$sampler/sample"
+# The simulator's log: one that answers at once with more than a log is kept to (searchd's line
+# first), and one that never answers, keeping its path in its name so one that outlives its run
+# can be found.
+simlog="$work/simlog-bin" simlog_stuck="$work/simlog-stuck-bin"
+mkdir -p "$simlog" "$simlog_stuck"
+cat >"$simlog/xcrun" <<'XCRUN'
+#!/bin/bash
+# xcrun simctl spawn <device> log show …
+[[ "$1 $2 $4 $5" == "simctl spawn log show" ]] || exit 0
+echo "searchd: fastapps timed out waiting for clips"
+for i in $(seq 1 4000); do echo "DosarCuSina: line $i of the test host's log, long enough to fill a few kilobytes"; done
+XCRUN
+printf '#!/bin/bash\nexec -a "$0 asked" sleep 600\n' >"$simlog_stuck/xcrun"
+chmod +x "$simlog/xcrun" "$simlog_stuck/xcrun"
 # Tests that take as long as asked, one after the other: tests <how many> <seconds each> <name>.
 tests_taking='for i in $(seq 1 "$0"); do echo "◇ Test $2$i() started."; sleep "$1"; echo "✔ Test $2$i() passed after $1 seconds."; done'
 
@@ -240,7 +260,7 @@ STALL_CLOCK="$work/fake-clock $work/past-deadline.offset" STOOD_STILL_SECONDS=60
     i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker"
 # A slow test is sampled once a test, at most three a run (the look for them comes every second,
 # and a test is slow after two).
-PATH="$sampler:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SCENARIO_STALL_SECONDS=10 \
+PATH="$simlog:$sampler:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SIM_LOGS_MOST=2 SCENARIO_STALL_SECONDS=10 \
     launch slow-tests bash -c "$tests_taking" 4 5 slow
 # Seven tests at once, each long, then their ends: the look comes after all have begun.
 PATH="$sampler:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SLOW_LOOK_EVERY=3 SCENARIO_STALL_SECONDS=10 \
@@ -252,6 +272,17 @@ PATH="$hang:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SCENARIO_
     launch slow-sample bash -c "$tests_taking" 1 6 slowSample
 PATH="$hang:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=2 SCENARIO_STALL_SECONDS=4 \
     launch hang-while-sampling bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker"
+# A test that hits its time allowance, with the log kept to 64 KB; and one whose log never comes,
+# while the run goes on, and while it is stopped.
+over_limit='echo "◇ Test long() started."; sleep 1
+    echo "✘ Test long() recorded an issue at Long.swift:3:5: Time limit was exceeded: 180.000 seconds"
+    echo "✘ Test long() failed after 180.0 seconds with 1 issue."; sleep 5'
+PATH="$simlog:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=60 SIM_LOG_KB=64 SCENARIO_STALL_SECONDS=10 \
+    launch over-limit bash -c "$over_limit"
+PATH="$simlog_stuck:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SLOW_TEST_SECONDS=60 SCENARIO_STALL_SECONDS=10 \
+    launch over-limit-log-hangs bash -c "$over_limit"
+PATH="$simlog_stuck:$sampler:$PATH" FAKE_DEVICE="$work/FAKE-DEVICE" SCENARIO_STALL_SECONDS=3 \
+    launch stopped-log-hangs bash -c "echo '◇ Test hangs() started.'; exec sleep 600 # $marker"
 
 # The runner's load while the tests run. A simulator that boots at once; one that never answers
 # (asked for 40 s at a time, longer than these runs: lines that waited for it, or a question that
@@ -399,6 +430,9 @@ check "beside the test's name and how long it has run" "Running long: Test slow1
 check "without the sample's header or binaries" "neither" "$([[ $report == *"Analysis of sampling"* || $report == *"Binary Images"* ]] && echo "one is there" || echo neither)"
 check "each test once, at most three a run" "3 3" "$(grep -c "Running long:" <<<"$report") $(grep -o "Running long: Test slow[0-9]()" <<<"$report" | sort -u | wc -l | tr -d ' ')"
 within "and the run takes its own time" 35 "$(seconds_of "$out")"
+check "the simulator's log kept beside each sample, at most two a run" "simulator-log-slow-1.txt simulator-log-slow-2.txt" \
+    "$(cd "$work/slow-tests.log.results" && ls simulator-log-*.txt | tr '\n' ' ')"
+check "naming why" "# Running long: Test slow1() (" "$(head -n 1 "$work/slow-tests.log.results/simulator-log-slow-1.txt")"
 
 echo "Quick tests"
 out=$(result quick-tests)
@@ -418,20 +452,41 @@ check "passes" "status=0 reported=false left=false" "$out"
 check "says the sample was cut short" "took longer than 2 s" "$(cat "$work/slow-sample.log.report")"
 within "in its own time" 25 "$(seconds_of "$out")"
 
+echo "A test that hits its time allowance"
+out=$(result over-limit)
+check "passes as it ran" "status=0 reported=false left=false" "$out"
+kept=$(ls "$work/over-limit.log.results"/simulator-log-limit-*.txt 2>/dev/null | head -n 1)
+check "has the simulator's log kept" "Time limit was exceeded" "$(head -n 1 "$kept" 2>/dev/null)"
+check "with searchd's lines" "searchd: fastapps" "$(sed -n 2p "$kept" 2>/dev/null)"
+within "cut to its size" 64 "$(( $(wc -c <"$kept" 2>/dev/null || echo 999999) / 1024 ))" KB
+check "once" "1" "$(ls "$work/over-limit.log.results"/simulator-log-*.txt 2>/dev/null | grep -c .)"
+
+echo "A test that hits its time allowance while the simulator's log never comes"
+out=$(result over-limit-log-hangs)
+check "passes" "status=0 reported=false left=false" "$out"
+check "says keeping the log was cut short" "took longer than 2 s" "$(cat "$work/over-limit-log-hangs.log.report")"
+within "in its own time" 25 "$(seconds_of "$out")"
+
+echo "A hang stopped while the simulator's log never comes"
+out=$(result stopped-log-hangs)
+check "is stopped all the same" "reported=true left=false kind=log" "$out"
+within "within the quiet time, the report's time and one signal" 25 "$(seconds_of "$out")"
+check "and no question for the log outlives its run" "0" "$(pgrep -f "$simlog_stuck/xcrun" | grep -c . || true)"
+
 echo "A test that hangs while its sample never answers"
 out=$(result hang-while-sampling)
 check "is stopped all the same" "reported=true left=false kind=log" "$out"
 within "within the quiet time, the report's time and one signal" 25 "$(seconds_of "$out")"
 
-echo "A runner that stands still while a test runs, then goes on"
+echo "A watchdog held up while a test runs, then goes on"
 out=$(result stands-still)
-check "is left alone: the time it stood still isn't the log's quiet" "status=0 reported=false left=false" "$out"
-check "says the runner stood still, and how long" "The runner stood still for 10 min" "$(cat "$work/stands-still.log.report")"
+check "is left alone: the time it was held up isn't the log's quiet" "status=0 reported=false left=false" "$out"
+check "says the watchdog was held up, and how long" "The watchdog was held up for 10 min" "$(cat "$work/stands-still.log.report")"
 
-echo "A runner that stands still past the run's deadline"
+echo "A watchdog held up past the run's deadline"
 out=$(result past-deadline)
 check "is stopped at once" "reported=true left=false kind=deadline" "$out"
-check "says the runner stood still" "The runner stood still" "$(cat "$work/past-deadline.log.report")"
+check "says the watchdog was held up" "The watchdog was held up" "$(cat "$work/past-deadline.log.report")"
 within "on its first look after, and one signal" 25 "$(seconds_of "$out")"
 
 echo "The runner's load while the tests run"

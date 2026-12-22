@@ -132,6 +132,8 @@ fi
 # FIRST_TEST_SECONDS, in seconds, are for its test, tests/test-run-guards-test.sh.)
 STALL_SECONDS="${STALL_SECONDS:-$(( ${STALL_MINUTES:-10} * 60 ))}"
 FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-$(( ${FIRST_TEST_MINUTES:-10} * 60 ))}"
+# The simulator's log kept for a test that hit its allowance reaches back to before it began.
+SIM_LOG_MINUTES="${SIM_LOG_MINUTES:-$(( ${TEST_MINUTES:-3} + 1 ))}"
 # shellcheck source=tests/stall-watchdog.sh
 source "$REPO_ROOT/tests/stall-watchdog.sh"
 
