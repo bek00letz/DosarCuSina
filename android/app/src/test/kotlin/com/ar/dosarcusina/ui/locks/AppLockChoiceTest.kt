@@ -2,7 +2,12 @@ package com.ar.dosarcusina.ui.locks
 
 import com.ar.dosarcusina.app.graph.PhoneLog
 import com.ar.dosarcusina.app.phone.PhonePreferences
+import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -23,6 +28,19 @@ class AppLockChoiceTest {
 
     private fun preferences(file: File = File(root, "preferences.json")) =
         PhonePreferences(file, direct, PhoneLog(lines::add), AppLockChoice.WHEN_UNREADABLE)
+
+    @Test
+    fun `only a lock set off reads as off; any other value kept reads as on`() {
+        fun isOn(value: JsonElement?) =
+            AppLockChoice.isOn(if (value == null) emptyMap() else mapOf(PREF_APP_LOCK to value))
+        assertFalse(isOn(null), "Nothing kept: never turned on")
+        assertFalse(isOn(JsonPrimitive(false)))
+        assertTrue(isOn(JsonPrimitive(true)))
+        assertTrue(isOn(JsonPrimitive("false")), "Text, not the choice")
+        assertTrue(isOn(JsonPrimitive(0)))
+        assertTrue(isOn(JsonNull))
+        assertTrue(isOn(JsonObject(emptyMap())), "A value a newer build wrote")
+    }
 
     @Test
     fun `turned on, it is kept on disk and reads as on`() = runBlocking {

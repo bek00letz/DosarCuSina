@@ -5,7 +5,7 @@ import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
@@ -51,7 +51,14 @@ class AppLockChoice(private val preferences: PhonePreferences, private val sessi
         /** What a preferences file that is there and can't be read stands for: the lock on. */
         val WHEN_UNREADABLE: Map<String, JsonPrimitive> = mapOf(PREF_APP_LOCK to JsonPrimitive(true))
 
-        /** Whether [values], this phone's preferences, keep the whole-app lock on. */
-        fun isOn(values: JsonObject): Boolean = (values[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
+        /**
+         * Whether [values], this phone's preferences, keep the whole-app lock on: the one reading for
+         * every surface. Off only when it was set off; nothing kept means never turned on, and any
+         * other value (one a newer build wrote, one damaged) means on (locks fail closed).
+         */
+        fun isOn(values: Map<String, JsonElement>): Boolean {
+            val kept = values[PREF_APP_LOCK] ?: return false
+            return !(kept is JsonPrimitive && !kept.isString && kept.booleanOrNull == false)
+        }
     }
 }
