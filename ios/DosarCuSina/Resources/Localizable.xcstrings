@@ -3505,6 +3505,9 @@
     "Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete nu intră în copie." : {
       "comment" : "Footer of the backup section."
     },
+    "Copia nu a ajuns întreagă: fișierul se oprește înainte de capăt. Ia-l din nou de unde l-ai păstrat și încearcă iar." : {
+      "comment" : "Backup: a protected backup's file stops before its end, as a download that didn't finish leaves it."
+    },
     "Copia nu s-a făcut" : {
       "comment" : "Title of an export error."
     },

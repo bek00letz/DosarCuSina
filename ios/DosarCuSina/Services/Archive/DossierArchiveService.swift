@@ -15,6 +15,8 @@ public enum ArchiveError: LocalizedError, Equatable {
     case needsPassword
     /// The password given doesn't open the archive.
     case wrongPassword
+    /// A protected archive stops before its end: it didn't arrive whole (a download that didn't finish).
+    case incomplete
     /// A protected archive was given an empty password: nothing was typed.
     case noPasswordTyped
     /// A document, by its title, is bigger than one file of a backup may be; its id opens its page.
@@ -42,6 +44,8 @@ public enum ArchiveError: LocalizedError, Equatable {
             return String(localized: "Copia e protejată cu o parolă. Scrie parola cu care a fost făcută.")
         case .wrongPassword:
             return String(localized: "Parola nu deschide copia. Verifică literele mari și mici și încearcă din nou.")
+        case .incomplete:
+            return String(localized: "Copia nu a ajuns întreagă: fișierul se oprește înainte de capăt. Ia-l din nou de unde l-ai păstrat și încearcă iar.", comment: "Backup: a protected backup's file stops before its end, as a download that didn't finish leaves it.")
         case .noPasswordTyped:
             return String(localized: "Nu ai scris nicio parolă. Scrie parola cu care a fost făcută copia.", comment: "Backup: a protected backup was opened with nothing typed for its password.")
         case .documentTooLarge(let title, _):
@@ -155,6 +159,10 @@ public enum DossierArchiveReader {
             return try body()
         } catch ArchiveEncryption.Failure.wrongPassword {
             throw ArchiveError.wrongPassword
+        } catch ArchiveEncryption.Failure.incomplete {
+            throw ArchiveError.incomplete
+        } catch ArchiveEncryption.Failure.changed {
+            throw ArchiveError.checksumMismatch("a protected chunk")
         } catch ArchiveEncryption.Failure.damaged {
             throw ArchiveError.notADossier
         }

@@ -1102,6 +1102,7 @@
     <!-- iOS: Copia e pusă înapoi. Noi: %lld. Actualizate: %lld. -->
     <string name="app_copia_e_pusa_inapoi_noi_n_fac312">Copia e pusă înapoi. Noi: %1$,d. Actualizate: %2$,d.</string>
     <string name="app_copia_e_un_singur_fisier_cu_tot_e281af">Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete nu intră în copie.</string>
+    <string name="app_copia_nu_a_ajuns_intreaga_61e360">Copia nu a ajuns întreagă: fișierul se oprește înainte de capăt. Ia-l din nou de unde l-ai păstrat și încearcă iar.</string>
     <string name="app_copia_nu_s_a_facut_ac362e">Copia nu s-a făcut</string>
     <string name="app_copia_nu_s_a_pus_inapoi_b0babc">Copia nu s-a pus înapoi</string>
     <string name="app_copia_nu_se_deschide_e7238a">Copia nu se deschide</string>
