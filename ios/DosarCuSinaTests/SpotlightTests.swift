@@ -419,6 +419,17 @@ struct SpotlightTests {
         #expect(h.index.items[id(.asset(h.home.id))] != nil, "The rest stays")
     }
 
+    @Test("In a test run's host, the shared coordinator asks nothing of the phone's own services")
+    func theTestHostReachesNoServiceOfThePhone() async throws {
+        #expect(BuildInfo.isTestHost)
+        let h = try household()
+        let coordinator = SideEffectsCoordinator.made(for: h.container)
+        await coordinator.reconcileNow()
+        // The phone's notification center would ask, or say the person hasn't decided.
+        #expect(await coordinator.askForPermission() == .denied)
+        #expect(coordinator.lastReconciledAt != nil, "Its passes run to their end")
+    }
+
     @Test("Core Spotlight is called on a queue of its own, never the main thread")
     func theSystemIndexRunsAwayFromTheMainThread() async {
         // Made, never asked: nothing reaches the phone's own index.

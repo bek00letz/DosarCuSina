@@ -72,12 +72,34 @@ public final class SideEffectsCoordinator: ContainerHolder {
     /// go through the same one.
     /// It indexes Spotlight with the app's one indexer (`SpotlightIndexer`), whichever of
     /// them made it first.
+    ///
+    /// In a test run's host (`BuildInfo.isTestHost`) it reaches nothing of the phone's: no
+    /// notification, badge, widget reload, share notice or Spotlight, whatever the tests save
+    /// (`TestHostStandIns`). Tests that check those make a coordinator with their own stand-ins.
     public static func shared(for container: ModelContainer) -> SideEffectsCoordinator {
         if let instance, instance.container === container { return instance }
         instance?.stop()
-        let coordinator = SideEffectsCoordinator(container: container)
-        coordinator.register(SpotlightIndexer())
+        let coordinator = made(for: container)
         instance = coordinator
+        return coordinator
+    }
+
+    /// The coordinator `shared(for:)` makes: the phone's services, or in a test run's host the
+    /// stand-ins, decided here once.
+    static func made(for container: ModelContainer, inTestHost: Bool = BuildInfo.isTestHost) -> SideEffectsCoordinator {
+        guard inTestHost else {
+            let coordinator = SideEffectsCoordinator(container: container)
+            coordinator.register(SpotlightIndexer())
+            return coordinator
+        }
+        let coordinator = SideEffectsCoordinator(
+            container: container,
+            notificationClient: TestHostStandIns.Notifications(),
+            widgetWriter: WidgetSnapshotWriter(directory: nil),
+            inboxNotices: TestHostStandIns.InboxNotices(),
+            waitingInboxItems: { nil }
+        )
+        coordinator.register(SpotlightIndexer(index: TestHostStandIns.Spotlight(), ledger: TestHostStandIns.spotlightLedger))
         return coordinator
     }
 
