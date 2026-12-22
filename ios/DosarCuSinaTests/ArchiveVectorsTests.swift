@@ -146,28 +146,67 @@ struct ArchiveVectorsTests {
         #expect(throws: ArchiveError.noPasswordTyped) { try DossierArchiveReader.summary(contentsOf: url, password: "") }
         #expect(throws: ArchiveError.wrongPassword) { try DossierArchiveReader.summary(contentsOf: url, password: "alta-parola") }
 
-        func failure(opening changed: Data) -> ArchiveEncryption.Failure? {
-            do {
-                let reader = try DosarZipEngine.Reader(source: try ArchiveEncryption.DecryptingSource(MemoryByteSource(changed), password: password))
-                for item in reader.items { try reader.stream(item) { _ in } }
-                return nil
-            } catch let failure as ArchiveEncryption.Failure {
-                return failure
-            } catch {
-                return nil
-            }
+        // How a reader tells a wrong password from a file that didn't arrive whole, or one changed:
+        // the same rule as the Android app's, row by row.
+        for row in try passwordRefusals() {
+            #expect(failure(opening: row.applied(to: sealed), password: row.password) == row.kind, "\(url.lastPathComponent), \(row.name): \(row.what)")
         }
-        var firstChunk = sealed
-        firstChunk[ArchiveEncryption.headerSize + 10] ^= 0x01
-        #expect(failure(opening: firstChunk) == .wrongPassword, "A byte of the first chunk changed")
-        let cut = sealed.prefix(ArchiveEncryption.headerSize + ArchiveEncryption.defaultChunkSize + ArchiveEncryption.tagSize)
-        #expect(failure(opening: Data(cut)) == .wrongPassword, "Cut after its first chunk")
-        var noRounds = sealed
-        noRounds.replaceSubrange(10..<14, with: [0, 0, 0, 0])
-        #expect(failure(opening: noRounds) == .damaged, "A header that asks for no rounds")
-        var newerVersion = sealed
-        newerVersion[8] = 2
-        #expect(failure(opening: newerVersion) == .damaged, "A version this app doesn't know")
+    }
+
+    /// One row of `password-refusals.tsv`: a change made to a protected vector, and the failure it reads as.
+    struct PasswordRefusal {
+        var name: String
+        var password: String
+        /// Keep the first N bytes; a negative N drops that many from the end.
+        var cut: Int?
+        /// The byte XORed with 01; a negative offset counts from the end.
+        var xor: Int?
+        /// Bytes written at an offset: `10:00000000`.
+        var set: (offset: Int, bytes: [UInt8])?
+        var kind: String
+        var what: String
+
+        func applied(to sealed: Data) -> Data {
+            var data = Data(sealed)
+            if let set { data.replaceSubrange(set.offset..<(set.offset + set.bytes.count), with: set.bytes) }
+            if let xor { data[xor >= 0 ? xor : data.count + xor] ^= 0x01 }
+            if let cut { data = cut >= 0 ? data.prefix(cut) : data.dropLast(-cut) }
+            return Data(data)
+        }
+    }
+
+    static func passwordRefusals() throws -> [PasswordRefusal] {
+        let rows = try String(contentsOf: try committed("password-refusals.tsv"), encoding: .utf8)
+            .split(separator: "\n").dropFirst().map { $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init) }
+        #expect(rows.count >= 12)
+        return rows.map { row in
+            let set = row[4].split(separator: ":").map(String.init)
+            return PasswordRefusal(
+                name: row[0],
+                password: row[1] == "right" ? password : "alta-parola",
+                cut: Int(row[2]),
+                xor: Int(row[3]),
+                set: set.count == 2 ? (Int(set[0])!, stride(from: 0, to: set[1].count, by: 2).map {
+                    UInt8(set[1].dropFirst($0).prefix(2), radix: 16)!
+                }) : nil,
+                kind: row[5],
+                what: row[6]
+            )
+        }
+    }
+
+    /// The failure opening `changed` and reading every file in it is refused with, named as
+    /// `ArchiveEncryption.Failure` names it; nil when it opens.
+    static func failure(opening changed: Data, password: String) -> String? {
+        do {
+            let reader = try DosarZipEngine.Reader(source: try ArchiveEncryption.DecryptingSource(MemoryByteSource(changed), password: password))
+            for item in reader.items { try reader.stream(item) { _ in } }
+            return nil
+        } catch let failure as ArchiveEncryption.Failure {
+            return "\(failure)"
+        } catch {
+            return "\(type(of: error))"
+        }
     }
 
     /// The kind of error reading `data` whole, every file to its end, is refused with, as its

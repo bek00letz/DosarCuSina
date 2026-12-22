@@ -785,6 +785,7 @@
    "Copia e protejată cu o parolă. Scrie parola cu care a fost făcută.": {"name": "app_copia_e_protejata_cu_o_parola_18cab6", "args": [], "text": "Copia e protejată cu o parolă. Scrie parola cu care a fost făcută."},
    "Copia e pusă înapoi. Noi: %lld. Actualizate: %lld.": {"name": "app_copia_e_pusa_inapoi_noi_n_fac312", "args": ["count", "count"], "text": "Copia e pusă înapoi. Noi: %1$,d. Actualizate: %2$,d."},
    "Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete nu intră în copie.": {"name": "app_copia_e_un_singur_fisier_cu_tot_e281af", "args": [], "text": "Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete nu intră în copie."},
+   "Copia nu a ajuns întreagă: fișierul se oprește înainte de capăt. Ia-l din nou de unde l-ai păstrat și încearcă iar.": {"name": "app_copia_nu_a_ajuns_intreaga_61e360", "args": [], "text": "Copia nu a ajuns întreagă: fișierul se oprește înainte de capăt. Ia-l din nou de unde l-ai păstrat și încearcă iar."},
    "Copia nu s-a făcut": {"name": "app_copia_nu_s_a_facut_ac362e", "args": [], "text": "Copia nu s-a făcut"},
    "Copia nu s-a pus înapoi": {"name": "app_copia_nu_s_a_pus_inapoi_b0babc", "args": [], "text": "Copia nu s-a pus înapoi"},
    "Copia nu se deschide": {"name": "app_copia_nu_se_deschide_e7238a", "args": [], "text": "Copia nu se deschide"},
