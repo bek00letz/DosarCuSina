@@ -128,11 +128,15 @@ struct BackupsThatRestoreTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let url = folder.appending(path: "copie.dosar")
         let small = DosarZipEngine.Limits(maxEntries: 100, maxEntryBytes: 1_000)
-        #expect(throws: ArchiveError.documentTooLarge("Factura mare")) {
+        #expect(throws: ArchiveError.documentTooLarge("Factura mare", attachmentID: attachment.id)) {
             try writer(container, limits: small).write(to: url, password: nil)
         }
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)).isEmpty, "No file, not even half of one")
-        #expect(ArchiveError.documentTooLarge("Factura mare").errorDescription?.contains("Factura mare") == true)
+        let named = ArchiveError.documentTooLarge("Factura mare", attachmentID: attachment.id)
+        #expect(named.errorDescription?.contains("Factura mare") == true)
+        // Every path that stops on it (a backup, a copy kept before a change) offers the document.
+        #expect(UserFacingError(named).action == UserFacingError.Action(title: "Vezi documentul", route: .document(attachment.id)))
+        #expect(UserFacingError(ArchiveError.wrongPassword).action == nil)
     }
 
     // MARK: Password rounds

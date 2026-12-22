@@ -60,18 +60,15 @@ public enum ShareReceiving {
     ///
     /// A declared PDF or picture is asked for as a file first, then through its link (the way
     /// that still works when the typed file can't be had, as for a file in iCloud Drive that
-    /// isn't on the phone), and only then as bytes, which come whole into memory. Text with no
-    /// file of its own (copied from a message) is asked for as bytes first (it is short), then
-    /// as a file; text that is a file (a .txt from Files, with its link) is a file like any
-    /// other. An item that declares nothing the inbox takes is looked at through its link, or
-    /// through plain data when that is all it offers (a PDF saved without an extension).
+    /// isn't on the phone), and only then as bytes, which come whole into memory. Text is asked
+    /// for the same way, so even text copied from a message comes as a file the copy measures as
+    /// it goes; its bytes only when no file is given. An item that declares nothing the inbox
+    /// takes is looked at through its link, or through plain data when that is all it offers
+    /// (a PDF saved without an extension).
     public static func plan(identifiers: [String]) -> Plan? {
         let link: [Way] = identifiers.contains(UTType.fileURL.identifier) ? [.link] : []
         if let declared = ShareInbox.declaredType(among: identifiers), let kind = ShareInbox.kind(of: declared) {
-            let ways: [Way] = kind == .text && link.isEmpty
-                ? [.data(declared.identifier), .file(declared.identifier)]
-                : [.file(declared.identifier)] + link + [.data(declared.identifier)]
-            return Plan(kind: kind, type: declared, ways: ways)
+            return Plan(kind: kind, type: declared, ways: [.file(declared.identifier)] + link + [.data(declared.identifier)])
         }
         let plain = identifiers.compactMap { UTType($0) }.first { ShareInbox.saysNothing($0) && !$0.conforms(to: .directory) }
         let ways = link + (plain.map { [.file($0.identifier), .data($0.identifier)] } ?? [])
@@ -122,6 +119,10 @@ public enum ShareReceiving {
         guard room > 0 else {
             return .failed(.tooLarge, [ShareFailureLog.Attempt(way: "room", failure: .tooLarge, domain: "none", code: 0)])
         }
+        // Text is read whole wherever it is read, so it has a limit of its own (`maxTextBytes`);
+        // past it, it is said to be too long, not the share too full.
+        let textIsLimited = plan.kind == .text && ShareInbox.maxTextBytes < room
+        let room = textIsLimited ? ShareInbox.maxTextBytes : room
         let base = holding.appending(path: "received-\(index + 1)")
         var attempts: [ShareFailureLog.Attempt] = []
         for way in plan.ways {
@@ -139,13 +140,20 @@ public enum ShareReceiving {
                     guard let settled = ShareInbox(directory: holding).settle(received: file, declared: plan.kind, hint: hint) else {
                         return .unsupported
                     }
+                    // A file only its first bytes showed to be text.
+                    guard settled.kind != .text || bytes <= ShareInbox.maxTextBytes else {
+                        try? FileManager.default.removeItem(at: settled.file)
+                        attempts.append(ShareFailureLog.Attempt(way: way.logName, failure: .textTooLong, domain: "none", code: 0))
+                        return .failed(.textTooLong, attempts)
+                    }
                     return .received(Received(file: settled.file, kind: settled.kind, bytes: bytes, name: provider.suggestedName ?? name))
                 }
             } catch {
                 if stop?.isStopped == true || error is CancellationError { return .stopped }
-                let attempt = ShareFailureLog.Attempt(way: way.logName, error: error)
+                var attempt = ShareFailureLog.Attempt(way: way.logName, error: error)
+                if attempt.failure == .tooLarge, textIsLimited { attempt.failure = .textTooLong }
                 attempts.append(attempt)
-                if attempt.failure == .tooLarge { break }
+                if attempt.failure == .tooLarge || attempt.failure == .textTooLong { break }
             }
         }
         if stop?.isStopped == true { return .stopped }

@@ -16,6 +16,8 @@ public enum ShareFailure: String, Codable, Sendable, CaseIterable {
     case noAccess
     /// A file, or the whole share, is bigger than the inbox accepts (`ShareInbox.maxFileBytes`).
     case tooLarge
+    /// Text longer than text may be (`ShareInbox.maxTextBytes`): text is read whole.
+    case textTooLong
     /// The app it came from handed over nothing: no file, no data.
     case notHandedOver
     /// The App Group's folder isn't there, so there is nowhere to put it.
@@ -32,7 +34,7 @@ public enum ShareFailure: String, Codable, Sendable, CaseIterable {
     /// file, then the link to it) is told the most useful one: a known cause before an unnamed one.
     /// The reasons for a file left untried come last: they are never a way's failure.
     public static let mostTellingFirst: [ShareFailure] = [
-        .noRoom, .tooLarge, .offline, .stillInCloud, .noAccess, .inboxUnavailable, .notHandedOver, .couldNotCopy,
+        .noRoom, .tooLarge, .textTooLong, .offline, .stillInCloud, .noAccess, .inboxUnavailable, .notHandedOver, .couldNotCopy,
     ] + leftUntried
 
     /// The reasons a share leaves a file without trying to copy it, in the order they are told:
