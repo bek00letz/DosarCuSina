@@ -267,17 +267,29 @@ private class ProtectionController(
                 if (next) {
                     val result = unlockSession.unlock(confirmReason)
                     if (result == UnlockResult.SUCCESS) {
-                        graph.preferences[PREF_APP_LOCK] = JsonPrimitive(true)
+                        keepAppLock(true)
                     } else {
                         result.feedbackMessage?.let { errorMessage = it }
                     }
                 } else {
                     unlockSession.confirmLowering(confirmReason) ?: return@launch
-                    graph.preferences[PREF_APP_LOCK] = JsonPrimitive(false)
+                    keepAppLock(false)
                 }
             } finally {
                 isConfirming = false
             }
+        }
+    }
+
+    /**
+     * The whole-app lock, on disk before it counts: a choice that can't be kept leaves the lock as it
+     * was and says so, never a lock that reads as on now and off after the app restarts.
+     */
+    private suspend fun keepAppLock(on: Boolean) {
+        try {
+            withContext(Dispatchers.IO) { graph.preferences.keep(PREF_APP_LOCK, JsonPrimitive(on)) }
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+            errorMessage = SaveFailureWording.message(error, formKept = false)
         }
     }
 
