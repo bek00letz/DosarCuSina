@@ -126,13 +126,16 @@ struct AttentionVectorsTests {
         var section: Int?
         var sectionName: String?
         var sensitive = false
+        /// It names a section that can't be found (another device deleted it).
+        var gone = false
 
         var snapshot: ObligationSnapshot {
             ObligationSnapshot(
                 id: AttentionVectorsTests.id(n), title: title, kind: kind, status: ObligationStatus(stored: status),
                 dueDay: AttentionVectorsTests.day(due), snoozedUntil: snoozed.map(AttentionVectorsTests.day),
                 reminders: profile.made, estimatedCost: cost.map { SubscriptionVectorsTests.money($0, currency) },
-                assetId: section.map(AttentionVectorsTests.section), assetName: sectionName, isSensitive: sensitive
+                assetId: section.map(AttentionVectorsTests.section), assetName: sectionName, sectionIsGone: gone,
+                isSensitive: sensitive
             )
         }
 
@@ -142,7 +145,8 @@ struct AttentionVectorsTests {
                 "status": .string(status), "dueDay": .string(due), "snoozedUntil": AttentionVectorsTests.text(snoozed),
                 "reminders": profile.json, "estimatedCost": AttentionVectorsTests.money(snapshot.estimatedCost),
                 "sectionId": AttentionVectorsTests.uuid(section.map(AttentionVectorsTests.section)),
-                "sectionName": AttentionVectorsTests.text(sectionName), "isSensitive": .bool(sensitive),
+                "sectionName": AttentionVectorsTests.text(sectionName), "sectionIsGone": .bool(gone),
+                "isSensitive": .bool(sensitive),
             ])
         }
     }
@@ -203,7 +207,7 @@ struct AttentionVectorsTests {
             name: "attention-entry",
             rule: "AttentionModel.entry(for:today:calendar:) and its score",
             source: "ios/DosarCuSina/Services/Attention/AttentionModel.swift",
-            shape: "today and one deadline (its id, title, kind, stored status, due day, snoozedUntil, its reminders as in the urgency vectors' reminder-profile, estimatedCost {amount, currency} or null, sectionId and sectionName or null, isSensitive); entry: its daysRemaining, its urgency by the one rule (stored text) and its score.",
+            shape: "today and one deadline (its id, title, kind, stored status, due day, snoozedUntil, its reminders as in the urgency vectors' reminder-profile, estimatedCost {amount, currency} or null, sectionId and sectionName or null, sectionIsGone (it names a section that can't be found: another device deleted it), isSensitive); entry: its daysRemaining, its urgency by the one rule (stored text) and its score.",
             cases: cases.map { today, deadline in
                 .object([
                     "today": .string(today), "deadline": deadline.json,
@@ -219,6 +223,14 @@ struct AttentionVectorsTests {
         let plants = (0..<8).map { i in
             Deadline(n: 40 + i, title: "Udat \(i + 1)", kind: .routine, due: "2026-11-27", profile: chore, section: 10 + i, sectionName: "Plantă \(i + 1)")
         }
+        // Two deadlines whose sections another device deleted, of two sections: one group, never the
+        // household's, beside a section's and the household's own.
+        let lost = [
+            Deadline(n: 5, title: "Revizie", kind: .maintenance, due: "2026-12-15", profile: upkeep, cost: "900", section: 1, sectionName: "VW Golf 2018"),
+            Deadline(n: 14, title: "Declarația unică", kind: .tax, due: "2026-12-20", profile: tax),
+            Deadline(n: 15, title: "Deparazitare", kind: .health, due: "2026-12-15", profile: Profile(leadDays: [7], consequence: "health"), gone: true),
+            Deadline(n: 17, title: "Schimb ulei", kind: .maintenance, due: "2026-12-10", profile: upkeep, gone: true),
+        ]
         let lists: [(name: String, today: String, maxNow: Int, deadlines: [Deadline])] = [
             ("a binder of every urgency", "2026-11-26", 5, binder),
             ("only the most pressing, as a box asks", "2026-11-26", 1, binder),
@@ -226,6 +238,7 @@ struct AttentionVectorsTests {
             ("nothing needs the person yet", "2026-10-01", 5, binder),
             ("more than Acum holds", "2026-11-26", 5, plants),
             ("a month on", "2026-12-26", 5, binder),
+            ("deadlines whose section is gone, apart from the household's", "2026-11-26", 5, lost),
         ]
         let cases: [JSONValue] = lists.map { list in
             let digest = AttentionModel.digest(list.deadlines.map(\.snapshot), now: noonOf(list.today), calendar: calendar, limits: .init(maxNow: list.maxNow))
@@ -235,7 +248,8 @@ struct AttentionVectorsTests {
                 "now": .array(digest.now.map(written)),
                 "soon": .array(digest.soon.map { group in
                     .object([
-                        "sectionId": uuid(group.assetId), "sectionName": .string(group.assetName),
+                        "sectionId": uuid(group.assetId), "sectionIsGone": .bool(group.sectionIsGone),
+                        "sectionName": .string(group.assetName),
                         "entries": .array(group.entries.map(written)),
                     ])
                 }),
@@ -251,7 +265,7 @@ struct AttentionVectorsTests {
             name: "attention-digest",
             rule: "AttentionModel.digest(_:now:calendar:limits:)",
             source: "ios/DosarCuSina/Services/Attention/AttentionModel.swift",
-            shape: "today, maxNow (the most Acum lists) and the deadlines, each as in attention-entry; now: Acum's entries in order; soon: Curând's groups in order, each its sectionId (null for the household's own deadlines), the name it is ordered by (the household's own group: „Fără secțiune”, the screen's words) and its entries in order; later: how many, the first day and what they cost by currency (default first); overflowCount, hiddenCount (snoozed and paused), needsActionCount (the badge's count) and isAllClear.",
+            shape: "today, maxNow (the most Acum lists) and the deadlines, each as in attention-entry; now: Acum's entries in order; soon: Curând's groups in order, each its sectionId (null for the household's own deadlines and for those whose section is gone), whether it is the one group of those whose section is gone, whichever section each named (sectionIsGone), the name it is ordered by (the household's own group: „Fără secțiune”, the screen's words; those whose section is gone: „Rămase fără secțiune”) and its entries in order; later: how many, the first day and what they cost by currency (default first); overflowCount, hiddenCount (snoozed and paused), needsActionCount (the badge's count) and isAllClear.",
             cases: cases
         )
     }

@@ -224,14 +224,16 @@ struct UpcomingRoot: View {
                 if open { expanded.insert(group.id) } else { expanded.remove(group.id) }
             }
         )
-        let isLocked = group.entries.first.map { vault.isLocked(sectionIsSensitive: $0.obligation.isSensitive) } ?? false
+        let isLocked = group.entries.contains { vault.isLocked(sectionIsSensitive: $0.obligation.isSensitive) }
         return DisclosureGroup(isExpanded: isOpen) {
             ForEach(group.entries) { entry in row(entry) }
         } label: {
             HStack(spacing: DS.Space.s) {
                 DSIconWell(systemImage: isLocked ? "lock.fill" : group.symbol, tint: group.tint.color)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: group.assetId == nil ? String(localized: "Pentru toată casa") : group.assetName)
+                    Text(verbatim: LockedWording.place(
+                        named: group.assetId == nil ? nil : group.assetName, sectionIsGone: group.sectionIsGone, isLocked: isLocked
+                    ))
                         .dsFont(.headline)
                     Text(groupSummary(group))
                         .dsFont(.subheadline, numeric: true)
@@ -456,7 +458,7 @@ struct UpcomingRow: View {
                     if obligation.isExample { DSExampleBadge() }
                 }
                 if !isLocked {
-                    Text(verbatim: obligation.assetName ?? String(localized: "Pentru toată casa"))
+                    Text(verbatim: LockedWording.place(named: obligation.assetName, sectionIsGone: obligation.sectionIsGone, isLocked: false))
                         .dsFont(.subheadline)
                 }
                 Text(verbatim: DueWording.line(kind: obligation.kind, due: obligation.due, today: today))

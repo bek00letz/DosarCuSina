@@ -117,6 +117,7 @@ object DosarSnapshotQueries {
                     },
                     sectionId = asset?.id,
                     sectionName = asset?.name,
+                    sectionIsGone = obligation.lock(asset) == RecordLock.UnknownSection,
                     symbol = asset?.symbolOverride ?: template?.symbol ?: "checklist",
                     tint = asset?.tintOverrideRaw ?: template?.tintRaw ?: "gray",
                     kind = obligation.kindRaw,

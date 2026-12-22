@@ -15,6 +15,22 @@ enum LockedWording {
         String(localized: "Secțiune protejată", comment: "A row in place of a section behind Face ID, on another section's page or a firm's; nothing about it shows until unlock.")
     }
 
+    /// A deadline whose section another device deleted (`ObligationSnapshot.sectionIsGone`), in
+    /// Urmează and in the repair list that keeps it in „Recuperate”.
+    static var lostSection: String {
+        String(localized: "Rămase fără secțiune", comment: "Repair group: records whose section was deleted on another device.")
+    }
+
+    /// Where a deadline in Urmează belongs, as its group's header and its row's line say it, by one
+    /// rule for every group: „Secțiune protejată” while it is locked (a group: while any of its
+    /// deadlines is), „Rămase fără secțiune” when its section is gone, else its section's name, and
+    /// „Pentru toată casa” for one of the whole household's.
+    static func place(named name: String?, sectionIsGone: Bool, isLocked: Bool) -> String {
+        if isLocked { return section }
+        if sectionIsGone { return lostSection }
+        return name ?? String(localized: "Pentru toată casa")
+    }
+
     /// A job done in a section whose category is locked, on a firm's page and in Agendă.
     static var job: String {
         String(localized: "O lucrare într-o secțiune protejată", comment: "A job hidden behind a lock.")

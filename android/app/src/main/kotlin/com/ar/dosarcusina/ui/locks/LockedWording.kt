@@ -17,6 +17,25 @@ object LockedWording {
     val job: String
         get() = Word.app("O lucrare într-o secțiune protejată").written()
 
+    /**
+     * A deadline whose section another device deleted, in Urmează and in the repair list that keeps
+     * it in „Recuperate” (the iOS app's `LockedWording.lostSection`).
+     */
+    val lostSection: String
+        get() = Word.app("Rămase fără secțiune").written()
+
+    /**
+     * Where a deadline in Urmează belongs, as its group's header and its row's line say it, by one rule
+     * for every group (the iOS app's `LockedWording.place`): „Secțiune protejată” while it is locked (a
+     * group: while any of its deadlines is), „Rămase fără secțiune” when its section is gone, else its
+     * section's name, and „Pentru toată casa” for one of the whole household's.
+     */
+    fun place(name: String?, sectionIsGone: Boolean, isLocked: Boolean): String = when {
+        isLocked -> section
+        sectionIsGone -> lostSection
+        else -> name ?: Word.app("Pentru toată casa").written()
+    }
+
     val nextDocumentLabel: String
         get() = Word.app("Următorul act care expiră").written()
 
