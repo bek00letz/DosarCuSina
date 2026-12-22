@@ -16,7 +16,7 @@ Archives that prove each app reads the other's bytes: the ZIP container and the 
 
 The password of both protected files is the placeholder **`parolă-exemplu`** (with `ă`, U+0103). Typed with the `ă` as `a` and a combining breve (U+0306), it opens them too: the key is made from the password's composed form (NFC).
 
-Each app checks that its own two files still open with everything in them, and that the other app's two do. With the password, each also checks the header (600 000 rounds, 1 MiB chunks), that the empty password and no password are told apart from a wrong one, and that a byte changed in the first chunk, the file cut after its first chunk, a header asking for no rounds and a header of version 2 are all refused (a wrong password for the first two, a damaged file for the others).
+Each app checks that its own two files still open with everything in them, and that the other app's two do. With the password, each also checks the header (600 000 rounds, 1 MiB chunks), that the empty password and no password are told apart from a wrong one, and that each change in [`password-refusals.tsv`](password-refusals.tsv) reads as the failure it lists: a wrong password, a file that didn't arrive whole (`incomplete`), one changed after it was made (`changed`) or a header that isn't one (`damaged`), by the rule in the format's [password section](../../schemas/dosar-v3.md#password-protected-archives). Each row is applied to both protected archives: `cut` keeps the first N bytes (a negative N drops that many from the end), `xor` flips the lowest bit of the byte at an offset (negative from the end), `set` writes hex bytes at an offset (`10:00000000`), and `password` is the one above (`right`) or `alta-parola` (`wrong`).
 
 ## The entries
 
