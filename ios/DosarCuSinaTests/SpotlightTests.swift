@@ -25,6 +25,7 @@ struct SpotlightTests {
         let passportRenewal: Obligation
         let passportPhoto: DosarCuSina.Attachment
         let enabled: Switch
+        let time: FakeBackgroundTime
     }
 
     @MainActor
@@ -68,9 +69,10 @@ struct SpotlightTests {
         let index = FakeSpotlightIndex()
         let enabled = Switch()
         let ledger = SpotlightLedgerStore(url: URL.temporaryDirectory.appending(path: "spotlight-\(UUID().uuidString)/ledger.json"))
-        let indexer = SpotlightIndexer(index: index, ledger: ledger, isEnabled: { enabled.isOn })
+        let time = FakeBackgroundTime()
+        let indexer = SpotlightIndexer(index: index, ledger: ledger, isEnabled: { enabled.isOn }, backgroundTime: time)
         return Household(container: container, context: context, index: index, indexer: indexer, car: car, rca: rca, policy: policy,
-                         home: home, passport: passport, passportRenewal: renewal, passportPhoto: photo, enabled: enabled)
+                         home: home, passport: passport, passportRenewal: renewal, passportPhoto: photo, enabled: enabled, time: time)
     }
 
     private func entries(_ context: ModelContext) throws -> [SpotlightEntry] {
@@ -81,6 +83,18 @@ struct SpotlightTests {
     private func pass(_ h: Household) async throws {
         await h.indexer.reconcile(obligations: try ObligationSnapshot.fetchForOutside(in: h.context, calendar: calendar), context: h.context)
         await h.indexer.written()
+    }
+
+    /// A coordinator of `container` with stand-ins, its widget written to `folder`, indexing with `indexer`.
+    private func coordinator(of container: ModelContainer, indexer: SpotlightIndexer, folder: URL,
+                             center: FakeNotificationCenter = FakeNotificationCenter(status: .authorized)) throws -> SideEffectsCoordinator {
+        let defaults = try #require(UserDefaults(suiteName: "SpotlightTests.\(UUID().uuidString)"))
+        let coordinator = SideEffectsCoordinator(container: container, notificationClient: center,
+                                                 widgetWriter: WidgetSnapshotWriter(directory: folder),
+                                                 inboxNotices: FakeInboxNoticeCenter(allowed: false), waitingInboxItems: { nil },
+                                                 preferences: AppPreferences(defaults: defaults), calendar: { calendar }, now: { today })
+        coordinator.register(indexer)
+        return coordinator
     }
 
     private func routes(_ entries: [SpotlightEntry]) -> Set<AppRoute> {
@@ -361,12 +375,7 @@ struct SpotlightTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let center = FakeNotificationCenter(status: .authorized)
-        let defaults = try #require(UserDefaults(suiteName: "SpotlightTests.\(UUID().uuidString)"))
-        let coordinator = SideEffectsCoordinator(container: h.container, notificationClient: center,
-                                                 widgetWriter: WidgetSnapshotWriter(directory: folder),
-                                                 inboxNotices: FakeInboxNoticeCenter(allowed: false), waitingInboxItems: { nil },
-                                                 preferences: AppPreferences(defaults: defaults), calendar: { calendar }, now: { today })
-        coordinator.register(h.indexer)
+        let coordinator = try coordinator(of: h.container, indexer: h.indexer, folder: folder, center: center)
         h.index.answers = false
 
         // Each pass gets to its end: before, the first waited for the index, and every later one
@@ -419,6 +428,82 @@ struct SpotlightTests {
         #expect(h.index.items[id(.asset(h.home.id))] != nil, "The rest stays")
     }
 
+    @Test("A store opened again under another container: the one indexer never lets the old container's state land last")
+    func aNewContainerNeverLetsTheOldStateLandLast() async throws {
+        let old = try household()
+        let new = try household()
+        let indexer = old.indexer
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let first = try coordinator(of: old.container, indexer: indexer, folder: folder)
+        await first.reconcileNow()
+        await indexer.written()
+        #expect(old.index.applied.count == 1)
+
+        // A rename's batch is out and doesn't come back; another one waits behind it.
+        old.index.answers = false
+        old.index.holdsApply = true
+        try AssetActions(context: old.context, calendar: calendar, now: { today })
+            .update(old.car, name: "VW Passat", values: old.car.values, notes: nil)
+        await first.reconcileNow()
+        try await waitUntil("the rename's batch is out") { old.index.waiting > 0 }
+        try AssetActions(context: old.context, calendar: calendar, now: { today })
+            .update(old.car, name: "VW Polo", values: old.car.values, notes: nil)
+        await first.reconcileNow()
+
+        // The store opens under another container; there, a section is locked.
+        ContainerRetirement.retire(old.container)
+        let second = try coordinator(of: new.container, indexer: indexer, folder: folder)
+        try TemplateStore(context: new.context).setSensitive(try template(BuiltInTemplates.Key.vehicle, in: new.context), true)
+        await second.reconcileNow()
+        // A late pass of the old container is no state of the binder now.
+        await first.reconcileNow()
+
+        old.index.answerAgain()
+        await indexer.written()
+        let lockedRoutes: [AppRoute] = [.asset(new.car.id), .obligation(new.rca.id), .document(new.policy.id)]
+        for route in lockedRoutes { #expect(old.index.items[id(route)] == nil, "Nothing of the locked car shows") }
+        #expect(!old.index.items.values.contains { $0.title.contains("VW Polo") }, "What waited from the old container never went")
+        #expect(old.index.items[id(.asset(new.home.id))] != nil, "The new container's state is the last one written")
+        #expect(old.index.items[id(.asset(old.home.id))] == nil)
+        #expect(old.index.applied.count == 3, "The first, the rename that was out, then the new container's")
+    }
+
+    @Test("iOS's background time is asked for once while a batch is out, and given back once it is written")
+    func backgroundTimeLastsWhileABatchIsOut() async throws {
+        let h = try household()
+        h.index.answers = false
+        await h.indexer.reconcile(obligations: try ObligationSnapshot.fetchForOutside(in: h.context, calendar: calendar), context: h.context)
+        try await waitUntil("the index is asked") { h.index.waiting > 0 }
+        // Another state while the first is out holds the same time.
+        await h.indexer.reconcile(obligations: try ObligationSnapshot.fetchForOutside(in: h.context, calendar: calendar), context: h.context)
+        #expect(h.time.begun == 1 && h.time.held == 1)
+        h.index.answerAgain()
+        await h.indexer.written()
+        #expect(h.time.begun == 1)
+        #expect(h.time.ended == 1)
+        #expect(h.time.held == 0)
+    }
+
+    @Test("When iOS's time is up while the index doesn't answer, the time is given back and the state still goes")
+    func backgroundTimeUpWhileTheIndexWaits() async throws {
+        let h = try household()
+        h.index.answers = false
+        await h.indexer.reconcile(obligations: try ObligationSnapshot.fetchForOutside(in: h.context, calendar: calendar), context: h.context)
+        try await waitUntil("the index is asked") { h.index.waiting > 0 }
+        #expect(h.time.begun == 1 && h.time.ended == 0)
+
+        h.time.timeIsUp()
+        #expect(h.time.ended == 1, "Given back when iOS says so")
+
+        h.index.answerAgain()
+        await h.indexer.written()
+        #expect(h.time.ended == 1, "And never twice")
+        #expect(h.index.items[id(.obligation(h.rca.id))] != nil, "What was out still went once the app ran")
+    }
+
     @Test("In a test run's host, the shared coordinator asks nothing of the phone's own services")
     func theTestHostReachesNoServiceOfThePhone() async throws {
         #expect(BuildInfo.isTestHost)
@@ -454,6 +539,33 @@ struct SpotlightTests {
         locked.isOn = false
         #expect(navigator.consume() == .document(h.policy.id))
         #expect(!navigator.open(spotlightIdentifier: "something-else"))
+    }
+}
+
+/// Stands in for iOS's background time: counts what was asked and given back, and can say the
+/// time is up.
+@MainActor
+final class FakeBackgroundTime: BackgroundTimeAsking {
+    private(set) var begun = 0
+    private(set) var ended = 0
+    private var running: [BackgroundTimeToken: @MainActor @Sendable () -> Void] = [:]
+    var held: Int { running.count }
+
+    func begin(timeIsUp: @escaping @MainActor @Sendable () -> Void) -> BackgroundTimeToken? {
+        begun += 1
+        let token = BackgroundTimeToken(rawValue: begun)
+        running[token] = timeIsUp
+        return token
+    }
+
+    func end(_ token: BackgroundTimeToken) {
+        ended += 1
+        running[token] = nil
+    }
+
+    /// iOS gives no more time to what is running.
+    func timeIsUp() {
+        for call in running.values { call() }
     }
 }
 

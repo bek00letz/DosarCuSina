@@ -2,6 +2,7 @@ import AppIntents
 import CoreSpotlight
 import Foundation
 import SwiftData
+import UIKit
 import UniformTypeIdentifiers
 
 /// Keeps the iPhone's search (Spotlight) showing what `SpotlightCatalog` allows, and
@@ -25,8 +26,25 @@ import UniformTypeIdentifiers
 /// always the newest state asked for: a state asked for while a batch was out replaces any
 /// other still waiting, and is sent as soon as the index answers. The ledger is written only
 /// for a batch the index kept.
+///
+/// The app has one indexer (`shared`), whichever coordinator is running: when the store opens
+/// again under another container, the new coordinator hands its states to the same one, so the
+/// two never write at once, and a state read from the retired container that hasn't gone out
+/// yet never goes (`ContainerHolder`).
+///
+/// While a batch is out or waiting, the indexer asks iOS for time in the background
+/// (`BackgroundTimeAsking`), so a lock or a change made just before the app leaves the screen, or
+/// from a reminder, the widget or Siri, still reaches the iPhone's search. When iOS says the time
+/// is up, it lets go; what wasn't sent is sent when the app runs again.
 @MainActor
-public final class SpotlightIndexer: SideEffectIndexer {
+public final class SpotlightIndexer: SideEffectIndexer, ContainerHolder {
+    /// The app's one indexer: the phone's index, or in a test run's host one in memory
+    /// (`TestHostStandIns`).
+    public static let shared: SpotlightIndexer = BuildInfo.isTestHost
+        ? SpotlightIndexer(index: TestHostStandIns.Spotlight(), ledger: TestHostStandIns.spotlightLedger,
+                           backgroundTime: TestHostStandIns.BackgroundTime())
+        : SpotlightIndexer()
+
     /// What the last pass did, for Settings and tests.
     public struct Change: Equatable, Sendable {
         public var indexed: [String] = []
@@ -46,21 +64,34 @@ public final class SpotlightIndexer: SideEffectIndexer {
     private let ledger: SpotlightLedgerStore
     private let isEnabled: @MainActor () -> Bool
     private let locale: Locale
-    /// The newest state asked for and not yet sent; a newer one replaces it.
-    private var wanted: Wanted?
+    private let backgroundTime: any BackgroundTimeAsking
+    /// The newest state asked for and not yet sent, with the container it was read from; a newer
+    /// one replaces it.
+    private var wanted: (state: Wanted, from: ObjectIdentifier)?
     /// The one batch on its way, if any.
     private var writing: Task<Void, Never>?
+    /// The time iOS gives while a batch is out or waiting, if it gave any.
+    private var heldTime: BackgroundTimeToken?
 
     public init(
         index: any SpotlightIndexClient = SystemSpotlightIndex(),
         ledger: SpotlightLedgerStore = .standard,
         isEnabled: @escaping @MainActor () -> Bool = { SpotlightIndexer.showsAnything(AppPreferences.shared) },
-        locale: Locale = .dosarDefault
+        locale: Locale = .dosarDefault,
+        backgroundTime: any BackgroundTimeAsking = SystemBackgroundTime()
     ) {
         self.index = index
         self.ledger = ledger
         self.isEnabled = isEnabled
         self.locale = locale
+        self.backgroundTime = backgroundTime
+        ContainerRetirement.add(self)
+    }
+
+    /// The store no longer runs on `container`: what was read from it and hasn't gone out never
+    /// goes. The coordinator of the container it runs on now sends its own.
+    func containerRetired(_ container: ModelContainer) {
+        if wanted?.from == ObjectIdentifier(container) { wanted = nil }
     }
 
     /// Whether anything of the app may be in the iPhone's search: the setting is on and the
@@ -71,9 +102,12 @@ public final class SpotlightIndexer: SideEffectIndexer {
 
     /// Reads what the index should show and hands it on, without waiting for the index.
     public func reconcile(obligations: [ObligationSnapshot], context: ModelContext) async {
-        guard isEnabled() else { return want(.nothing) }
+        // A pass of a container the store no longer runs on says nothing about what it holds now.
+        guard !ContainerRetirement.isRetired(context.container) else { return }
+        let from = ObjectIdentifier(context.container)
+        guard isEnabled() else { return want(.nothing, from: from) }
         guard let entries = try? SpotlightCatalog.entries(obligations: obligations, in: context, locale: locale) else { return }
-        want(.entries(entries))
+        want(.entries(entries), from: from)
     }
 
     /// Returns once every state asked for so far has been sent, or given up on: for tests, which
@@ -82,8 +116,9 @@ public final class SpotlightIndexer: SideEffectIndexer {
         while let writing { await writing.value }
     }
 
-    private func want(_ state: Wanted) {
-        wanted = state
+    private func want(_ state: Wanted, from container: ObjectIdentifier) {
+        wanted = (state, container)
+        holdTime()
         guard writing == nil else { return }
         writing = Task { [weak self] in await self?.sendWhatIsWanted() }
     }
@@ -92,12 +127,28 @@ public final class SpotlightIndexer: SideEffectIndexer {
     private func sendWhatIsWanted() async {
         while let next = wanted {
             wanted = nil
-            switch next {
+            switch next.state {
             case .entries(let entries): await show(entries)
             case .nothing: await removeEverything()
             }
         }
         writing = nil
+        letGoOfTime()
+    }
+
+    /// Asks iOS to keep the app running while something is out or waiting, once.
+    private func holdTime() {
+        guard heldTime == nil else { return }
+        heldTime = backgroundTime.begin { [weak self] in
+            // Time is up: what waits stays wanted, and goes when the app runs again.
+            self?.letGoOfTime()
+        }
+    }
+
+    private func letGoOfTime() {
+        guard let held = heldTime else { return }
+        heldTime = nil
+        backgroundTime.end(held)
     }
 
     private func show(_ entries: [SpotlightEntry]) async {
@@ -146,6 +197,39 @@ public final class SpotlightIndexer: SideEffectIndexer {
         } catch {
             // Tried again on the next pass.
         }
+    }
+}
+
+// MARK: - Time in the background
+
+/// One stretch of time iOS gave the app in the background.
+public struct BackgroundTimeToken: Hashable, Sendable {
+    let rawValue: Int
+}
+
+/// Asks iOS to keep the app running a little while in the background, so work already started
+/// can end; tests stand in for it.
+@MainActor
+public protocol BackgroundTimeAsking {
+    /// Asks for time; `timeIsUp` is called when iOS gives no more. Nil when there is none to give.
+    func begin(timeIsUp: @escaping @MainActor @Sendable () -> Void) -> BackgroundTimeToken?
+    /// The work ended: the time is given back.
+    func end(_ token: BackgroundTimeToken)
+}
+
+/// The app's background time (`UIApplication.beginBackgroundTask`).
+public struct SystemBackgroundTime: BackgroundTimeAsking {
+    public init() {}
+
+    public func begin(timeIsUp: @escaping @MainActor @Sendable () -> Void) -> BackgroundTimeToken? {
+        let task = UIApplication.shared.beginBackgroundTask(withName: "Spotlight") {
+            MainActor.assumeIsolated { timeIsUp() }
+        }
+        return task == .invalid ? nil : BackgroundTimeToken(rawValue: task.rawValue)
+    }
+
+    public func end(_ token: BackgroundTimeToken) {
+        UIApplication.shared.endBackgroundTask(UIBackgroundTaskIdentifier(rawValue: token.rawValue))
     }
 }
 

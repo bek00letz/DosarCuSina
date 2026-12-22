@@ -43,6 +43,12 @@ enum TestHostStandIns {
         }
     }
 
+    /// Asks iOS for nothing: the test host's indexer answers at once.
+    struct BackgroundTime: BackgroundTimeAsking {
+        func begin(timeIsUp: @escaping @MainActor @Sendable () -> Void) -> BackgroundTimeToken? { nil }
+        func end(_ token: BackgroundTimeToken) {}
+    }
+
     /// The test host's ledger, in its temporary folder, never the phone's own.
     static var spotlightLedger: SpotlightLedgerStore {
         SpotlightLedgerStore(url: URL.temporaryDirectory.appending(path: "TestHostSpotlight/ledger.json"))

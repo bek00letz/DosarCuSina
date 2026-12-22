@@ -70,8 +70,8 @@ public final class SideEffectsCoordinator: ContainerHolder {
     /// The coordinator for this database: the app's own when it is running, so
     /// intents, notification buttons, widget taps and the background refresh all
     /// go through the same one.
-    /// It indexes Spotlight with the app's one indexer (`SpotlightIndexer`), whichever of
-    /// them made it first.
+    /// It indexes Spotlight with the app's one indexer (`SpotlightIndexer.shared`), whichever
+    /// coordinator is running, so two never write to the index at once.
     ///
     /// In a test run's host (`BuildInfo.isTestHost`) it reaches nothing of the phone's: no
     /// notification, badge, widget reload, share notice or Spotlight, whatever the tests save
@@ -89,7 +89,7 @@ public final class SideEffectsCoordinator: ContainerHolder {
     static func made(for container: ModelContainer, inTestHost: Bool = BuildInfo.isTestHost) -> SideEffectsCoordinator {
         guard inTestHost else {
             let coordinator = SideEffectsCoordinator(container: container)
-            coordinator.register(SpotlightIndexer())
+            coordinator.register(SpotlightIndexer.shared)
             return coordinator
         }
         let coordinator = SideEffectsCoordinator(
@@ -99,7 +99,7 @@ public final class SideEffectsCoordinator: ContainerHolder {
             inboxNotices: TestHostStandIns.InboxNotices(),
             waitingInboxItems: { nil }
         )
-        coordinator.register(SpotlightIndexer(index: TestHostStandIns.Spotlight(), ledger: TestHostStandIns.spotlightLedger))
+        coordinator.register(SpotlightIndexer.shared)
         return coordinator
     }
 
