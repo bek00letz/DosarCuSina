@@ -59,16 +59,6 @@ class DossierArchiveWriter(
         }
     }
 
-    companion object {
-        private const val UNFINISHED_SUFFIX = ".partial"
-
-        /**
-         * Whether a file named [name] is a backup this writer stopped writing part way, which an
-         * earlier run left when the phone let it go: never a backup, only removed.
-         */
-        fun isUnfinished(name: String): Boolean = name.startsWith(".") && name.endsWith(UNFINISHED_SUFFIX)
-    }
-
     /** The plain archive, file by file, into [sink]. */
     fun write(binder: Binder, sink: ArchiveByteSink) {
         refuseWhatIsTooLarge(binder)
@@ -131,5 +121,13 @@ class DossierArchiveWriter(
     companion object {
         /** What the manifest says made the archive. */
         const val PLATFORM = "Android"
+
+        private const val UNFINISHED_SUFFIX = ".partial"
+
+        /**
+         * Whether a file named [name] is a backup this writer stopped writing part way, which an
+         * earlier run left when the phone let it go: never a backup, only removed.
+         */
+        fun isUnfinished(name: String): Boolean = name.startsWith(".") && name.endsWith(UNFINISHED_SUFFIX)
     }
 }

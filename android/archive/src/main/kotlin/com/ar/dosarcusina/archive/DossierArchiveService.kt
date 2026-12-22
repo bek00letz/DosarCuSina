@@ -61,6 +61,18 @@ class DossierArchiveService(
         target.apply(plan.changes)
         return plan.result
     }
+
+    companion object {
+        private const val STAGING_PREFIX = "import-"
+        private const val STAGING_SUFFIX = ".files"
+
+        /**
+         * Whether a file named [name] is a folder an import reads a backup's documents into
+         * ([importArchive]): only the import that made it reads it, so one an earlier run left is
+         * only removed.
+         */
+        fun isStagingFolder(name: String): Boolean = name.startsWith(STAGING_PREFIX) && name.endsWith(STAGING_SUFFIX)
+    }
 }
 
 /** Links to records an import takes out: none any more, so nothing points at a record that isn't there. */
@@ -96,17 +108,5 @@ internal object Links {
                 )
             },
         )
-    }
-
-    companion object {
-        private const val STAGING_PREFIX = "import-"
-        private const val STAGING_SUFFIX = ".files"
-
-        /**
-         * Whether a file named [name] is a folder an import reads a backup's documents into
-         * ([importArchive]): only the import that made it reads it, so one an earlier run left is
-         * only removed.
-         */
-        fun isStagingFolder(name: String): Boolean = name.startsWith(STAGING_PREFIX) && name.endsWith(STAGING_SUFFIX)
     }
 }
