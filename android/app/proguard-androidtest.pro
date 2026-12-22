@@ -1,6 +1,7 @@
-# Only when the tests on a phone run against the release build (-PandroidTestBuildType=release),
-# never in a build for Google Play: what the tests in src/androidTest call in the app, which the test
-# APK reaches by name. Everything else, PDFBox included, is shrunk exactly as Play's build is.
+# The way back, kept switched off: the hand-kept list of what the tests in src/androidTest call in
+# the app, used only with -PandroidTestBuildType=release -PandroidTestReleaseKeeps=listed, never in a
+# build for Google Play. By default the release build keeps exactly what the test APK calls, traced
+# from it (TraceAndroidTestReferences in build.gradle.kts), and shrinks everything else as Play's does.
 -keep class com.ar.dosarcusina.ui.capture.CapturePortsRegistry { *; }
 -keep class com.ar.dosarcusina.ui.capture.CaptureProcessingPort { *; }
 -keep class com.ar.dosarcusina.ui.capture.CapturePayload { *; }

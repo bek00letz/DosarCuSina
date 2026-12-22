@@ -1,0 +1,16 @@
+{
+  "candidates": [
+    {
+      "finishReason": "STOP",
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "{\"documentKind\":\"utilityInvoice\",\"provider\":\"ENGIE Romania S.A.\",\"invoiceNumber\":\"FACT-1001\",\"total\":{\"amount\":245.5,\"currency\":\"RON\"},\"dueDate\":\"2026-06-30\"}"
+          }
+        ]
+      }
+    }
+  ],
+  "modelVersion": "gemini-placeholder"
+}
