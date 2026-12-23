@@ -95,7 +95,7 @@ private fun LoadedUpcomingRoot(
     // Android makes the screen again, with what was typed in it.
     var completeTarget by rememberSaveable(stateSaver = CompletionRequest.saver) { mutableStateOf(null) }
     var snoozeTarget by remember { mutableStateOf<UpcomingRowMeta?>(null) }
-    var showingNewDeadline by remember { mutableStateOf(false) }
+    var showingNewDeadline by rememberSaveable { mutableStateOf(false) }
     var fullListKind by remember { mutableStateOf<UpcomingListKind?>(null) }
     var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
     val unlockAll: () -> Unit = {

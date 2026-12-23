@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
@@ -122,7 +123,7 @@ private fun HistoryEntryContent(
     val papers = remember(snap, entry) { DosarSnapshotQueries.attachmentsForEntry(snap, entry) }
     val unit = remember(snap, asset) { asset?.let { HeroMetric.unit(DosarSnapshotQueries.categoryFields(snap, it)) } }
     val cost = remember(snap, entry) { DosarSnapshotQueries.effectiveEntryCost(snap, entry) }
-    var editingNote by remember { mutableStateOf(false) }
+    var editingNote by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 

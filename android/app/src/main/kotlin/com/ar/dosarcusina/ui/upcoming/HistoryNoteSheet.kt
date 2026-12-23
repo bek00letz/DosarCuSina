@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
@@ -19,6 +17,7 @@ import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.core.wording.formattedCompact
 import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.UndoReceipt
 import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
 import com.ar.dosarcusina.store.history.HistoryActions
 import com.ar.dosarcusina.store.schema.Asset
@@ -40,19 +39,17 @@ import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSTextField
-import com.ar.dosarcusina.ui.ds.DSToastTone
-import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
+import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
 import com.ar.dosarcusina.ui.shell.RouteLock
 import com.ar.dosarcusina.ui.shell.RouteLockGate
 import com.ar.dosarcusina.ui.shell.UnnamedLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import com.ar.dosarcusina.ui.shell.showUndo
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.ar.dosarcusina.ui.shell.rememberDraft
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
+import com.ar.dosarcusina.ui.shell.undoToast
 import java.time.ZoneId
 import java.util.UUID
 
@@ -102,38 +99,46 @@ private fun LoadedHistoryNoteSheet(
     onSaved: () -> Unit,
 ) {
     val binder = LocalOpenBinder.current
-    val toastCenter = LocalToastCenter.current
     val sheet = LocalScreenSheet.current
     val zone = LocalToday.current.zone
     val today = LocalToday.current.day
     val isEditing = entry != null
     val initialNote = remember(entry) { entry?.note.orEmpty() }
 
-    var note by remember(entry?.id, asset?.id) { mutableStateOf(initialNote) }
-    var day by remember(entry?.id, asset?.id) { mutableStateOf(today) }
-    var isSaving by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<String?>(null) }
-    var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
-    val scope = rememberCoroutineScope()
+    var note by rememberDraft(entry?.id, asset?.id) { initialNote }
+    var day by rememberDraft(entry?.id, asset?.id) { today }
+    val saves = rememberFormSaves<Unit>(entry?.id, asset?.id)
+    // What the form says after a save (a question, why it failed) comes back with it too.
+    var failure by rememberDraft<String?>(entry?.id, asset?.id) { null }
+    var exampleQuestion by rememberDraft<ExampleSectionQuestion?>(entry?.id, asset?.id) { null }
+    val isSaving = saves.isSaving
 
     val hasChanges = note != initialNote || (!isEditing && day != today)
     val canSave = if (isEditing) note.trim() != initialNote.trim() else note.isNotBlank()
 
-    val save: () -> Unit = {
-        scope.launch {
-            isSaving = true
-            failure = null
-            val result = saveHistoryNote(binder.history, entry, asset, note, day, zone)
-            isSaving = false
-            result.onSuccess { receipt ->
-                toastCenter?.showUndo(Word.app("Am păstrat nota.").written(), receipt, DSToastTone.DONE)
+    saves.Outcome { outcome ->
+        when (val err = (outcome as? FormOutcome.Refused)?.reason) {
+            null -> {
                 onSaved()
                 sheet?.close?.invoke()
-            }.onFailure { err ->
-                if (err is ExampleSectionQuestion) exampleQuestion = err
-                else failure = SaveFailureWording.message(err, formKept = true)
             }
+            is ExampleSectionQuestion -> exampleQuestion = err
+            else -> failure = SaveFailureWording.message(err, formKept = true)
         }
+    }
+
+    // Keeps the note as the form shows it now: once, away from the main thread.
+    val save: () -> Unit = save@{
+        if (saves.isSaving) return@save
+        failure = null
+        val shown = note
+        val shownDay = day
+        saves.run(
+            binder,
+            save = { saveHistoryNote(binder.history, entry, asset, shown, shownDay, zone) },
+            toast = { receipt -> undoToast(Word.app("Am păstrat nota.").written(), receipt) },
+            keep = {},
+        )
     }
 
     DSDiscardGuard(hasChanges = hasChanges && !isSaving)
@@ -248,16 +253,13 @@ private fun MissingHistoryTarget(onClose: () -> Unit) {
     }
 }
 
-private suspend fun saveHistoryNote(
+private fun saveHistoryNote(
     history: HistoryActions,
     entry: HistoryEntry?,
     asset: Asset?,
     note: String,
     day: CalendarDay,
     zone: ZoneId,
-) = withContext(Dispatchers.IO) {
-    runCatching {
-        if (entry != null) history.setNote(entry, note)
-        else history.addNote(asset = requireNotNull(asset), note = note, occurredAt = day.noon(zone)).receipt
-    }
-}
+): UndoReceipt =
+    if (entry != null) history.setNote(entry, note)
+    else history.addNote(asset = requireNotNull(asset), note = note, occurredAt = day.noon(zone)).receipt

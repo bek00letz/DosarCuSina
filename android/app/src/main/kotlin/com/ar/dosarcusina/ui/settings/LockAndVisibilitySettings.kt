@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -404,7 +405,7 @@ fun DosarScreenSettingsSection() {
     val boxOrder by graph.boxOrder.changes.collectAsState(initial = graph.boxOrder.saved)
 
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var editingCustomKey by remember { mutableStateOf<String?>(null) }
+    var editingCustomKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     val allTemplates = remember(snapshot) { snapshot.all(Tables.templates).byKey().values.sortedBy { it.homeOrder } }
     val visibleInHomeSettings = remember(allTemplates) { allTemplates.filter { it.behavior.box != Box.INSIDE_OTHER } }

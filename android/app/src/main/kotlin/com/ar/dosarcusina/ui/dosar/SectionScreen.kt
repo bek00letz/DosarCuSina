@@ -172,7 +172,7 @@ private fun StandardSectionPage(
     // The edit sheet and the page's own sheets come back with the page when Android closes the app in
     // the background, so a photo or a contact being picked there still arrives (SectionSheetState.saver).
     var isEditing by rememberSaveable { mutableStateOf(false) }
-    var isMoving by remember { mutableStateOf(false) }
+    var isMoving by rememberSaveable { mutableStateOf(false) }
     var activeDialog by rememberSaveable(stateSaver = SectionSheetState.saver) { mutableStateOf(null) }
     var confirmingDelete by remember { mutableStateOf(false) }
     var deleteChildrenChoice by remember { mutableStateOf(false) }

@@ -122,7 +122,7 @@ fun PersonalDocumentPage(
 
     // Comes back with the page when Android closes the app in the background (SectionScreen).
     var isEditing by rememberSaveable { mutableStateOf(false) }
-    var isMoving by remember { mutableStateOf(false) }
+    var isMoving by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
     var activeDialog by rememberSaveable(stateSaver = SectionSheetState.saver) { mutableStateOf(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }

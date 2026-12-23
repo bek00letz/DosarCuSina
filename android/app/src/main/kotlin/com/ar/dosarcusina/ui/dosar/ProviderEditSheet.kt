@@ -38,9 +38,10 @@ import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
-import com.ar.dosarcusina.ui.shell.SaveKind
-import com.ar.dosarcusina.ui.shell.rememberScreenSaves
+import com.ar.dosarcusina.ui.shell.rememberDraft
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
 
 @Suppress("LongMethod")
 @Composable
@@ -50,19 +51,26 @@ fun ProviderEditSheet(
     onDismiss: () -> Unit,
 ) {
     val binder = LocalOpenBinder.current
-    val saves = rememberScreenSaves()
-    val initial = remember(provider) { provider?.let(ProviderDetails::of) }
-    var name by remember(provider) { mutableStateOf(provider?.name.orEmpty()) }
-    var selectedTrades by remember(provider) {
-        mutableStateOf(provider?.trades?.mapNotNull(ProviderTrade::of)?.toSet().orEmpty())
+    val saves = rememberFormSaves<Unit>(provider?.id, linkTo?.id)
+    // The firm as the sheet opened, what the person typed and why a save didn't work stay with the sheet.
+    val initial by rememberDraft(provider?.id, linkTo?.id) { provider?.let(ProviderDetails::of) }
+    var name by rememberDraft(provider?.id, linkTo?.id) { provider?.name.orEmpty() }
+    var selectedTrades by rememberDraft(provider?.id, linkTo?.id) {
+        provider?.trades?.mapNotNull(ProviderTrade::of)?.toSet().orEmpty()
     }
-    var phone by remember(provider) { mutableStateOf(provider?.phone.orEmpty()) }
-    var email by remember(provider) { mutableStateOf(provider?.email.orEmpty()) }
-    var address by remember(provider) { mutableStateOf(provider?.address.orEmpty()) }
-    var notes by remember(provider) { mutableStateOf(provider?.notes.orEmpty()) }
-    var pickedContact by remember(provider) { mutableStateOf<DSContactValue?>(null) }
+    var phone by rememberDraft(provider?.id, linkTo?.id) { provider?.phone.orEmpty() }
+    var email by rememberDraft(provider?.id, linkTo?.id) { provider?.email.orEmpty() }
+    var address by rememberDraft(provider?.id, linkTo?.id) { provider?.address.orEmpty() }
+    var notes by rememberDraft(provider?.id, linkTo?.id) { provider?.notes.orEmpty() }
+    var pickedContact by rememberDraft<DSContactValue?>(provider?.id, linkTo?.id) { null }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorMessage by rememberDraft<String?>(provider?.id, linkTo?.id) { null }
+    saves.Outcome { outcome ->
+        when (outcome) {
+            is FormOutcome.Saved -> onDismiss()
+            is FormOutcome.Refused -> errorMessage = SaveFailureWording.message(outcome.reason, formKept = true)
+        }
+    }
 
     val draft = ProviderDetails(
         name = name,
@@ -81,10 +89,7 @@ fun ProviderEditSheet(
             return
         }
         val work = { saveProvider(binder.providers, provider, initial, draft, selectedTrades.toList(), linkTo) }
-        saves.run(SaveKind.ONCE, binder, work) { result ->
-            result.onSuccess { onDismiss() }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
-        }
+        saves.run(binder, save = work, keep = {})
     }
 
     DSRevealsValidation(reveal) {

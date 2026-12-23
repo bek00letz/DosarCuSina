@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
@@ -44,15 +43,14 @@ import com.ar.dosarcusina.ui.ds.DSToast
 import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
-import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.RepeatChoice
+import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.ar.dosarcusina.ui.shell.rememberDraft
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
 
 /**
  * Whether Urmează offers „Adaugă un termen” ([NewDeadlineSheet]). Off: the iOS app's Urmează has no such
@@ -70,50 +68,51 @@ internal const val UPCOMING_OFFERS_NEW_DEADLINE = false
 internal fun NewDeadlineSheet(onDismiss: () -> Unit) {
     val binder = LocalOpenBinder.current
     val graph = LocalAppGraph.current
-    val toastCenter = LocalToastCenter.current
     val (snap, _) = rememberBinderView()
     val today = LocalToday.current.day
     val usualMinute = remember(graph) { UpcomingSnapshotBuilder.usualReminderMinute(graph.preferences) }
     val assets = remember(snap) { snap.all(Tables.assets).sortedBy { it.name } }
 
-    var title by remember { mutableStateOf("") }
-    var importance by remember { mutableStateOf(DeadlineChoice.Importance.REMINDER) }
-    var dueDay by remember { mutableStateOf<CalendarDay?>(today) }
-    var selectedAsset by remember { mutableStateOf<Asset?>(null) }
-    var repeatChoice by remember { mutableStateOf(RepeatChoice.NEVER) }
-    var reminderMinuteOfDay by remember { mutableStateOf<Int?>(null) }
+    // What was typed and chosen, and what the form says after a save, come back with the sheet.
+    var title by rememberDraft { "" }
+    var importance by rememberDraft { DeadlineChoice.Importance.REMINDER }
+    var dueDay by rememberDraft<CalendarDay?> { today }
+    var selectedAsset by rememberDraft<Asset?> { null }
+    var repeatChoice by rememberDraft { RepeatChoice.NEVER }
+    var reminderMinuteOfDay by rememberDraft<Int?> { null }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
-    var isSaving by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<String?>(null) }
-    var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
-    val scope = rememberCoroutineScope()
+    val saves = rememberFormSaves<Unit>()
+    var failure by rememberDraft<String?> { null }
+    var exampleQuestion by rememberDraft<ExampleSectionQuestion?> { null }
+    val isSaving = saves.isSaving
 
     val hasChanges = title.isNotBlank() || selectedAsset != null ||
         repeatChoice != RepeatChoice.NEVER || reminderMinuteOfDay != null || dueDay != today
 
+    saves.Outcome { outcome ->
+        when (val err = (outcome as? FormOutcome.Refused)?.reason) {
+            null -> onDismiss()
+            is ExampleSectionQuestion -> exampleQuestion = err
+            else -> failure = SaveFailureWording.message(err, formKept = true)
+        }
+    }
+
+    // Adds the deadline as the sheet shows it now: once, away from the main thread.
     val save: () -> Unit = save@{
-        // Set before the work starts, so a second tap while it runs adds nothing twice.
-        if (isSaving) return@save
+        if (saves.isSaving) return@save
         val chosenDay = dueDay
         if (title.isBlank() || chosenDay == null) {
             reveal = reveal.revealed()
-        } else {
-            isSaving = true
-            scope.launch {
-                failure = null
-                val res = createNewDeadline(
-                    binder.obligations, title, importance, chosenDay, selectedAsset, repeatChoice, reminderMinuteOfDay,
-                )
-                isSaving = false
-                res.onSuccess {
-                    toastCenter?.show(newDeadlineToast(title, importance, reminderMinuteOfDay, usualMinute))
-                    onDismiss()
-                }.onFailure { err ->
-                    if (err is ExampleSectionQuestion) exampleQuestion = err
-                    else failure = SaveFailureWording.message(err, formKept = true)
-                }
-            }
+            return@save
         }
+        failure = null
+        val shown = NewDeadline(title, importance, chosenDay, selectedAsset, repeatChoice, reminderMinuteOfDay)
+        saves.run(
+            binder,
+            save = { shown.create(binder.obligations) },
+            toast = { shown.toast(usualMinute) },
+            keep = {},
+        )
     }
 
     NewDeadlineContent(
@@ -128,16 +127,31 @@ internal fun NewDeadlineSheet(onDismiss: () -> Unit) {
     )
 }
 
-/** The toast after a new deadline: its name and how it will remind. */
-private fun newDeadlineToast(
-    title: String,
-    importance: DeadlineChoice.Importance,
-    reminderMinuteOfDay: Int?,
-    usualMinute: Int,
-): DSToast {
-    val summary = ReminderWording.sentence(DeadlineChoice.reminders(importance), reminderMinuteOfDay, usualMinute)
-    val msg = Word.app("Am adăugat termenul „%@”. %@", Word.text(title.trim()), Word.text(summary)).written()
-    return DSToast(msg, tone = DSToastTone.DONE)
+/** The deadline as the sheet shows it when „Salvează” is tapped. */
+private data class NewDeadline(
+    val title: String,
+    val importance: DeadlineChoice.Importance,
+    val dueDay: CalendarDay,
+    val asset: Asset?,
+    val repeatChoice: RepeatChoice,
+    val reminderMinuteOfDay: Int?,
+) {
+    fun create(obligations: ObligationActions): Obligation = obligations.create(
+        title = title.trim(),
+        kind = importance.kind,
+        dueDay = dueDay,
+        asset = asset,
+        recurrence = repeatChoice.rule,
+        reminders = DeadlineChoice.reminders(importance),
+        reminderMinuteOfDay = reminderMinuteOfDay,
+    )
+
+    /** The toast after it: its name and how it will remind. */
+    fun toast(usualMinute: Int): DSToast {
+        val summary = ReminderWording.sentence(DeadlineChoice.reminders(importance), reminderMinuteOfDay, usualMinute)
+        val msg = Word.app("Am adăugat termenul „%@”. %@", Word.text(title.trim()), Word.text(summary)).written()
+        return DSToast(msg, tone = DSToastTone.DONE)
+    }
 }
 
 @Composable
@@ -297,24 +311,3 @@ private fun NewDeadlineScheduleCard(
     }
 }
 
-private suspend fun createNewDeadline(
-    obligations: ObligationActions,
-    title: String,
-    importance: DeadlineChoice.Importance,
-    dueDay: CalendarDay,
-    asset: Asset?,
-    repeatChoice: RepeatChoice,
-    reminderMinuteOfDay: Int?,
-): Result<Obligation> = withContext(Dispatchers.IO) {
-    runCatching {
-        obligations.create(
-            title = title.trim(),
-            kind = importance.kind,
-            dueDay = dueDay,
-            asset = asset,
-            recurrence = repeatChoice.rule,
-            reminders = DeadlineChoice.reminders(importance),
-            reminderMinuteOfDay = reminderMinuteOfDay,
-        )
-    }
-}

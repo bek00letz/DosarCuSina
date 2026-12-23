@@ -91,10 +91,13 @@ import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.SecretReveal
 import com.ar.dosarcusina.ui.locks.SectionRowGate
 import com.ar.dosarcusina.ui.shell.AppRoute
+import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.SaveKind
 import com.ar.dosarcusina.ui.shell.ScreenSaves
+import com.ar.dosarcusina.ui.shell.rememberDraft
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
 import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 import com.ar.dosarcusina.ui.shell.undoToast
 import java.util.UUID
@@ -185,18 +188,29 @@ fun AssetEditSheet(
 ) {
     val binder = LocalOpenBinder.current
     val saves = rememberScreenSaves()
+    val edits = rememberFormSaves<Unit>(asset.id)
     val context = LocalContext.current
-    val start = remember(asset) { SectionEditStart.of(asset) }
+    // The edit keeps the section as it opened, the person's draft and what the sheet said after a save.
+    val start by rememberDraft(asset.id) { SectionEditStart.of(asset) }
     val sections = remember(template, snap, asset) { template?.keptSections?.items ?: emptyList() }
-    var name by remember(asset) { mutableStateOf(asset.name) }
-    var notes by remember(asset) { mutableStateOf(asset.notes.orEmpty()) }
-    val valueMap = remember(asset) {
+    var name by rememberDraft(asset.id) { asset.name }
+    var notes by rememberDraft(asset.id) { asset.notes.orEmpty() }
+    val valueMap by rememberDraft(asset.id) {
         mutableStateMapOf<String, FieldValue>().apply { putAll(asset.keptValues.value.storage) }
     }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
-    var readingPrompt by remember { mutableStateOf<LowerReadingQuestion?>(null) }
-    var examplePrompt by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var readingPrompt by rememberDraft<LowerReadingQuestion?>(asset.id) { null }
+    var examplePrompt by rememberDraft<ExampleSectionQuestion?>(asset.id) { null }
+    var errorMessage by rememberDraft<String?>(asset.id) { null }
+    val isSaving = saves.isSaving || edits.isSaving
+    edits.Outcome { outcome ->
+        val err = (outcome as? FormOutcome.Refused)?.reason ?: return@Outcome onDismiss()
+        when (err) {
+            is LowerReadingAsked -> readingPrompt = err.question
+            is ExampleSectionQuestion -> examplePrompt = err
+            else -> errorMessage = SaveFailureWording.message(err, formKept = true)
+        }
+    }
 
     val photoPicker = rememberOtherAppLauncher(OtherAppTask.PHOTOS, ActivityResultContracts.PickVisualMedia()) { uri ->
         uri ?: return@rememberOtherAppLauncher
@@ -206,7 +220,7 @@ fun AssetEditSheet(
 
     val currentValues = FieldValues(valueMap.toMap())
     DSDiscardGuard(
-        hasChanges = !saves.isSaving && (
+        hasChanges = !isSaving && (
             name.trim() != start.name ||
                 notes.trim() != start.notes.orEmpty() ||
                 currentValues != start.values
@@ -214,28 +228,17 @@ fun AssetEditSheet(
     )
     /** Saves the edit; [adopting] makes the example the person's own first, when they said so. */
     fun save(lowerAnswer: LowerReadingAnswer? = null, adopting: UUID? = null) {
-        if (name.isBlank()) {
-            reveal = reveal.revealed()
-            return
-        }
+        // Nothing is saved without a name: the sheet shows where it is missing.
+        if (name.isBlank()) return run { reveal = reveal.revealed() }
         val trimmedName = name.trim()
         val trimmedNotes = notes.trim().takeIf { it.isNotEmpty() }
-        val values = currentValues
-        saves.run(SaveKind.ONCE, binder, save = {
+        edits.run(binder, save = {
             adopting?.let(binder.examples::adopt)
             binder.assets.update(
-                asset = asset, name = trimmedName, values = values,
+                asset = asset, name = trimmedName, values = currentValues,
                 notes = trimmedNotes, startedFrom = start, lowerReading = lowerAnswer,
             )
-        }) { result ->
-            result.onSuccess { onDismiss() }.onFailure { err ->
-                when (err) {
-                    is LowerReadingAsked -> readingPrompt = err.question
-                    is ExampleSectionQuestion -> examplePrompt = err
-                    else -> errorMessage = SaveFailureWording.message(err, formKept = true)
-                }
-            }
-        }
+        }, keep = {})
     }
     DSRevealsValidation(reveal) {
         DSPinnedActionScaffold(
@@ -243,10 +246,10 @@ fun AssetEditSheet(
                 DSPrimaryButton(
                     Word.app("Salvează").written(),
                     onClick = { save() },
-                    enabled = name.isNotBlank() && !saves.isSaving,
+                    enabled = name.isNotBlank() && !isSaving,
                 )
             },
-            saving = saves.isSaving,
+            saving = isSaving,
         ) { clearOfBar ->
             AssetEditFormBody(
                 clearOfBar = clearOfBar,
@@ -450,14 +453,15 @@ private fun DynamicChoiceInput(field: FieldDefinition, value: FieldValue?, onCha
 @Composable
 fun MoveAssetSheet(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
     val binder = LocalOpenBinder.current
-    val saves = rememberScreenSaves()
+    val saves = rememberFormSaves<Unit>(asset.id)
     val destinations = remember(snap, asset) { SectionPlaces.moveDestinations(snap, asset) }
     val offersNewMember = remember(snap, asset) { SectionPlaces.offersNewMember(snap, asset) }
     val offersStandalone = remember(snap, asset) { SectionPlaces.offersStandalone(snap, asset) }
-    var selectedTarget by remember { mutableStateOf<MoveTarget?>(null) }
-    var newMemberName by remember { mutableStateOf("") }
-    var renameDoc by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var selectedTarget by rememberDraft<MoveTarget?>(asset.id) { null }
+    var newMemberName by rememberDraft(asset.id) { "" }
+    var renameDoc by rememberDraft(asset.id) { true }
+    var errorMessage by rememberDraft<String?>(asset.id) { null }
+    saves.Outcome { it.ended(onDismiss) { err -> errorMessage = err } }
     val canConfirm = selectedTarget != null && (selectedTarget !is MoveTarget.NewMember || newMemberName.isNotBlank())
 
     DSPinnedActionScaffold(
@@ -475,14 +479,11 @@ fun MoveAssetSheet(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
                         destinations = destinations,
                     ) { target, renamed ->
                         saves.run(
-                            SaveKind.ONCE,
                             binder,
                             save = { binder.assets.move(asset, target, renamed) },
                             toast = { receipt -> undoToast(Word.app("Acte mutate").written(), receipt) },
-                        ) { result ->
-                            result.onSuccess { onDismiss() }
-                                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
-                        }
+                            keep = {},
+                        )
                     }
                 },
             )
@@ -600,24 +601,23 @@ private fun MoveAssetBody(
 @Composable
 fun KeyFactEditorSheet(asset: Asset, editingFactId: UUID?, onDismiss: () -> Unit) {
     val binder = LocalOpenBinder.current
-    val saves = rememberScreenSaves()
+    val saves = rememberFormSaves<Unit>(asset.id, editingFactId)
     val existing = remember(asset, editingFactId) {
         editingFactId?.let { id -> asset.keptFacts.items.firstOrNull { it.id == id } }
     }
-    val draft = remember(existing) { KeyFactDraft(existing) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    // The row being written, a code included, stays in memory with the sheet.
+    val draft by rememberDraft(asset.id, editingFactId) { KeyFactDraft(existing) }
+    var errorMessage by rememberDraft<String?>(asset.id, editingFactId) { null }
+    saves.Outcome { it.ended(onDismiss) { err -> errorMessage = err } }
 
     /** Keeps [updated] as the section's rows, said as [title] with „Anulează”. */
     fun keep(updated: List<CustomFact>, current: List<CustomFact>, title: String) {
         saves.run(
-            SaveKind.ONCE,
             binder,
             save = { binder.assets.setCustomFacts(asset, updated, current) },
             toast = { receipt -> undoToast(title, receipt) },
-        ) { result ->
-            result.onSuccess { onDismiss() }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
-        }
+            keep = {},
+        )
     }
 
     DSPinnedActionScaffold(
@@ -842,6 +842,12 @@ private fun PocketChildrenFullCard(pocket: PagePocket, asset: Asset, snap: Binde
  * starts), or taken away with none: [SaveKind.IN_ORDER] through the sheet's saves, so it never waits
  * on the main thread and the sheet's „Salvează” after it waits for it.
  */
+/** A sheet's save: once kept, the sheet closes ([onDismiss]); refused, it says why ([onFailure]). */
+private fun FormOutcome<Unit>.ended(onDismiss: () -> Unit, onFailure: (String) -> Unit) = when (this) {
+    is FormOutcome.Saved -> onDismiss()
+    is FormOutcome.Refused -> onFailure(SaveFailureWording.message(reason, formKept = true))
+}
+
 private fun setPhoto(
     saves: ScreenSaves,
     binder: OpenBinder,
