@@ -291,16 +291,25 @@ public actor SystemSpotlightIndex: SpotlightIndexClient {
 
     public func apply(upserts: [SpotlightEntry], removals: [String], state: Data) async throws {
         guard CSSearchableIndex.isIndexingAvailable() else { return }
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+            writeBatch(upserts: upserts, removals: removals, state: state) { error in
+                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+            }
+        }
+    }
+
+    /// One batch from its start to its end, with no suspension between them, so no other call
+    /// into the index lands inside it. Ending it with the token commits it; `ended` says whether
+    /// it was kept.
+    private func writeBatch(
+        upserts: [SpotlightEntry], removals: [String], state: Data,
+        ended: @escaping @Sendable ((any Error)?) -> Void
+    ) {
         let index = self.index
         index.beginBatch()
         if !upserts.isEmpty { index.indexSearchableItems(upserts.map(Self.item), completionHandler: nil) }
         if !removals.isEmpty { index.deleteSearchableItems(withIdentifiers: removals, completionHandler: nil) }
-        // Ending the batch with the token commits it and reports whether it was kept.
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-            index.endBatch(withClientState: state) { error in
-                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-            }
-        }
+        index.endBatch(withClientState: state, completionHandler: ended)
     }
 
     public func deleteAll() async throws {
