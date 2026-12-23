@@ -30,6 +30,7 @@ import com.ar.dosarcusina.ui.ds.DSMoneyField
 import com.ar.dosarcusina.ui.ds.DSMultiChoiceField
 import com.ar.dosarcusina.ui.ds.DSNumberField
 import com.ar.dosarcusina.ui.ds.DSSecretField
+import com.ar.dosarcusina.ui.ds.DSSecretKind
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSToggleField
 import com.ar.dosarcusina.ui.ds.DSValidation
@@ -163,7 +164,7 @@ fun FieldEditor(
                 },
                 validation = if (isRequired && current.isBlank()) DSValidation.requiredMissing else DSValidation.Valid,
                 footnote = field.footnote,
-                isPIN = true,
+                kind = DSSecretKind.PIN,
             )
         }
         FieldValuesCheck.Kind.NUMBER -> DSNumberField(
@@ -231,6 +232,7 @@ private fun TextFieldEditor(
         placeholder = field.placeholder,
         singleLine = !FieldValuesCheck.isMultiLine(field.type),
         keyboard = FieldValuesCheck.keyboardFor(field.type),
+        type = field.type,
     )
 }
 

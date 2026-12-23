@@ -32,6 +32,7 @@ import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSButtonRole
 import com.ar.dosarcusina.ui.ds.DSCard
+import com.ar.dosarcusina.ui.ds.DSCardNumbers
 import com.ar.dosarcusina.ui.ds.DSCheckRow
 import com.ar.dosarcusina.ui.ds.DSDateField
 import com.ar.dosarcusina.ui.ds.DSEmptyState
@@ -438,6 +439,8 @@ private fun TripDatesAndRegionForm(draft: TripDraft, onDraftChange: (TripDraft) 
                     onValueChange = { onDraftChange(draft.copy(destination = it)) },
                     placeholder = Word.app("Grecia").written(),
                     footnote = Word.app("Doar pentru tine, ca să recunoști călătoria.").written(),
+                    // The phone forgets a destination that holds a card number, so nothing is said about one.
+                    cardNumbers = DSCardNumbers.NOT_KEPT,
                 )
             }
         }

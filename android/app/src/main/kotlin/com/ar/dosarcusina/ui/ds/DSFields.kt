@@ -33,10 +33,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
-import com.ar.dosarcusina.app.wording.AppFieldFormatter
-import com.ar.dosarcusina.app.wording.FieldValidation
-import com.ar.dosarcusina.archive.v3.FieldDefinition
 import com.ar.dosarcusina.core.text.SealedText
 import com.ar.dosarcusina.core.wording.Word
 
@@ -45,7 +41,12 @@ import com.ar.dosarcusina.core.wording.Word
 // at least 56 dp tall and growing with the text. A field's problem shows once the person leaves it,
 // or at once after a refused save (DSRevealsValidation), which can take the person to it.
 
-/** A field for words: a name, a note, a plate. [singleLine] false for a note that grows. */
+/**
+ * A field for words: a name, a note, a plate. [singleLine] false for a note that grows. Where the
+ * binder keeps the text ([cardNumbers], every field of the binder's) a whole card number in it is
+ * noted, since saving keeps only its last four digits ([textNote]); [type] is the field type of a
+ * section's value, whose own kind of number (an IBAN, a microchip) is kept whole and never noted.
+ */
 @Composable
 fun DSTextField(
     title: String,
@@ -57,9 +58,11 @@ fun DSTextField(
     placeholder: String? = null,
     singleLine: Boolean = true,
     keyboard: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    cardNumbers: DSCardNumbers = DSCardNumbers.LAST_FOUR_KEPT,
+    type: String? = null,
 ) {
     DSOutlinedField(
-        FieldLook(title, validation, footnote, placeholder),
+        FieldLook(title, textNote(value, validation, cardNumbers, type), footnote, placeholder),
         value,
         onValueChange,
         modifier,
@@ -76,11 +79,10 @@ fun DSTextField(
  * is typed with its characters hidden. [value] holds the stored (sealed) text, or what the person
  * typed; saving seals it.
  *
- * A PIN ([isPIN]: a section's secret field, such as an electronic identity card's codes) is typed on
- * the number pad, and a code with anything but digits in it is noted, never refused ([secretNote]).
- * Any other code (a key, a password, a code under Date importante) takes the whole keyboard.
+ * What it holds ([kind]) decides its keyboard and what it says under the code ([secretNote]): a PIN
+ * is typed on the number pad and one with anything but digits in it is noted, never refused; a code
+ * the binder keeps notes a card number, which saving cuts to its last four digits.
  */
-@Suppress("LongParameterList")
 @Composable
 fun DSSecretField(
     title: String,
@@ -89,7 +91,7 @@ fun DSSecretField(
     modifier: Modifier = Modifier,
     validation: DSValidation = DSValidation.Valid,
     footnote: String? = null,
-    isPIN: Boolean = false,
+    kind: DSSecretKind = DSSecretKind.PASSWORD,
 ) {
     var wantsFocus by remember { mutableStateOf(false) }
     if (SecretFieldShows.of(value) == SecretFieldShows.KEPT) {
@@ -108,7 +110,7 @@ fun DSSecretField(
     var isShown by rememberSaveable { mutableStateOf(false) }
     val toggle = Word.app(if (isShown) "Ascunde" else "Arată").written()
     val chrome = rememberFieldChrome(
-        FieldLook(title, secretNote(value, validation, isPIN), footnote, placeholder = null),
+        FieldLook(title, secretNote(value, validation, kind), footnote, placeholder = null),
         value,
         onValueChange,
         modifier,
@@ -127,7 +129,7 @@ fun DSSecretField(
         isError = chrome.isError,
         textObfuscationMode = if (isShown) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
         keyboardOptions = KeyboardOptions(
-            keyboardType = if (isPIN) KeyboardType.NumberPassword else KeyboardType.Password,
+            keyboardType = kind.keyboard,
             autoCorrectEnabled = false,
         ),
         trailingIcon = {
@@ -141,20 +143,6 @@ fun DSSecretField(
         shape = DSShapes.control,
         colors = chrome.colors,
     )
-}
-
-/**
- * What [DSSecretField] says under a code: what the screen says ([validation]) when it has something
- * to say, else, for a PIN, the field type's own note (`secret` in [AppFieldFormatter.validate]:
- * „Codurile PIN au de obicei doar cifre.”), a warning that still lets the code be saved.
- */
-internal fun secretNote(value: String, validation: DSValidation, isPIN: Boolean): DSValidation {
-    if (validation != DSValidation.Valid || !isPIN) return validation
-    return when (val note = AppFieldFormatter.validate(value, FieldDefinition.SECRET)) {
-        is FieldValidation.Warning -> DSValidation.Warning(note.message)
-        is FieldValidation.Invalid -> DSValidation.Invalid(note.message)
-        FieldValidation.Empty, FieldValidation.Valid -> DSValidation.Valid
-    }
 }
 
 /**

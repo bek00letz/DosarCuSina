@@ -69,6 +69,7 @@ import com.ar.dosarcusina.ui.ds.DSReadingPrompt
 import com.ar.dosarcusina.ui.ds.DSRevealsValidation
 import com.ar.dosarcusina.ui.ds.DSRowSeparator
 import com.ar.dosarcusina.ui.ds.DSSecretField
+import com.ar.dosarcusina.ui.ds.DSSecretKind
 import com.ar.dosarcusina.ui.ds.DSSecretValueRow
 import com.ar.dosarcusina.ui.ds.DSSectionHeader
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
@@ -388,7 +389,7 @@ private fun DynamicFieldInput(field: FieldDefinition, value: FieldValue?, onChan
             value = (value as? FieldValue.Text)?.value.orEmpty(),
             onValueChange = { onChange(it.takeIf { s -> s.isNotEmpty() }?.let(FieldValue::Text)) },
             footnote = field.footnote,
-            isPIN = true,
+            kind = DSSecretKind.PIN,
         )
         else -> DSTextField(
             title = field.label,
@@ -396,6 +397,7 @@ private fun DynamicFieldInput(field: FieldDefinition, value: FieldValue?, onChan
             onValueChange = { onChange(it.takeIf { s -> s.isNotEmpty() }?.let(FieldValue::Text)) },
             placeholder = field.placeholder,
             footnote = field.footnote,
+            type = field.type,
         )
     }
 }
@@ -664,7 +666,13 @@ private fun KeyFactEditorBody(
                     placeholder = Word.app("Număr contract, cod alarmă, parolă Wi-Fi").written(),
                 )
                 if (isSecret) {
-                    DSSecretField(title = Word.app("Codul").written(), value = value, onValueChange = onValueChange)
+                    DSSecretField(
+                        title = Word.app("Codul").written(),
+                        value = value,
+                        onValueChange = onValueChange,
+                        footnote = Word.app("Îl vezi sau îl copiezi doar după Face ID.").written(),
+                        kind = DSSecretKind.CODE,
+                    )
                 } else {
                     DSTextField(title = Word.app("Valoarea").written(), value = value, onValueChange = onValueChange)
                 }
