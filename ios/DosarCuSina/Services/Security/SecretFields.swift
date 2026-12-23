@@ -187,8 +187,10 @@ public enum SecretFieldError: LocalizedError, Equatable {
 /// (`sealingKey`) and opened with whichever key of the person's devices opens it (`openingKeys`):
 /// AES-GCM tells a wrong key at once. The keys are read only when a secret is sealed or opened.
 public struct SecretSealer: Sendable {
-    /// Marks sealed text, with the format's version.
+    /// Marks the text this app seals, with the format's version.
     public static let prefix = "sealed:v1:"
+    /// How every sealed value starts, whatever its version (`sealed:v<digits>:`, `isSealed`).
+    public static let formStart = "sealed:v"
 
     private let sealingKey: @Sendable () throws -> SymmetricKey
     private let openingKeys: @Sendable () throws -> [SymmetricKey]
@@ -203,8 +205,15 @@ public struct SecretSealer: Sendable {
         self.openingKeys = openingKeys
     }
 
+    /// Whether `text` is a sealed value, whatever its version: `sealed:v`, one or more ASCII
+    /// digits, then `:`, at its very start, in these letters exactly. One this app can't open
+    /// (another version) is still sealed: masked, never indexed, never read as words.
+    /// `shared/test-vectors/sealed/` holds the cases both apps check.
     public static func isSealed(_ text: String) -> Bool {
-        text.hasPrefix(prefix)
+        guard text.hasPrefix(formStart) else { return false }
+        let rest = text.utf8.dropFirst(formStart.utf8.count)
+        let digits = rest.prefix { $0 >= UInt8(ascii: "0") && $0 <= UInt8(ascii: "9") }
+        return !digits.isEmpty && rest.dropFirst(digits.count).first == UInt8(ascii: ":")
     }
 
     public func seal(_ plain: String) throws -> String {
@@ -213,8 +222,9 @@ public struct SecretSealer: Sendable {
         return Self.prefix + combined.base64EncodedString()
     }
 
+    /// Opens a value of this app's version (`prefix`); any other is unreadable here.
     public func open(_ sealed: String) throws -> String {
-        guard Self.isSealed(sealed), let data = Data(base64Encoded: String(sealed.dropFirst(Self.prefix.count))) else {
+        guard sealed.hasPrefix(Self.prefix), let data = Data(base64Encoded: String(sealed.dropFirst(Self.prefix.count))) else {
             throw SecretFieldError.unreadable
         }
         guard let box = try? AES.GCM.SealedBox(combined: data) else { throw SecretFieldError.unreadable }
