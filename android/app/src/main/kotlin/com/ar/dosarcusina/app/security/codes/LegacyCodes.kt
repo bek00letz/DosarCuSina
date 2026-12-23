@@ -7,7 +7,13 @@ import com.ar.dosarcusina.store.security.SecretSealer
  * uses it: it seals only until the keys are ready, opens what it sealed for [CodeMove], and lets go of
  * its key once no code needs it ([forgetUnlessNeeded]).
  */
-class LegacyCodes(private val sealer: SecretSealer, private val forgetKey: () -> Unit) : SecretSealer {
+class LegacyCodes(
+    private val sealer: SecretSealer,
+    /** Whether the key is still on the phone. */
+    private val keyKept: () -> Boolean,
+    /** Takes the key off the phone. */
+    private val forgetKey: () -> Unit,
+) : SecretSealer {
     private val lock = Any()
 
     /** Whether a code was sealed with the key since the app started: one may be on its way to the binder. */
@@ -21,13 +27,16 @@ class LegacyCodes(private val sealer: SecretSealer, private val forgetKey: () ->
     override fun open(sealed: String): String = sealer.open(sealed)
 
     /**
-     * Lets go of the key when nothing sealed with it since the app started and [stillNeeded] (read here,
-     * so nothing is sealed meanwhile) says no code the binder keeps needs it: at the start of a binder,
-     * before any form or undo of this run holds one. Whether it did.
+     * Lets go of the key at the start of a binder, before any form or undo of this run holds a code,
+     * asking in this order and stopping at the first no: whether the key is still here (else nothing
+     * more is asked, at this start or any after); whether nothing sealed with it since the app started
+     * and [stillNeeded] says no code the binder keeps needs it; whether what the binder kept is written
+     * through to its file ([writtenThrough]), so the codes moved from it survive the phone losing power.
+     * Then the key goes. A no keeps it for the next start. Whether it went.
      */
-    fun forgetUnlessNeeded(stillNeeded: () -> Boolean): Boolean = synchronized(lock) {
-        if (sealedThisRun || stillNeeded()) return@synchronized false
-        forgetKey()
-        true
+    fun forgetUnlessNeeded(stillNeeded: () -> Boolean, writtenThrough: () -> Boolean): Boolean = synchronized(lock) {
+        val goes = keyKept() && !sealedThisRun && !stillNeeded() && writtenThrough()
+        if (goes) forgetKey()
+        goes
     }
 }

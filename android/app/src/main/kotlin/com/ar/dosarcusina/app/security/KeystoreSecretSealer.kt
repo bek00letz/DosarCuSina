@@ -59,6 +59,9 @@ object KeystoreSecretSealer {
      */
     fun forgetAndroidKey() = AndroidKeystoreCipher(alias = SECRET_KEY_ALIAS).forget()
 
+    /** Whether the key of [android]'s sealer is on the phone: once it went, nothing is asked about it again. */
+    fun androidKeyKept(): Boolean = AndroidKeystoreCipher(alias = SECRET_KEY_ALIAS).isKept()
+
     /** Ephemeral pure-JVM AES-256-GCM sealer for unit tests and in-memory graphs. */
     fun ephemeral(): SecretSealer = CipherSecretSealer(JvmAesGcmCipher())
 }

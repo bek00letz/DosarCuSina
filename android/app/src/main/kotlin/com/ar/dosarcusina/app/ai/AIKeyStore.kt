@@ -61,6 +61,9 @@ class AndroidKeystoreCipher(private val alias: String = KEY_ALIAS) : KeyCipher {
         return cipher.doFinal(ciphertext)
     }
 
+    /** Whether this cipher's key is on the phone. */
+    fun isKept(): Boolean = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }.containsAlias(alias)
+
     /** Takes this cipher's key off the phone: what it sealed no longer opens. Nothing when there is none. */
     fun forget() {
         val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }

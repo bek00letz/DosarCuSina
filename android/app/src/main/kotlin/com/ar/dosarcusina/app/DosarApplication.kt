@@ -100,7 +100,11 @@ class DosarApplication : Application() {
         ReminderChannels.ensure(this)
         val notificationClient = AndroidNotificationClient(this, places.reminders, log)
         val deviceSecurity = AndroidDeviceSecurity(this)
-        val legacy = LegacyCodes(KeystoreSecretSealer.android()) { KeystoreSecretSealer.forgetAndroidKey() }
+        val legacy = LegacyCodes(
+            KeystoreSecretSealer.android(),
+            keyKept = { KeystoreSecretSealer.androidKeyKept() },
+            forgetKey = { KeystoreSecretSealer.forgetAndroidKey() },
+        )
         val codes = CodeVault(
             legacy = legacy,
             phoneKeys = KeystorePhoneKeys(hasScreenLock = deviceSecurity::hasScreenLock),
@@ -126,7 +130,10 @@ class DosarApplication : Application() {
             // At the first start with no code of the first form left, its key goes.
             binderStarts = { binder ->
                 log.attempt(FORGETTING_FIRST_FORM) {
-                    legacy.forgetUnlessNeeded { BinderCodes.holdsFormBefore(binder.snapshot.value) }
+                    legacy.forgetUnlessNeeded(
+                        stillNeeded = { BinderCodes.holdsFormBefore(binder.snapshot.value) },
+                        writtenThrough = { binder.store.writtenThrough() },
+                    )
                 }
             },
         )

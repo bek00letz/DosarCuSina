@@ -41,7 +41,7 @@ class CodeMoveTest {
 
     private val now = Instant.parse("2026-11-10T07:00:00Z")
     private val random = SecureRandom()
-    private val legacy = LegacyCodes(KeystoreSecretSealer.ephemeral()) {}
+    private val legacy = LegacyCodes(KeystoreSecretSealer.ephemeral(), keyKept = { true }, forgetKey = {})
     private val failures = mutableListOf<String>()
     private val vault = CodeVault(
         legacy = legacy,
@@ -112,9 +112,12 @@ class CodeMoveTest {
             assertTrue(elsewhere in BinderCodes.sealedIn(stored(binder, card)).toList())
             assertTrue(BinderCodes.holdsFormBefore(binder.snapshot.value))
             var forgotten = false
-            assertFalse(LegacyCodes(legacy) { forgotten = true }.forgetUnlessNeeded {
-                BinderCodes.holdsFormBefore(binder.snapshot.value)
-            })
+            val holder = LegacyCodes(legacy, keyKept = { true }, forgetKey = { forgotten = true })
+            val went = holder.forgetUnlessNeeded(
+                stillNeeded = { BinderCodes.holdsFormBefore(binder.snapshot.value) },
+                writtenThrough = { binder.store.writtenThrough() },
+            )
+            assertFalse(went)
             assertFalse(forgotten)
         } finally {
             binder.close()
