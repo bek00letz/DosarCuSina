@@ -10,16 +10,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import com.ar.dosarcusina.app.security.codes.CodeVault
 import com.ar.dosarcusina.app.security.codes.RecoveryCode
+import com.ar.dosarcusina.app.security.codes.RecoveryPrompt
 import com.ar.dosarcusina.ui.ds.DSCardNumbers
 import com.ar.dosarcusina.ui.ds.DSNotice
 import com.ar.dosarcusina.ui.ds.DSNoticeKind
@@ -60,6 +64,24 @@ fun RecoverySheet(screen: RecoveryScreen?, onClose: () -> Unit) {
             }
         }
     }
+}
+
+/**
+ * „Păstrează codul de recuperare” after the person saved a code ([RecoveryPrompt]), shown once it [canShow]:
+ * nothing open over the tabs, nothing covering the app. Closed without „L-am notat”, it isn't offered again
+ * this run; Urmează's note stays until the code is noted.
+ */
+@Composable
+fun RecoveryCodeOffer(prompt: RecoveryPrompt, canShow: Boolean) {
+    val wanted by prompt.isWanted.collectAsState()
+    var isUp by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(wanted, canShow) {
+        if (wanted && canShow && prompt.showsNow()) {
+            prompt.offered()
+            isUp = true
+        }
+    }
+    RecoverySheet(if (isUp) RecoveryScreen.KEEP else null, onClose = { isUp = false })
 }
 
 /** The vault the binder seals codes with, when it seals them with one. */

@@ -39,6 +39,7 @@ import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.share.ShareInbox
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.ui.codes.RecoveryCodeOffer
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSButtonRole
 import com.ar.dosarcusina.ui.ds.DSCenteredScroll
@@ -293,12 +294,16 @@ private fun AppContent(
                 graph.preferences[PREF_ONBOARDING_DONE] = JsonPrimitive(true)
             },
         )
-        else -> AppShell(
-            router = router,
-            navigator = navigator,
-            lockGate = lockGate,
-            inboxCount = inboxCount,
-        )
+        else -> {
+            AppShell(
+                router = router,
+                navigator = navigator,
+                lockGate = lockGate,
+                inboxCount = inboxCount,
+            )
+            // After the person saved a code, once the form closed: never over a sheet, the lock or the cover.
+            RecoveryCodeOffer(graph.recoveryPrompt, canShow = !router.sheets.isBusy && !LocalAppCovered.current)
+        }
     }
 }
 

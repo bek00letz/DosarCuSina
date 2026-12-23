@@ -7,6 +7,8 @@ import com.ar.dosarcusina.app.phone.PhoneRecentSearches
 import com.ar.dosarcusina.app.phone.PhoneTrips
 import com.ar.dosarcusina.app.saving.BinderSaves
 import com.ar.dosarcusina.app.saving.MainThreadSaves
+import com.ar.dosarcusina.app.security.codes.CodeVault
+import com.ar.dosarcusina.app.security.codes.RecoveryPrompt
 import com.ar.dosarcusina.app.share.InboxNoticeCenter
 import com.ar.dosarcusina.app.share.ShareInbox
 import com.ar.dosarcusina.app.sideeffects.InMemoryNotificationClient
@@ -168,6 +170,9 @@ class AppGraph(
     /** Opening the app with something new from another app lands on De verificat, once. */
     val inboxLanding = InboxLanding(preferences)
 
+    /** When the recovery code's sheet is offered after the person saved a code ([RecoveryPrompt]). */
+    val recoveryPrompt = RecoveryPrompt(status = { (sealer as? CodeVault)?.recovery?.status?.value })
+
     /** The words a record of history is titled with. */
     val wording: HistoryWording = AppHistoryWording
 
@@ -282,6 +287,7 @@ class AppGraph(
         val unit = UnitOfWork(store, locks, log, clock, places.undo, mainThread::check)
         val repairs = DataRepairCenter(DataRepairs(unit, DataRepairLedger.forStore(places.database)))
         val initial = runBlocking { store.reading(BinderSnapshot::read) }
+        unit.onCodeSaved(recoveryPrompt::codeSaved)
         return OpenBinder(store, unit, locks, repairs, wording, initial, log, clock, sealer)
     }
 
