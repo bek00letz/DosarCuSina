@@ -41,6 +41,7 @@ androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "frag
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
 androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }
+androidx-compose-runtime-retain = { module = "androidx.compose.runtime:runtime-retain" }
 androidx-compose-foundation = { module = "androidx.compose.foundation:foundation" }
 androidx-compose-animation = { module = "androidx.compose.animation:animation" }
 # Material's rounded icons, matched to the iPhone app's SF Symbols (DSSymbol); R8 keeps only those drawn.
