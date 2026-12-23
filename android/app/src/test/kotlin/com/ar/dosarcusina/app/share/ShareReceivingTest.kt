@@ -290,27 +290,120 @@ class ShareReceivingTest {
         assertTrue(inbox.directory.listFiles().orEmpty().none { it.name.startsWith(ShareInbox.STAGING_PREFIX) })
     }
 
+    private val share = UUID.fromString("66666666-6666-6666-6666-666666666666")
+
+    private fun photo(name: String) = Shared("image/jpeg", name) { Pieces(2048) }
+
+    private fun gone(name: String, type: String = "application/pdf") =
+        Shared(type, name) { throw FileNotFoundException("gone") }
+
+    /** Android closed the app between the share's commits and its kept outcome. */
+    private fun outcomeLost() {
+        val kept = File(inbox.directory, "${ShareInbox.DELIVERED_FOLDER_NAME}/share-$share.json")
+        assertTrue(kept.delete())
+    }
+
+    private fun payloads() =
+        inbox.waitingItems().orEmpty().map { it.payload to it.files.size }.sortedBy { it.second }
+
     @Test
-    fun `a share run again under its own name lands once, even after the person filed it`() {
-        val photo = { name: String -> Shared("image/jpeg", name) { Pieces(2048) } }
-        val items = { listOf(photo("IMG_1.jpg"), pdf("Factura.pdf")) }
-        val share = UUID.fromString("66666666-6666-6666-6666-666666666666")
+    fun `a share run again says what it said and receives nothing`() {
         val center = RecordingCenter(allowed = true)
+        val first = deliver(listOf(photo("IMG_1.jpg"), pdf()), inbox, center, share = share)
+        val waiting = inbox.waitingItems().orEmpty().map { it.id }.toSet()
+        val logged = inbox.failureLog()
 
-        val first = deliver(items(), inbox, center, share = share) as ShareConfirmation.Phase.Saved
-        val waiting = inbox.waitingItems().orEmpty()
-        assertEquals(2, waiting.size)
         // Android closed the app under the confirmation and opened the screen again.
-        val again = deliver(items(), inbox, center, share = share) as ShareConfirmation.Phase.Saved
-        assertEquals(first.count, again.count)
-        assertEquals(waiting.map { it.id }.toSet(), inbox.waitingItems().orEmpty().map { it.id }.toSet())
+        val again = listOf(photo("IMG_1.jpg"), pdf())
+        val said = deliver(again, inbox, center, share = share)
+        assertEquals(first, said)
+        assertEquals(listOf(0, 0), again.map { it.opened })
+        assertEquals(waiting, inbox.waitingItems().orEmpty().map { it.id }.toSet())
+        assertEquals(logged, inbox.failureLog())
+        assertEquals(1, center.posted.size)
+    }
 
-        // The person filed the PDF meanwhile: it doesn't come back, and the photo still waits once.
-        inbox.remove(waiting.single { it.payload == InboxItem.Payload.PDF }.id)
-        val afterFiling = deliver(items(), inbox, center, share = share) as ShareConfirmation.Phase.Saved
-        assertEquals(first.count, afterFiling.count)
-        assertEquals(listOf(InboxItem.Payload.IMAGES), inbox.waitingItems().orEmpty().map { it.payload })
-        assertTrue(inbox.directory.listFiles().orEmpty().none { it.name.startsWith(ShareInbox.STAGING_PREFIX) })
+    @Test
+    fun `a file that failed the first time and arrives on the rerun never takes another's place`() {
+        val center = RecordingCenter(allowed = true)
+        // A can't be read and B arrives; then A arrives and B is the second file still.
+        val first = deliver(listOf(gone("A.pdf"), pdf("B.pdf")), inbox, center, share = share)
+        val said = deliver(listOf(pdf("A.pdf"), pdf("B.pdf")), inbox, center, share = share)
+        assertEquals(1, (said as ShareConfirmation.Phase.Saved).count)
+        assertEquals((first as ShareConfirmation.Phase.Saved).notArrived?.parts, said.notArrived?.parts)
+        assertEquals(1, inbox.waitingItems().orEmpty().size)
+
+        // With the outcome lost, A lands as itself and B stays once.
+        outcomeLost()
+        val rerun = deliver(listOf(pdf("A.pdf"), pdf("B.pdf")), inbox, center, share = share)
+        assertEquals(2, (rerun as ShareConfirmation.Phase.Saved).count)
+        assertEquals(setOf("A.pdf", "B.pdf"), inbox.waitingItems().orEmpty().mapNotNull { it.originalName }.toSet())
+        assertEquals(2, inbox.waitingItems().orEmpty().size)
+    }
+
+    @Test
+    fun `a file that arrived the first time and fails on the rerun still counts as saved`() {
+        val center = RecordingCenter(allowed = true)
+        deliver(listOf(pdf("A.pdf"), gone("B.pdf")), inbox, center, share = share)
+        outcomeLost()
+        val rerun = deliver(listOf(gone("A.pdf"), pdf("B.pdf")), inbox, center, share = share)
+        // A isn't asked for again, nor told as missing.
+        assertEquals(2, (rerun as ShareConfirmation.Phase.Saved).count)
+        assertNull(rerun.notArrived)
+        assertEquals(setOf("A.pdf", "B.pdf"), inbox.waitingItems().orEmpty().mapNotNull { it.originalName }.toSet())
+    }
+
+    @Test
+    fun `a rerun whose files can't be opened any more says what the share saved`() {
+        val center = RecordingCenter(allowed = true)
+        val first = deliver(listOf(pdf("A.pdf"), pdf("B.pdf")), inbox, center, share = share)
+        val said = deliver(listOf(gone("A.pdf"), gone("B.pdf")), inbox, center, share = share)
+        assertEquals(first, said)
+        assertEquals(2, inbox.waitingItems().orEmpty().size)
+    }
+
+    @Test
+    fun `photos joined into one document are known one by one when one failed the first time`() {
+        val center = RecordingCenter(allowed = true)
+        val first = listOf(photo("IMG_1.jpg"), gone("IMG_2.jpg", "image/jpeg"), photo("IMG_3.jpg"))
+        deliver(first, inbox, center, share = share)
+        assertEquals(listOf(InboxItem.Payload.IMAGES to 2), payloads())
+        outcomeLost()
+        val again = listOf(photo("IMG_1.jpg"), photo("IMG_2.jpg"), photo("IMG_3.jpg"))
+        val rerun = deliver(again, inbox, center, share = share)
+        // The first and the third aren't copied in again; the second lands as its own document.
+        assertEquals(listOf(0, 1, 0), again.map { it.opened })
+        assertEquals(2, (rerun as ShareConfirmation.Phase.Saved).count)
+        assertEquals(listOf(InboxItem.Payload.IMAGES to 1, InboxItem.Payload.IMAGES to 2), payloads())
+    }
+
+    @Test
+    fun `a share run again after the person filed what it saved brings nothing back`() {
+        val center = RecordingCenter(allowed = true)
+        val first = deliver(listOf(pdf()), inbox, center, share = share) as ShareConfirmation.Phase.Saved
+        inbox.remove(inbox.waitingItems().orEmpty().single().id)
+        val said = deliver(listOf(pdf()), inbox, center, share = share) as ShareConfirmation.Phase.Saved
+        assertEquals(first.count, said.count)
+        assertEquals(InboxNotice.NextStep.OPEN_APP, said.next)
+        assertEquals(emptyList<InboxItem>(), inbox.waitingItems())
+        outcomeLost()
+        deliver(listOf(pdf()), inbox, center, share = share)
+        assertEquals(emptyList<InboxItem>(), inbox.waitingItems())
+    }
+
+    @Test
+    fun `a share stopped once its items were in keeps nothing and runs again`() {
+        val stop = ShareCancellation()
+        val stopping = object : RecordingCenter() {
+            override fun isAllowed(): Boolean {
+                stop.stop()
+                return true
+            }
+        }
+        assertNull(deliver(listOf(pdf()), inbox, stopping, stop = stop, share = share))
+        val again = deliver(listOf(pdf()), inbox, RecordingCenter(allowed = true), share = share)
+        assertEquals(1, (again as ShareConfirmation.Phase.Saved).count)
+        assertEquals(1, inbox.waitingItems().orEmpty().size)
     }
 
     @Test
@@ -322,14 +415,13 @@ class ShareReceivingTest {
     }
 
     @Test
-    fun `a delivered mark goes once a share's screen can no longer come back`() {
-        val share = UUID.fromString("77777777-7777-7777-7777-777777777777")
+    fun `a share's outcome and marks go once its screen can no longer come back`() {
         deliver(listOf(pdf()), inbox, RecordingCenter(allowed = true), share = share)
-        val id = ShareDelivery.itemId(share, 0)
-        inbox.remove(id)
-        assertTrue(inbox.wasDelivered(id))
+        val file = ShareDelivery.fileId(share, 0)
+        assertNotNull(inbox.deliveredInto(file))
         inbox.removeAbandonedStaging(Instant.now().plus(ShareInbox.DELIVERED_KEPT).plusSeconds(60))
-        assertFalse(inbox.wasDelivered(id))
+        assertNull(inbox.deliveredInto(file))
+        assertNull(inbox.keptOutcome(share))
     }
 
     @Test

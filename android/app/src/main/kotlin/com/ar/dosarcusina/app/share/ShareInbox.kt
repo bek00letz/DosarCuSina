@@ -187,10 +187,10 @@ class ShareInbox(val directory: File) {
     }
 
     /**
-     * Makes a staged folder visible as an inbox item, in one rename, as [id], and marks it delivered
-     * ([wasDelivered]). A share run again after Android closed the app under its confirmation gives each
-     * item the id it gave the first time ([ShareDelivery.itemId]) and delivers only those never delivered,
-     * so it lands once.
+     * Makes a staged folder visible as an inbox item, in one rename, as [id], then marks each of the
+     * share's files it holds ([marking]) as delivered into it ([deliveredInto]). A share run again after
+     * Android closed the app between its commits and its kept outcome ([keptOutcome]) delivers only
+     * the files never marked, so none lands twice.
      */
     fun commit(
         staging: File,
@@ -199,6 +199,7 @@ class ShareInbox(val directory: File) {
         originalName: String?,
         receivedAt: Instant = Instant.now(),
         id: UUID = UUID.randomUUID(),
+        marking: List<UUID> = emptyList(),
     ): InboxItem {
         if (files.isEmpty()) {
             staging.deleteRecursively()
@@ -213,30 +214,48 @@ class ShareInbox(val directory: File) {
         )
         writeAtomically(File(staging, MANIFEST_NAME), MachineText.json(encode(item)))
         move(staging, folder(item.id))
-        markDelivered(item.id)
+        for (file in marking) {
+            // A mark that can't be written only leaves a rerun as it was: never an error.
+            runCatching {
+                deliveredFolder.mkdirs()
+                writeAtomically(mark(file), item.id.toString().lowercase())
+            }
+        }
         return item
     }
 
     /**
-     * Whether an item was delivered as [id]: it waits, or its mark is kept ([DELIVERED_KEPT]), so one the
-     * person already filed or dismissed counts too.
+     * The item a share's file ([file], [ShareDelivery.fileId]) was delivered into, kept for
+     * [DELIVERED_KEPT] even once the person filed or dismissed it; none when it never was.
      */
-    fun wasDelivered(id: UUID): Boolean = folder(id).exists() || deliveredMark(id).exists()
+    fun deliveredInto(file: UUID): UUID? =
+        runCatching { UUID.fromString(mark(file).readText().trim()) }.getOrNull()
+
+    /** Forgets that [files] were delivered: a share stopped once they were took them back. */
+    fun forgetDelivered(files: List<UUID>) {
+        for (file in files) mark(file).delete()
+    }
+
+    /** What a share's confirmation said once its items were in ([keepOutcome]); none for any other. */
+    fun keptOutcome(share: UUID): JsonObject? = readJson(outcomeFile(share)) as? JsonObject
 
     /**
-     * Marks [id] delivered, beside the inbox, so a share run again doesn't bring back what the person
-     * already filed. A mark that can't be written only leaves that rerun as it was: never an error.
+     * Keeps what [share]'s confirmation said, so a share run again after Android closed the app under it
+     * says it again and receives nothing. One that can't be kept leaves the rerun to the marks.
      */
-    private fun markDelivered(id: UUID) {
+    fun keepOutcome(share: UUID, outcome: JsonObject) {
         runCatching {
             deliveredFolder.mkdirs()
-            deliveredMark(id).createNewFile()
+            writeAtomically(outcomeFile(share), MachineText.json(outcome))
         }
     }
 
     private val deliveredFolder: File get() = File(directory, DELIVERED_FOLDER_NAME)
 
-    private fun deliveredMark(id: UUID): File = File(deliveredFolder, id.toString().lowercase())
+    private fun mark(file: UUID): File = File(deliveredFolder, file.toString().lowercase())
+
+    private fun outcomeFile(share: UUID): File =
+        File(deliveredFolder, OUTCOME_PREFIX + share.toString().lowercase() + ".json")
 
     /** Removes a staging folder that was never committed. */
     fun discard(staging: File) {
@@ -468,8 +487,8 @@ class ShareInbox(val directory: File) {
         val LONGEST_SHARE: Duration = Duration.ofHours(1)
 
         /**
-         * How long an item's delivered mark is kept: a share's screen Android closed can come back
-         * from the recent apps for as long as its task lives, which a week covers with room to spare.
+         * How long a share's kept outcome and its files' marks stay: a share's screen Android closed can
+         * come back from the recent apps for as long as its task lives, which a week covers with room to spare.
          */
         val DELIVERED_KEPT: Duration = Duration.ofDays(7)
 
@@ -477,6 +496,7 @@ class ShareInbox(val directory: File) {
         internal const val MANIFEST_NAME = "manifest.json"
         internal const val ASIDE_FOLDER_NAME = ".unreadable"
         internal const val DELIVERED_FOLDER_NAME = ".delivered"
+        private const val OUTCOME_PREFIX = "share-"
         internal const val FAILURE_LOG_NAME = ".share-failures.json"
         private const val LOCK_NAME = ".lock"
         private const val PREVIEW_NAME = "preview.json"

@@ -36,6 +36,8 @@ object ShareDelivery {
         // Before anything is received, a failure is about every file shared.
         val shared = maxOf(items.size, 1)
         if (inbox == null) return failed(ShareFailure.INBOX_UNAVAILABLE, null, shared, now())
+        // Run again after Android closed the app under its confirmation: said again, nothing received.
+        ShareOutcome.kept(share, inbox)?.let { return it.said(inbox, center) }
         val holding = try {
             if (!inbox.directory.isDirectory && !inbox.directory.mkdirs()) throw IOException("inbox not made")
             inbox.removeAbandonedStaging(now())
@@ -44,33 +46,42 @@ object ShareDelivery {
             return failed(error, inbox, shared, now())
         }
         try {
-            val received = ShareReceiving.receiveAll(items, holding, inbox, stop, now)
+            // The items a run of this share delivered before Android closed the app under it: their files
+            // aren't received again.
+            val before = items.indices.mapNotNull { inbox.deliveredInto(fileId(share, it)) }.toSet()
+            val received = ShareReceiving.receiveAll(items, holding, inbox, stop, now) { place ->
+                inbox.deliveredInto(fileId(share, place)) != null
+            }
             if (received.stopped || stop.isStopped) return null
             val missed = received.missed
-            if (received.received.isEmpty()) return ShareConfirmation.Phase.nothingSaved(missed.missed)
+            if (received.received.isEmpty() && before.isEmpty()) {
+                return ShareConfirmation.Phase.nothingSaved(missed.missed)
+            }
 
             // From here to the notice nothing is read from the sender, so „Renunță” can't come between two commits.
-            val (saved, before) = commit(received.received, inbox, missed, share, now)
-            val nothingSaved = saved.isEmpty() && before == 0
+            val saved = commit(received.received, inbox, missed, share, now)
+            val nothingSaved = saved.isEmpty() && before.isEmpty()
             if (nothingSaved) return ShareConfirmation.Phase.nothingSaved(missed.missed)
             ShareInbox.signalChange()
             // A quiet notice the person can tap to continue, only if they already allow notifications.
             val notified = InboxNotice.announce(inbox.waitingItems().orEmpty(), center, notificationsOn, stop)
             if (stop.isStopped) {
-                takeBack(saved, inbox)
+                takeBack(saved, inbox, share, received.received)
                 return null
             }
             // What a run before this one delivered counts too: the person shared it once.
-            val count = saved.size + before
-            return ShareConfirmation.Phase.Saved(count, InboxNotice.nextStep(saved, notified), missed.missed)
+            val outcome = ShareOutcome(saved.map { it.id } + before, missed.missed)
+            outcome.keep(share, inbox)
+            return ShareConfirmation.Phase.Saved(outcome.count, InboxNotice.nextStep(saved, notified), missed.missed)
         } finally {
             inbox.discard(holding)
         }
     }
 
     /**
-     * What arrived, sorted into items and committed, each as its place in [share] ([itemId]); an item that
-     * can't be committed is counted and logged. With how many a run of the same share delivered before.
+     * What arrived, sorted into items and committed, each file marked as its place in [share]
+     * ([fileId]); an item that can't be committed is counted and logged. A file a run of the same share
+     * already delivered isn't delivered again.
      */
     private fun commit(
         received: List<ShareReceiving.Received>,
@@ -78,24 +89,20 @@ object ShareDelivery {
         missed: ShareFailure.Tally,
         share: UUID,
         now: () -> Instant,
-    ): Pair<List<InboxItem>, Int> {
+    ): List<InboxItem> {
+        val fresh = received.filter { inbox.deliveredInto(fileId(share, it.place)) == null }
         val saved = mutableListOf<InboxItem>()
-        var before = 0
-        for ((place, planned) in ShareInbox.plan(received.map { it.kind }).withIndex()) {
-            val id = itemId(share, place)
-            if (inbox.wasDelivered(id)) {
-                before += 1
-                continue
-            }
+        for (planned in ShareInbox.plan(fresh.map { it.kind })) {
             var staging: File? = null
             try {
                 val folder = inbox.makeStagingFolder()
                 staging = folder
                 val files = planned.indices.mapIndexed { position, index ->
-                    inbox.stage(received[index].file, folder, position)
+                    inbox.stage(fresh[index].file, folder, position)
                 }
-                val name = planned.indices.firstNotNullOfOrNull { received[it].name }
-                saved += inbox.commit(folder, planned.payload, files, name, now(), id)
+                val name = planned.indices.firstNotNullOfOrNull { fresh[it].name }
+                val marks = planned.indices.map { fileId(share, fresh[it].place) }
+                saved += inbox.commit(folder, planned.payload, files, name, now(), marking = marks)
             } catch (error: IOException) {
                 staging?.let(inbox::discard)
                 val attempt = ShareFailureLog.Attempt.of("commit", error)
@@ -110,19 +117,28 @@ object ShareDelivery {
                 ShareFailureLog.record(entry, inbox)
             }
         }
-        return saved to before
+        return saved
     }
 
     /**
-     * The id the item at [place] of [share] is delivered as: the same each time the share runs, so a
-     * share run again (Android closed the app under its confirmation and opened it again) lands once.
+     * The name the file at [place] of [share], as the sender handed it over, is marked delivered by:
+     * the same each time the share runs, however many of its other files arrive.
      */
-    internal fun itemId(share: UUID, place: Int): UUID =
+    internal fun fileId(share: UUID, place: Int): UUID =
         UUID.nameUUIDFromBytes("$share/$place".toByteArray(Charsets.UTF_8))
 
-    /** What a stopped share had already committed, taken out of the inbox again. */
-    private fun takeBack(saved: List<InboxItem>, inbox: ShareInbox) {
+    /** What a stopped share had already committed, taken out of the inbox again with its files' marks. */
+    private fun takeBack(
+        saved: List<InboxItem>,
+        inbox: ShareInbox,
+        share: UUID,
+        received: List<ShareReceiving.Received>,
+    ) {
         for (item in saved) runCatching { inbox.remove(item.id) }
+        val taken = saved.map { it.id }.toSet()
+        inbox.forgetDelivered(
+            received.map { fileId(share, it.place) }.filter { inbox.deliveredInto(it) in taken },
+        )
         ShareInbox.signalChange()
     }
 
