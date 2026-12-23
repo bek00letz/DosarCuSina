@@ -111,6 +111,24 @@ class ShareReceivingTest {
     }
 
     @Test
+    fun `a text too large for the room left is refused before a copy of it is made`() {
+        val holding = inbox.makeStagingFolder()
+        val text = "Factură ".repeat(600)
+        val outcome = ShareReceiving.receive(IncomingItem.Text(text), holding, index = 0, room = 4096)
+        assertEquals(ShareFailure.TOO_LARGE, (outcome as ShareReceiving.Outcome.Failed).failure)
+        assertTrue(holding.listFiles().orEmpty().isEmpty())
+        val fits = ShareReceiving.receive(IncomingItem.Text("Factură"), holding, index = 1, room = 4096)
+        assertTrue(fits is ShareReceiving.Outcome.Arrived)
+    }
+
+    @Test
+    fun `a text's size is counted as UTF-8 writes it`() {
+        for (text in listOf("", "abc", "ăîșțâ", "€ 120", "\uD83D\uDC08 PawPaw", "\uD83D")) {
+            assertEquals(text.toByteArray(Charsets.UTF_8).size.toLong(), ShareReceiving.utf8Size(text), text)
+        }
+    }
+
+    @Test
     fun `a file that turns out too large stops at the limit and leaves nothing`() {
         val holding = inbox.makeStagingFolder()
         val outcome = ShareReceiving.receive(pdf(size = 5000), holding, index = 0, room = 4096)

@@ -40,6 +40,7 @@ import com.ar.dosarcusina.ui.ds.DSSecondaryButton
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.ProvideToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.locks.AppLockChoice
 import com.ar.dosarcusina.ui.locks.AppLockGate
 import com.ar.dosarcusina.ui.locks.ApplyWindowPrivacy
 import com.ar.dosarcusina.ui.locks.LocalAppCovered
@@ -97,7 +98,7 @@ fun AppRoot(
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    val appLockOn = (preferences[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
+    val appLockOn = AppLockChoice.isOn(preferences)
     LaunchedEffect(appLockOn, unlockSession.isUnlocked) {
         keeper.appLocked = appLockOn && !unlockSession.isUnlocked
     }

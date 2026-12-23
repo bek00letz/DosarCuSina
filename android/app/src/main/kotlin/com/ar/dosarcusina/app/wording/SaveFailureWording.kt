@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.app.wording
 
 import com.ar.dosarcusina.archive.ArchiveError
+import com.ar.dosarcusina.archive.DosarZipEngine
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.capture.CaptureFilingError
 import com.ar.dosarcusina.store.obligations.ObligationActionError
@@ -32,6 +33,7 @@ object SaveFailureWording {
         is AssetActionError -> assetMessage(error)
         is SecretFieldError -> secretMessage(error)
         is ArchiveError -> archiveMessage(error)
+        is DosarZipEngine.ZipError -> zipMessage(error)
         is CaptureFilingError.Locked ->
             Word.app("Secțiunea e protejată. Deschide-o cu Face ID sau cu codul, apoi salvează.").written()
         else -> null
@@ -99,6 +101,10 @@ object SaveFailureWording {
             Word.app("Copia e protejată cu o parolă. Scrie parola cu care a fost făcută.").written()
         ArchiveError.WrongPassword ->
             Word.app("Parola nu deschide copia. Verifică literele mari și mici și încearcă din nou.").written()
+        ArchiveError.Incomplete -> Word.app(
+            "Copia nu a ajuns întreagă: fișierul se oprește înainte de capăt. " +
+                "Ia-l din nou de unde l-ai păstrat și încearcă iar.",
+        ).written()
         ArchiveError.NoPasswordTyped ->
             Word.app("Nu ai scris nicio parolă. Scrie parola cu care a fost făcută copia.").written()
         is ArchiveError.DocumentTooLarge -> Word.app(
@@ -109,6 +115,45 @@ object SaveFailureWording {
         is ArchiveError.PhotoTooLarge -> Word.app(
             "Poza secțiunii „%@” e prea mare pentru o copie de siguranță. Pune o poză mai mică, apoi fă copia din nou.",
             Word.text(error.name),
+        ).written()
+    }
+
+    /**
+     * What went wrong reading or writing a backup's zip, each with what to do: the iOS app's
+     * `DosarZipEngine.ZipError.errorDescription`, case for case, never a path inside the archive.
+     */
+    @Suppress("MaxLineLength", "CyclomaticComplexMethod") // One catalog sentence per case, as iOS words them.
+    fun zipMessage(error: DosarZipEngine.ZipError): String = when (error) {
+        DosarZipEngine.ZipError.InvalidZipArchive, DosarZipEngine.ZipError.EndOfCentralDirectoryNotFound ->
+            Word.app("Fișierul nu e o copie de siguranță întreagă. Fă copia din nou și încearcă iar.").written()
+        is DosarZipEngine.ZipError.UnsupportedCompressionMethod -> Word.app(
+            "Copia de siguranță e scrisă într-un fel pe care aplicația nu îl citește. Actualizează aplicația și încearcă din nou.",
+        ).written()
+        is DosarZipEngine.ZipError.CrcMismatch, is DosarZipEngine.ZipError.FileCorrupted ->
+            Word.app("O parte din copia de siguranță e deteriorată. Fă copia din nou și încearcă iar.").written()
+        is DosarZipEngine.ZipError.UnsafeEntryPath ->
+            Word.app("Copia de siguranță conține un fișier cu un nume nepermis. Fă copia din nou din aplicație.").written()
+        is DosarZipEngine.ZipError.DuplicateEntry ->
+            Word.app("Copia de siguranță conține de două ori același fișier. Fă copia din nou din aplicație.").written()
+        DosarZipEngine.ZipError.SizeLimitExceeded ->
+            Word.app("Copia de siguranță e prea mare pentru a fi deschisă pe acest telefon.").written()
+        DosarZipEngine.ZipError.UnpacksTooLarge -> Word.app(
+            "Copia de siguranță ar ocupa prea mult loc pe telefon odată deschisă. Fă copia din nou din aplicație și încearcă iar.",
+        ).written()
+        DosarZipEngine.ZipError.OverlappingEntries -> Word.app(
+            "Copia de siguranță nu e scrisă cum o scrie aplicația: fișierele din ea se suprapun. Fă copia din nou din aplicație și încearcă iar.",
+        ).written()
+        DosarZipEngine.ZipError.TooManyFilesToWrite -> Word.app(
+            "Dosarul are prea multe fișiere pentru o singură copie. Șterge documentele de care nu mai ai nevoie, apoi încearcă din nou.",
+        ).written()
+        DosarZipEngine.ZipError.TooLargeToWrite -> Word.app(
+            "Dosarul e prea mare pentru o singură copie. Șterge documentele mari de care nu mai ai nevoie, apoi încearcă din nou.",
+        ).written()
+        is DosarZipEngine.ZipError.FileTooLargeToWrite -> Word.app(
+            "Un document e prea mare pentru o copie. Scoate-l din dosar și păstrează-l în altă parte, apoi încearcă din nou.",
+        ).written()
+        DosarZipEngine.ZipError.ZlibError -> Word.app(
+            "Copia de siguranță nu s-a putut deschide. Fișierul pare deteriorat; fă copia din nou și încearcă iar.",
         ).written()
     }
 

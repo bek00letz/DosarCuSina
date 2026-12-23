@@ -141,6 +141,13 @@ public struct ShareInbox: Sendable {
     public static let maxFiles = 20
     /// Largest single file accepted. A long scanned contract stays well under it.
     public static let maxFileBytes = 40 * 1024 * 1024
+    /// Largest text accepted, shared or picked: text is read whole, to show and to read, and a
+    /// document's text is far shorter (a long contract is a few hundred kilobytes).
+    public static let maxTextBytes = 1024 * 1024
+    /// The text limit in words („1 MB”), for what is said when text is longer.
+    public static var textLimitWords: String {
+        ByteCountFormatStyle(style: .memory, locale: .dosarDefault).format(Int64(maxTextBytes))
+    }
     /// Most bytes one share may add to the inbox, across all its files.
     public static let maxShareBytes = 150 * 1024 * 1024
 

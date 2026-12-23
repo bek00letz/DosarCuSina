@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.util.concurrent.Executor
@@ -45,6 +46,32 @@ class PhonePreferencesTest {
         assertNull(preferences["a"])
         preferences["a"] = JsonPrimitive("one")
         assertEquals(JsonObject(mapOf("a" to JsonPrimitive("one"))), MachineText.parse(file.readText()))
+    }
+
+    @Test
+    fun `a file that is there and can't be read keeps what would open something closed`() {
+        val closed = mapOf("security.appLock" to JsonPrimitive(true))
+        file.writeText("""{"security.appLock":fal""")
+        val unreadable = PhonePreferences(file, direct, PhoneLog(lines::add), whenUnreadable = closed)
+        assertEquals(JsonPrimitive(true), unreadable["security.appLock"])
+        assertTrue(lines.single().startsWith("ERROR Reading this phone's preferences: "), lines.single())
+
+        file.delete()
+        val firstRun = PhonePreferences(file, direct, PhoneLog(lines::add), whenUnreadable = closed)
+        assertNull(firstRun["security.appLock"], "No file yet is a first run: nothing was chosen")
+    }
+
+    @Test
+    fun `a value kept now is on disk before it counts, and one that can't be written changes nothing`() {
+        val preferences = preferences { /* the background writer never runs */ }
+        preferences.keep("security.appLock", JsonPrimitive(true))
+        assertEquals(JsonPrimitive(true), preferences["security.appLock"])
+        assertEquals(JsonObject(mapOf("security.appLock" to JsonPrimitive(true))), MachineText.parse(file.readText()))
+
+        root.resolve("blocked").writeText("a file, not a folder")
+        val blocked = PhonePreferences(File(root, "blocked/preferences.json"), direct, PhoneLog(lines::add))
+        assertThrows<Exception> { blocked.keep("security.appLock", JsonPrimitive(true)) }
+        assertNull(blocked["security.appLock"], "A lock that isn't kept doesn't read as on")
     }
 
     @Test

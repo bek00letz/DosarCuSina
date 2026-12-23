@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.app.wording
 
+import com.ar.dosarcusina.archive.DosarZipEngine
 import com.ar.dosarcusina.archive.v3.ChoiceOption
 import com.ar.dosarcusina.archive.v3.FieldDefinition
 import com.ar.dosarcusina.archive.v3.FieldValue
@@ -10,6 +11,7 @@ import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.store.obligations.ObligationActionError
 import com.ar.dosarcusina.store.providers.ProviderTrade
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -59,6 +61,35 @@ class AppWordingFoundationTest {
             val title = AppSearchWording.trade(trade.raw)
             assertTrue(title.isNotBlank() && title != trade.raw, "Missing title for $trade")
         }
+    }
+
+    @Test
+    fun `every failure of a backup's zip says what happened, never that saving failed`() {
+        val generic = SaveFailureWording.message(IllegalStateException("x"), formKept = false)
+        val errors = listOf(
+            DosarZipEngine.ZipError.InvalidZipArchive,
+            DosarZipEngine.ZipError.EndOfCentralDirectoryNotFound,
+            DosarZipEngine.ZipError.UnsupportedCompressionMethod(method = 12),
+            DosarZipEngine.ZipError.CrcMismatch("data/a.json", expected = 1, actual = 2),
+            DosarZipEngine.ZipError.FileCorrupted("data/a.json"),
+            DosarZipEngine.ZipError.UnsafeEntryPath("../x.txt"),
+            DosarZipEngine.ZipError.DuplicateEntry("data/a.json"),
+            DosarZipEngine.ZipError.SizeLimitExceeded,
+            DosarZipEngine.ZipError.UnpacksTooLarge,
+            DosarZipEngine.ZipError.OverlappingEntries,
+            DosarZipEngine.ZipError.TooManyFilesToWrite,
+            DosarZipEngine.ZipError.TooLargeToWrite,
+            DosarZipEngine.ZipError.FileTooLargeToWrite("files/a.pdf"),
+            DosarZipEngine.ZipError.ZlibError,
+        )
+        for (error in errors) {
+            val message = SaveFailureWording.message(error, formKept = false)
+            assertTrue(message != generic && message.isNotBlank(), "$error")
+            val namesAPath = listOf("data/", "files/", "..").any(message::contains)
+            assertFalse(namesAPath, "$error names no path")
+        }
+        val tooLarge = SaveFailureWording.message(DosarZipEngine.ZipError.SizeLimitExceeded, formKept = false)
+        assertTrue(tooLarge.contains("prea mare"))
     }
 
     @Test
