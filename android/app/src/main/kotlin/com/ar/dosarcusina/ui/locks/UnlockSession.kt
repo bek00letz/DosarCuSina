@@ -87,10 +87,19 @@ class UnlockSession(
     /** Whether locked parts show: the session is open, or the phone has no screen lock to ask with. */
     val isUnlocked: Boolean get() = isOpen || !locksApply
 
-    /** Asks the phone's lock, or answers yes at once on a phone without one: the one place every question goes. */
+    /**
+     * Asks the phone's lock, or answers yes at once on a phone without one: the one place every question
+     * goes. A yes from the phone's lock ends any stay away under way, which the question itself may have
+     * caused by covering the app (a PIN or pattern can): the person just proved who they are, so the time
+     * spent proving it isn't time away. It neither opens nor closes the session; a no or a cancel leaves
+     * the stay counting.
+     */
     private suspend fun ask(reason: String): UnlockResult {
         locksApply = deviceSecurity.hasScreenLock()
-        return if (locksApply) prompt.confirm(reason) else UnlockResult.SUCCESS
+        if (!locksApply) return UnlockResult.SUCCESS
+        val result = prompt.confirm(reason)
+        if (result == UnlockResult.SUCCESS) away.forget()
+        return result
     }
 
     var isAuthenticating: Boolean by mutableStateOf(false)
@@ -102,11 +111,7 @@ class UnlockSession(
         try {
             val result = ask(reason)
             // Only the phone's lock opens the session: a yes without one keeps nothing open once a lock is set.
-            if (result == UnlockResult.SUCCESS && locksApply) {
-                isOpen = true
-                // The yes settles any stay away under way: the question itself may have covered the app.
-                away.forget()
-            }
+            if (result == UnlockResult.SUCCESS && locksApply) isOpen = true
             result
         } finally {
             isAuthenticating = false

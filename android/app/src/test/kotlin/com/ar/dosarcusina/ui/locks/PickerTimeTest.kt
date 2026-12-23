@@ -15,13 +15,16 @@ import org.junit.jupiter.api.Test
 class PickerTimeTest {
     private var now = 0L
 
-    /** A session not opened yet, on a phone with a screen lock whose question says yes. */
+    /** The answer the phone's lock gives next. */
+    private var answer = UnlockResult.SUCCESS
+
+    /** A session not opened yet, on a phone with a screen lock whose question says [answer]. */
     private fun closedSession(): UnlockSession {
         val phone = object : DeviceSecurity {
             override fun hasScreenLock() = true
         }
         val prompt = object : LockPrompt {
-            override suspend fun confirm(reason: String) = UnlockResult.SUCCESS
+            override suspend fun confirm(reason: String) = answer
         }
         return UnlockSession(prompt = prompt, monotonicClock = { now }, deviceSecurity = phone)
     }
@@ -231,5 +234,33 @@ class PickerTimeTest {
         assertEquals(UnlockResult.SUCCESS, runBlocking { session.unlock("Deschide") })
         session.onForegrounded()
         assertTrue(session.isUnlocked)
+    }
+
+    @Test
+    fun `two minutes over a reveal's question, answered yes, keep the session open`() {
+        val session = openSession()
+        session.onBackgrounded()
+        now += 2 * minute
+        assertEquals(UnlockResult.SUCCESS, runBlocking { session.confirmFresh("Arată codul") })
+        session.onForegrounded()
+        assertTrue(session.isUnlocked)
+    }
+
+    @Test
+    fun `two minutes over a reveal's question, cancelled, close the session`() {
+        val session = openSession()
+        session.onBackgrounded()
+        now += 2 * minute
+        answer = UnlockResult.CANCELLED
+        assertEquals(UnlockResult.CANCELLED, runBlocking { session.confirmFresh("Arată codul") })
+        session.onForegrounded()
+        assertFalse(session.isUnlocked)
+    }
+
+    @Test
+    fun `a reveal's yes never opens a closed session`() {
+        val session = closedSession()
+        assertEquals(UnlockResult.SUCCESS, runBlocking { session.confirmFresh("Arată codul") })
+        assertFalse(session.isUnlocked)
     }
 }

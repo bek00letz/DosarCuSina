@@ -47,7 +47,7 @@ class AwayTime(private val clock: () -> Long) {
         return stay >= allowed
     }
 
-    /** Forgets a stay away: the session was closed by hand, or opened with the phone's lock. */
+    /** Forgets a stay away: the session was closed by hand, or the phone's lock just said yes. */
     fun forget() {
         leftAt = null
         pickerOpenedAt = null
