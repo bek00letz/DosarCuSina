@@ -35,6 +35,11 @@
 # without building again, only once, and only when the run has time left for it; each test is given its time allowance, the run its
 # deadline from RUN_MINUTES, the slowest tests are listed, and the build's end is said with the
 # runner's load.
+# Quieting the simulator (tests/quiet-simulator.sh), with a stand-in simulator: on GitHub's
+# runners, while the app builds, the jobs on its list that the simulator has are kept from
+# starting, one it doesn't have is said and skipped, the simulator is started again, and the
+# tests begin only once that is done; on a person's Mac nothing is changed; a simulator that
+# never answers holds up neither the build nor the tests, and nothing asked of it outlives them.
 # Keeping the results small (tests/keep-results-small.sh): a huge log keeps its start and its
 # end, a huge result bundle is left out with a note, and small ones are kept as they are.
 #
@@ -82,6 +87,7 @@ cleanup() {
     pkill -KILL -f "$work/pace-stuck-bin" 2>/dev/null || true
     pkill -KILL -f "$work/simlog-stuck-bin" 2>/dev/null || true
     pkill -KILL -f "$work/FAKE-DEVICE" 2>/dev/null || true
+    pkill -KILL -f "$work/quiet-stuck-bin" 2>/dev/null || true
     rm -rf "$work"
 }
 trap cleanup EXIT
@@ -552,6 +558,7 @@ if [[ $1 == build-for-testing ]]; then
 fi
 [[ $1 == test-without-building ]] || { echo "unexpected: $1" >&2; exit 64; }
 echo "$*" >"$FAKE_STATE/test-args"
+[[ -f "$FAKE_STATE/restarted" ]] && echo restarted >"$FAKE_STATE/simulator-at-tests"
 echo "${STALL_DEADLINE:-}" >"$FAKE_STATE/deadline"
 count=$(( $(cat "$FAKE_STATE/calls" 2>/dev/null || echo 0) + 1 ))
 echo "$count" >"$FAKE_STATE/calls"
@@ -612,6 +619,74 @@ out=$(cat "$work/no-time/out")
 check "no second try without the time for a whole one" "1" "$(cat "$work/no-time/calls")"
 check "fails" "failed" "$([[ $out == exit=0 || $out == "never ended" ]] && echo "not failed: $out" || echo failed)"
 check "saying why" "No second try: 4 min of the run's 5 min is left, and a try needs 6 min" "$(cat "$work/no-time/stderr")"
+
+echo "Quieting the simulator"
+# A simulator that has three of the list's jobs (one running, two not) and a job of its own,
+# and keeps one running all the same after it is started again; and one that never answers.
+quiet="$work/quiet-bin" quiet_stuck="$work/quiet-stuck-bin"
+mkdir -p "$quiet" "$quiet_stuck"
+cat >"$quiet/xcrun" <<'XCRUN'
+#!/bin/bash
+echo "$*" >>"$FAKE_STATE/xcrun"
+case "$1 $2" in
+    "simctl boot") echo "booting" ;;
+    "simctl shutdown") touch "$FAKE_STATE/restarted" ;;
+    "simctl spawn")
+        if [[ "$4 $5" == "launchctl list" ]]; then
+            printf 'PID\tStatus\tLabel\n'
+            if [[ -f "$FAKE_STATE/restarted" ]]; then
+                printf -- '-\t0\tcom.apple.chronod\n812\t0\tcom.apple.passd\n'
+            else
+                printf -- '411\t0\tcom.apple.chronod\n-\t0\tcom.apple.passd\n'
+            fi
+            printf -- '-\t0\tcom.apple.rapportd\n90\t0\tcom.apple.SpringBoard\n'
+        fi ;;
+esac
+exit 0
+XCRUN
+# Not exec: the script stays, its path in its command line, so one that outlives its run is found.
+printf '#!/bin/bash\necho "$*" >>"$FAKE_STATE/xcrun"\nsleep 600\n' >"$quiet_stuck/xcrun"
+chmod +x "$quiet/xcrun" "$quiet_stuck/xcrun"
+quiet_script() {
+    local name=$1 bin=$2 on_github=$3 quiet_seconds=$4 state="$work/$1"
+    mkdir -p "$state/results"
+    date +%s >"$state/started"
+    set +e
+    PATH="$bin:$fake:$PATH" FAKE_STATE="$state" FAKE_NEVER_BEGINS=0 FAKE_BUILD_SECONDS=1 SIMULATOR_ID=FAKE-DEVICE \
+        RESULTS_DIR="$state/results" STALL_SECONDS=10 STALL_LOOK_EVERY=1 STALL_GRACE=1 REPORT_SECONDS=2 FIRST_TEST_SECONDS=8 RUN_MINUTES=5 \
+        QUIET_SIMULATOR=true GITHUB_ACTIONS="$on_github" QUIET_SECONDS="$quiet_seconds" \
+        bounded 150 bash -c '"$0"/tests/run_tests.sh >"$1/stdout" 2>"$1/stderr"; echo "exit=$?"' "$REPO_ROOT" "$state" >"$state/out"
+    set -e
+    echo $(( $(date +%s) - $(cat "$state/started") )) >"$state/took"
+}
+for run in "quieted $quiet true 60" "persons-mac $quiet false 60" "never-answers $quiet_stuck true 4"; do
+    # shellcheck disable=SC2086 # each run's arguments, apart
+    quiet_script $run &
+    launched="$launched $!"
+done
+wait_for_launched
+calls=$(cat "$work/quieted/xcrun" 2>/dev/null)
+said=$(cat "$work/quieted/stdout")
+check "on GitHub's runners, the run passes" "exit=0" "$(cat "$work/quieted/out")"
+check "a job on the list keeps from starting, as the system's" "simctl spawn FAKE-DEVICE launchctl disable system/com.apple.chronod" "$calls"
+check "and as the person's" "simctl spawn FAKE-DEVICE launchctl disable user/501/com.apple.chronod" "$calls"
+check "one that isn't running too" "launchctl disable system/com.apple.rapportd" "$calls"
+check "a job off the list is left alone" "left alone" "$(grep -q SpringBoard <<<"$calls" && echo touched || echo "left alone")"
+check "one the image doesn't have is said, and skipped" "Not on this image, nothing to do: com.apple.PosterBoard." "$said"
+check "with why each job is kept from starting" "Kept from starting: com.apple.passd (Wallet; nothing in the app uses PassKit)." "$said"
+check "the simulator is started again" "simctl shutdown FAKE-DEVICE" "$calls"
+check "a job running all the same is said" "Running all the same: com.apple.passd." "$said"
+check "the tests begin only once it is done" "restarted" "$(cat "$work/quieted/simulator-at-tests" 2>/dev/null)"
+check "what it did is in the run's log" "3 jobs kept from starting" "$said"
+check "and kept with the results" "Kept from starting" "$(cat "$work/quieted/results/quiet-simulator.log" 2>/dev/null)"
+check "on a person's Mac, the run passes" "exit=0" "$(cat "$work/persons-mac/out")"
+check "with nothing of the simulator changed" "nothing" "$(grep -E 'launchctl|simctl (boot|shutdown)' "$work/persons-mac/xcrun" 2>/dev/null || echo nothing)"
+check "saying so" "this Mac's simulators are left as they are" "$(cat "$work/persons-mac/stderr")"
+check "a simulator that never answers: the run passes" "exit=0" "$(cat "$work/never-answers/out")"
+check "each call is stopped at its time" "Stopped after" "$(cat "$work/never-answers/stdout")"
+check "what's left isn't asked" "it is left as it is" "$(cat "$work/never-answers/stdout")"
+within "the build and the tests go on" 25 "$(cat "$work/never-answers/took")"
+check "nothing asked of it outlives the run" "0" "$(pgrep -f "$quiet_stuck" | grep -c . || true)"
 
 echo "Swift Testing's lines, as they are written"
 zws=$(printf '\342\200\213') # the zero-width space, as bash 3.2 can write it

@@ -31,6 +31,9 @@
 #   SECOND_TRY_MINUTES=<n>   how long tests that never began are given to try once more: a
 #                            second try starts only when this much of RUN_MINUTES is left
 #                            (default 15, a whole test run on a slow runner)
+#   QUIET_SIMULATOR=true     on GitHub's runners only, keep a few of the simulator's own jobs
+#                            from starting while the app builds (tests/quiet-simulator.sh: why,
+#                            which jobs, and when it can go)
 #
 # Each test has TEST_MINUTES (default 3) to end, locally and on GitHub alike: xcodebuild's own
 # time allowance fails a test that runs longer, by its name ("Time limit was exceeded"), stops
@@ -92,7 +95,7 @@ else
     DERIVED_DATA="$(mktemp -d "${TMPDIR:-/tmp}/dosarcusina-tests.XXXXXX")"
     SCRATCH="$DERIVED_DATA"
 fi
-trap 'rm -rf "$SCRATCH"' EXIT
+trap 'stop_quieting; rm -rf "$SCRATCH"' EXIT
 
 # The run's deadline counts from here, the build included, and so does the time each line on
 # the runner's load gives.
@@ -136,6 +139,8 @@ FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-$(( ${FIRST_TEST_MINUTES:-10} * 60 ))}
 SIM_LOG_MINUTES="${SIM_LOG_MINUTES:-$(( ${TEST_MINUTES:-3} + 1 ))}"
 # shellcheck source=tests/stall-watchdog.sh
 source "$REPO_ROOT/tests/stall-watchdog.sh"
+# shellcheck source=tests/quiet-simulator.sh
+source "$REPO_ROOT/tests/quiet-simulator.sh"
 
 # Run only through run_watched, which starts it in a process of its own: exec makes that
 # process xcodebuild itself, so the watchdog's signals and its "still running" reach xcodebuild.
@@ -173,11 +178,13 @@ slowest_tests() {
 
 echo "iOS tests on $DESCRIPTION"
 set +e
+start_quieting "$DEVICE" "$RESULTS/quiet-simulator.log"
 LOG="$BUILD_LOG"
 run_watched build xcodebuild_for build-for-testing
 STATUS=$WATCHED_STATUS
 pace_line "The build has ended."
 if [[ $STATUS -eq 0 ]]; then
+    finish_quieting
     LOG="$TEST_LOG"
     run_the_tests
     # A simulator that never started the tests is started afresh and given one more try; the
@@ -190,7 +197,7 @@ if [[ $STATUS -eq 0 ]]; then
         else
             echo "Starting the simulator afresh and trying once more." >&2
             mv "$TEST_LOG" "$RESULTS/test-first-try.log"
-            xcrun simctl shutdown "$DEVICE" >/dev/null 2>&1
+            bounded_call 60 xcrun simctl shutdown "$DEVICE" >/dev/null
             run_the_tests
         fi
     fi

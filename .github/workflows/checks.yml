@@ -171,6 +171,10 @@ jobs:
           DERIVED_DATA_PATH: ${{ runner.temp }}/DerivedData
           RESULTS_DIR: ${{ runner.temp }}/results
           RUN_MINUTES: 33
+          # A workaround for GitHub's Mac image, where a booted simulator alone keeps the runner
+          # overloaded: a few of its jobs are kept from starting while the app builds.
+          # tests/quiet-simulator.sh says which, why, and when this line can go.
+          QUIET_SIMULATOR: true
         run: ./tests/run_tests.sh
 
       # A run that was stopped may leave the test script, xcodebuild and its simulator running
