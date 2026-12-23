@@ -2,9 +2,15 @@ package com.ar.dosarcusina.ui.shell
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -19,7 +25,8 @@ import java.util.concurrent.TimeUnit
 /**
  * A form's work that isn't its save (a paper being read), kept while Android makes the activity again:
  * what it gave waits for the form shown next and is taken once, one runs at a time, and when the form
- * is gone for good it stops and what it made is let go, also what it finished making just then.
+ * is gone for good it stops and what it made is let go, also what it finished making just then. A
+ * time limit inside the work is a failure, never the form going.
  */
 class FormWorkTest {
     private val mainThread = Executors.newSingleThreadExecutor { Thread(it, "main") }
@@ -114,6 +121,35 @@ class FormWorkTest {
         waitUntil("the reading to end") { work.result != null }
         assertEquals("not a document", onMain { work.result?.exceptionOrNull()?.message })
         assertEquals(listOf("copy-of-page"), letGo)
+    }
+
+    @Test
+    fun aTimeLimitInsideTheWorkIsAFailureAndThePaperCanBePickedAgain() {
+        onMain { work.start { withTimeout(1) { awaitCancellation() } } }
+        waitUntil("the reading to end") { work.result != null }
+        val result = onMain { work.result!! }
+        assertTrue(result.exceptionOrNull() is TimeoutCancellationException, "a time limit is a failure")
+        assertTrue(onMain { work.take(result) })
+        assertFalse(onMain { work.isRunning }, "the picker isn't held for good")
+
+        onMain { work.start { "factura.pdf" } }
+        waitUntil("the reading started again to end") { work.result != null }
+        assertEquals("factura.pdf", onMain { work.result?.getOrNull() })
+    }
+
+    @Test
+    fun aStepStoppedWithItsFormSaysNothingAndOneThatFailsSaysWhy() {
+        val said = CopyOnWriteArrayList<Result<String>>()
+        val asking = CountDownLatch(1)
+        val form = scope.launch { said += attempting { asking.countDown(); awaitCancellation() } }
+        assertTrue(asking.await(WAIT_SECONDS, TimeUnit.SECONDS))
+        runBlocking { form.cancelAndJoin() }
+        assertTrue(said.isEmpty(), "the form shown next reads no failure that didn't happen")
+
+        val failed = runBlocking { attempting<String> { error("no room") } }
+        assertEquals("no room", failed.exceptionOrNull()?.message)
+        val timedOut = runBlocking { attempting { withTimeout(1) { awaitCancellation() } } }
+        assertTrue(timedOut.exceptionOrNull() is TimeoutCancellationException, "a time limit is a failure")
     }
 
     private companion object {

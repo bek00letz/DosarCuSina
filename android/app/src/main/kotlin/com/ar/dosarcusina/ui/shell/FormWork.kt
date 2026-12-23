@@ -15,6 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
@@ -29,7 +31,8 @@ import kotlin.coroutines.cancellation.CancellationException
  *
  * When the form is gone for good the work stops, and what it made that no form took is let go
  * ([discard]: a paper's temporary copy deleted then, not at the next launch), also what it finished
- * making just as it was stopped ([Doing.made]).
+ * making just as it was stopped ([Doing.made]). A time limit inside the work ends it as a failure
+ * ([attempting]), so the form can start it again.
  *
  * A save is never this: once tapped it finishes, through [FormSaves]. The work is handed the app's
  * context ([Doing.appContext]), never a screen's, and holds nothing else of a screen.
@@ -66,14 +69,12 @@ class FormWork<T : Any> internal constructor(
         val kept = AtomicReference<T?>(null)
         job = scope.launch {
             val result = try {
-                Result.success(Doing(kept).work())
+                attempting { Doing(kept).work() }
             } catch (stopped: CancellationException) {
                 kept.getAndSet(null)?.let(discard)
                 throw stopped
-            } catch (@Suppress("TooGenericExceptionCaught") failed: Exception) {
-                kept.getAndSet(null)?.let(discard)
-                Result.failure(failed)
             }
+            if (result.isFailure) kept.getAndSet(null)?.let(discard)
             running = false
             if (gone) result.onSuccess(discard) else waiting = result
         }
@@ -119,6 +120,22 @@ class FormWork<T : Any> internal constructor(
 
     /** Made and never kept: gone as a retired one is. */
     override fun onUnused() = onRetired()
+}
+
+/**
+ * Runs [step], a part of a form's work that takes time (a paper read, Face ID asked, what a change
+ * would pause read), and says how it went. When the work it runs in is stopped (the form gone for good,
+ * or the screen made again) the stop goes on and nothing is said of it, so the form shown next never
+ * reads a failure that didn't happen. A stop the step meets on its own, a time limit inside it
+ * (`withTimeout`), is a failure like any other.
+ */
+suspend fun <R> attempting(step: suspend () -> R): Result<R> = try {
+    Result.success(step())
+} catch (stopped: CancellationException) {
+    currentCoroutineContext().ensureActive()
+    Result.failure(stopped)
+} catch (@Suppress("TooGenericExceptionCaught") failed: Exception) {
+    Result.failure(failed)
 }
 
 /**
