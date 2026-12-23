@@ -12,7 +12,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Where the person's saves run: away from the main thread, on a scope that lives as long as the app,
@@ -51,19 +50,17 @@ class BinderSaves(
     }
 
     /**
-     * Runs [step] away from the main thread once [turn] comes, passes the turn on, then hands [ended]
-     * how it went on the main thread. The turn is passed on whatever happens, a step never started
-     * included (its scope cancelled first).
+     * Runs [step] away from the main thread once [turn] comes, hands [ended] how it went to the main
+     * thread, then passes the turn on without waiting for [ended]: the main thread hears each step in
+     * its turn, so a later save's toast never comes before an earlier one's. A step that never ran
+     * (cancelled while it waited, or its scope cancelled first) passes the turn on as its job ends.
      */
     private fun <R> inTurn(turn: SaveTurns.Turn, step: () -> R, ended: suspend (R) -> Unit) {
         scope.launch {
-            val result = try {
-                turn.await()
-                step()
-            } finally {
-                turn.pass()
-            }
-            withContext(main) { ended(result) }
+            turn.await()
+            val result = step()
+            launch(main) { ended(result) }
+            turn.pass()
         }.invokeOnCompletion { turn.pass() }
     }
 

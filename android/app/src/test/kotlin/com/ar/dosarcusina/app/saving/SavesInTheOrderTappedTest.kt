@@ -35,6 +35,20 @@ class SavesInTheOrderTappedTest {
     }
 
     @Test
+    fun `the main thread hears each save in its turn, even when the next save runs at once`() {
+        // A pool that runs the next save the moment its turn is passed, as a free thread can.
+        val main = LastFirst()
+        val atOnce = BinderSaves(CoroutineScope(SupervisorJob() + AtOnce), main)
+        val order = SaveTurns()
+        val before = order.take()
+        val heard = mutableListOf<Int>()
+        TAPS.forEach { n -> atOnce.launch(open, order, { n }) { heard += it.getOrThrow() } }
+        before.pass()
+        main.runInOrder()
+        assertEquals(TAPS, heard)
+    }
+
+    @Test
     fun `a save that fails passes its turn on to the next one`() {
         val order = SaveTurns()
         val ran = mutableListOf<Int>()
@@ -83,12 +97,20 @@ class SavesInTheOrderTappedTest {
         assertEquals(listOf("first", "third"), steps)
     }
 
-    /** A pool that starts each batch of work handed to it last first, all on the test's thread. */
+    /**
+     * A pool that starts each batch of work handed to it last first ([runAll]), all on the test's
+     * thread; or, standing for the main thread, in the order handed ([runInOrder]).
+     */
     private class LastFirst : CoroutineDispatcher() {
         private val handed = ArrayDeque<Runnable>()
 
         override fun dispatch(context: CoroutineContext, block: Runnable) {
             handed += block
+        }
+
+        /** Runs what was handed in the order it was handed, as the main thread does. */
+        fun runInOrder() {
+            while (handed.isNotEmpty()) handed.removeFirst().run()
         }
 
         fun runAll() {
@@ -98,6 +120,11 @@ class SavesInTheOrderTappedTest {
                 batch.forEach(Runnable::run)
             }
         }
+    }
+
+    /** A pool that runs what it is handed right away, inside whatever handed it. */
+    private object AtOnce : CoroutineDispatcher() {
+        override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
     }
 
     private companion object {
