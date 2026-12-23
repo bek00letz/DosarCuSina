@@ -31,6 +31,7 @@ on:
       - marketing/screenshot-pictures/**
       - scripts/screenshot-pictures.sh
       - scripts/play-screenshots.sh
+      - scripts/android-emulator.sh
       - scripts/play-images-check.py
       - marketing/frame-screenshots.swift
       - marketing/header-art.swift
