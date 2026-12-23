@@ -235,7 +235,7 @@ class CodeRecoveryTest {
     }
 
     @Test
-    fun `keys that can't be kept change nothing: the codes stay as they were, and so do the phone's keys`() =
+    fun `keys that can't be kept change nothing, the codes and the phone's keys stay as they were`() =
         runBlocking {
             val codes = ready()
             val code = shown(codes)
