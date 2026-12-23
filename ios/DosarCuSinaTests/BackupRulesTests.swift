@@ -274,7 +274,9 @@ struct SealedValueTests {
 
 @Suite("Password-protected backups")
 struct ArchiveEncryptionTests {
-    let plain = Data((0..<5_000).map { UInt8($0 % 251) })
+    /// What a protected archive holds is a ZIP, which starts with its local header: the reader
+    /// checks the password on those bytes.
+    let plain = ArchiveEncryption.plainStart + Data((0..<5_000).map { UInt8($0 % 251) })
 
     @Test func opensOnlyWithItsPassword() throws {
         let sealed = try ArchiveEncryption.encrypt(plain, password: "parola-exemplu", iterations: 1_000, chunkSize: 1_024)
@@ -286,13 +288,19 @@ struct ArchiveEncryptionTests {
 
     @Test func refusesAnyChangeReorderingOrCut() throws {
         let sealed = try ArchiveEncryption.encrypt(plain, password: "parola-exemplu", iterations: 1_000, chunkSize: 1_024)
-        var flipped = sealed
-        flipped[flipped.count - 30] ^= 0x01
-        #expect(throws: ArchiveEncryption.Failure.wrongPassword) { try ArchiveEncryption.decrypt(flipped, password: "parola-exemplu") }
-
         let chunk = 1_024 + ArchiveEncryption.tagSize
+        var middle = sealed
+        middle[ArchiveEncryption.headerSize + 2 * chunk + 10] ^= 0x01
+        #expect(throws: ArchiveEncryption.Failure.changed) { try ArchiveEncryption.decrypt(middle, password: "parola-exemplu") }
+
+        // Changed at its very end reads as a file that stops early: the advice is the same.
+        var end = sealed
+        end[end.count - 30] ^= 0x01
+        #expect(throws: ArchiveEncryption.Failure.incomplete) { try ArchiveEncryption.decrypt(end, password: "parola-exemplu") }
+
         let cut = sealed.prefix(ArchiveEncryption.headerSize + 2 * chunk)
-        #expect(throws: ArchiveEncryption.Failure.wrongPassword) { try ArchiveEncryption.decrypt(Data(cut), password: "parola-exemplu") }
+        #expect(throws: ArchiveEncryption.Failure.incomplete) { try ArchiveEncryption.decrypt(Data(cut), password: "parola-exemplu") }
+        #expect(throws: ArchiveEncryption.Failure.wrongPassword) { try ArchiveEncryption.decrypt(Data(cut), password: "alta-parola") }
 
         var header = sealed
         header[ArchiveEncryption.magic.count + 2] ^= 0x01 // iterations
@@ -300,8 +308,8 @@ struct ArchiveEncryptionTests {
     }
 
     @Test func emptyAndExactChunkSizesRoundTrip() throws {
-        for size in [0, 1, 1_024, 2_048, 2_049] {
-            let data = Data(repeating: 7, count: size)
+        for size in [4, 5, 1_024, 2_048, 2_049] {
+            let data = ArchiveEncryption.plainStart + Data(repeating: 7, count: size - 4)
             let sealed = try ArchiveEncryption.encrypt(data, password: "parola-exemplu", iterations: 1_000, chunkSize: 1_024)
             #expect(try ArchiveEncryption.decrypt(sealed, password: "parola-exemplu") == data)
         }
@@ -324,6 +332,10 @@ struct ArchiveEncryptionTests {
         #expect(DossierArchiveReader.isPasswordProtected(data))
         #expect(throws: ArchiveError.needsPassword) { try DossierArchiveReader.read(data) }
         #expect(throws: ArchiveError.wrongPassword) { try DossierArchiveReader.read(data, password: "alta-parola") }
+        // A download that didn't finish says so, with the right password; a wrong one is still wrong.
+        let cut = Data(data.prefix(data.count / 2))
+        #expect(throws: ArchiveError.incomplete) { try DossierArchiveReader.read(cut, password: "parola-exemplu") }
+        #expect(throws: ArchiveError.wrongPassword) { try DossierArchiveReader.read(cut, password: "alta-parola") }
 
         let target = try makeInMemoryContainer()
         try DossierArchiveService(container: target, calendar: .bucharest).importArchive(data, password: "parola-exemplu", mode: .replace)

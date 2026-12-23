@@ -17,7 +17,8 @@ import java.util.UUID
 /**
  * Writes the binder to a `.dosar` archive a piece at a time, as the iOS app's
  * `DossierArchiveWriter` (ios/DosarCuSina/Services/Archive/DossierArchiveWriter.swift): the
- * sections' photos and the documents' files first, one file at a time, then the data files,
+ * sections' photos and the documents' files first, one file at a time and each in pieces (never
+ * a whole document in memory, whatever its size), then the data files,
  * then the manifest with every file's SHA-256. With a password the archive is sealed chunk by
  * chunk on its way out ([ArchiveEncryption.EncryptingSink]).
  *
@@ -42,7 +43,7 @@ class DossierArchiveWriter(
      * one. On any failure nothing is left at [file].
      */
     fun write(binder: Binder, file: File, password: String? = null) {
-        val partial = File(file.parentFile, ".${UUID.randomUUID()}.partial")
+        val partial = File(file.parentFile, ".${UUID.randomUUID()}$UNFINISHED_SUFFIX")
         try {
             ArchiveFileSink(partial).use { sink ->
                 if (password == null) {
@@ -70,8 +71,12 @@ class DossierArchiveWriter(
             checksums[path] = Digests.sha256(data)
         }
 
-        // The documents' and photos' files, each read when it is written and let go after.
-        for ((path, stored) in contents.files) add(path, stored.open().use { it.readBytes() })
+        // The documents' and photos' files, each read a piece at a time as it is written: never whole.
+        for ((path, stored) in contents.files) {
+            val hasher = Digests.hasher()
+            zip.add(path, exportedAt, observe = { piece, count -> hasher.update(piece, 0, count) }, open = stored::open)
+            checksums[path] = MachineText.hex(hasher.digest())
+        }
 
         fun data(path: String, records: List<JsonObject>) =
             add(path, MachineText.json(JsonArray(records), MachineText.JsonLayout.READABLE).encodeToByteArray())
@@ -121,5 +126,13 @@ class DossierArchiveWriter(
     companion object {
         /** What the manifest says made the archive. */
         const val PLATFORM = "Android"
+
+        private const val UNFINISHED_SUFFIX = ".partial"
+
+        /**
+         * Whether a file named [name] is a backup this writer stopped writing part way, which an
+         * earlier run left when the phone let it go: never a backup, only removed.
+         */
+        fun isUnfinished(name: String): Boolean = name.startsWith(".") && name.endsWith(UNFINISHED_SUFFIX)
     }
 }

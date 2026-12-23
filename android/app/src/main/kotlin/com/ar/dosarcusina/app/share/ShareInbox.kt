@@ -2,6 +2,7 @@ package com.ar.dosarcusina.app.share
 
 import com.ar.dosarcusina.core.text.PaymentCardNumbers
 import com.ar.dosarcusina.core.values.MachineText
+import com.ar.dosarcusina.core.wording.ByteWording
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -117,6 +118,9 @@ data class UnreadableInboxItem(val id: String, val setAsideAt: Instant)
 class ShareInbox(val directory: File) {
     /** A file, or the share, would pass the inbox's limits. */
     class TooLarge : IOException("too large")
+
+    /** Text longer than text may be ([MAX_TEXT_BYTES]): text is read whole, wherever it is read. */
+    class TextTooLong : IOException("text too long")
 
     /** A share committed no file. */
     class NothingToSave : IOException("nothing to save")
@@ -410,6 +414,15 @@ class ShareInbox(val directory: File) {
 
         /** Most bytes one share may add to the inbox, across all its files. */
         const val MAX_SHARE_BYTES: Long = 150L * 1024 * 1024
+
+        /**
+         * Longest text accepted, shared or picked, in UTF-8 bytes: text is read whole, to show and to
+         * read, and a document's text is far shorter (a long contract is a few hundred kilobytes).
+         */
+        const val MAX_TEXT_BYTES: Long = 1L shl 20
+
+        /** The text limit in words („1 MB”), for what is said when text is longer. */
+        val textLimitWords: String get() = ByteWording.memory(MAX_TEXT_BYTES)
 
         /** How much of a file is read at a time while copying it. */
         const val CHUNK_LENGTH: Int = 1 shl 20

@@ -90,10 +90,13 @@ struct ShareNotArrivedTests {
                     #expect(several.message?.contains(pronoun) == false, "\(failure): „\(several.message ?? "")” speaks of one file")
                 }
             }
-            // How many didn't arrive, beside what did: a word for one, „de” from 20.
-            #expect(ShareFailureWording.cause(failure, count: 1).contains("un fișier") || ShareFailureWording.cause(failure, count: 1).hasPrefix("Un fișier"))
-            #expect(ShareFailureWording.cause(failure, count: 3).contains("3 fișiere"))
-            #expect(ShareFailureWording.cause(failure, count: 20).contains("20 de fișiere"))
+            // How many didn't arrive, beside what did, in what they are (text too long is counted
+            // as texts, everything else as files): a word for one, „de” from 20.
+            let (noun, nouns) = failure == .textTooLong ? ("text", "texte") : ("fișier", "fișiere")
+            let single = ShareFailureWording.cause(failure, count: 1)
+            #expect(single.contains("un \(noun)") || single.hasPrefix("Un \(noun)"), "\(failure): „\(single)”")
+            #expect(ShareFailureWording.cause(failure, count: 3).contains("3 \(nouns)"))
+            #expect(ShareFailureWording.cause(failure, count: 20).contains("20 de \(nouns)"))
         }
         #expect(ShareConfirmation(.failed(.stillInCloud, count: 2)).title == "Fișierele sunt încă în iCloud")
         #expect(ShareConfirmation(.failed(.stillInCloud, count: 2)).message == "Nu le-am putut descărca acum. Deschide-le o dată în Fișiere, apoi trimite-le din nou.")

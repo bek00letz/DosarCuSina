@@ -16,8 +16,8 @@ import com.ar.dosarcusina.core.widgets.WidgetFeed
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.PersistenceLog
 import com.ar.dosarcusina.ui.dosar.DosarSnapshotQueries
+import com.ar.dosarcusina.ui.locks.AppLockChoice
 import com.ar.dosarcusina.ui.settings.PREF_REMINDER_MINUTE
-import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -147,7 +147,7 @@ class SideEffectsCoordinator(
         midnightAlarm.setFor(TimeChanges.nextMidnight(now, zone))
         val prefs = preferences.values.value
         val notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true
-        val appLockOn = (prefs[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
+        val appLockOn = AppLockChoice.isOn(prefs)
         val minuteOfDay = (prefs[PREF_REMINDER_MINUTE] as? JsonPrimitive)?.intOrNull
             ?: ReminderClock.DEFAULT_MINUTE_OF_DAY
 

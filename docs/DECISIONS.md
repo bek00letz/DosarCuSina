@@ -6,6 +6,16 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ---
 
+## 2026-12-22
+
+### A push to main skips an iPhone check that already passed on the same files (owner)
+- **Decided (owner):** on a push to `main`, `build-and-test` and `release-build` are skipped when that same job really passed on another commit and nothing the iPhone's checks read differs between the two; Android's checks and the Linux checks still run, and pull requests run as before. *Why:* most merges leave `main` with exactly the files their pull request's head had, and `main`'s runs were about a fifth of the Mac time.
+- **Decided:** what counts is listed once in `scripts/changed-sides.py` (`--main-push`): the merged head's pull request runs only when the head held the `main` commit it was merged onto (a pull request run tests the head merged with `main` as it was then, and GitHub keeps no record of which once the pull request is closed), and `main`'s earlier commits' push runs. Each job is judged apart, only a job that concluded "success" counts, so a skip never stands on another skip, and any doubt runs the job.
+
+### A pull request runs only the checks of the side it touches (owner)
+- **Decided (owner):** a pull request that changes only the iPhone app skips Android's checks, and one that changes only Android skips the iPhone's build and release checks. The privacy and architecture checks always run. *Why:* the iPhone's checks take a Mac for up to an hour each, and Macs are what GitHub's queue runs short of; an Android change never needed one.
+- **Decided:** jobs skip, never whole workflows: a workflow a path filter leaves out never reports, and the required checks would wait for it, while a job its own `if` leaves out counts as passed. What each side reads is listed once, in `scripts/changed-sides.py`, Android's side taking in the iPhone files Android reads; whenever in doubt both run (a push to `main`, a file on no list, a file moved out of a side, an answer that didn't come). Its self-test fails when an Android build script, test or workflow starts reading a file outside the list.
+
 ## 2026-12-21
 
 ### Android's own sentences live in android-differs.json (owner)

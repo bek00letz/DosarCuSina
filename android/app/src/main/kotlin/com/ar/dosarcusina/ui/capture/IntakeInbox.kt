@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.ui.capture
 
+import com.ar.dosarcusina.app.capture.CaptureInput
 import com.ar.dosarcusina.app.share.InboxItem
 import com.ar.dosarcusina.app.share.InboxPreview
 import com.ar.dosarcusina.app.share.ShareInbox
@@ -237,7 +238,11 @@ class IntakeInbox(
     }
 
     companion object {
-        /** What capture reads of an item's [files]: its photos as one document's pages, its PDF, or its text. */
+        /**
+         * What capture reads of an item's [files]: its photos as one document's pages, its PDF, or its
+         * text, read only as UTF-8 and within text's limit ([CaptureInput.text]), which refuses the rest
+         * with the words the person is shown ([CaptureInput.InputError]).
+         */
         fun payload(item: InboxItem, files: List<File>): CapturePayload = when (item.payload) {
             InboxItem.Payload.IMAGES -> CapturePayload.Images(
                 files.map { file ->
@@ -249,7 +254,7 @@ class IntakeInbox(
                 },
             )
             InboxItem.Payload.PDF -> CapturePayload.Pdf(files.first().readBytes(), item.originalName)
-            InboxItem.Payload.TEXT -> CapturePayload.Text(files.joinToString("\n") { it.readText() }, item.originalName)
+            InboxItem.Payload.TEXT -> CapturePayload.Text(CaptureInput.text(files), item.originalName)
         }
 
         /**

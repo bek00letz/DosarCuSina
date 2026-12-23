@@ -23,6 +23,7 @@ import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
 import com.ar.dosarcusina.store.history.HistoryActions
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.HistoryEntry
+import com.ar.dosarcusina.ui.dosar.DosarSnapshotQueries
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSCenteredScroll
 import com.ar.dosarcusina.ui.ds.DSDateField
@@ -44,6 +45,9 @@ import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
+import com.ar.dosarcusina.ui.shell.RouteLock
+import com.ar.dosarcusina.ui.shell.RouteLockGate
+import com.ar.dosarcusina.ui.shell.UnnamedLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.shell.showUndo
 import kotlinx.coroutines.Dispatchers
@@ -76,7 +80,19 @@ fun HistoryNoteSheet(entryId: UUID? = null, assetId: UUID? = null, onSaved: () -
         MissingHistoryTarget(onClose = { sheet?.close?.invoke() ?: onSaved() })
         return
     }
-    LoadedHistoryNoteSheet(entry = entry, asset = asset, onSaved = onSaved)
+    // Behind its record's own lock wherever it opens (Urmează's toast is open): its section's, else
+    // its deadline's; a section's dated note behind that section's.
+    val lock = remember(snap, entry, asset) {
+        when {
+            entry != null -> DosarSnapshotQueries.routeLockFor(entry, snap)
+            asset != null -> RouteLock.Section(asset.id)
+            else -> RouteLock.UnknownSection
+        }
+    }
+    val close: () -> Unit = { sheet?.close?.invoke() ?: onSaved() }
+    RouteLockGate(lock = lock, inSheet = true, onClose = close, unnamed = UnnamedLock.SECTION) {
+        LoadedHistoryNoteSheet(entry = entry, asset = asset, onSaved = onSaved)
+    }
 }
 
 @Composable

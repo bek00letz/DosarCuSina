@@ -23,12 +23,19 @@ interface LockGate {
 
     /**
      * What a closed lock shows: the calm locked state ([com.ar.dosarcusina.ui.ds.DSLockedState])
-     * naming nothing of what it guards but the section's own name. In a sheet, it keeps a way to
-     * close it ([onClose]).
+     * naming nothing of what it guards but the section's own name; for a [RouteLock.UnknownSection],
+     * what [unnamed] says it is. In a sheet, it keeps a way to close it ([onClose]).
      */
     @Composable
-    fun Locked(lock: RouteLock, inSheet: Boolean, onClose: () -> Unit)
+    fun Locked(lock: RouteLock, inSheet: Boolean, onClose: () -> Unit, unnamed: UnnamedLock)
 }
+
+/**
+ * What the locked state calls a record whose section can't be found ([RouteLock.UnknownSection]),
+ * naming nothing of it: a document, or a deadline's or a record's section. The iOS app's
+ * `LockedSectionView.unnamedDocument` and `unnamedSection`.
+ */
+enum class UnnamedLock { DOCUMENT, SECTION }
 
 /** The app's lock gate, provided by [AppShell]: there is no default, so nothing is drawn unguarded. */
 val LocalLockGate = staticCompositionLocalOf<LockGate> { error("No LockGate: AppShell provides the app's") }
@@ -51,12 +58,13 @@ fun RouteLockGate(
     lock: RouteLock,
     inSheet: Boolean = false,
     onClose: () -> Unit = {},
+    unnamed: UnnamedLock = UnnamedLock.DOCUMENT,
     content: @Composable () -> Unit,
 ) {
     val guards = lock is RouteLock.Section || lock is RouteLock.UnknownSection
     val gate = LocalLockGate.current
     if (guards && gate.isClosed(lock)) {
-        gate.Locked(lock, inSheet, onClose)
+        gate.Locked(lock, inSheet, onClose, unnamed)
     } else {
         ScreenLock(if (guards) lock else LocalScreenLock.current, content)
     }
