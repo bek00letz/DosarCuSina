@@ -27,7 +27,10 @@ import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.locks.LocalAppCovered
 import com.ar.dosarcusina.ui.locks.hiddenWhileCovered
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import java.util.UUID
+import kotlin.coroutines.cancellation.CancellationException
 
 // A screen's own sheets and dialogs, presented so the router knows they are up (ShellSheets,
 // ShellSheetQueue): a route from a reminder, a widget or a link then never lands under one. It
@@ -176,20 +179,23 @@ internal fun RoutedBottomSheet(
     var onScreen by remember { mutableStateOf(false) }
     LaunchedEffect(visible) { if (visible) onScreen = true }
     if (!onScreen) return
+    // The guard holds back only the person: a close the app asked for (a form that saved) goes.
+    val asked by rememberUpdatedState(visible)
     val state = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         confirmValueChange = { target ->
-            val heldBack = target == SheetValue.Hidden && handle.isGuarded
+            val heldBack = target == SheetValue.Hidden && asked && handle.isGuarded
             if (heldBack) handle.attemptClose()
             !heldBack
         },
     )
     LaunchedEffect(visible) {
         if (!visible) {
-            state.hide()
-            onScreen = false
-            onDismissed()
+            closeSheet(hide = { state.hide() }) {
+                onScreen = false
+                onDismissed()
+            }
         }
     }
     SideEffect { handle.close = onPersonCloses }
@@ -201,4 +207,20 @@ internal fun RoutedBottomSheet(
             CompositionLocalProvider(LocalScreenSheet provides handle, content = content)
         }
     }
+}
+
+/**
+ * Closes a sheet: [hide]s it, then takes it off ([gone]). A close asked for always finishes: when its
+ * hiding is interrupted while this still runs (the sheet still coming up, which shows itself once laid
+ * out, or a finger on it), it is taken off all the same, never tried again, since a drag would refuse
+ * each try. When this is stopped itself (the screen going, or the sheet asked back), the stop goes on
+ * and nothing is taken off.
+ */
+internal suspend fun closeSheet(hide: suspend () -> Unit, gone: () -> Unit) {
+    try {
+        hide()
+    } catch (interrupted: CancellationException) {
+        if (!currentCoroutineContext().isActive) throw interrupted
+    }
+    gone()
 }
