@@ -202,7 +202,7 @@ object DocumentSharer {
     /**
      * Sends [attachment] out of the phone: the one way a document leaves. A document a locked section
      * holds (any section it belongs to, [BinderLocks.isLocked]) asks the phone's unlock first, every
-     * time ([UnlockSession.confirmSharing]); a cancelled unlock sends nothing and says nothing.
+     * time ([UnlockSession.confirmFresh]); a cancelled unlock sends nothing and says nothing.
      */
     @Suppress("LongParameterList")
     suspend fun share(
@@ -217,7 +217,7 @@ object DocumentSharer {
     ): Outcome {
         val locked = binder.binderLocks(snap).isLocked(attachment, DosarSnapshotQueries.documentSections(snap))
         val reason = Word.app("Confirmă că vrei să trimiți actul.").written()
-        if (session.confirmSharing(fromLockedCategory = locked, reason = reason) != UnlockResult.SUCCESS) {
+        if (session.confirmFresh(reason, whenLocked = locked) != UnlockResult.SUCCESS) {
             return Outcome.NOT_CONFIRMED
         }
         return open(context, toasts, binder, shareFolder, attachment, snap, chooserTitle)
