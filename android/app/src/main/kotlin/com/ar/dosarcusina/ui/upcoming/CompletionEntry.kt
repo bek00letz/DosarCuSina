@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.ui.upcoming
 
+import androidx.compose.runtime.saveable.Saver
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.store.UndoReceipt
 import com.ar.dosarcusina.store.obligations.ObligationActions
@@ -15,6 +16,20 @@ data class CompletionRequest(val obligationId: UUID, val cycle: CalendarDay) {
     companion object {
         /** The request for a row of Urmează: the due day the row showed. */
         fun of(meta: UpcomingRowMeta): CompletionRequest = CompletionRequest(meta.obligation.id, meta.snapshot.dueDay)
+
+        /**
+         * The request in a screen's saved state, as its deadline's id and the cycle's day: „Am rezolvat”
+         * comes back open on the cycle tapped when Android makes the screen again, never on one worked
+         * out again after a save moved the due day.
+         */
+        val saver: Saver<CompletionRequest?, String> = Saver(
+            save = { request -> request?.let { "${it.obligationId} ${it.cycle.isoString}" } },
+            restore = { text ->
+                val (id, day) = text.split(' ').takeIf { it.size == 2 } ?: return@Saver null
+                val cycle = CalendarDay.parse(day) ?: return@Saver null
+                runCatching { UUID.fromString(id) }.getOrNull()?.let { CompletionRequest(it, cycle) }
+            },
+        )
     }
 }
 

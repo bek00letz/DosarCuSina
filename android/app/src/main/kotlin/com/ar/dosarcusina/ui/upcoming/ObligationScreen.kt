@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -124,7 +125,10 @@ private fun ObligationDetailContent(snap: BinderSnapshot, obligation: Obligation
     // How exactly its day is known: a month-only one (a first-aid kit) is written, counted and picked as its month.
     val precision = remember(snap, obligation) { DeadlineCategory.duePrecision(snap, obligation) }
     val showReplacement = remember(snap, obligation, kind.shape) { offersReplacement(snap, obligation, kind.shape) }
-    var activeModal by remember { mutableStateOf<ObligationModal?>(null) }
+    // Which sheet is up, kept in the page's saved state so it comes back when Android makes the page
+    // again: „Am rezolvat” with the cycle the page showed as it was tapped.
+    var activeModal by rememberSaveable { mutableStateOf<ObligationModal?>(null) }
+    var completing by rememberSaveable(stateSaver = CompletionRequest.saver) { mutableStateOf(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val runAction: (String, Boolean, () -> UndoReceipt) -> Unit = { msg, endsPage, block ->
         launchUndoableAction(
@@ -140,8 +144,8 @@ private fun ObligationDetailContent(snap: BinderSnapshot, obligation: Obligation
         },
     )
     ObligationModalsHost(
-        obligation, activeModal, confirmDelete, dueDay, precision, today, binder.obligations,
-        { activeModal = null }, { confirmDelete = false }, runAction,
+        obligation, activeModal, completing, confirmDelete, dueDay, precision, today, binder.obligations,
+        { activeModal = null }, { completing = null }, { confirmDelete = false }, runAction,
     )
     Column(modifier = Modifier.fillMaxSize()) {
         DSTopBar(
@@ -151,7 +155,7 @@ private fun ObligationDetailContent(snap: BinderSnapshot, obligation: Obligation
         )
         ObligationDetailBody(
             obligation, asset, dueDay, precision, today, usualMinute, facts, requirements, kind.shape, showReplacement,
-            onCompleteClick = { activeModal = ObligationModal.COMPLETE },
+            onCompleteClick = { completing = CompletionRequest(obligation.id, dueDay) },
             onResumeClick = {
                 val msg = Word.app("Am readus %@ în Urmează.", Word.text(obligation.title)).written()
                 runAction(msg, false) { binder.obligations.resume(obligation) }

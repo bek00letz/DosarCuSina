@@ -252,21 +252,21 @@ fun ObligationRequirementsCard(items: List<RequirementStatus>) {
 internal fun ObligationModalsHost(
     obligation: Obligation,
     activeModal: ObligationModal?,
+    completing: CompletionRequest?,
     confirmDelete: Boolean,
     dueDay: CalendarDay,
     precision: DuePrecision,
     today: CalendarDay,
     obligations: ObligationActions,
     onDismissModal: () -> Unit,
+    onDismissCompleting: () -> Unit,
     onDismissDelete: () -> Unit,
     onAction: (String, Boolean, () -> UndoReceipt) -> Unit,
 ) {
     // The cycle the page showed as „Am rezolvat” was tapped, kept while its sheet is up: one closed
     // meanwhile from a reminder or another device files nothing against the next.
-    val completing = activeModal == ObligationModal.COMPLETE
-    val shownCycle = remember(obligation.id, completing) { dueDay }
-    DSSheet(visible = completing, onDismissRequest = onDismissModal) {
-        ObligationCompleteSheet(request = CompletionRequest(obligation.id, shownCycle), onDismiss = onDismissModal)
+    DSSheet(visible = completing != null, onDismissRequest = onDismissCompleting) {
+        completing?.let { ObligationCompleteSheet(request = it, onDismiss = onDismissCompleting) }
     }
     DSSheet(visible = activeModal == ObligationModal.EDIT, onDismissRequest = onDismissModal) {
         DeadlineEditSheet(obligationId = obligation.id, onDismiss = onDismissModal)
