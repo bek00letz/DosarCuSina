@@ -82,6 +82,8 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         val appLockOn = AppLockChoice.isOn(prefs)
         val zone = DosarCalendar.zone()
         val binder = graph.ready()
+        // Worded as it shows: the binder may have taken a while to open, and the alarm was inexact.
+        val shownAt = Instant.now()
         val deadlines = binder?.let {
             val snap = it.snapshot.value
             DosarSnapshotQueries.deadlines(snap, it.binderLocks(snap), zone)
@@ -93,11 +95,12 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 alarm.wasProtected || OutsideAppLock.protects(appLockOn),
                 alarm.closesInTheApp,
                 zone,
+                shownAt,
             )
             graph.notificationClient.showReminder(planned, ReminderMessage(words.title, words.body, words.route))
             return
         }
-        val (planned, message) = ReminderAtFireTime.reminder(alarm, deadlines, appLockOn, zone) ?: return
+        val (planned, message) = ReminderAtFireTime.reminder(alarm, deadlines, appLockOn, zone, shownAt) ?: return
         graph.notificationClient.showReminder(planned, message)
         binder?.let { graph.sideEffects.reconcileNow(it) }
     }
