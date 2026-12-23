@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.app.forms
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import com.ar.dosarcusina.app.paths.OnThePhone
 
@@ -85,8 +87,23 @@ internal class FormOnScreen(private val compose: ComposeTestRule) {
         return exists(matcher)
     }
 
-    /** Scrolled into view where it sits in a scrolling list; as it is otherwise. */
-    private fun SemanticsNodeInteraction.shown(): SemanticsNodeInteraction = apply { runCatching { performScrollTo() } }
+    /**
+     * Scrolled into view where it sits in a scrolling list, clear of what is pinned over the list's end;
+     * as it is otherwise. Scrolling into view stops with the control at the list's edge, where a pinned
+     * bar („Salvează”, with its note) covers it and a touch lands on the bar. Scrolled on toward the
+     * list's top, as far as the list goes, it stands clear: a list keeps the bar's height free at its end.
+     */
+    private fun SemanticsNodeInteraction.shown(): SemanticsNodeInteraction = apply {
+        runCatching { performScrollTo() }
+        val node = fetchSemanticsNode()
+        val list = generateSequence(node.parent) { it.parent }
+            .firstOrNull { SemanticsActions.ScrollBy in it.config } ?: return@apply
+        val below = node.boundsInRoot.top - list.boundsInRoot.top
+        if (below <= 0f) return@apply
+        compose.onNode(SemanticsMatcher("the list holding it") { it.id == list.id })
+            .performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> scrollBy(0f, below) }
+        compose.waitForIdle()
+    }
 
     private companion object {
         const val DONE = "Am rezolvat"
