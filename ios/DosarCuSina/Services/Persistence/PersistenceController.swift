@@ -120,6 +120,10 @@ public final class PersistenceController {
     @ObservationIgnored private let makeContainer: @MainActor (URL, Bool) throws -> ModelContainer
     @ObservationIgnored private let buildSyncs: Bool
     @ObservationIgnored private let personWantsSync: @MainActor () -> Bool
+    /// Reads this device's choices again if they couldn't be read before
+    /// (`AppPreferences.readAgainIfUnread`): in the same step that opens the store, before it asks
+    /// whether the person wants sync, so an unread „off” is never taken for the default „on”.
+    @ObservationIgnored private let readChoices: @MainActor () -> Void
     @ObservationIgnored private let holdsExamples: @Sendable (ModelContainer) -> Bool
     @ObservationIgnored private let account: any ICloudAccountReader
     @ObservationIgnored private let memory: SyncMemory
@@ -144,6 +148,7 @@ public final class PersistenceController {
             makeContainer: { try Self.makeContainer(storeURL: $0, syncs: $1) },
             buildSyncs: builtIn,
             personWantsSync: { AppPreferences.shared.syncsWithICloud },
+            readChoices: { AppPreferences.shared.readAgainIfUnread() },
             holdsExamples: { Self.anyExamples(in: $0) },
             account: SystemICloudAccountReader(),
             memory: DeviceSyncMemory.shared,
@@ -159,6 +164,7 @@ public final class PersistenceController {
         makeContainer: @escaping @MainActor (URL, Bool) throws -> ModelContainer,
         buildSyncs: Bool = false,
         personWantsSync: @escaping @MainActor () -> Bool = { true },
+        readChoices: @escaping @MainActor () -> Void = {},
         holdsExamples: @escaping @Sendable (ModelContainer) -> Bool = { _ in false },
         account: any ICloudAccountReader = SignedIn(),
         memory: SyncMemory = InMemorySyncMemory(),
@@ -170,6 +176,7 @@ public final class PersistenceController {
         self.makeContainer = makeContainer
         self.buildSyncs = buildSyncs
         self.personWantsSync = personWantsSync
+        self.readChoices = readChoices
         self.holdsExamples = holdsExamples
         self.account = account
         self.memory = memory
@@ -267,6 +274,9 @@ public final class PersistenceController {
     private func accountMatch() async -> AccountMatch {
         let current = await account.current()
         lastAccount = current
+        // What sync remembers can't be read: the binder may have synced with another account,
+        // so a signed-in one counts as other until the person chooses (`syncWithThisAccount`).
+        if memory.isUnread, case .signedIn(_?) = current { return .other }
         return Self.match(current, syncedWith: memory.syncedAccount)
     }
 
@@ -315,13 +325,16 @@ public final class PersistenceController {
     }
 
     /// "Sincronizează cu contul acesta": the phone is signed into another account than the one
-    /// the binder synced with. A copy of the binder is kept on the phone first (`KeptCopies`,
-    /// offered in Settings to bring back in), then the binder syncs with this account, whose own
-    /// binder comes down in its place.
+    /// the binder synced with, or what sync remembers can't be read (`SyncMemory.isUnread`). A
+    /// copy of the binder is kept on the phone first (`KeptCopies`, offered in Settings to bring
+    /// back in), a memory that couldn't be read is set aside and a new one starts
+    /// (`SyncMemory.startAfresh`), then the binder syncs with this account, whose own binder comes
+    /// down in its place.
     public func syncWithThisAccount() async throws {
         guard sync == .otherAccount, let container else { return }
         guard case .signedIn(let id?) = await account.current() else { throw AccountUnreadable() }
         _ = try await keepCopy(container)
+        try memory.startAfresh()
         memory.syncedAccount = id
         await settleSync()
     }
@@ -418,6 +431,7 @@ public final class PersistenceController {
 
     /// Opens the store on the phone alone, then settles whether it syncs.
     private func open() {
+        readChoices()
         do {
             let local = try makeContainer(storeURL, false)
             let previous = container
@@ -565,6 +579,10 @@ public final class PersistenceController {
     private func observeTheSystem() {
         let center = NotificationCenter.default
         systemObservers.append(center.addObserver(forName: .CKAccountChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applySyncChoice() }
+        })
+        // Choices that couldn't be read are known now: sync was held off until then.
+        systemObservers.append(center.addObserver(forName: AppPreferences.didReadNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.applySyncChoice() }
         })
         systemObservers.append(center.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil, queue: .main) { [weak self] note in
@@ -739,18 +757,18 @@ public final class PersistenceController {
     }
 
     /// Moves the store's files aside, with any carry of an upgrade under way (`MigrationCarry`),
-    /// which belongs to that store. This device's section locks stay where they are: they are the
-    /// device's choices, not the binder's, and the binder that comes back (from iCloud, or a
-    /// backup) keeps them (`SectionLocks`).
+    /// which belongs to that store. This device's section locks and what sync remembers stay where
+    /// they are: they are the device's, not the binder's, and the binder that comes back (from
+    /// iCloud, or a backup) keeps them (`SectionLocks`, `DeviceSyncMemory`).
     static func moveStoreAside(at url: URL) {
         let fileManager = FileManager.default
         let stamp = Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false))
             .replacingOccurrences(of: ":", with: "")
         let directory = url.deletingLastPathComponent()
         let baseName = url.lastPathComponent
-        let locks = SectionLocks.file(forStoreAt: url).lastPathComponent
+        let kept = [SectionLocks.file(forStoreAt: url), DeviceSyncMemory.file(forStoreAt: url)].map(\.lastPathComponent)
         let siblings = (try? fileManager.contentsOfDirectory(atPath: directory.path(percentEncoded: false))) ?? []
-        for name in siblings where name.hasPrefix(baseName) && !name.hasPrefix(locks) {
+        for name in siblings where name.hasPrefix(baseName) && !kept.contains(where: { name.hasPrefix($0) }) {
             let source = directory.appending(path: name)
             let target = directory.appending(path: "unreadable-\(stamp)-\(name)")
             try? fileManager.moveItem(at: source, to: target)

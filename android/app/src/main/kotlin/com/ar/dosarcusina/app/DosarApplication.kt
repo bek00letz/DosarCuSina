@@ -103,7 +103,7 @@ class DosarApplication : Application() {
         val legacy = LegacyCodes(KeystoreSecretSealer.android()) { KeystoreSecretSealer.forgetAndroidKey() }
         val codes = CodeVault(
             legacy = legacy,
-            phoneKeys = KeystorePhoneKeys(),
+            phoneKeys = KeystorePhoneKeys(hasScreenLock = deviceSecurity::hasScreenLock),
             file = KeysFileStore(places.secrets, ::syncFolder),
             hasScreenLock = deviceSecurity::hasScreenLock,
             log = log,
