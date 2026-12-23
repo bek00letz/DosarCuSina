@@ -8,7 +8,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.core.text.SealedText
+import com.ar.dosarcusina.core.values.MachineText
 import com.ar.dosarcusina.store.PersistenceLog
+import com.ar.dosarcusina.store.security.SecretFieldError
 import com.ar.dosarcusina.ui.locks.DeviceSecurity
 import com.ar.dosarcusina.ui.locks.LockPrompt
 import com.ar.dosarcusina.ui.locks.UnlockSession
@@ -37,6 +39,11 @@ class CodesOnThePhoneTest {
     private val keys = KeystorePhoneKeys(hasScreenLock = { keyguard.isDeviceSecure }, prefix = PREFIX)
     private val random = SecureRandom()
     private val folder = File(context.cacheDir, "codes-on-the-phone-${UUID.randomUUID()}")
+    private val failures = mutableListOf<PersistenceLog.Entry>()
+
+    /** Asks nothing: the phone has no screen lock when a code opens here. */
+    private val withoutALock =
+        UnlockSession(LockPrompt.Direct, monotonicClock = { 0L }, deviceSecurity = DeviceSecurity { false })
 
     @After
     fun letGo() {
@@ -56,24 +63,41 @@ class CodesOnThePhoneTest {
     @Test
     fun aWholeVaultSealsACodeToItsPairAndOpensItOnThePhone() = runBlocking {
         assertFalse("The phone starts without a screen lock", keyguard.isDeviceSecure)
-        val failures = mutableListOf<PersistenceLog.Entry>()
-        val vault = CodeVault(
-            legacy = KeystoreSecretSealer.ephemeral(),
-            phoneKeys = keys,
-            file = KeysFileStore(folder) {},
-            hasScreenLock = { keyguard.isDeviceSecure },
-            log = PersistenceLog { failures += it },
-            recoveryIterations = FEW_ROUNDS,
-        )
+        val vault = vault()
         vault.prepare(binderHoldsSealedToAPair = false)
         assertEquals(emptyList<PersistenceLog.Entry>(), failures)
         assertTrue(vault.isReady)
         val sealed = vault.seal(CODE)
         assertTrue(sealed.startsWith(SealedText.V2_PREFIX))
-        val withoutALock = DeviceSecurity { false }
-        val session = UnlockSession(LockPrompt.Direct, monotonicClock = { 0L }, deviceSecurity = withoutALock)
-        val opened = vault.reveal(sealed, "PIN", session)
+        val opened = vault.reveal(sealed, "PIN", withoutALock)
         assertEquals(CODE, (opened as CodeOpening.Opened).code)
+    }
+
+    @Test
+    fun theRecoveryCodeOpensTheCodesAgainOnceTheScreenLockTookTheKeyWithIt() = runBlocking {
+        assertFalse("The phone starts without a screen lock", keyguard.isDeviceSecure)
+        val vault = vault()
+        vault.prepare(binderHoldsSealedToAPair = false)
+        val reveal = vault.recovery.code("Arată codul de recuperare", withoutALock)
+        val code = (reveal as RecoveryReveal.Shown).code
+        val sealed = vault.seal(CODE)
+        setPin()
+        try {
+            vault.checkAgain()
+            assertEquals(RecoveryStatus.Kept(codeSeen = false), vault.recovery.status.value)
+            assertEquals(PhoneKeyKind.UNLOCK, kept().phoneKey.kind)
+        } finally {
+            clearPin()
+        }
+        vault.checkAgain()
+        assertEquals(RecoveryStatus.NeedsTheCode, vault.recovery.status.value)
+        val refused = runCatching { vault.seal(CODE) }.exceptionOrNull()
+        assertTrue("Sealing gave $refused", refused is SecretFieldError.KeyUnavailable)
+
+        assertEquals(RecoveryOpening.OPENED, vault.recovery.openWith(code))
+        assertEquals(RecoveryStatus.Kept(codeSeen = true), vault.recovery.status.value)
+        assertEquals(CODE, (vault.reveal(sealed, "PIN", withoutALock) as CodeOpening.Opened).code)
+        assertEquals(emptyList<PersistenceLog.Entry>(), failures)
     }
 
     @Test
@@ -111,6 +135,18 @@ class CodesOnThePhoneTest {
         keys.delete(made.alias)
         assertFalse("The key's entry is still there", made.alias in keys.ours())
     }
+
+    private fun vault(): CodeVault = CodeVault(
+        legacy = KeystoreSecretSealer.ephemeral(),
+        phoneKeys = keys,
+        file = KeysFileStore(folder) {},
+        hasScreenLock = { keyguard.isDeviceSecure },
+        log = PersistenceLog { failures += it },
+        recoveryIterations = FEW_ROUNDS,
+    )
+
+    private fun kept(): CodeKeys =
+        checkNotNull(CodeKeys.read(MachineText.parse(File(folder, KeysFileStore.NAME).readText())))
 
     private fun setPin() {
         val said = shell("locksettings set-pin $PIN")

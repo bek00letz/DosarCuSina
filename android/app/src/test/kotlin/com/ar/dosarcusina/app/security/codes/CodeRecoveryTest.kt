@@ -11,6 +11,10 @@ import com.ar.dosarcusina.ui.locks.LockPrompt
 import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.locks.UnlockSession
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -171,6 +175,22 @@ class CodeRecoveryTest {
         }
         assertNull(codes.recovery.olderPair(third), "The current pair isn't an older one")
     }
+
+    @Test
+    fun `a current pair with nothing sealed for the phone seals nothing and asks for the recovery code`() =
+        runBlocking {
+            ready()
+            val written = MachineText.parse(keysFile().readText()).jsonObject
+            val pairs = written.getValue("pairs").jsonArray
+            val current = JsonObject(pairs.last().jsonObject - "wrapped")
+            keysFile().writeText(
+                MachineText.json(JsonObject(written + ("pairs" to JsonArray(pairs.dropLast(1) + current)))),
+            )
+            val codes = vault().also { it.prepare(binderHoldsSealedToAPair = true) }
+            assertEquals(RecoveryStatus.NeedsTheCode, codes.recovery.status.value)
+            assertFalse(codes.isReady, "Nothing moves to it")
+            assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
+        }
 
     @Test
     fun `keys that don't read get a new code, and the file set aside stays`() = runBlocking {

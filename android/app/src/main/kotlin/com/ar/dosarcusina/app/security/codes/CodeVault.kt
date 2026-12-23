@@ -125,7 +125,10 @@ class CodeVault(
 
         /** The keys, and whether the phone took its own key back (only the recovery code opens them). */
         class Ready(val keys: CodeKeys, val phoneKeyLost: Boolean) : State {
-            /** Whether only the recovery code opens the current pair here. */
+            /**
+             * Whether only the recovery code opens the current pair here: its key is gone, or nothing is
+             * sealed for it. The one rule for sealing, moving and the screens alike.
+             */
             val needsTheCode: Boolean get() = phoneKeyLost || keys.current.wrapped == null
 
             override val recovery: RecoveryStatus
@@ -160,7 +163,7 @@ class CodeVault(
     val recovery: Recovery = Recovery()
 
     /** Whether new codes are sealed to the current pair. */
-    val isReady: Boolean get() = (state as? State.Ready)?.phoneKeyLost == false
+    val isReady: Boolean get() = (state as? State.Ready)?.needsTheCode == false
 
     /**
      * [plain] sealed to the current pair once the keys are ready, as before until [prepare] has ended or
@@ -169,7 +172,7 @@ class CodeVault(
     override fun seal(plain: String): String = when (val now = state) {
         State.Preparing, State.NoPairYet -> legacy.seal(plain)
         is State.Ready -> {
-            if (now.phoneKeyLost) throw SecretFieldError.KeyUnavailable()
+            if (now.needsTheCode) throw SecretFieldError.KeyUnavailable()
             CodeSealing.seal(plain, now.keys.current.point, random)
         }
         is State.Closed -> throw SecretFieldError.KeyUnavailable()
