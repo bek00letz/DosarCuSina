@@ -102,7 +102,11 @@ class UnlockSession(
         try {
             val result = ask(reason)
             // Only the phone's lock opens the session: a yes without one keeps nothing open once a lock is set.
-            if (result == UnlockResult.SUCCESS && locksApply) isOpen = true
+            if (result == UnlockResult.SUCCESS && locksApply) {
+                isOpen = true
+                // The yes settles any stay away under way: the question itself may have covered the app.
+                away.forget()
+            }
             result
         } finally {
             isAuthenticating = false
@@ -178,9 +182,21 @@ class UnlockSession(
         }
     }
 
-    /** Notes when the app leaves the foreground; closes the session if away beyond [AWAY_GRACE_MILLIS]. */
+    /**
+     * Notes when the app leaves the foreground, only while the session is open: a closed session has
+     * nothing to close, and the phone's lock question covering the app (a PIN or pattern can) must not
+     * count against the session its yes opens.
+     */
     fun onBackgrounded() {
-        away.left()
+        if (isOpen) away.left()
+    }
+
+    /**
+     * The screen went off ([AwayTime.screenOff]); [screenIsOn] says whether it is on again by the time
+     * the app is told. Word of it that comes late, for a stay already settled, closes the session now.
+     */
+    fun onScreenOff(screenIsOn: Boolean) {
+        if (away.screenOff(screenIsOn)) isOpen = false
     }
 
     /**

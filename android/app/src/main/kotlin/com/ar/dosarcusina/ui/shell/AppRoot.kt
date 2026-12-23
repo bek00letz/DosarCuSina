@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.PowerManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -364,7 +365,8 @@ private fun rememberPickerStay(session: UnlockSession): PickerStay {
     val context = LocalContext.current
     DisposableEffect(context, session) {
         val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = session.away.screenOff()
+            override fun onReceive(context: Context, intent: Intent) =
+                session.onScreenOff(context.getSystemService(PowerManager::class.java)?.isInteractive == true)
         }
         val screenOff = IntentFilter(Intent.ACTION_SCREEN_OFF)
         ContextCompat.registerReceiver(context, receiver, screenOff, ContextCompat.RECEIVER_NOT_EXPORTED)

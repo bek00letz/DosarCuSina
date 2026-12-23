@@ -7,6 +7,7 @@ package com.ar.dosarcusina.ui.locks
  * Time in a picker the app opened and waits on (the camera, photos, files, contacts, a permission)
  * isn't time away, as on the iPhone, where pickers open inside the app: up to [PICKER_GRACE_MILLIS],
  * once per opening, and never once the screen went off meanwhile. Past that, the whole stay counts.
+ * A screen going off that Android tells the app of only once it is back ([screenOff]) still counts.
  */
 class AwayTime(private val clock: () -> Long) {
     private var leftAt: Long? = null
@@ -17,9 +18,16 @@ class AwayTime(private val clock: () -> Long) {
     /** The screen went off since the app left the front ([screenOff]). */
     private var screenWentOff = false
 
+    /**
+     * When the app came back from a stay of a minute or more that a picker alone excused, until the
+     * app next leaves: a screen going off that Android tells of late belongs to that stay ([screenOff]).
+     */
+    private var excusedBackAt: Long? = null
+
     /** The app left the front. A second call before it came back keeps the first moment. */
     fun left() {
         if (leftAt == null) leftAt = clock()
+        excusedBackAt = null
     }
 
     /**
@@ -33,15 +41,18 @@ class AwayTime(private val clock: () -> Long) {
         leftAt = null
         pickerOpenedAt = null
         screenWentOff = false
+        val stay = clock() - since
         val allowed = if (inPicker) maxOf(PICKER_GRACE_MILLIS, AWAY_GRACE_MILLIS) else AWAY_GRACE_MILLIS
-        return clock() - since >= allowed
+        excusedBackAt = clock().takeIf { inPicker && stay in AWAY_GRACE_MILLIS until allowed }
+        return stay >= allowed
     }
 
-    /** Forgets a stay away: the session was closed by hand. */
+    /** Forgets a stay away: the session was closed by hand, or opened with the phone's lock. */
     fun forget() {
         leftAt = null
         pickerOpenedAt = null
         screenWentOff = false
+        excusedBackAt = null
     }
 
     /**
@@ -60,9 +71,23 @@ class AwayTime(private val clock: () -> Long) {
         if (leftAt == null) pickerOpenedAt = null
     }
 
-    /** The screen went off: the stay away counts in full, whatever was open. */
-    fun screenOff() {
-        if (leftAt != null) screenWentOff = true
+    /**
+     * The screen went off: the stay away counts in full, whatever was open. Whether that closes the
+     * session now, for a stay already settled.
+     *
+     * Since Android 14 an app waiting behind a picker can be held as cached, and is told of the screen
+     * going off only as it comes back, after [cameBack] settled the stay. So word of it with the app in
+     * front and the screen on ([screenIsOn]), within [LATE_SCREEN_OFF_MILLIS] of a return that a
+     * picker alone excused, belongs to that stay: it closes the session then.
+     */
+    fun screenOff(screenIsOn: Boolean): Boolean {
+        if (leftAt != null) {
+            screenWentOff = true
+            return false
+        }
+        val backAt = excusedBackAt
+        excusedBackAt = null
+        return screenIsOn && backAt != null && clock() - backAt <= LATE_SCREEN_OFF_MILLIS
     }
 
     companion object {
@@ -74,5 +99,12 @@ class AwayTime(private val clock: () -> Long) {
          * enough to find a file or take a photo; longer, and the person has likely gone elsewhere.
          */
         const val PICKER_GRACE_MILLIS: Long = 5 * 60_000L
+
+        /**
+         * How soon after the app is back a screen going off is still word held back from the stay
+         * ([screenOff]): Android hands a cached app what it held as the app starts, within moments.
+         * Later, the screen went off with the app in front, which isn't time away.
+         */
+        const val LATE_SCREEN_OFF_MILLIS: Long = 5_000L
     }
 }

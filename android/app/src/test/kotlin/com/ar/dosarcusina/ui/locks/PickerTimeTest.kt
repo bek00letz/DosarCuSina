@@ -15,16 +15,19 @@ import org.junit.jupiter.api.Test
 class PickerTimeTest {
     private var now = 0L
 
-    private fun openSession(): UnlockSession = runBlocking {
+    /** A session not opened yet, on a phone with a screen lock whose question says yes. */
+    private fun closedSession(): UnlockSession {
         val phone = object : DeviceSecurity {
             override fun hasScreenLock() = true
         }
         val prompt = object : LockPrompt {
             override suspend fun confirm(reason: String) = UnlockResult.SUCCESS
         }
-        val session = UnlockSession(prompt = prompt, monotonicClock = { now }, deviceSecurity = phone)
-        assertEquals(UnlockResult.SUCCESS, session.unlock("Deschide"))
-        session
+        return UnlockSession(prompt = prompt, monotonicClock = { now }, deviceSecurity = phone)
+    }
+
+    private fun openSession(): UnlockSession = closedSession().also { session ->
+        assertEquals(UnlockResult.SUCCESS, runBlocking { session.unlock("Deschide") })
     }
 
     /** The app leaves for [millis] and comes back. */
@@ -66,7 +69,7 @@ class PickerTimeTest {
     fun `the screen going off in a picker counts as away`() {
         val session = openSession()
         session.away.pickerOpened()
-        session.leaveFor(2 * minute) { away.screenOff() }
+        session.leaveFor(2 * minute) { onScreenOff(screenIsOn = false) }
         assertFalse(session.isUnlocked)
     }
 
@@ -153,5 +156,80 @@ class PickerTimeTest {
             ),
             pickers,
         )
+    }
+
+    /** Two minutes in a picker, excused, and back in front with the section open. */
+    private fun UnlockSession.excusedStay(millis: Long = 2 * minute) {
+        away.pickerOpened()
+        leaveFor(millis)
+        away.pickerAnswered()
+        assertTrue(isUnlocked)
+    }
+
+    @Test
+    fun `word of the screen going off that comes as the app is back closes a stay a picker excused`() {
+        val session = openSession()
+        session.excusedStay()
+        now += 1_000L
+        session.onScreenOff(screenIsOn = true)
+        assertFalse(session.isUnlocked)
+    }
+
+    @Test
+    fun `late word of the screen going off leaves a picker's stay under a minute open`() {
+        val session = openSession()
+        session.excusedStay(30_000L)
+        now += 1_000L
+        session.onScreenOff(screenIsOn = true)
+        assertTrue(session.isUnlocked)
+    }
+
+    @Test
+    fun `the screen going off long after the return isn't time away`() {
+        val session = openSession()
+        session.excusedStay()
+        now += AwayTime.LATE_SCREEN_OFF_MILLIS + 1
+        session.onScreenOff(screenIsOn = true)
+        assertTrue(session.isUnlocked)
+    }
+
+    @Test
+    fun `the screen going off now with the app in front is no late word of the stay`() {
+        val session = openSession()
+        session.excusedStay()
+        now += 1_000L
+        session.onScreenOff(screenIsOn = false)
+        assertTrue(session.isUnlocked)
+    }
+
+    @Test
+    fun `a minute over the phone's lock question, answered yes before the return, keeps the session open`() {
+        val session = closedSession()
+        // The question covers the app with a screen of its own: the app goes to the back, closed.
+        session.onBackgrounded()
+        now += 2 * minute
+        assertEquals(UnlockResult.SUCCESS, runBlocking { session.unlock("Deschide") })
+        session.onForegrounded()
+        assertTrue(session.isUnlocked)
+    }
+
+    @Test
+    fun `a minute over the phone's lock question, answered yes after the return, keeps the session open`() {
+        val session = closedSession()
+        session.onBackgrounded()
+        now += 2 * minute
+        session.onForegrounded()
+        assertEquals(UnlockResult.SUCCESS, runBlocking { session.unlock("Deschide") })
+        assertTrue(session.isUnlocked)
+    }
+
+    @Test
+    fun `a yes from the phone's lock settles a stay away already under way`() {
+        val session = openSession()
+        session.onBackgrounded()
+        now += 2 * minute
+        assertEquals(UnlockResult.SUCCESS, runBlocking { session.unlock("Deschide") })
+        session.onForegrounded()
+        assertTrue(session.isUnlocked)
     }
 }
