@@ -152,6 +152,25 @@ class FormsComeBackTest {
         }
     }
 
+    @Test
+    fun aCodeTypedUnderDateImportanteComesBackAndIsNotInTheSavedState() {
+        val car = records.car()
+        val saved = SavedStates()
+        records.open(AppRoute.Asset(car.id)).use { scenario ->
+            screen.tap("Adaugă un rând")
+            // A row named like a code is kept as one, its field hidden like a PIN.
+            screen.type("Ce este", CODE_NAME)
+            screen.type("Codul", CODE)
+            saved.watching(scenario) { scenario.recreate() }
+
+            screen.waitFor("the row made again") { screen.exists(hasSetTextAction() and hasText(CODE_NAME)) }
+            screen.tapDescribed("Arată")
+            screen.waitFor("the code typed, shown") { screen.exists(hasSetTextAction() and hasText(CODE)) }
+            assertFalse("the code isn't in the saved state", saved.holds(CODE))
+            assertFalse("the row's name isn't in the saved state", saved.holds(CODE_NAME))
+        }
+    }
+
     /** Writes [words] as a row of the visit's own work: a car's service asks what was done, not a note. */
     private fun FormOnScreen.writeWork(words: String) {
         tap("Adaugă un rând")
@@ -161,6 +180,8 @@ class FormsComeBackTest {
     private companion object {
         /** Typed into a form: found again after the screen is made again, never in its saved state. */
         const val NOTE = "Revizie cod RV7319"
+        const val CODE_NAME = "Cod alarmă"
+        const val CODE = "Poarta RV7319"
         const val REMOVE_PAPER = "Scoate poza"
         const val SAVE_VISIT = "Salvează vizita"
         const val DONE = "Am rezolvat"

@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -34,6 +35,14 @@ internal class FormOnScreen(private val compose: ComposeTestRule) {
             node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == title }
         }
         compose.onAllNodes(rowOrButton)[row + 1].performClick()
+        compose.waitForIdle()
+    }
+
+    /** Taps the control a screen reader names [description] (an icon's button, „Arată”), once it shows. */
+    fun tapDescribed(description: String) {
+        val matcher = hasContentDescription(description) and hasClickAction()
+        waitFor("„$description”") { exists(matcher) }
+        compose.onAllNodes(matcher)[0].shown().performClick()
         compose.waitForIdle()
     }
 
