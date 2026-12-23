@@ -77,9 +77,9 @@ class UnlockSession(
     private var isOpen: Boolean by mutableStateOf(false)
 
     /**
-     * Whether the phone has a screen lock, read again whenever the app comes to the front and before every
-     * question. Without one, the locks don't lock: the person's choices stay, and apply again by themselves once a
-     * screen lock is set.
+     * Whether the phone has a screen lock, read again whenever the app comes to the front or its window
+     * gets the focus back ([onForegrounded]), and before every question. Without one, the locks don't
+     * lock: the person's choices stay, and apply again by themselves once a screen lock is set.
      */
     var locksApply: Boolean by mutableStateOf(deviceSecurity.hasScreenLock())
         private set
@@ -183,6 +183,12 @@ class UnlockSession(
         away.left()
     }
 
+    /**
+     * The app is in front again, or its window has the focus back: in split screen the app stays in
+     * front while the phone's screen lock is changed in the other half, so the lock is read again here
+     * either way. Time away counts only after [onBackgrounded]; a window that only lost the focus was
+     * never away.
+     */
     fun onForegrounded() {
         locksApply = deviceSecurity.hasScreenLock()
         if (away.cameBack()) isOpen = false

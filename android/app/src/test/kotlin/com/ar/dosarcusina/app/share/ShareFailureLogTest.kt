@@ -112,6 +112,18 @@ class ShareFailureLogTest {
     }
 
     @Test
+    fun `text too long is its own reason, told after a file too large and said with text's limit`() {
+        assertEquals(ShareFailure.TEXT_TOO_LONG, ShareFailure.of(ShareInbox.TextTooLong()))
+        assertEquals(ShareFailure.TEXT_TOO_LONG, ShareFailure.of("textTooLong"))
+        val order = ShareFailure.MOST_TELLING_FIRST
+        assertEquals(order.indexOf(ShareFailure.TOO_LARGE) + 1, order.indexOf(ShareFailure.TEXT_TOO_LONG))
+        assertEquals("Textul e prea lung", ShareFailureWording.title(ShareFailure.TEXT_TOO_LONG, 1))
+        assertEquals("Textele sunt prea lungi", ShareFailureWording.title(ShareFailure.TEXT_TOO_LONG, 2))
+        val advice = ShareFailureWording.advice(ShareFailure.TEXT_TOO_LONG)
+        assertTrue(advice.contains("cel mult 1 MB de text"), advice)
+    }
+
+    @Test
     fun `an error's kind is read from the system's own words, never kept`() {
         val noSpace = java.io.IOException("write failed: ENOSPC (No space left on device)")
         assertEquals(ShareFailure.NO_ROOM, ShareFailure.of(noSpace))
