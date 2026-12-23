@@ -19,6 +19,9 @@ class ShellRouter(
 ) {
     private var stacks by mutableStateOf(AppTab.entries.associateWith(restored::stack))
 
+    /** What was typed into the screens' searches, in memory only ([TypedSearches]). */
+    val typed: TypedSearches = TypedSearches()
+
     /** The shell's sheet and the screens' own, and the routes that wait for them. */
     val sheets: ShellSheets = ShellSheets(::follow).apply { present(restored.sheet) }
 
@@ -58,6 +61,7 @@ class ShellRouter(
     fun leave(route: AppRoute) {
         if (stacks.values.none { route in it }) return
         stacks = stacks.mapValues { (_, path) -> path.filterNot { it == route } }
+        typed.keepOnly(stacks.values)
     }
 
     /** Selecting the tab that is already showing goes back to its first screen. */
@@ -83,6 +87,7 @@ class ShellRouter(
 
     private fun setStack(tab: AppTab, path: List<AppRoute>) {
         stacks = stacks + (tab to path)
+        typed.keepOnly(stacks.values)
     }
 }
 
