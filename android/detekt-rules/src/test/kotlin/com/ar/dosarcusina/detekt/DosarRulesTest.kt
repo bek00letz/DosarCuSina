@@ -56,6 +56,7 @@ class DosarRulesTest {
             "DosarTodayOutsideClock" to 4,
             "DosarUnitOutsideActions" to 2,
             "DosarActivityOutsideOtherApps" to 6,
+            "DosarPictureOutsideDecoding" to 4,
         )
 
         @JvmStatic
