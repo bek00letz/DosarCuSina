@@ -23,6 +23,8 @@ object ShareFailureWording {
             Word.shared("Nu pot deschide cele %lld fișiere", Word.count(count)).written()
         ShareFailure.TOO_LARGE ->
             Word.shared("Cele %lld fișiere sunt prea mari", Word.count(count)).written()
+        ShareFailure.TEXT_TOO_LONG ->
+            Word.shared("Cele %lld texte sunt prea lungi", Word.count(count)).written()
         ShareFailure.NOT_HANDED_OVER, ShareFailure.COULD_NOT_COPY ->
             Word.shared("Cele %lld fișiere nu s-au trimis", Word.count(count)).written()
         ShareFailure.INBOX_UNAVAILABLE ->
@@ -54,6 +56,10 @@ object ShareFailureWording {
         ).written()
         ShareFailure.TOO_LARGE ->
             Word.shared("Trimite actele câte unul, sau ca poze în loc de un PDF mare.").written()
+        ShareFailure.TEXT_TOO_LONG -> Word.shared(
+            "Pot citi cel mult %@ de text. Păstrează doar partea cu documentul și trimite-o din nou.",
+            Word.text(ShareInbox.textLimitWords),
+        ).written()
         ShareFailure.NOT_HANDED_OVER -> Word.shared(
             "Telefonul nu mi-a dat cele %lld fișiere. Încearcă din nou din aplicația din care le-ai trimis.",
             Word.count(count),
@@ -83,6 +89,8 @@ object ShareFailureWording {
             Word.shared("Nu am putut deschide %lld fișiere.", Word.count(count)).written()
         ShareFailure.TOO_LARGE ->
             Word.shared("%lld fișiere sunt prea mari.", Word.count(count)).written()
+        ShareFailure.TEXT_TOO_LONG ->
+            Word.shared("%lld texte sunt prea lungi.", Word.count(count)).written()
         ShareFailure.NOT_HANDED_OVER, ShareFailure.COULD_NOT_COPY ->
             Word.shared("%lld fișiere nu au ajuns.", Word.count(count)).written()
         ShareFailure.INBOX_UNAVAILABLE ->

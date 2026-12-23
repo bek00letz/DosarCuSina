@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ar.dosarcusina.app.ai.AIProvider
 import com.ar.dosarcusina.app.ai.AISettingsStore
+import com.ar.dosarcusina.app.capture.CaptureInput
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.core.capture.CaptureAlternative
@@ -211,9 +212,10 @@ fun CaptureReviewView(
         if (uris.isEmpty()) return@rememberOtherAppLauncher
         scope.launch {
             runCatching {
-                uris.mapNotNull { uri ->
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?.let { CapturePayload.Images.Page(it) }
+                withContext(Dispatchers.IO) {
+                    uris.mapNotNull { uri ->
+                        PickedFileStorage.bytes(context, uri)?.let { CapturePayload.Images.Page(it) }
+                    }
                 }
             }.onSuccess { pages ->
                 if (pages.isNotEmpty()) {
@@ -222,8 +224,9 @@ fun CaptureReviewView(
                 } else {
                     backError = CaptureReviewWording.photoDidNotOpen
                 }
-            }.onFailure {
-                backError = CaptureReviewWording.photoDidNotOpen
+            }.onFailure { error ->
+                val tooLarge = error as? CaptureInput.InputError.TooLarge
+                backError = tooLarge?.message ?: CaptureReviewWording.photoDidNotOpen
             }
         }
     }

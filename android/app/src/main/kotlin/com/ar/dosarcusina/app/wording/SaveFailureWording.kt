@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.app.wording
 
+import com.ar.dosarcusina.app.capture.CaptureInput
 import com.ar.dosarcusina.archive.ArchiveError
 import com.ar.dosarcusina.archive.DosarZipEngine
 import com.ar.dosarcusina.core.wording.Word
@@ -34,6 +35,8 @@ object SaveFailureWording {
         is SecretFieldError -> secretMessage(error)
         is ArchiveError -> archiveMessage(error)
         is DosarZipEngine.ZipError -> zipMessage(error)
+        // A picked file too large, or text too long or not UTF-8, already says why in its words.
+        is CaptureInput.InputError -> error.message
         is CaptureFilingError.Locked ->
             Word.app("Secțiunea e protejată. Deschide-o cu Face ID sau cu codul, apoi salvează.").written()
         else -> null
