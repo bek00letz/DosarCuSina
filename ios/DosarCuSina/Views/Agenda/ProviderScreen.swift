@@ -40,6 +40,9 @@ private struct ProviderContent: View {
     @State private var isConfirmingDelete = false
     @State private var error: UserFacingError?
     @State private var toast: DSToast?
+    /// The notes were typed in on this visit: their notice waits for the next one, never shown
+    /// while they are being written.
+    @State private var typedNotes = false
 
     init(provider: Provider) {
         self.provider = provider
@@ -151,7 +154,14 @@ private struct ProviderContent: View {
         VStack(alignment: .leading, spacing: DS.Space.xs) {
             DSSectionHeader("Note")
             DSTextField("Note", text: $notes, kind: .longText, prompt: "Program, prețuri, cum ajungi la el", footnote: "Se salvează pe măsură ce scrii.")
-                .onChange(of: notes) { _, _ in scheduleNotesSave() }
+                .onChange(of: notes) { _, _ in
+                    typedNotes = true
+                    scheduleNotesSave()
+                }
+            // A firm has no section to keep a code in: the notice only says so.
+            if !typedNotes {
+                CodeNotice(place: .firmNote(provider))
+            }
         }
     }
 

@@ -79,6 +79,12 @@ struct KeyFactsPocket: View {
     private func factRow(_ row: FactRow) -> some View {
         if row.isSecret {
             secretRow(row)
+        } else if row.isCustom, let id = UUID(uuidString: row.id) {
+            // One of the person's own rows, saved: under it, whether it holds a code.
+            VStack(alignment: .leading, spacing: DS.Space.xs) {
+                plainRow(row)
+                CodeNotice(place: .row(asset, rowID: id), toast: $toast)
+            }
         } else {
             plainRow(row)
         }
@@ -243,7 +249,7 @@ private struct CustomFactEditor: View {
             } else {
                 DSTextField("Valoarea", text: $value)
             }
-            DSToggleField("Cod secret", isOn: Binding(get: { isSecret }, set: setSecret), footnote: "Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.")
+            DSToggleField("Cod secret", isOn: Binding(get: { isSecret }, set: setSecret), footnote: LocalizedStringKey(CodeKeepingWording.whatASecretRowIs))
             if !isSecret {
                 DSToggleField("Nu arăta în căutare", isOn: $isSensitive)
             }

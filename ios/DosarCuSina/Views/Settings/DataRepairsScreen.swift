@@ -61,6 +61,10 @@ struct DataRepairsScreen: View {
                             .textCase(nil)
                         }
                     }
+                } footer: {
+                    if let step = group.findings.first?.step, let footnote = DataRepairs.step(step).footnote {
+                        Text(verbatim: footnote)
+                    }
                 }
             }
         }

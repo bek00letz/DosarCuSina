@@ -16,6 +16,7 @@ struct CodesInNotesStep: DataRepairStep {
     var title: String { CodeKeepingWording.suggestionTitle }
     var isSuggestion: Bool { true }
     var applyTitle: String { CodeKeepingWording.suggestionApply }
+    var footnote: String? { CodeKeepingWording.suggestionFootnote }
     /// Seals what it keeps: the phone's own key, as every secret row's.
     var sealer: SecretSealer = .device
     /// The notices the person put away on this phone, left out here too.
@@ -28,12 +29,11 @@ struct CodesInNotesStep: DataRepairStep {
         let sections = bySection.values.compactMap { $0.first?.section }.sorted { ($0.name, $0.id.uuidString) < ($1.name, $1.id.uuidString) }
         let kept = sections.map { section -> DataRepairFinding in
             let count = bySection[section.id, default: []].reduce(0) { $0 + $1.codeCount }
-            let name = section.isSensitive(among: templates) || !CodesInText.find(in: section.name).isEmpty
-                ? LockedWording.section : section.name
+            let unnamed = section.isSensitive(among: templates) || !CodesInText.find(in: section.name).isEmpty
             return DataRepairFinding(
                 id: "\(Self.id.rawValue):\(section.id.uuidString):\(count)",
                 step: Self.id,
-                message: CodeKeepingWording.suggestion(section: name, count: count),
+                message: unnamed ? CodeKeepingWording.lockedSuggestion(count: count) : CodeKeepingWording.suggestion(section: section.name, count: count),
                 subject: .codesInNotes(sectionID: section.id, read: Self.read(bySection[section.id, default: []]))
             )
         }

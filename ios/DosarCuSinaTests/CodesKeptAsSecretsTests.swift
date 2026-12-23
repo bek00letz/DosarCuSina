@@ -197,6 +197,41 @@ struct CodesKeptAsSecretsTests {
         #expect(!dismissals.isDismissed(place), "A change to the record brings it back")
     }
 
+    @Test func theNoticeSaysWhatItFoundByItsNamesNeverItsValues() {
+        let one = CodeKeepingWording.notice(for: .inText(CodesInText.find(in: "Parola Wi-Fi: Soare2024")), inRow: false)
+        #expect(one.title == "Nota pare să aibă un cod: „Parola Wi-Fi”.")
+        #expect(one.keep == "Păstrează-l ca cod secret")
+        #expect(one.notACode == "Nu e un cod")
+        #expect(one.nowhere == "Aici nu-l pot păstra ca secret: codurile secrete stau în Date importante, într-o secțiune.")
+        #expect(String(localized: one.kept) == "Am păstrat „Parola Wi-Fi” ca cod secret, în Date importante.")
+
+        let two = CodeKeepingWording.notice(for: .inText(CodesInText.find(in: "PUK: 12345678\nPIN: 0000")), inRow: false)
+        #expect(two.title == "Nota pare să aibă 2 coduri: „PUK” și „PIN”.")
+        #expect(two.keep == "Păstrează-le ca coduri secrete")
+        #expect(two.notACode == "Nu sunt coduri")
+        #expect(String(localized: two.kept) == "Am păstrat „PUK” și „PIN” ca coduri secrete, în Date importante.")
+
+        let inRow = CodeKeepingWording.notice(for: .inText(CodesInText.find(in: "Sus, parola admin: Exemplu#1")), inRow: true)
+        #expect(inRow.title == "Rândul pare să aibă un cod: „Parola admin”.")
+        let wholeRow = CodeKeepingWording.notice(for: .wholeRow(label: "Cod alarmă"), inRow: true)
+        #expect(wholeRow.title == "Rândul pare un cod.")
+        #expect(wholeRow.keep == "Fă-l cod secret")
+        #expect(String(localized: wholeRow.kept) == "Am păstrat „Cod alarmă” ca cod secret, în Date importante.")
+
+        for words in [one, two, inRow, wholeRow] {
+            for said in [words.title, words.keep, words.nowhere, words.notACode, String(localized: words.kept)] {
+                for code in ["Soare2024", "12345678", "0000", "Exemplu#1"] {
+                    #expect(!said.contains(code), "\(said): a code's value is never said")
+                }
+            }
+        }
+    }
+
+    @Test func aLockedSectionsSuggestionNeverNamesIt() {
+        #expect(CodeKeepingWording.lockedSuggestion(count: 1) == "Secțiune protejată: un cod într-o notă")
+        #expect(CodeKeepingWording.suggestion(section: "Casa din exemplu", count: 2) == "„Casa din exemplu”: 2 coduri în note")
+    }
+
     @Test func examplesAreLeftOut() throws {
         let context = try makeContext()
         let actions = AssetActions(context: context, calendar: .bucharest, now: { noon("2026-12-23") }, sealer: .ephemeral())

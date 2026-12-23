@@ -567,6 +567,10 @@ private struct GalleryStates: View {
             DSNotice(.warning, title: galleryWords("Pașaportul expiră în 5 luni"), message: galleryWords("Multe țări din afara UE cer cel puțin 6 luni de valabilitate."))
             DSNotice(.error, title: galleryWords("Nu am putut salva"), message: galleryWords("Spațiul de pe telefon e plin. Eliberează puțin spațiu și încearcă din nou."))
             DSNotice(.success, title: galleryWords("Copia de siguranță e gata"))
+            DSNotice(.info, systemImage: "key.fill", title: Text(galleryWords("Nota pare să aibă un cod: „Parola Wi-Fi”.")),
+                     message: Text(galleryWords("Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.")),
+                     actionTitle: Text(galleryWords("Păstrează-l ca cod secret")), action: {},
+                     secondaryTitle: Text(galleryWords("Nu e un cod")), secondaryAction: {})
             GallerySection(title: "Factura e deja în dosar", note: "DSFiledPaperNotice: în verificare, în formularul vizitei și la „Am rezolvat”. „E altă factură” apare doar când potrivirea nu e sigură.") {
                 DSFiledPaperNotice(filed: Self.filed(.number), paper: .bill, onOpen: {}, onAnother: {})
                 DSFiledPaperNotice(filed: Self.filed(.numberOnly), paper: .invoice, onOpen: {}, onAnother: {})

@@ -84,7 +84,7 @@
       "comment" : "Repair: a whole bank card number kept in a section's, a firm's or a category's text."
     },
     "„%@”: %@" : {
-      "comment" : "Suggestion: a section's notes hold codes. The first argument is the section's name, or „Secțiune protejată”; the second how many codes („2 coduri în note”)."
+      "comment" : "Suggestion: a section's notes hold codes. The first argument is the section's name; the second how many codes („2 coduri în note”)."
     },
     "„%@”: un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret." : {
       "comment" : "Suggestion that can't be applied: a household deadline's or a firm's note holds a code, which only a section can keep. The argument is its name."
@@ -657,6 +657,35 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld de categorii ascunse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld coduri" : {
+      "comment" : "Notice under a note or a row: how many codes it seems to hold, with Romanian plural forms (un cod, 2 coduri, 20 de coduri).",
+      "localizations" : {
+        "ro" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld coduri"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "un cod"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de coduri"
                 }
               }
             }
@@ -1610,8 +1639,14 @@
     "Ai văzut cum ajunge aici o factură. Datele de pe ea nu sunt reale." : {
 
     },
+    "Aici nu le pot păstra ca secrete: codurile secrete stau în Date importante, într-o secțiune." : {
+      "comment" : "Notice under a note no section holds (a household deadline's, a firm's) that holds several codes."
+    },
     "Aici nu se notează vizite" : {
       "comment" : "The visit form opened for a section whose category has none."
+    },
+    "Aici nu-l pot păstra ca secret: codurile secrete stau în Date importante, într-o secțiune." : {
+      "comment" : "Notice under a note no section holds (a household deadline's, a firm's) that holds one code."
     },
     "Ajutor" : {
       "comment" : "About: opens the help page on the app's website: common questions, asking for help, reporting a problem."
@@ -1951,6 +1986,9 @@
     },
     "Am înțeles" : {
       "comment" : "Button that closes an error alert.\nPuts away a repair finding that only says what to do."
+    },
+    "Am păstrat %@ ca %@, în Date importante." : {
+      "comment" : "Toast once codes typed in a note are kept as secret rows, with „Anulează”. The first argument names them („„Parola Wi-Fi””), the second says „cod secret” or „coduri secrete”."
     },
     "Am păstrat doar documentul, fără ce e în jur." : {
       "comment" : "The review: the document was cut out of its photo."
@@ -2320,7 +2358,7 @@
       "comment" : "VoiceOver label of a hidden secret code."
     },
     "Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță." : {
-
+      "comment" : "What a secret row is: under the „Cod secret” switch of a row under Date importante, and under the notice that offers to keep a code typed in a note as one."
     },
     "Asigurare" : {
 
@@ -3332,6 +3370,9 @@
     "Cod loc de consum gaze (CLC)" : {
 
     },
+    "cod secret" : {
+      "comment" : "Toast once one code is kept as a secret row: what it is kept as („Am păstrat „Parola Wi-Fi” ca cod secret, …”)."
+    },
     "Cod secret" : {
 
     },
@@ -3370,6 +3411,9 @@
     },
     "Coduri PIN" : {
       "comment" : "Header of the secret codes on a document page."
+    },
+    "coduri secrete" : {
+      "comment" : "Toast once several codes are kept as secret rows: what they are kept as („Am păstrat „PUK” și „PIN” ca coduri secrete, …”)."
     },
     "Coduri, numere și tot ce cauți des." : {
       "comment" : "Pocket explanation."
@@ -3578,6 +3622,9 @@
     },
     "Copie de siguranță" : {
       "comment" : "Settings section."
+    },
+    "Copiile de siguranță făcute înainte păstrează notele cum erau." : {
+      "comment" : "Footnote under the suggestions to keep codes typed in notes as secret rows: backups made before still hold the notes as they were."
     },
     "Corectează" : {
       "comment" : "Applies one repair from the repair list."
@@ -4625,6 +4672,9 @@
     },
     "Fă o poză poliței, ca s-o ai la îndemână." : {
       "comment" : "Claim check: no policy filed."
+    },
+    "Fă-l cod secret" : {
+      "comment" : "Notice under a row whose name is a code's: makes the row a secret row."
     },
     "Fă-le pe toate" : {
       "comment" : "Applies every suggestion of one kind."
@@ -6383,6 +6433,9 @@
     "Nota intră în stelele celui care a lucrat." : {
       "comment" : "Footnote under a job rating."
     },
+    "Nota pare să aibă %@: %@." : {
+      "comment" : "Notice under a saved note that holds codes. The first argument says how many („un cod”, „2 coduri”), the second names them („„Parola Wi-Fi” și „PIN””), never their values."
+    },
     "Notat pe %@" : {
       "comment" : "Under the last meter index: the day it was recorded."
     },
@@ -6584,6 +6637,9 @@
     "Nu e încă în dosar" : {
 
     },
+    "Nu e un cod" : {
+      "comment" : "Notice under a note or a row that holds one code: puts the notice away until it changes."
+    },
     "Nu ești conectat la iCloud" : {
       "comment" : "iCloud sync status: no iCloud account on the phone."
     },
@@ -6640,6 +6696,9 @@
     },
     "Nu știu până când e valabilă. Adaugă termenul poliței." : {
       "comment" : "Claim check: the policy's deadline isn't in the binder."
+    },
+    "Nu sunt coduri" : {
+      "comment" : "Notice under a note or a row that holds several codes: puts the notice away until it changes."
     },
     "Nu sunt în dosar. Acolo merge oricare, dacă e valabil și la %@ după ce te întorci. Adaugă-l cu o poză și verific." : {
       "comment" : "Trip check: neither an ID card nor a passport in the binder, for a trip to Moldova or the Western Balkans. The argument is a number of months."
@@ -7129,6 +7188,12 @@
     },
     "Păstrează și poza documentului" : {
 
+    },
+    "Păstrează-l ca cod secret" : {
+      "comment" : "Notice under a note or a row that holds one code: keeps it as a secret row under Date importante."
+    },
+    "Păstrează-le ca coduri secrete" : {
+      "comment" : "Notice under a note or a row that holds several codes: keeps them as secret rows under Date importante."
     },
     "Păstrez doar banca, tipul cardului, ultimele 4 cifre și data expirării. Poza și numărul întreg nu se păstrează." : {
 
@@ -7730,6 +7795,12 @@
     "Rândul de pe factură" : {
       "comment" : "Title when editing a bill line."
     },
+    "Rândul pare să aibă %@: %@." : {
+      "comment" : "Notice under an ordinary row under Date importante whose value holds codes. The first argument says how many („un cod”, „2 coduri”), the second names them („„Parola Wi-Fi” și „PIN””), never their values."
+    },
+    "Rândul pare un cod." : {
+      "comment" : "Notice under an ordinary row under Date importante whose name is a code's („Parolă Wi-Fi”)."
+    },
     "Rândurile adună %@. Dacă e totalul, lasă câmpul gol." : {
       "comment" : "Under a visit's cost: what its rows add up to, kept as the total while nothing is typed."
     },
@@ -8293,6 +8364,9 @@
     },
     "Secțiune protejată" : {
       "comment" : "A row in place of a section behind Face ID, on another section's page or a firm's; nothing about it shows until unlock."
+    },
+    "Secțiune protejată: %@" : {
+      "comment" : "A suggestion about a section behind Face ID, never named: the argument says what it is about („un cod într-o notă”)."
     },
     "Secțiune ștearsă" : {
       "comment" : "Capture review: the section chosen has gone."

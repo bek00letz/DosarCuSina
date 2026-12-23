@@ -236,6 +236,9 @@ struct SectionPocketList<UnderUpcoming: View>: View {
                                       providers: ProviderDirectory(context: context).providers(for: asset))
         let layout = contents.layout(pockets: pockets, revealed: addsKeyFact ? [.listed(.keyFacts)] : [])
         VStack(alignment: .leading, spacing: DS.Space.xl) {
+            // The section's own note isn't drawn on its page, only in „Editează”: what it holds
+            // that looks like a code is said first, saved.
+            CodeNotice(place: .sectionNote(asset), toast: $toast)
             if !layout.shown.contains(.listed(.upcoming)) { underUpcoming }
             ForEach(layout.shown, id: \.self) { pocket in
                 PocketView(pocket: pocket, asset: asset, definition: definition, toast: $toast, error: $error, addsKeyFact: $addsKeyFact, add: add)

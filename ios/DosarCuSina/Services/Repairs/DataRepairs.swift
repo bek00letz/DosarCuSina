@@ -231,6 +231,8 @@ protocol DataRepairStep {
     /// What applying one of its findings says on its button: "Corectează", or a suggestion's own
     /// verb ("Mută").
     var applyTitle: String { get }
+    /// Said under its group of findings, when there is something they leave as it was.
+    var footnote: String? { get }
     /// Changes only how something is stored, never what it says: runs without asking.
     var runsByItself: Bool { get }
     func runByItself(in context: ModelContext) throws
@@ -243,6 +245,7 @@ protocol DataRepairStep {
 extension DataRepairStep {
     var isSuggestion: Bool { false }
     var applyTitle: String { String(localized: "Corectează", comment: "Applies one repair from the repair list.") }
+    var footnote: String? { nil }
     var runsByItself: Bool { false }
     func runByItself(in context: ModelContext) throws {}
     func findings(_ scan: inout DataRepairScan) throws -> [DataRepairFinding] { [] }
