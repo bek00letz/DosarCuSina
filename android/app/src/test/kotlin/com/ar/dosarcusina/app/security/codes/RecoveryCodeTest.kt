@@ -26,6 +26,14 @@ class RecoveryCodeTest {
         val code = RecoveryCode.read("0123456789ABCDEFGHJKMNPQ")
         assertEquals(code, RecoveryCode.read("o123-4567 89ab-cdef ghjk-mnpq"))
         assertEquals(RecoveryCode.read("1111222233334444555566 66"), RecoveryCode.read("ILil222233334444555566-66"))
+        assertEquals(code, RecoveryCode.read("0123\u20134567\u201489AB\u2011CDEF\u2212GHJK\u00A0MNPQ"))
+    }
+
+    @Test
+    fun `a code is shown in six groups of four, which read back as the same code`() {
+        val code = checkNotNull(RecoveryCode.read("0123456789ABCDEFGHJKMNPQ"))
+        assertEquals("0123 4567 89AB CDEF GHJK MNPQ", code.grouped)
+        assertEquals(code, RecoveryCode.read(code.grouped))
     }
 
     @Test
