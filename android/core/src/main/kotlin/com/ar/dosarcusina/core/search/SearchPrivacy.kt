@@ -49,7 +49,7 @@ object SearchPrivacy {
     fun redacting(text: String, keeping: KeptWhole = KeptWhole.NOTHING): String {
         val characters = TextRules.characters(text)
         val worthLooking = characters.any(TextRules::isNumber) ||
-            text.contains(SealedText.PREFIX) || text.contains(PaymentCardNumbers.MASK)
+            text.contains(SealedText.FORM_START) || text.contains(PaymentCardNumbers.MASK)
         if (!worthLooking) return text
         return takingOut(characters, keeping, masked = true)
     }
@@ -64,7 +64,7 @@ object SearchPrivacy {
      */
     fun shown(text: String, keeping: KeptWhole = KeptWhole.NOTHING): String {
         val characters = TextRules.characters(text)
-        if (characters.none(TextRules::isNumber) && !text.contains(SealedText.PREFIX)) return text
+        if (characters.none(TextRules::isNumber) && !text.contains(SealedText.FORM_START)) return text
         val result = takingOut(characters, keeping, masked = false)
         if (result == text) return text
         return TextRules.trimming(words(result).joinToString(" ")) {
@@ -80,7 +80,7 @@ object SearchPrivacy {
     private fun takingOut(characters: List<String>, keeping: KeptWhole, masked: Boolean): String {
         var result = PaymentCardNumbers.redact(withoutCnpShaped(characters), keeping = keeping)
         if (masked) result = removing(PaymentCardNumbers.MASKED_PATTERN, result)
-        if (result.contains(SealedText.PREFIX)) {
+        if (result.contains(SealedText.FORM_START)) {
             result = piecesKeepingEmpty(result).filterNot(SealedText::isSealed).joinToString(" ")
         }
         return result
