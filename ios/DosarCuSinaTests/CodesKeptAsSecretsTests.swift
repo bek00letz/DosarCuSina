@@ -4,7 +4,7 @@ import Testing
 @testable import DosarCuSina
 
 /// A code typed into ordinary text, kept as a „Cod secret” row of its section
-/// (`AssetActions.keepCodes(from:)`): out of the text, sealed, in one undoable step; nowhere to go
+/// (`AssetActions.keepCodes(from:shown:)`): out of the text, sealed, in one undoable step; nowhere to go
 /// on what no section holds; and the suggestion for notes saved before (`CodesInNotesStep`), which
 /// names the section and never the code. Placeholder data only: every code here is made up.
 @MainActor
@@ -23,7 +23,7 @@ struct CodesKeptAsSecretsTests {
         try context.save()
 
         #expect(CodePlace.sectionNote(house).offer == .inText(CodesInText.find(in: house.notes ?? "")))
-        let receipt = try actions.keepCodes(from: .sectionNote(house))
+        let receipt = try actions.keepCodes(from: .sectionNote(house), shown: CodePlace.sectionNote(house).reading)
 
         #expect(house.notes == "Parola Wi-Fi: \(CodeKeepingWording.leftInText)\nCheia e la vecini.", "Only the code leaves the note")
         let row = try #require(house.customFacts.first)
@@ -47,12 +47,12 @@ struct CodesKeptAsSecretsTests {
         try actions.setCustomFacts(house, [named, inside])
 
         #expect(CodePlace.row(house, rowID: named.id).offer == .wholeRow(label: "Cod alarmă"))
-        try actions.keepCodes(from: .row(house, rowID: named.id))
+        try actions.keepCodes(from: .row(house, rowID: named.id), shown: CodePlace.row(house, rowID: named.id).reading)
         let kept = try #require(house.customFacts.first { $0.id == named.id })
         #expect(kept.isSecret && kept.label == "Cod alarmă")
         #expect(try sealer.open(kept.value) == "4321")
 
-        try actions.keepCodes(from: .row(house, rowID: inside.id))
+        try actions.keepCodes(from: .row(house, rowID: inside.id), shown: CodePlace.row(house, rowID: inside.id).reading)
         #expect(house.customFacts.map(\.label) == ["Cod alarmă", "Router", "Parola admin"], "The new row stands under the one it came from")
         #expect(house.customFacts[1].value == "Sus, parola admin: \(CodeKeepingWording.leftInText)")
         #expect(try sealer.open(house.customFacts[2].value) == "Exemplu#1")
@@ -67,14 +67,58 @@ struct CodesKeptAsSecretsTests {
             .create(title: "Revizie centrală", kind: .maintenance, dueDay: CalendarDay("2027-03-01"), for: house, notes: "PIN centrală 0000")
         let note = try HistoryActions(context: context, now: { noon("2026-12-23") }).addNote(on: house, "Interfon: 5555\nSună de două ori.").value
 
-        try actions.keepCodes(from: .deadlineNote(deadline))
-        try actions.keepCodes(from: .recordNote(note))
+        try actions.keepCodes(from: .deadlineNote(deadline), shown: CodePlace.deadlineNote(deadline).reading)
+        try actions.keepCodes(from: .recordNote(note), shown: CodePlace.recordNote(note).reading)
 
         #expect(deadline.notes == "PIN centrală \(CodeKeepingWording.leftInText)")
         #expect(note.note == "Interfon: \(CodeKeepingWording.leftInText)\nSună de două ori.")
         #expect(note.title == "Interfon: \(CodeKeepingWording.leftInText)", "A note's title, its first line, loses the code too")
         #expect(house.customFacts.map(\.label) == ["PIN centrală", "Interfon"])
         #expect(try house.customFacts.map { try sealer.open($0.value) } == ["0000", "5555"])
+    }
+
+    @Test func aTextChangedSinceItWasShownChangesNothing() throws {
+        let context = try makeContext()
+        let actions = AssetActions(context: context, calendar: .bucharest, now: { noon("2026-12-23") }, sealer: .ephemeral())
+        let house = try home(actions, in: context)
+        house.notes = "PIN: 0000"
+        try context.save()
+        let shown = CodePlace.sectionNote(house).reading
+
+        // Changed meanwhile, here or on another phone: another code, the same code elsewhere.
+        house.notes = "PIN: 0000\nPUK: 12345678"
+        try context.save()
+        #expect(throws: CodeKeepingError.changedSinceShown) {
+            try actions.keepCodes(from: .sectionNote(house), shown: shown)
+        }
+        #expect(house.notes == "PIN: 0000\nPUK: 12345678")
+        #expect(house.customFacts.isEmpty)
+
+        // A row turned secret since its notice was shown is left as it is.
+        let row = CustomFact(label: "Cod alarmă", value: "4321")
+        try actions.setCustomFacts(house, [row])
+        let rowShown = CodePlace.row(house, rowID: row.id).reading
+        try actions.setCustomFacts(house, [CustomFact(id: row.id, label: "Cod alarmă", value: "4321", isSecret: true)])
+        #expect(throws: CodeKeepingError.changedSinceShown) {
+            try actions.keepCodes(from: .row(house, rowID: row.id), shown: rowShown)
+        }
+    }
+
+    @Test func aRowsNameNeverHoldsAnyPartOfItsCode() throws {
+        let context = try makeContext()
+        let sealer = SecretSealer.ephemeral()
+        let actions = AssetActions(context: context, calendar: .bucharest, now: { noon("2026-12-23") }, sealer: sealer)
+        let house = try home(actions, in: context)
+        house.notes = "Parola 1234 Wi-Fi: 5678\nPIN2: 0000"
+        try context.save()
+        let receipt = try actions.keepCodes(from: .sectionNote(house), shown: CodePlace.sectionNote(house).reading)
+        #expect(house.customFacts.map(\.label) == ["Parola", "Wi-Fi", "PIN"])
+        for row in house.customFacts {
+            #expect(!row.label.contains(where: \.isNumber), "\(row.label): no digit of a code in a name that shows")
+        }
+        #expect(try house.customFacts.map { try sealer.open($0.value) } == ["1234", "5678", "0000"])
+        try receipt.undo()
+        #expect(house.notes == "Parola 1234 Wi-Fi: 5678\nPIN2: 0000")
     }
 
     @Test func whatNoSectionHoldsHasNowhereToKeepACodeAndChangesNothing() throws {
@@ -87,7 +131,7 @@ struct CodesKeptAsSecretsTests {
         for place in [CodePlace.deadlineNote(household), .firmNote(firm)] {
             #expect(place.offer != nil, "It is still found, for the notice to say so")
             #expect(place.section == nil)
-            #expect(throws: CodeKeepingError.nowhere) { try actions.keepCodes(from: place) }
+            #expect(throws: CodeKeepingError.nowhere) { try actions.keepCodes(from: place, shown: place.reading) }
         }
         #expect(household.notes == "Parola ghișeul online: Exemplu2024")
         #expect(firm.notes == "PIN portal 0000")
@@ -103,7 +147,7 @@ struct CodesKeptAsSecretsTests {
             .create(title: "Impozit locuință", kind: .tax, dueDay: CalendarDay("2027-03-31"), for: nil, notes: "Parola: Exemplu2024")
         try context.save()
 
-        let step = CodesInNotesStep(sealer: sealer)
+        let step = CodesInNotesStep(sealer: sealer, dismissals: Self.freshDismissals())
         #expect(step.isSuggestion)
         var scan = DataRepairScan(context: context, calendar: .bucharest)
         let findings = try step.findings(&scan)
@@ -122,6 +166,35 @@ struct CodesKeptAsSecretsTests {
         #expect(try house.customFacts.map { try sealer.open($0.value) } == ["12345678", "0000"])
         var again = DataRepairScan(context: context, calendar: .bucharest)
         #expect(try step.findings(&again).allSatisfy { !$0.isFixable }, "Only what has nowhere to go is left")
+    }
+
+    private static func freshDismissals() -> CodeNoticeDismissals {
+        let name = "CodesKeptAsSecretsTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return CodeNoticeDismissals(defaults: defaults)
+    }
+
+    @Test func aNoticePutAwayStaysAwayUntilItsRecordChanges() throws {
+        let context = try makeContext()
+        var clock = noon("2026-12-23")
+        let actions = AssetActions(context: context, calendar: .bucharest, now: { clock }, sealer: .ephemeral())
+        let house = try home(actions, in: context)
+        try actions.setCustomFacts(house, [CustomFact(label: "Notă", value: "Parola: Exemplu2024")])
+        let place = CodePlace.row(house, rowID: try #require(house.customFacts.first).id)
+        let dismissals = Self.freshDismissals()
+
+        dismissals.dismiss(place)
+        #expect(dismissals.isDismissed(place))
+        let step = CodesInNotesStep(sealer: .ephemeral(), dismissals: dismissals)
+        var scan = DataRepairScan(context: context, calendar: .bucharest)
+        #expect(try step.findings(&scan).isEmpty, "Put away here, it isn't suggested either")
+        let kept = dismissals.defaults.stringArray(forKey: "codeNotices.dismissed") ?? []
+        #expect(kept.allSatisfy { !$0.contains("Exemplu2024") && !$0.contains("Parola") }, "Only ids and a time are kept")
+
+        clock = noon("2026-12-24")
+        try actions.setCustomFacts(house, [CustomFact(id: try #require(house.customFacts.first).id, label: "Notă", value: "Parola: Exemplu2025")])
+        #expect(!dismissals.isDismissed(place), "A change to the record brings it back")
     }
 
     @Test func examplesAreLeftOut() throws {

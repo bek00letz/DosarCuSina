@@ -18,9 +18,11 @@ struct CodesInNotesStep: DataRepairStep {
     var applyTitle: String { CodeKeepingWording.suggestionApply }
     /// Seals what it keeps: the phone's own key, as every secret row's.
     var sealer: SecretSealer = .device
+    /// The notices the person put away on this phone, left out here too.
+    var dismissals: CodeNoticeDismissals = .standard
 
     func findings(_ scan: inout DataRepairScan) throws -> [DataRepairFinding] {
-        let places = try CodePlace.holdingCodes(in: scan.context)
+        let places = try CodePlace.holdingCodes(in: scan.context).filter { !dismissals.isDismissed($0) }
         let templates = try TemplateStore.templatesByKey(in: scan.context)
         let bySection = Dictionary(grouping: places.filter { $0.section != nil }) { $0.section!.id }
         let sections = bySection.values.compactMap { $0.first?.section }.sorted { ($0.name, $0.id.uuidString) < ($1.name, $1.id.uuidString) }
@@ -32,7 +34,7 @@ struct CodesInNotesStep: DataRepairStep {
                 id: "\(Self.id.rawValue):\(section.id.uuidString):\(count)",
                 step: Self.id,
                 message: CodeKeepingWording.suggestion(section: name, count: count),
-                subject: .codesInNotes(sectionID: section.id)
+                subject: .codesInNotes(sectionID: section.id, read: Self.read(bySection[section.id, default: []]))
             )
         }
         let nowhere = places.filter { $0.section == nil }.map { place -> DataRepairFinding in
@@ -48,15 +50,34 @@ struct CodesInNotesStep: DataRepairStep {
     }
 
     func apply(_ findings: [DataRepairFinding], in context: ModelContext, calendar: Calendar) throws {
-        let approved = Set(findings.compactMap { finding -> UUID? in
-            guard case .codesInNotes(let id) = finding.subject else { return nil }
-            return id
-        })
-        // Read again: only what each place holds now.
-        for place in try CodePlace.holdingCodes(in: context) {
-            guard let section = place.section, approved.contains(section.id), let offer = place.offer else { continue }
-            try AssetActions.keep(place, in: section, offer: offer, sealer: sealer)
+        let approved = Dictionary(findings.compactMap { finding -> (UUID, Int)? in
+            guard case .codesInNotes(let id, let read) = finding.subject else { return nil }
+            return (id, read)
+        }, uniquingKeysWith: { first, _ in first })
+        // Read again: a section whose places read otherwise than when it was offered changes
+        // nothing, and is worked out again by the next scan.
+        let places = try CodePlace.holdingCodes(in: context).filter { !dismissals.isDismissed($0) }
+        let bySection = Dictionary(grouping: places.filter { $0.section != nil }) { $0.section!.id }
+        for (id, read) in approved {
+            guard let held = bySection[id], Self.read(held) == read else { continue }
+            for place in held {
+                guard let section = place.section, let offer = place.offer else { continue }
+                try AssetActions.keep(place, in: section, offer: offer, sealer: sealer)
+            }
         }
+    }
+}
+
+extension CodesInNotesStep {
+    /// What a section's places read when they were offered, as a number kept only in memory with
+    /// the finding (never the text, never stored).
+    static func read(_ places: [CodePlace]) -> Int {
+        var hasher = Hasher()
+        for place in places {
+            hasher.combine(place.recordID)
+            hasher.combine(place.reading)
+        }
+        return hasher.finalize()
     }
 }
 

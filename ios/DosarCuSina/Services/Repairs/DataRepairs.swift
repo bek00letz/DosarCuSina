@@ -209,7 +209,8 @@ struct DataRepairFinding: Identifiable, Hashable, Sendable {
         /// A car's kit deadline that also stood for its extinguisher: the extinguisher gets its own.
         case kitAndExtinguisher(kitID: UUID)
         /// A section whose notes or ordinary rows hold codes: they are kept as its „Cod secret” rows.
-        case codesInNotes(sectionID: UUID)
+        /// `read`: what its places read when offered, in memory only (`CodesInNotesStep.read`).
+        case codesInNotes(sectionID: UUID, read: Int)
         /// A note with a code on something no section holds (a deadline of the whole household, a
         /// firm): only said, since there is nowhere to keep it.
         case codeWithoutSection(recordID: UUID)

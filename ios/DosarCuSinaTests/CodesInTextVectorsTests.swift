@@ -34,7 +34,9 @@ struct CodesInTextVectorsTests {
         ("parola wifi e Soare2024", [("Parola wifi", "Soare2024")]),
         ("PIN card 1234", [("PIN card", "1234")]),
         ("PIN:0000", [("PIN", "0000")]),
-        ("PIN 2: 0000", [("PIN 2", "0000")]),
+        ("PIN 2: 0000", [("PIN", "0000")]),
+        ("PIN2: 0000", [("PIN", "0000")]),
+        ("Parola 1234 Wi-Fi: 5678", [("Parola", "1234"), ("Wi-Fi", "5678")]),
         ("parola=casa123", [("Parola", "casa123")]),
         ("Parola: casa", [("Parola", "casa")]),
         ("Parolă - casa", [("Parolă", "casa")]),
@@ -53,7 +55,8 @@ struct CodesInTextVectorsTests {
     ]
 
     /// Texts that hold no code: a code's word alone or with words that aren't one, a day, a time,
-    /// a year after „în”, a short number, a sentence that ends first, an identifier („cod client”).
+    /// a year after „în”, a short number, a sentence that ends first, a name that would hold the
+    /// value, a value an identifier's name stands before, identifiers („Cod client”, „Cod POD”).
     static let without = [
         "Schimbă parola",
         "parola expiră lunar",
@@ -71,6 +74,16 @@ struct CodesInTextVectorsTests {
         "parola\n1234",
         "Parola o știe Ana, sun-o la nevoie",
         "Parola cea veche și cea nouă diferă mult 1234",
+        "PIN-ul se schimbă la 90 de zile",
+        "PIN și cod client: 12345678",
+        "Parola: parola",
+        "Cod poștal 010101",
+        "Cod fiscal RO12345678",
+        "Cod abonat 12345678",
+        "Cod POD RO005E000000000",
+        "Cod CLC DEGCLC000000",
+        "Cod de bare 5940000000000",
+        "Cod reducere VARA2026",
     ]
 
     @Test("shared/test-vectors/secret-rows/codes-in-text.json is up to date with CodesInText")
@@ -102,10 +115,13 @@ struct CodesInTextVectorsTests {
         for text in Self.without { #expect(CodesInText.find(in: text).isEmpty, "\(text) holds no code") }
     }
 
-    @Test("A code's word is one of CodeWords, the words a row's name is read by")
+    @Test("A code's word is one of CodeWords, the words a row's name is read by, and its name holds no digit")
     func oneWordList() {
         for (text, _) in Self.holding {
-            for code in CodesInText.find(in: text) { #expect(CodeWords.namesACode(code.label), "\(code.label)") }
+            for code in CodesInText.find(in: text) {
+                #expect(CodeWords.namesACode(code.label), "\(code.label)")
+                #expect(!code.label.contains(where: \.isNumber), "\(code.label) holds no digit, which may be part of a code")
+            }
         }
     }
 
@@ -126,16 +142,21 @@ struct CodesInTextVectorsTests {
             characters ”“"'»,;. and a ")" with no "(" before it), it has at least shortestBareValue \
             characters, is no day (d.m.y with . / or -), no time (h:mm) and no year 19xx or 20xx \
             after one of beforeAYear, and has a digit, a letter with one of valueSymbols, or a capital \
-            after its first character with a small letter too. Nothing is found when a word of the \
+            after its first character with a small letter too. Nothing is found when one of \
+            identifierNames stands, as whole words, in the text from the name's first word to the \
+            value (the value is that identifier's), when a word of the \
             name ends in , . ; ! or ? without a separator, when the value isn't on the name's line \
             without one, or when more than mostWordsBetween other words come first. The label is the \
             text from the name's first word to its last, the punctuation at its end left out, its \
             first letter a capital; the value the text where it stands. Reading goes on after the \
-            value, or after the code's word when none was found.
+            value, or after the code's word when none was found. The label ends before its first \
+            digit (a code's word with digits glued to it keeps the letters before them), and a find \
+            whose label, compared letters and digits only, holds its value is left out.
             """,
             "source": "ios/DosarCuSina/Services/Security/CodesInText.swift (CodesInText.find)",
             "writtenBy": "ios/DosarCuSinaTests/CodesInTextVectorsTests.swift",
             "leads": .array(CodesInText.leads.map(JSONValue.string)),
+            "identifierNames": .array(CodesInText.identifierNames.map(JSONValue.string)),
             "joiners": .array(CodesInText.joiners.map(JSONValue.string)),
             "beforeAYear": .array(CodesInText.beforeAYear.map(JSONValue.string)),
             "separators": .array(CodesInText.separators.map(JSONValue.string)),

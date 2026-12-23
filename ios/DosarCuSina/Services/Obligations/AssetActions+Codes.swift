@@ -4,7 +4,7 @@ import SwiftData
 /// Where a code typed into ordinary text can stand: a note of a section, a deadline, a record in
 /// Istoric or a firm, or an ordinary row under Date importante. What it holds is read by one rule
 /// (`CodesInText`, a row's name by `CustomFact.looksLikeCode`), and kept as a „Cod secret” row of
-/// its section by `AssetActions.keepCodes(from:)`.
+/// its section by `AssetActions.keepCodes(from:shown:)`.
 @MainActor
 public enum CodePlace {
     case sectionNote(Asset)
@@ -43,6 +43,22 @@ public enum CodePlace {
         }
         let found = text.map(CodesInText.find(in:)) ?? []
         return found.isEmpty ? nil : .inText(found)
+    }
+
+    /// What the place reads now, as an offer was worked out from: its text, and a row's name and
+    /// whether it is secret. A step taken from an offer changes nothing once the place reads
+    /// otherwise (`AssetActions.keepCodes(from:shown:)`), changed on this phone or another.
+    public struct Reading: Hashable, Sendable {
+        let text: String?
+        let rowName: String?
+        let rowIsSecret: Bool?
+    }
+
+    /// What it reads now.
+    public var reading: Reading {
+        guard case .row(let asset, let id) = self else { return Reading(text: text, rowName: nil, rowIsSecret: nil) }
+        let row = asset.customFacts.first { $0.id == id }
+        return Reading(text: row?.value, rowName: row?.label, rowIsSecret: row?.isSecret)
     }
 
     /// The text read for codes.
@@ -97,8 +113,11 @@ extension CodePlace {
 public enum CodeKeepingError: Error, Equatable {
     /// The place has no section to keep a code in (a deadline of the whole household, a firm).
     case nowhere
-    /// It holds no code now (changed meanwhile, on this phone or another).
+    /// It holds no code now.
     case nothingToKeep
+    /// It reads otherwise than when it was shown (changed meanwhile, on this phone or another):
+    /// nothing changes, and what it holds is worked out again.
+    case changedSinceShown
 }
 
 extension AssetActions {
@@ -106,11 +125,13 @@ extension AssetActions {
     /// in one undoable step: each code found in the text becomes a row named in the text's words,
     /// and leaves the text, a short mark (`CodeKeepingWording.leftInText`) where it stood; a row
     /// named as a code's becomes a secret row itself. What the place holds is read again as the step
-    /// opens, so a text changed since the notice keeps only the codes it holds now. A record of
-    /// Istoric that is a note takes its title from its text again, which may have held the code.
+    /// opens: when it no longer reads as it did when its offer was shown (`shown`, the place's
+    /// `reading` then), nothing changes (`changedSinceShown`). A record of Istoric that is a note
+    /// takes its title from its text again, which may have held the code.
     @discardableResult
-    public func keepCodes(from place: CodePlace) throws -> UndoReceipt {
+    public func keepCodes(from place: CodePlace, shown: CodePlace.Reading) throws -> UndoReceipt {
         guard let section = place.section else { throw CodeKeepingError.nowhere }
+        guard place.reading == shown else { throw CodeKeepingError.changedSinceShown }
         guard let offer = place.offer else { throw CodeKeepingError.nothingToKeep }
         // Every question first, before anything is written (`StepQuestion`).
         _ = try ExampleOwnership.requireReal(section)
@@ -120,7 +141,7 @@ extension AssetActions {
         }.receipt
     }
 
-    /// The change itself, without saving: for `keepCodes(from:)` and the suggestion of notes saved
+    /// The change itself, without saving: for `keepCodes(from:shown:)` and the suggestion of notes saved
     /// earlier (`CodesInNotesStep`), which saves in its own unit.
     static func keep(_ place: CodePlace, in section: Asset, offer: CodePlace.Offer, sealer: SecretSealer) throws {
         var rows = section.customFacts

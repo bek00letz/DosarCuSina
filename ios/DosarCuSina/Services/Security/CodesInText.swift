@@ -24,6 +24,11 @@ import Foundation
 ///
 /// A word with „:” or „=” inside is two words there („PIN:1234”), unless digits stand on both
 /// sides („10:30”). Quotes around the value and „,” „;” „.” „)” after it stay in the text.
+///
+/// The name never holds a digit, which may be part of a code: it ends before the first one
+/// („PIN 2: 0000” is „PIN”), and a name that would hold the value finds nothing. A value an
+/// identifier's name stands before is the identifier's („PIN și cod client: 12345678”), by the
+/// names a subscription's codes are declared with (`SubscriptionCode`).
 public enum CodesInText {
     /// A code found in a text.
     public struct Found: Hashable, Sendable {
@@ -66,15 +71,17 @@ public enum CodesInText {
                leads.contains(RomanianText.compact(String(tokens[first - 1].text)).lowercased()) {
                 first -= 1
             }
-            guard let value = value(after: name, in: tokens) else {
+            guard let value = value(after: name, in: tokens),
+                  !holdsAnIdentifiersName(tokens[first..<value.token]) else {
                 index = name.upperBound
                 continue
             }
-            found.append(Found(
-                label: label(tokens[first..<value.nameEnd]),
-                value: String(text[value.range]),
-                valueRange: value.range
-            ))
+            let code = String(text[value.range])
+            let rowName = label(tokens[first..<value.nameEnd])
+            // Never a name that holds the code: it is said where the code isn't hidden.
+            if !RomanianText.compact(rowName).contains(RomanianText.compact(code)) {
+                found.append(Found(label: rowName, value: code, valueRange: value.range))
+            }
             index = value.token + 1
             free = index
         }
@@ -132,6 +139,18 @@ public enum CodesInText {
         return nil
     }
 
+    /// Whether an identifier's name stands between a code's word and the value, so the value is
+    /// the identifier's („PIN și cod client: 12345678”): the names of a subscription's codes, as
+    /// they are declared (`SubscriptionCode.label`).
+    private static func holdsAnIdentifiersName(_ tokens: ArraySlice<Token>) -> Bool {
+        guard let first = tokens.first, let last = tokens.last else { return false }
+        let between = String(first.source[first.range.lowerBound..<last.range.upperBound])
+        return identifierNames.contains { RomanianText.containsWord($0, in: between, as: .word) }
+    }
+
+    /// The names of what identifies a contract rather than opens something: a subscription's codes.
+    public static var identifierNames: [String] { SubscriptionCode.allCases.map(\.label) }
+
     private static func trimmingJoiners(_ end: Int, _ tokens: [Token]) -> Int {
         var end = end
         while end > 1, joiners.contains(RomanianText.fold(String(tokens[end - 1].text))) { end -= 1 }
@@ -150,10 +169,20 @@ public enum CodesInText {
         return value.dropFirst().contains(where: \.isUppercase) && value.contains(where: \.isLowercase)
     }
 
+    /// The name in the text's words up to the first digit, which may be part of a code
+    /// („PIN 2: 0000” and „PIN2: 0000” are both „PIN”).
     private static func label(_ tokens: ArraySlice<Token>) -> String {
-        guard let first = tokens.first, let last = tokens.last else { return "" }
-        var label = String(first.source[first.range.lowerBound..<last.range.upperBound])
-        while let end = label.last, ":=,.;".contains(end) || end.isWhitespace { label.removeLast() }
+        guard let first = tokens.first else { return "" }
+        var end = first.range.lowerBound
+        for token in tokens {
+            if let digit = token.text.firstIndex(where: \.isNumber) {
+                end = max(end, digit)
+                break
+            }
+            end = token.range.upperBound
+        }
+        var label = String(first.source[first.range.lowerBound..<end])
+        while let last = label.last, ":=,.;-–(".contains(last) || last.isWhitespace { label.removeLast() }
         return label.prefix(1).uppercased() + label.dropFirst()
     }
 

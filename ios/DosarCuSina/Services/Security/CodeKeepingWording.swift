@@ -1,7 +1,7 @@
 import Foundation
 
 /// The words of keeping a code typed into ordinary text as a „Cod secret” row
-/// (`AssetActions.keepCodes(from:)`), in one place.
+/// (`AssetActions.keepCodes(from:shown:)`), in one place.
 public enum CodeKeepingWording {
     /// What stands in a note, or a row's value, where a code was before it was kept.
     public static var leftInText: String {
