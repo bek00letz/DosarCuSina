@@ -56,7 +56,8 @@ fun interface DeviceSecurity {
 /**
  * The one unlock session for the app lock and category locks, matching the iOS app's
  * `BiometricVaultManager` timing rules: tracks time away using [monotonicClock] (never wall-clock
- * time, so changing the clock can't stretch a session) and closes after [AWAY_GRACE_MILLIS] away.
+ * time, so changing the clock can't stretch a session) and closes after [AWAY_GRACE_MILLIS] away
+ * ([away], which leaves out the time in a picker the app opened).
  */
 @Stable
 class UnlockSession(
@@ -65,7 +66,9 @@ class UnlockSession(
     private val deviceSecurity: DeviceSecurity = DeviceSecurity.Locked,
 ) {
     private val mutex = Mutex()
-    private var backgroundedAt: Long? = null
+
+    /** How long the app was away; pickers the app opens tell it when they start and answer. */
+    val away = AwayTime(monotonicClock)
     private val lowering = object : LockLowering.Confirmation() {
         override suspend fun confirmed(reason: String): Boolean = ask(reason) == UnlockResult.SUCCESS
     }
@@ -177,26 +180,22 @@ class UnlockSession(
 
     /** Notes when the app leaves the foreground; closes the session if away beyond [AWAY_GRACE_MILLIS]. */
     fun onBackgrounded() {
-        if (isOpen && backgroundedAt == null) backgroundedAt = monotonicClock()
+        away.left()
     }
 
     fun onForegrounded() {
         locksApply = deviceSecurity.hasScreenLock()
-        val awaySince = backgroundedAt ?: return
-        backgroundedAt = null
-        if (monotonicClock() - awaySince >= AWAY_GRACE_MILLIS) {
-            isOpen = false
-        }
+        if (away.cameBack()) isOpen = false
     }
 
     fun lockNow() {
-        backgroundedAt = null
+        away.forget()
         isOpen = false
     }
 
     companion object {
         /** One minute away before the session closes, matching iOS `BiometricVaultManager`. */
-        const val AWAY_GRACE_MILLIS: Long = 60_000L
+        const val AWAY_GRACE_MILLIS: Long = AwayTime.AWAY_GRACE_MILLIS
     }
 }
 
