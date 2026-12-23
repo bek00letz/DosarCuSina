@@ -1,6 +1,3 @@
-// One capture's review, kept through a rebuild: its reading, its save and its questions, as a form's draft is.
-@file:Suppress("TooManyFunctions")
-
 package com.ar.dosarcusina.ui.capture
 
 import android.content.Context
@@ -40,7 +37,6 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
 /**
  * One capture's review while the person fills it, kept through the activity being made again, as a
@@ -54,6 +50,7 @@ import java.util.UUID
  * reading stops and its pages go, unless a save reads them, which lets go of them when it ends.
  */
 @Stable
+@Suppress("TooManyFunctions") // The one owner of a capture's review: its reading, its save and its questions.
 class CaptureReviewDraft internal constructor(
     val input: CaptureFlowInput,
     private val binder: OpenBinder,
@@ -76,6 +73,7 @@ class CaptureReviewDraft internal constructor(
         ownerId = input.preferredAssetId,
         lessons = binder.issuerLessons.book(binder.snapshot.value, binder.binderLocks()),
         sending = ::sending,
+        onReading = ::read,
     )
 
     /** The review as the person left it: none until the first reading is there. */
@@ -97,26 +95,21 @@ class CaptureReviewDraft internal constructor(
     /** The review's save: once, kept through the activity being made again ([FormSaves]). */
     val saves = FormSaves<CaptureFlowResult>(binderSaves)
 
-    /** The reading the review was last made from, so a reading started again makes a new one. */
-    private var madeFrom: UUID? = null
-
     init {
         coordinator.start(input.payload)
-        scope.launch {
-            coordinator.phase.collect { phase ->
-                val read = (phase as? CapturePhase.Read)?.result ?: return@collect
-                if (read.id != madeFrom) {
-                    madeFrom = read.id
-                    review = fresh(read, binder.snapshot.value)
-                }
-            }
-        }
-        scope.launch { coordinator.rereadResult.collect { reread -> reread?.let(::layUnder) } }
     }
 
     /** The person changed the review. */
     fun change(next: CaptureReviewState) {
         review = next
+    }
+
+    /**
+     * A new reading, before anything is asked about it ([CaptureCoordinator]): a start's makes the review
+     * afresh (a reading started again never keeps the old one), a newer one is laid under the person's edits.
+     */
+    private fun read(result: CaptureResult, isFirst: Boolean) {
+        if (isFirst) review = fresh(result, binder.snapshot.value) else layUnder(result)
     }
 
     /** A newer reading (pages added, the AI provider's) laid under what the person changed, once. */
@@ -194,14 +187,28 @@ class CaptureReviewDraft internal constructor(
     }
 
     /**
-     * Files what [CaptureFilingPort.prepare] made ready, once, through [saves]: the pages it reads are
-     * the save's while it runs ([CaptureCoordinator.lend]). A shared item it filed leaves De verificat in
-     * the save's own end, with its toast, whether or not the review is still there.
+     * „Salvează” was tapped on [tapped]: its pages are the save's from now ([CaptureCoordinator.lend]),
+     * through the step before it (Face ID can take a while, and a newer reading may come meanwhile) and
+     * the filing, which carries the loan on. Given back with [notSaved] when the step stops short.
+     */
+    fun startSaving(tapped: CaptureReviewState) {
+        saveError = null
+        coordinator.lend(tapped.result.document)
+    }
+
+    /** The step before the save stopped short (refused, failed, or the screen went): its pages are given back. */
+    fun notSaved(reason: Throwable? = null) {
+        coordinator.giveBack(saved = false)
+        reason?.let(::refused)
+    }
+
+    /**
+     * Files what [CaptureFilingPort.prepare] made ready, once, through [saves], with the pages lent at the
+     * tap ([startSaving]) until it ends. A shared item it filed leaves De verificat in the save's own end,
+     * with its toast, whether or not the review is still there.
      */
     fun file(prepared: PreparedFiling, lowerReading: LowerReadingAnswer? = null) {
         if (saves.isSaving) return
-        saveError = null
-        coordinator.lend(prepared.review.result.document)
         // What the toast says is what the review closes with: one result, made where the save ends.
         var filed: CaptureFlowResult? = null
         saves.run(

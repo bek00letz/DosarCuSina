@@ -562,6 +562,12 @@ class CaptureCoordinator(
     private val ownerId: UUID? = null,
     private val lessons: LessonBook = LessonBook.EMPTY,
     private val sending: () -> ProviderSending = { ProviderSending.OPEN },
+    /**
+     * Each new reading, told before anything is asked about it ([isFirst] for the one a start makes, else
+     * one with pages added or the AI provider's): its review is made or updated from it first, so whether
+     * a page may be sent ([sending]) is asked of the place that review proposes.
+     */
+    private val onReading: (result: CaptureResult, isFirst: Boolean) -> Unit = { _, _ -> },
 ) {
     private val _phase = MutableStateFlow<CapturePhase>(CapturePhase.Idle)
     val phase: StateFlow<CapturePhase> = _phase.asStateFlow()
@@ -619,6 +625,7 @@ class CaptureCoordinator(
                 _previewPages.value = pages
                 val result = processingPort.process(context, payload, ownerId, lessons)
                 hold(result)
+                onReading(result, true)
                 _phase.value = CapturePhase.Read(result)
                 afterInitialReading(result)
             } catch (cancel: CancellationException) {
@@ -652,8 +659,8 @@ class CaptureCoordinator(
         if (_rereading.value != null) return
         val payload = currentPayload ?: return
         val current = _rereadResult.value ?: (_phase.value as? CapturePhase.Read)?.result ?: return
-        val place = sending()
-        if (place.staysOnPhone || PhoneOnlyReading.mayBeOne(current)) return
+        // A shortcut: what stays on the phone is never read again. The rest is asked once the picture is ready.
+        if (sending().staysOnPhone || PhoneOnlyReading.mayBeOne(current)) return
 
         _readAgainError.value = null
         _cloudFailureMessage.value = null
@@ -662,18 +669,19 @@ class CaptureCoordinator(
 
         activeJob?.cancel()
         activeJob = scope.launch {
-            runCloudRead(current, payload, place, sensitiveConfirmed)
+            runCloudRead(current, payload, sensitiveConfirmed)
         }
     }
 
     private suspend fun runCloudRead(
         current: CaptureResult,
         payload: CapturePayload,
-        place: ProviderSending,
         sensitiveConfirmed: Boolean,
     ) {
         try {
             val jpeg = processingPort.firstPageJpeg(context, payload)
+            // Asked right before sending: a place changed or locked while the picture was made counts.
+            val place = sending()
             when (
                 val outcome = cloudExtractor.readSecondOpinion(
                     current = current,
@@ -686,6 +694,7 @@ class CaptureCoordinator(
                 is CloudExtractionOutcome.Merged -> {
                     hasAnsweredSending = true
                     hold(outcome.result)
+                    onReading(outcome.result, false)
                     _rereadResult.value = outcome.result
                 }
                 CloudExtractionOutcome.BlockedPhoneOnly -> Unit
@@ -728,6 +737,7 @@ class CaptureCoordinator(
                 val result = processingPort.process(context, combined, ownerId, lessons)
                 hold(result)
                 currentPayload = combined
+                onReading(result, false)
                 _rereadResult.value = result
             } catch (cancel: CancellationException) {
                 throw cancel

@@ -77,4 +77,34 @@ class CapturePageHoldingTest {
         pages.hold(withBack)
         assertEquals(listOf(front), released)
     }
+
+    @Test
+    fun `a newer reading during the step before the save leaves the tapped pages for the filing`() {
+        val front = document("front")
+        val withBack = document("front-and-back")
+        pages.hold(front)
+        // „Salvează” lends the tapped review's pages; Face ID takes a while, and the back's reading ends.
+        pages.lend(front)
+        pages.hold(withBack)
+        assertEquals(emptyList<CapturedDocumentRef>(), released, "the tapped review's pages stay for its filing")
+
+        // The filing carries the same loan on and files them.
+        pages.giveBack(saved = true)
+        assertEquals(emptyList<CapturedDocumentRef>(), released)
+    }
+
+    @Test
+    fun `a step before the save that stops short gives the tapped pages back`() {
+        val front = document("front")
+        pages.hold(front)
+        pages.lend(front)
+
+        // Refused, failed, or the screen made again: the review keeps them for the next save.
+        pages.giveBack(saved = false)
+        assertEquals(emptyList<CapturedDocumentRef>(), released)
+
+        // A newer reading after that lets them go as usual.
+        pages.hold(document("front-and-back"))
+        assertEquals(listOf(front), released)
+    }
 }

@@ -122,6 +122,8 @@ import com.ar.dosarcusina.ui.shell.attempting
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.upcoming.ReminderPermissionExplanation
 import com.ar.dosarcusina.ui.upcoming.rememberReminderPermissionGate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -216,19 +218,27 @@ fun CaptureReviewView(
      */
     fun performSave(lowerReading: LowerReadingAnswer? = null) {
         if (isSaving) return
-        draft.saveError = null
         preparing = true
-        scope.launch {
+        val tapped = review
+        // Started at once, so the tapped review's pages are the save's before anything else can run.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            draft.startSaving(tapped)
             val payload = draft.coordinator.currentPayload ?: draft.input.payload
-            val prepared = attempting {
-                filingPort.prepare(review, payload) {
-                    session.isUnlocked || withContext(Dispatchers.Main) {
-                        session.unlock(CaptureReviewWording.openToSave)
-                    } == UnlockResult.SUCCESS
+            val prepared = try {
+                attempting {
+                    filingPort.prepare(tapped, payload) {
+                        session.isUnlocked || withContext(Dispatchers.Main) {
+                            session.unlock(CaptureReviewWording.openToSave)
+                        } == UnlockResult.SUCCESS
+                    }
                 }
+            } catch (gone: CancellationException) {
+                // The screen went (made again, closed): the pages go back to the review.
+                draft.notSaved()
+                throw gone
             }
             preparing = false
-            prepared.onSuccess { draft.file(it, lowerReading) }.onFailure(draft::refused)
+            prepared.onSuccess { draft.file(it, lowerReading) }.onFailure(draft::notSaved)
         }
     }
 
