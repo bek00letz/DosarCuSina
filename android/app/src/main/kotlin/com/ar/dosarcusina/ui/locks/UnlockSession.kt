@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.locks.LockLowering
+import javax.crypto.Cipher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -64,6 +65,7 @@ class UnlockSession(
     private val prompt: LockPrompt = LockPrompt.Direct,
     private val monotonicClock: () -> Long = SystemClock::elapsedRealtime,
     private val deviceSecurity: DeviceSecurity = DeviceSecurity.Locked,
+    private val keyPrompt: KeyPrompt = KeyPrompt.Direct,
 ) {
     private val mutex = Mutex()
 
@@ -133,6 +135,24 @@ class UnlockSession(
         isAuthenticating = true
         try {
             ask(reason)
+        } finally {
+            isAuthenticating = false
+        }
+    }
+
+    /**
+     * Asks the phone's unlock for a key that opens only through it ([cipher], the codes' phone key),
+     * every time, as [confirmFresh] asks for a code: the one question for the step, never opening or
+     * closing the session. It asks even on a phone without a screen lock now, since only the unlock
+     * lets such a key through; a yes ends any stay away under way, as [ask]'s does.
+     */
+    suspend fun confirmWithKey(reason: String, cipher: Cipher): KeyAnswer = mutex.withLock {
+        isAuthenticating = true
+        try {
+            locksApply = deviceSecurity.hasScreenLock()
+            keyPrompt.authorize(reason, cipher).also { answer ->
+                if (answer is KeyAnswer.Authorized) away.forget()
+            }
         } finally {
             isAuthenticating = false
         }

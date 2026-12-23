@@ -11,8 +11,12 @@
      - the personal copy waiting to be taken off the clipboard (dosar_personal_copy,
        ClipboardAndroid.kt): it belongs to this phone's clipboard, and its digest to this phone's
        Keystore.
-     The sealed codes (PINs, alarm codes) go with the binder, but their key stays here too: the
-     new phone says so where the code is (SecretReveal) and the person writes it again. -->
+     The sealed codes (PINs, alarm codes) go with the binder, and so do their keys
+     (files/secrets/keys.json, CodeVault.kt): each pair's private half is kept there twice, once
+     for this phone's Keystore, which never moves, and once for its recovery code, which opens the
+     codes on the new phone. Codes sealed before their keys were kept there (with this phone's
+     Keystore alone) can't be opened on the new phone: it says so where the code is (SecretReveal)
+     and the person writes it again. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />
