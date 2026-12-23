@@ -50,14 +50,20 @@ fun RecoveryCodePage() {
     // A code just made lives only on this screen: never in its saved state.
     var newCode by remember { mutableStateOf<RecoveryCode?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
+    var making by remember { mutableStateOf(false) }
     val made = newCode
     if (made != null) {
         KeptSection(vault, made, codeSeen = false, onNoted = { newCode = null })
     } else {
-        StatusSection(vault, status, problem, onType = { sheet = RecoveryScreen.TYPE }) {
-            scope.launch {
-                newCode = vault.recovery.newCode()
-                problem = if (newCode == null) RecoveryWording.tryAgain else null
+        StatusSection(vault, status, problem, making, onType = { sheet = RecoveryScreen.TYPE }) {
+            // Once: a second tap while the first works would find no code to replace and hide the new one.
+            if (!making) {
+                making = true
+                scope.launch {
+                    newCode = vault.recovery.newCode()
+                    problem = if (newCode == null) RecoveryWording.notKept else null
+                    making = false
+                }
             }
         }
     }
@@ -75,8 +81,7 @@ fun RecoveryCodeRow(onOpen: () -> Unit) {
     val line = when (status) {
         RecoveryStatus.NoCodeYet -> return
         is RecoveryStatus.Kept -> RecoveryWording.opensElsewhere
-        RecoveryStatus.NeedsTheCode -> RecoveryWording.opensWithCode
-        is RecoveryStatus.Closed -> RecoveryWording.closedHere
+        RecoveryStatus.NeedsTheCode, is RecoveryStatus.Closed -> RecoveryWording.closedHere
     }
     SettingsSectionBlock {
         SettingsNavigationRow(
@@ -94,6 +99,7 @@ private fun StatusSection(
     vault: CodeVault,
     status: RecoveryStatus,
     problem: String?,
+    making: Boolean,
     onType: () -> Unit,
     onMakeNew: () -> Unit,
 ) {
@@ -105,7 +111,7 @@ private fun StatusSection(
             actionTitle = RecoveryWording.open,
             onAction = onType,
         )
-        is RecoveryStatus.Closed -> ClosedSection(status.why, problem, onMakeNew)
+        is RecoveryStatus.Closed -> ClosedSection(status.why, problem, making, onMakeNew)
         RecoveryStatus.NoCodeYet -> Unit
     }
 }
@@ -115,28 +121,36 @@ private fun StatusSection(
 private fun KeptSection(vault: CodeVault, newCode: RecoveryCode?, codeSeen: Boolean, onNoted: () -> Unit) {
     val scope = rememberCoroutineScope()
     var seen by remember(newCode) { mutableStateOf(false) }
+    var problem by remember(newCode) { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.m)) {
         if (newCode != null) DSSectionHeader(RecoveryWording.newTitle)
         KeepCodeContent(vault, newCode, onShown = { seen = true })
         if (!codeSeen) {
             DSLinkButton(
                 title = RecoveryWording.noted,
-                onClick = { scope.launch { if (vault.recovery.markSeen()) onNoted() } },
+                onClick = {
+                    scope.launch {
+                        val kept = vault.recovery.markSeen()
+                        problem = if (kept) null else RecoveryWording.notKept
+                        if (kept) onNoted()
+                    }
+                },
                 enabled = seen,
             )
+            problem?.let { DSText(it, DSTextStyle.FOOTNOTE, color = DS.colors.statusText.overdue) }
         }
     }
 }
 
 /** The codes closed here: for keys that can't be read, what goes without the code and a new one. */
 @Composable
-private fun ClosedSection(why: ClosedWhy, problem: String?, onMakeNew: () -> Unit) {
+private fun ClosedSection(why: ClosedWhy, problem: String?, making: Boolean, onMakeNew: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.m)) {
         DSNotice(DSNoticeKind.WARNING, RecoveryWording.closedHere)
         if (why == ClosedWhy.LOST) {
             DSSectionHeader(RecoveryWording.withoutTitle)
             DSText(RecoveryWording.withoutText, DSTextStyle.BODY)
-            DSLinkButton(RecoveryWording.makeNew, onMakeNew)
+            DSLinkButton(RecoveryWording.makeNew, onMakeNew, enabled = !making)
             problem?.let { DSText(it, DSTextStyle.FOOTNOTE, color = DS.colors.statusText.overdue) }
         }
     }

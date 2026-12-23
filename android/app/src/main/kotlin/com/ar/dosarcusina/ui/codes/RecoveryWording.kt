@@ -1,6 +1,8 @@
 package com.ar.dosarcusina.ui.codes
 
+import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.store.security.SecretFieldError
 
 /**
  * Which of the recovery code's screens is up: keeping the code after the first one is saved, typing it
@@ -56,6 +58,9 @@ object RecoveryWording {
         get() = Word.app("Codul nu se potrivește. Verifică literele și cifrele, apoi încearcă din nou.").written()
     val opened: String get() = Word.app("Codurile secrete se deschid din nou.").written()
     val tryAgain: String get() = Word.app("Codul nu s-a deschis. Încearcă din nou.").written()
+
+    /** A new code, or that it was noted, couldn't be kept: the words a code's save says for it. */
+    val notKept: String get() = SaveFailureWording.secretMessage(SecretFieldError.KeyUnavailable())
 
     /** Protecție's row, and a code's own row while its key is gone. */
     val opensWithCode: String get() = Word.app("Se deschide cu codul de recuperare").written()

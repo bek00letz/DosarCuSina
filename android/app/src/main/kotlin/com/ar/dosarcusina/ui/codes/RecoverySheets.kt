@@ -99,12 +99,14 @@ private fun KeepSheet(title: String, newCode: RecoveryCode?, vault: CodeVault, o
     var problem by remember { mutableStateOf<String?>(null) }
     RecoverySheetFrame(
         title = title,
+        // Closing keeps the code: it is there in Setări › Protecție.
+        cancelTitle = RecoveryWording.close,
         action = {
             DSPrimaryButton(
                 title = RecoveryWording.noted,
                 onClick = {
                     scope.launch {
-                        if (vault.recovery.markSeen()) onClose() else problem = RecoveryWording.tryAgain
+                        if (vault.recovery.markSeen()) onClose() else problem = RecoveryWording.notKept
                     }
                 },
                 enabled = seen,
@@ -130,6 +132,7 @@ private fun TypeSheet(older: Boolean, vault: CodeVault, onClose: () -> Unit) {
     }
     RecoverySheetFrame(
         title = if (older) RecoveryWording.typeOldTitle else RecoveryWording.typeTitle,
+        cancelTitle = if (typing.opened) RecoveryWording.close else RecoveryWording.cancel,
         action = {
             if (typing.opened) {
                 DSPrimaryButton(RecoveryWording.close, onClose)
@@ -141,10 +144,11 @@ private fun TypeSheet(older: Boolean, vault: CodeVault, onClose: () -> Unit) {
                 )
             }
         },
-        secondary = if (typing.opened) {
+        // The old code's sheet has only its top bar's „Renunță”.
+        secondary = if (typing.opened || older) {
             null
         } else {
-            { TypeSecondary(older, typing, onClose) }
+            { DSSecondaryButton(RecoveryWording.noCode, onClick = { typing.askingWithout = true }) }
         },
         saving = typing.working,
     ) {
@@ -158,15 +162,6 @@ private fun TypeSheet(older: Boolean, vault: CodeVault, onClose: () -> Unit) {
         onConfirm = { scope.launch { typing.makeNew() } },
         onDismissRequest = { typing.askingWithout = false },
     )
-}
-
-@Composable
-private fun TypeSecondary(older: Boolean, typing: RecoveryTyping, onClose: () -> Unit) {
-    if (older) {
-        DSSecondaryButton(RecoveryWording.cancel, onClose)
-    } else {
-        DSSecondaryButton(RecoveryWording.noCode, onClick = { typing.askingWithout = true })
-    }
 }
 
 @Composable
@@ -212,6 +207,7 @@ private fun PageSheet() {
 @Composable
 private fun RecoverySheetFrame(
     title: String,
+    cancelTitle: String,
     action: @Composable () -> Unit,
     note: String? = null,
     secondary: (@Composable () -> Unit)? = null,
@@ -219,7 +215,7 @@ private fun RecoverySheetFrame(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        DSSheetTopBar(title = title)
+        DSSheetTopBar(title = title, cancelTitle = cancelTitle)
         DSPinnedActionScaffold(
             action = action,
             note = if (note == null) null else { { DSText(note, DSTextStyle.FOOTNOTE) } },
