@@ -92,6 +92,7 @@ class ShellRouter(
  * unsaved work and when their dismissal has completed.
  */
 @Stable
+@Suppress("TooManyFunctions") // Each event of the one queue, told by the sheets and dialogs over the tabs.
 class ShellSheets internal constructor(private val follow: (ShellSheetQueue.RouteStep?) -> Unit) {
     private val queue = ShellSheetQueue()
 
@@ -117,6 +118,9 @@ class ShellSheets internal constructor(private val follow: (ShellSheetQueue.Rout
 
     /** The shell's sheet finished closing, however it closed: a route waiting for it goes on. */
     fun didDismiss() = follow(sync { queue.didDismiss() })
+
+    /** What draws the shell's sheet went (the screen made again): a sheet it was closing counts as closed. */
+    fun hostWent() = follow(sync { queue.hostWent() })
 
     /** A screen's own sheet came on screen ([DSSheet], [DSDialog]), with how a route closes it. */
     fun screenDidAppear(id: String, waitsByItself: Boolean, close: () -> Unit) {

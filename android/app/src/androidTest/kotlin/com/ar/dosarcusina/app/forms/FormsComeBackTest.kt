@@ -102,6 +102,10 @@ class FormsComeBackTest {
             screen.waitFor("the visit filed") { records.visits(car) == 1 }
             screen.waitFor("the form to close") { !screen.exists(hasText(SAVE_VISIT)) }
             assertEquals(1, records.visits(car))
+
+            // Its close was told: the next sheet the shell is asked for comes up.
+            scenario.onActivity { it.shell.router(binder).open(AppRoute.AddVisit(car.id)) }
+            screen.waitFor("the next sheet") { screen.exists(hasText(SAVE_VISIT)) }
         }
     }
 

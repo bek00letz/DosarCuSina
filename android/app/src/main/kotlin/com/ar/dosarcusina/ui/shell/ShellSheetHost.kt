@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.ui.shell
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import com.ar.dosarcusina.ui.dosar.AddPersonalDocumentFlow
@@ -18,6 +19,8 @@ import com.ar.dosarcusina.ui.upcoming.OutsideCompletionSheet
 @Composable
 internal fun ShellSheetHost(sheets: ShellSheets) {
     val last = remember { LastSheet() }
+    // Made again while its sheet closes, the dismissal is never told: the queue hears the host went.
+    DisposableEffect(sheets) { onDispose { sheets.hostWent() } }
     sheets.shown?.let { last.sheet = it }
     val drawn = last.sheet ?: return
     key(drawn) {
