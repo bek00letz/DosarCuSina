@@ -83,7 +83,7 @@ fun InlinePaperCaptureHost(
 
     // Copies the paper and reads it, with the app's context: a copy made is the form's to let go of.
     fun processPrepared(loader: (Context) -> PickedDocument) = reading.start {
-        val doc = withContext(Dispatchers.IO) { loader(appContext).also { made(it) } }
+        val doc = withContext(Dispatchers.IO) { loader(appContext).also { made(PaperRead(it, null)) } }
         // A paper that can't be read is still attached; the form going stops the reading.
         val read = attempting {
             CaptureInlineReading.readDocument(appContext, doc, lessons = lessons, ownerId = ownerId)
