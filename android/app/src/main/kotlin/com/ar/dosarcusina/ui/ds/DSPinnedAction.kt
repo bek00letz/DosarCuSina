@@ -33,7 +33,9 @@ import androidx.compose.ui.platform.LocalDensity
  * pressed yet, why the last save didn't work), the [action], then [secondary] actions under it.
  * The one bottom bar: never one drawn by hand.
  *
- * [content] is given the padding that keeps its last row clear of the bar.
+ * [content] is given the padding that keeps its last row clear of the bar. While the screen's save
+ * runs ([saving], its [com.ar.dosarcusina.ui.shell.ScreenSaves.isSaving]), the content takes no edits
+ * ([DSHoldsInput]) and the bar shows the delayed progress above the action, whose own `enabled` is off.
  */
 @Composable
 fun DSPinnedActionScaffold(
@@ -41,12 +43,13 @@ fun DSPinnedActionScaffold(
     modifier: Modifier = Modifier,
     note: (@Composable () -> Unit)? = null,
     secondary: (@Composable () -> Unit)? = null,
+    saving: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     var barHeight by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     Box(modifier.fillMaxSize()) {
-        content(PaddingValues(bottom = with(density) { barHeight.toDp() }))
+        DSHoldsInput(holding = saving) { content(PaddingValues(bottom = with(density) { barHeight.toDp() })) }
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -62,6 +65,7 @@ fun DSPinnedActionScaffold(
                     .padding(horizontal = DSSpace.m, vertical = DSSpace.s),
                 verticalArrangement = Arrangement.spacedBy(DSSpace.s),
             ) {
+                if (saving) DSDelayedProgress(Modifier.fillMaxWidth(), label = null)
                 note?.invoke()
                 action()
                 secondary?.invoke()

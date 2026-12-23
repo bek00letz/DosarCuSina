@@ -163,7 +163,7 @@ class BinderClosingTest {
             val vehicle = old.snapshot.value.all(Tables.templates).byKey().getValue(BuiltInTemplates.Key.VEHICLE)
             val main = Executors.newSingleThreadExecutor()
             val saves = BinderSaves(appScope, main.asCoroutineDispatcher())
-            val screen = ScreenSaves(saves)
+            val screen = ScreenSaves(saves, router = null)
             val inSave = CountDownLatch(1)
             val release = CountDownLatch(1)
             val first = CompletableDeferred<Result<Asset>>()

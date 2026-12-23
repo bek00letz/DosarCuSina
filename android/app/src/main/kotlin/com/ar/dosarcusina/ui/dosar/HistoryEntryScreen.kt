@@ -68,6 +68,7 @@ import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.RouteLockGate
 import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.ScreenSaves
 import com.ar.dosarcusina.ui.shell.UnnamedLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.shell.rememberScreenSaves
@@ -80,7 +81,8 @@ private const val BULLET = " · "
 @Composable
 fun HistoryEntryScreen(entryId: UUID) {
     val router = LocalShellRouter.current
-    val (snap, binderLocks) = rememberBinderView()
+    val saves = rememberScreenSaves()
+    val (snap, binderLocks) = rememberBinderView(holding = saves.holdsWhatItShowed)
     val entry = remember(snap, entryId) { snap.all(Tables.history).firstOrNull { it.id == entryId } }
     if (entry == null) {
         Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {
@@ -97,7 +99,7 @@ fun HistoryEntryScreen(entryId: UUID) {
     // anything of the binder is; a household deadline's record is open.
     val lock = remember(snap, entry) { DosarSnapshotQueries.routeLockFor(entry, snap) }
     RouteLockGate(lock, unnamed = UnnamedLock.SECTION) {
-        HistoryEntryContent(entry, asset, snap, binderLocks)
+        HistoryEntryContent(entry, asset, snap, binderLocks, saves)
     }
 }
 
@@ -108,9 +110,9 @@ private fun HistoryEntryContent(
     asset: Asset?,
     snap: BinderSnapshot,
     locks: BinderLocks,
+    saves: ScreenSaves,
 ) {
     val binder = LocalOpenBinder.current
-    val saves = rememberScreenSaves()
     val router = LocalShellRouter.current
     val templates = remember(snap) { DosarSnapshotQueries.templatesByKey(snap) }
     val shape = remember(snap, entry, templates) { pageShape(snap, entry, asset?.let { templates[it.templateKey] }) }
@@ -157,10 +159,12 @@ private fun HistoryEntryContent(
         onDismissNote = { editingNote = false },
         onConfirmDelete = {
             confirmingDelete = false
-            saves.run(SaveKind.ONCE, binder, save = { binder.history.delete(entry) }) { result ->
-                result.onSuccess { router.pop() }
-                    .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
-            }
+            saves.run(
+                SaveKind.ONCE,
+                binder,
+                save = { binder.history.delete(entry) },
+                ends = AppRoute.HistoryEntry(entry.id),
+            ) { result -> result.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) } }
         },
         onDismissDelete = { confirmingDelete = false },
         onDismissError = { errorMessage = null },

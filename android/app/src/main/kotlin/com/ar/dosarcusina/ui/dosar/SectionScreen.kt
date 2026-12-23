@@ -47,11 +47,13 @@ import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.readiness.SituationsCard
 import com.ar.dosarcusina.ui.shell.AddSectionRequest
+import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.ScreenSaves
 import com.ar.dosarcusina.ui.shell.ShellRouter
 import com.ar.dosarcusina.ui.shell.ShellSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
@@ -128,7 +130,8 @@ sealed interface SectionSheetState {
 @Composable
 fun SectionScreen(assetId: UUID) {
     val router = LocalShellRouter.current
-    val (snap, binderLocks) = rememberBinderView()
+    val saves = rememberScreenSaves()
+    val (snap, binderLocks) = rememberBinderView(holding = saves.holdsWhatItShowed)
     val templates = remember(snap) { DosarSnapshotQueries.templatesByKey(snap) }
     val asset = remember(snap, assetId) { DosarSnapshotQueries.assetById(snap, assetId) }
     if (asset == null) {
@@ -143,9 +146,9 @@ fun SectionScreen(assetId: UUID) {
     }
     val template = templates[asset.templateKey]
     if (template?.behavior?.role == Role.PERSONAL_DOCUMENT) {
-        PersonalDocumentPage(asset, template, snap, binderLocks)
+        PersonalDocumentPage(asset, template, snap, binderLocks, saves)
     } else {
-        StandardSectionPage(asset, template, snap, binderLocks)
+        StandardSectionPage(asset, template, snap, binderLocks, saves)
     }
 }
 
@@ -156,10 +159,10 @@ private fun StandardSectionPage(
     template: CategoryTemplate?,
     snap: BinderSnapshot,
     locks: BinderLocks,
+    saves: ScreenSaves,
 ) {
     val binder = LocalOpenBinder.current
     val router = LocalShellRouter.current
-    val saves = rememberScreenSaves()
     val fields = remember(snap, asset) { DosarSnapshotQueries.categoryFields(snap, asset) }
     val hasChildren = remember(snap, asset) { DosarSnapshotQueries.childrenOf(snap, asset).isNotEmpty() }
     val canMove = remember(snap, asset) { SectionPlaces.canMove(snap, asset) }
@@ -206,11 +209,9 @@ private fun StandardSectionPage(
             SaveKind.ONCE,
             binder,
             save = { binder.assets.delete(asset, childrenMode) },
+            ends = AppRoute.Asset(asset.id),
             toast = { receipt -> undoToast(Word.app("Șterge").written(), receipt, tone = DSToastTone.DELETED) },
-        ) { result ->
-            result.onSuccess { router.pop() }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
-        }
+        ) { result -> result.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) } }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {
@@ -219,7 +220,7 @@ private fun StandardSectionPage(
             onBack = router::pop,
             trailing = {
                 DSCompactButton(Word.app("Editează").written(), onClick = { isEditing = true })
-                DSMoreActionsToolbar(toolbarActions)
+                DSMoreActionsToolbar(toolbarActions, enabled = !saves.isSaving)
             },
         )
         Column(

@@ -30,12 +30,19 @@ val LocalOpenBinder = staticCompositionLocalOf<OpenBinder> {
 /**
  * Observes the current [BinderSnapshot] and [BinderLocks] together, recomposing whenever any save
  * writes to the database or any lock changes on this phone.
+ *
+ * While [holding] (a page whose own save is ending it, [ScreenSaves.holdsWhatItShowed]), the page
+ * keeps the snapshot it last drew, so the record that save takes away still shows while the page
+ * leaves. The locks are never held: they are read again for that snapshot whenever a lock changes.
  */
 @Composable
-fun rememberBinderView(): Pair<BinderSnapshot, BinderLocks> {
+fun rememberBinderView(holding: Boolean = false): Pair<BinderSnapshot, BinderLocks> {
     val binder = LocalOpenBinder.current
-    val snap by binder.snapshot.collectAsState()
+    val live by binder.snapshot.collectAsState()
     val lockGeneration by binder.locks.choices.generation.collectAsState()
+    val drawn = remember { arrayOfNulls<BinderSnapshot>(1) }
+    val snap = drawn[0]?.takeIf { holding } ?: live
+    drawn[0] = snap
     return remember(snap, lockGeneration) {
         snap to binder.binderLocks(snap)
     }

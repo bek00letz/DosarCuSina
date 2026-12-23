@@ -207,9 +207,11 @@ fun AssetEditSheet(
 
     val currentValues = FieldValues(valueMap.toMap())
     DSDiscardGuard(
-        hasChanges = name.trim() != start.name ||
-            notes.trim() != start.notes.orEmpty() ||
-            currentValues != start.values,
+        hasChanges = !saves.isSaving && (
+            name.trim() != start.name ||
+                notes.trim() != start.notes.orEmpty() ||
+                currentValues != start.values
+            ),
     )
     /** Saves the edit; [adopting] makes the example the person's own first, when they said so. */
     fun save(lowerAnswer: LowerReadingAnswer? = null, adopting: UUID? = null) {
@@ -239,8 +241,13 @@ fun AssetEditSheet(
     DSRevealsValidation(reveal) {
         DSPinnedActionScaffold(
             action = {
-                DSPrimaryButton(Word.app("Salvează").written(), onClick = { save() }, enabled = name.isNotBlank())
+                DSPrimaryButton(
+                    Word.app("Salvează").written(),
+                    onClick = { save() },
+                    enabled = name.isNotBlank() && !saves.isSaving,
+                )
             },
+            saving = saves.isSaving,
         ) { clearOfBar ->
             AssetEditFormBody(
                 clearOfBar = clearOfBar,
@@ -456,7 +463,7 @@ fun MoveAssetSheet(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
         action = {
             DSPrimaryButton(
                 title = Word.app("Mută aici").written(),
-                enabled = canConfirm,
+                enabled = canConfirm && !saves.isSaving,
                 onClick = {
                     executeMove(
                         snap = snap,
@@ -479,6 +486,7 @@ fun MoveAssetSheet(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
                 },
             )
         },
+        saving = saves.isSaving,
     ) { clearOfBar ->
         MoveAssetBody(
             clearOfBar = clearOfBar,
@@ -615,7 +623,7 @@ fun KeyFactEditorSheet(asset: Asset, editingFactId: UUID?, onDismiss: () -> Unit
         action = {
             DSPrimaryButton(
                 title = Word.app("Salvează").written(),
-                enabled = draft.canSave,
+                enabled = draft.canSave && !saves.isSaving,
                 onClick = {
                     val current = asset.keptFacts.items
                     val made = draft.made()
@@ -624,6 +632,7 @@ fun KeyFactEditorSheet(asset: Asset, editingFactId: UUID?, onDismiss: () -> Unit
                 },
             )
         },
+        saving = saves.isSaving,
     ) { clearOfBar ->
         KeyFactEditorBody(
             clearOfBar = clearOfBar,

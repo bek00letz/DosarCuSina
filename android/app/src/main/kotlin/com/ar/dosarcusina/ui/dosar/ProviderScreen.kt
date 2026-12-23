@@ -70,6 +70,7 @@ import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.ScreenSaves
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 import com.ar.dosarcusina.ui.shell.showUndo
@@ -83,7 +84,8 @@ private const val NOTES_DEBOUNCE_MILLIS = 700L
 @Composable
 fun ProviderScreen(providerId: UUID) {
     val router = LocalShellRouter.current
-    val (snap, _) = rememberBinderView()
+    val saves = rememberScreenSaves()
+    val (snap, _) = rememberBinderView(holding = saves.holdsWhatItShowed)
     val provider = remember(snap, providerId) {
         snap.all(Tables.providers).firstOrNull { it.id == providerId }
     }
@@ -97,16 +99,15 @@ fun ProviderScreen(providerId: UUID) {
         }
         return
     }
-    ProviderContent(provider, snap)
+    ProviderContent(provider, snap, saves)
 }
 
 @Suppress("LongMethod")
 @Composable
-private fun ProviderContent(provider: Provider, snap: BinderSnapshot) {
+private fun ProviderContent(provider: Provider, snap: BinderSnapshot, saves: ScreenSaves) {
     val binder = LocalOpenBinder.current
     val router = LocalShellRouter.current
     val toasts = LocalToastCenter.current
-    val saves = rememberScreenSaves()
     val context = LocalContext.current
 
     var notes by remember(provider.id) { mutableStateOf(provider.notes.orEmpty()) }
@@ -221,13 +222,11 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot) {
                 SaveKind.ONCE,
                 binder,
                 save = { binder.providers.delete(provider) },
+                ends = AppRoute.Provider(provider.id),
                 toast = { receipt ->
                     undoToast(Word.app("Șterge din agendă").written(), receipt, tone = DSToastTone.DELETED)
                 },
-            ) { result ->
-                result.onSuccess { router.pop() }
-                    .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
-            }
+            ) { result -> result.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) } }
         },
         onDismissRequest = { confirmingDelete = false },
     )

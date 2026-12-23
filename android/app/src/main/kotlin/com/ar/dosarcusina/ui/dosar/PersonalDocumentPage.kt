@@ -86,7 +86,7 @@ import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.SaveKind
-import com.ar.dosarcusina.ui.shell.rememberScreenSaves
+import com.ar.dosarcusina.ui.shell.ScreenSaves
 import com.ar.dosarcusina.ui.shell.showUndo
 import com.ar.dosarcusina.ui.shell.undoToast
 import kotlinx.coroutines.launch
@@ -104,10 +104,11 @@ fun PersonalDocumentPage(
     template: CategoryTemplate?,
     snap: BinderSnapshot,
     locks: BinderLocks,
+    /** The page's saves, the section page's own ([SectionScreen]). */
+    saves: ScreenSaves,
 ) {
     val binder = LocalOpenBinder.current
     val router = LocalShellRouter.current
-    val saves = rememberScreenSaves()
     val templates = remember(snap) { DosarSnapshotQueries.templatesByKey(snap) }
     val fields = remember(snap, document) { DosarSnapshotQueries.categoryFields(snap, document) }
     val picture = remember(snap, document) { DocumentPageFacts.currentPicture(snap, document) }
@@ -167,7 +168,7 @@ fun PersonalDocumentPage(
                 onBack = router::pop,
                 trailing = {
                     DSCompactButton(Word.app("Editează").written(), onClick = { isEditing = true })
-                    DSMoreActionsToolbar(toolbarActions)
+                    DSMoreActionsToolbar(toolbarActions, enabled = !saves.isSaving)
                 },
             )
             Column(
@@ -264,13 +265,11 @@ fun PersonalDocumentPage(
                 SaveKind.ONCE,
                 binder,
                 save = { binder.assets.delete(document, ChildrenOnDelete.KEEP) },
+                ends = AppRoute.Asset(document.id),
                 toast = { receipt ->
                     undoToast(Word.app("Șterge actul").written(), receipt, tone = DSToastTone.DELETED)
                 },
-            ) { result ->
-                result.onSuccess { router.pop() }
-                    .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
-            }
+            ) { result -> result.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) } }
         },
         onDismissRequest = { confirmingDelete = false },
     )

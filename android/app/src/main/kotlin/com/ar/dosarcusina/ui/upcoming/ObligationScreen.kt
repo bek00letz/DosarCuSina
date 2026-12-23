@@ -72,6 +72,7 @@ import com.ar.dosarcusina.ui.shell.LocalShellSheets
 import com.ar.dosarcusina.ui.shell.RouteLock
 import com.ar.dosarcusina.ui.shell.RouteLockGate
 import com.ar.dosarcusina.ui.shell.ScreenLock
+import com.ar.dosarcusina.ui.shell.ScreenSaves
 import com.ar.dosarcusina.ui.shell.ShellSheet
 import com.ar.dosarcusina.ui.shell.UnnamedLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
@@ -84,7 +85,8 @@ import java.util.UUID
 @Composable
 fun ObligationScreen(obligationId: UUID) {
     val router = LocalShellRouter.current
-    val (snap, _) = rememberBinderView()
+    val saves = rememberScreenSaves()
+    val (snap, _) = rememberBinderView(holding = saves.holdsWhatItShowed)
     val obligation = remember(snap, obligationId) {
         snap.all(Tables.obligations).firstOrNull { it.id == obligationId }
     }
@@ -97,14 +99,14 @@ fun ObligationScreen(obligationId: UUID) {
             if (obligation == null) {
                 MissingObligationContent(onBack = { router.pop() })
             } else {
-                ObligationDetailContent(snap = snap, obligation = obligation, asset = asset)
+                ObligationDetailContent(snap = snap, obligation = obligation, asset = asset, saves = saves)
             }
         }
     }
 }
 
 @Composable
-private fun ObligationDetailContent(snap: BinderSnapshot, obligation: Obligation, asset: Asset?) {
+private fun ObligationDetailContent(snap: BinderSnapshot, obligation: Obligation, asset: Asset?, saves: ScreenSaves) {
     val binder = LocalOpenBinder.current
     val graph = LocalAppGraph.current
     val router = LocalShellRouter.current
@@ -127,9 +129,9 @@ private fun ObligationDetailContent(snap: BinderSnapshot, obligation: Obligation
     }
     var activeModal by remember { mutableStateOf<ObligationModal?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val saves = rememberScreenSaves()
-    val runAction: (String, Boolean, () -> UndoReceipt) -> Unit = { msg, popAfter, block ->
-        launchUndoableAction(saves, binder, toastCenter, router, msg, popAfter, block)
+    val runAction: (String, Boolean, () -> UndoReceipt) -> Unit = { msg, endsPage, block ->
+        val ends = AppRoute.Obligation(obligation.id).takeIf { endsPage }
+        launchUndoableAction(saves, binder, toastCenter, msg, block, ends)
     }
     val actions = buildDetailActions(
         obligation = obligation, asset = asset, context = context, toastCenter = toastCenter,
@@ -149,7 +151,11 @@ private fun ObligationDetailContent(snap: BinderSnapshot, obligation: Obligation
         { activeModal = null }, { confirmDelete = false }, runAction,
     )
     Column(modifier = Modifier.fillMaxSize()) {
-        DSTopBar(title = obligation.title, onBack = { router.pop() }, trailing = { DSMoreActionsToolbar(actions) })
+        DSTopBar(
+            title = obligation.title,
+            onBack = { router.pop() },
+            trailing = { DSMoreActionsToolbar(actions, enabled = !saves.isSaving) },
+        )
         ObligationDetailBody(
             obligation, asset, dueDay, precision, today, usualMinute, facts, requirements, kind.shape, showReplacement,
             onCompleteClick = { activeModal = ObligationModal.COMPLETE },

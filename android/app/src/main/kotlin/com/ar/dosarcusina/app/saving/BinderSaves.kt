@@ -3,6 +3,7 @@ package com.ar.dosarcusina.app.saving
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.store.BinderClosed
+import com.ar.dosarcusina.store.PersistenceLog
 import com.ar.dosarcusina.ui.ds.DSToast
 import com.ar.dosarcusina.ui.ds.DSToastCenter
 import com.ar.dosarcusina.ui.ds.UndoRunner
@@ -28,6 +29,8 @@ import kotlinx.coroutines.withContext
 class BinderSaves(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val main: CoroutineDispatcher = Dispatchers.Main,
+    /** Where a failure no shell was there to say is written, by its kind. */
+    private val log: PersistenceLog = PersistenceLog {},
 ) {
     /** The shell's toasts while a shell is shown ([ShellToasts.showing]). */
     val toasts = ShellToasts()
@@ -40,7 +43,7 @@ class BinderSaves(
      * The door is the binder's [OpenBinder.whileOpen]: none once the binder is closing, which fails
      * the save with [BinderClosed].
      */
-    internal fun <T> launch(
+    internal fun <T : Any> launch(
         door: (() -> T) -> T?,
         order: Mutex,
         save: () -> T,
@@ -61,13 +64,25 @@ class BinderSaves(
     val undo = UndoRunner { step, undone, failed ->
         scope.launch {
             val result = undoing.withLock { runCatching(step) }
-            withContext(main) { if (result.isSuccess) undone() else toasts.show(failed) }
+            withContext(main) {
+                result.onSuccess { undone() }.onFailure { error -> say(failed, error) }
+            }
         }
     }
 
     /** Says [failure] as a toast on the shell shown now, for a save whose screen has gone. */
     internal fun sayFailure(failure: Throwable) {
-        toasts.show(DSToast.failure(SaveFailureWording.message(failure, formKept = false)))
+        say(DSToast.failure(SaveFailureWording.message(failure, formKept = false)), failure)
+    }
+
+    /** Shows [toast] for [failure]; with no shell to show it, the failure is written to the log. */
+    private fun say(toast: DSToast, failure: Throwable) {
+        if (!toasts.show(toast)) log.failed(UNSAID, failure)
+    }
+
+    internal companion object {
+        /** The log's step for a failure no shell was there to say. */
+        const val UNSAID = "Save ended with no screen to say it"
     }
 }
 
@@ -89,7 +104,16 @@ class ShellToasts {
         if (center === gone) center = null
     }
 
-    fun show(toast: DSToast) {
-        center?.show(toast)
+    /**
+     * Shows [toast] on the shell's center; false when no shell is shown, and then the toast is gone
+     * at once ([DSToast.whenGone]), so a receipt it carried is let go of.
+     */
+    fun show(toast: DSToast): Boolean {
+        val shown = center ?: run {
+            toast.whenGone?.invoke()
+            return false
+        }
+        shown.show(toast)
+        return true
     }
 }

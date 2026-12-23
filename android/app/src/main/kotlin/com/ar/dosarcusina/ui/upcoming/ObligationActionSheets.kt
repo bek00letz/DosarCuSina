@@ -57,11 +57,11 @@ import com.ar.dosarcusina.ui.ds.DSToastCenter
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.LocalToday
+import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.SaveKind
 import com.ar.dosarcusina.ui.shell.ScreenSaves
-import com.ar.dosarcusina.ui.shell.ShellRouter
 import com.ar.dosarcusina.ui.shell.undoToast
 import java.util.UUID
 
@@ -329,18 +329,23 @@ internal fun MissingObligationContent(onBack: () -> Unit) {
     }
 }
 
+/**
+ * Runs a deadline's action on the page's saves, with „Anulează”; one that takes the deadline off the
+ * list (archive, delete) ends its page wherever it is ([ends]); a failure is said as a toast.
+ */
+@Suppress("LongParameterList")
 internal fun launchUndoableAction(
     saves: ScreenSaves,
     binder: OpenBinder,
     toastCenter: DSToastCenter?,
-    router: ShellRouter,
     message: String,
-    popAfter: Boolean,
     block: () -> UndoReceipt,
+    ends: AppRoute?,
 ) {
-    saves.run(SaveKind.ONCE, binder, block, toast = { receipt -> undoToast(message, receipt) }) { result ->
-        result.onSuccess { if (popAfter) router.pop() }
-            .onFailure { err -> toastCenter?.show(DSToast.failure(SaveFailureWording.message(err, formKept = false))) }
+    saves.run(SaveKind.ONCE, binder, block, ends, toast = { receipt -> undoToast(message, receipt) }) { result ->
+        result.onFailure { err ->
+            toastCenter?.show(DSToast.failure(SaveFailureWording.message(err, formKept = false)))
+        }
     }
 }
 

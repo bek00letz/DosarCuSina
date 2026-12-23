@@ -107,7 +107,7 @@ class AppGraph(
     private val mainThread: MainThreadSaves = MainThreadSaves.NONE,
 ) {
     /** Where the person's saves run, off the main thread ([BinderSaves]). */
-    val saves = BinderSaves()
+    val saves = BinderSaves(log = log)
 
     /** This phone's own small things, in one file. */
     val preferences = PhonePreferences(

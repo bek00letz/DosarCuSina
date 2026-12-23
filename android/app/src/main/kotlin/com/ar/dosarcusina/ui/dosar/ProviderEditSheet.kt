@@ -73,7 +73,7 @@ fun ProviderEditSheet(
         contactIdentifier = pickedContact?.contactIdentifier ?: provider?.contactIdentifier,
     )
     val dirty = if (initial != null) draft.kept != initial.kept else name.isNotBlank() || phone.isNotBlank()
-    DSDiscardGuard(hasChanges = dirty)
+    DSDiscardGuard(hasChanges = dirty && !saves.isSaving)
 
     fun save() {
         if (name.isBlank()) {
@@ -108,9 +108,10 @@ fun ProviderEditSheet(
                 DSPrimaryButton(
                     title = Word.app("Salvează").written(),
                     onClick = ::save,
-                    enabled = name.isNotBlank(),
+                    enabled = name.isNotBlank() && !saves.isSaving,
                 )
             },
+            saving = saves.isSaving,
         ) { clearOfBar ->
             Column(
                 modifier = Modifier
