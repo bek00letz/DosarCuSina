@@ -8,6 +8,7 @@ import com.ar.dosarcusina.app.ai.AIProviderException
 import com.ar.dosarcusina.app.ai.AISettingsStore
 import com.ar.dosarcusina.app.ai.CloudCaptureExtractor
 import com.ar.dosarcusina.app.ai.CloudExtractionOutcome
+import com.ar.dosarcusina.app.capture.CaptureInput
 import com.ar.dosarcusina.core.capture.CaptureAlternative
 import com.ar.dosarcusina.core.capture.CaptureAlternativeSource
 import com.ar.dosarcusina.core.capture.CaptureDocumentKind
@@ -523,7 +524,13 @@ sealed interface CapturePhase {
     data object Idle : CapturePhase
     data object Reading : CapturePhase
     data class Read(val result: CaptureResult) : CapturePhase
-    data object Failed : CapturePhase
+
+    /**
+     * The reading failed: with [refusal] when what was picked is refused for what it is (a file larger
+     * than a document may be, text too long or not UTF-8: [CaptureInput.InputError]), which trying
+     * again won't change; without it for a reading that may work the next time.
+     */
+    data class Failed(val refusal: String? = null) : CapturePhase
 }
 
 /**
@@ -601,8 +608,10 @@ class CaptureCoordinator(
                 afterInitialReading(result)
             } catch (cancel: CancellationException) {
                 throw cancel
+            } catch (refused: CaptureInput.InputError) {
+                _phase.value = CapturePhase.Failed(refused.message)
             } catch (_: Throwable) {
-                _phase.value = CapturePhase.Failed
+                _phase.value = CapturePhase.Failed()
             }
         }
     }

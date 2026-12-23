@@ -60,13 +60,60 @@ class SettingsAndBackupTest {
             writeText("x")
             setLastModified(now.minusSeconds(minutesAgo * 60).toEpochMilli())
         }
-        val waiting = export("export-a.dosar", minutesAgo = 59)
-        val left = export("export-b.dosar", minutesAgo = 61)
+        fun exportFolder(name: String, minutesAgo: Long) = File(dir, name).apply {
+            mkdirs()
+            File(this, "DosarCuSina-2026-12-14.dosar").writeText("x")
+            setLastModified(now.minusSeconds(minutesAgo * 60).toEpochMilli())
+        }
+        val waiting = exportFolder("export-a", minutesAgo = 59)
+        val left = exportFolder("export-b", minutesAgo = 61)
+        val leftByAnEarlierVersion = export("export-d.dosar", minutesAgo = 61)
         val staged = export("import-c.dosar", minutesAgo = 600)
-        BackupOperations.removeLeftoverExports(dir, now)
+        BackupLeftovers.removeLeftoverExports(dir, now)
         assertTrue(waiting.exists(), "a choice may still come back for it")
-        assertFalse(left.exists())
+        assertFalse(left.exists(), "the copy goes with its folder")
+        assertFalse(leftByAnEarlierVersion.exists())
         assertTrue(staged.exists(), "only copies made to leave the phone")
+    }
+
+    @Test
+    fun `what a backup step of an earlier run left goes at launch, and nothing else`(@TempDir dir: File) {
+        val now = Instant.parse("2026-12-14T10:00:00Z")
+        val backups = File(dir, "backups").apply { mkdirs() }
+        val kept = File(dir, "kept-copies").apply { mkdirs() }
+        fun file(folder: File, name: String) = File(folder, name).apply { writeText("x") }
+        val staged = file(backups, "import-a.dosar")
+        val read = File(backups, "import-b.files").apply { mkdirs() }
+        file(read, "page.jpg")
+        val unfinished = file(backups, ".c.partial")
+        val unfinishedCopy = file(kept, ".d.partial")
+        val keptCopy = file(kept, "dosar-siguranta-20261214-100000-abcd.dosar")
+        val waiting = File(backups, "export-e").apply { mkdirs() }
+        file(waiting, "DosarCuSina-2026-12-14.dosar")
+        waiting.setLastModified(now.minusSeconds(60).toEpochMilli())
+        val other = file(backups, "notes.txt")
+
+        BackupLeftovers.removeLeftovers(backups, kept, now)
+
+        assertFalse(staged.exists(), "a backup being brought in is read only by the run that copied it")
+        assertFalse(read.exists(), "with the folder its documents' files were read into")
+        assertFalse(unfinished.exists(), "a backup whose writing stopped part way is no backup")
+        assertFalse(unfinishedCopy.exists(), "nor a copy kept before replacing that stopped part way")
+        assertTrue(keptCopy.exists(), "a finished kept copy stays")
+        assertTrue(waiting.exists(), "a copy made for saving waits its hour")
+        assertTrue(other.exists(), "only what backups write")
+    }
+
+    @Test
+    fun `a copy made for saving or sending goes with the folder of its own`(@TempDir dir: File) {
+        val folder = File(dir, "export-a").apply { mkdirs() }
+        val copy = File(folder, "DosarCuSina-2026-12-14.dosar").apply { writeText("x") }
+        BackupOperations.discardExport(copy)
+        assertFalse(folder.exists())
+        val alone = File(dir, "DosarCuSina-2026-12-14.dosar").apply { writeText("x") }
+        BackupOperations.discardExport(alone)
+        assertFalse(alone.exists())
+        assertTrue(dir.exists(), "only the copy's own folder goes")
     }
 
     @Test
@@ -122,7 +169,11 @@ class SettingsAndBackupTest {
             val (_, binder) = openBinder()
             try {
                 binder.examples.loadExamples()
-                val exported = BackupOperations.exportToBackupsCache(binder, places, "parola12").getOrThrow()
+                val day = Instant.parse("2026-06-15T09:00:00Z")
+                val exported = BackupOperations.exportToBackupsCache(binder, places, "parola12", day).getOrThrow()
+                // Sent or saved under the name the person sees, in a folder of its own.
+                assertEquals("DosarCuSina-2026-06-15.dosar", exported.name)
+                assertEquals(places.backups, exported.parentFile?.parentFile)
 
                 val firstAttempt = BackupOperations.inspectWithService(binder, exported, password = null)
                 val lockedFirst = assertInstanceOf(

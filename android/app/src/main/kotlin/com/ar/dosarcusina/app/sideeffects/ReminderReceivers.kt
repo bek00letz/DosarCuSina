@@ -13,7 +13,7 @@ import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.StoredDay
 import com.ar.dosarcusina.ui.dosar.DosarSnapshotQueries
-import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
+import com.ar.dosarcusina.ui.locks.AppLockChoice
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,9 +79,11 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         val prefs = graph.preferences.values.value
         val notificationsOn = (prefs[PREF_NOTIFICATIONS_ON] as? JsonPrimitive)?.booleanOrNull ?: true
         if (!notificationsOn) return
-        val appLockOn = (prefs[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
+        val appLockOn = AppLockChoice.isOn(prefs)
         val zone = DosarCalendar.zone()
         val binder = graph.ready()
+        // Worded as it shows: the binder may have taken a while to open, and the alarm was inexact.
+        val shownAt = Instant.now()
         val deadlines = binder?.let {
             val snap = it.snapshot.value
             DosarSnapshotQueries.deadlines(snap, it.binderLocks(snap), zone)
@@ -93,11 +95,12 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 alarm.wasProtected || OutsideAppLock.protects(appLockOn),
                 alarm.closesInTheApp,
                 zone,
+                shownAt,
             )
             graph.notificationClient.showReminder(planned, ReminderMessage(words.title, words.body, words.route))
             return
         }
-        val (planned, message) = ReminderAtFireTime.reminder(alarm, deadlines, appLockOn, zone) ?: return
+        val (planned, message) = ReminderAtFireTime.reminder(alarm, deadlines, appLockOn, zone, shownAt) ?: return
         graph.notificationClient.showReminder(planned, message)
         binder?.let { graph.sideEffects.reconcileNow(it) }
     }

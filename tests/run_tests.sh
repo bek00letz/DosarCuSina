@@ -28,11 +28,16 @@
 #   RUN_MINUTES=<n>          stop the build and tests still going n minutes after this script
 #                            started, by the clock, so the job keeps time for its results
 #                            (default: no limit)
+#   SECOND_TRY_MINUTES=<n>   how long tests that never began are given to try once more: a
+#                            second try starts only when this much of RUN_MINUTES is left
+#                            (default 15, a whole test run on a slow runner)
 #
 # Each test has TEST_MINUTES (default 3) to end, locally and on GitHub alike: xcodebuild's own
 # time allowance fails a test that runs longer, by its name ("Time limit was exceeded"), stops
 # the test host and starts it again for the tests after it, so one slow or stuck test costs
-# minutes, not the run.
+# minutes, not the run. xcodebuild's own diagnostics after a failure (a sysdiagnose, which can
+# hold the run for ten minutes on a slow runner) are never collected: the watchdog keeps the
+# stacks of a test host that hangs.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -89,12 +94,16 @@ else
 fi
 trap 'rm -rf "$SCRATCH"' EXIT
 
-# The run's deadline counts from here, the build included.
+# The run's deadline counts from here, the build included, and so does the time each line on
+# the runner's load gives.
+PACE_START=$(date +%s)
+export PACE_START
 if [[ -n "${RUN_MINUTES:-}" ]]; then
     export STALL_DEADLINE=$(( $(date +%s) + RUN_MINUTES * 60 ))
     export STALL_DEADLINE_MINUTES="$RUN_MINUTES"
 fi
 TEST_SECONDS=$(( ${TEST_MINUTES:-3} * 60 ))
+SECOND_TRY_SECONDS="${SECOND_TRY_SECONDS:-$(( ${SECOND_TRY_MINUTES:-15} * 60 ))}"
 
 RESULTS="${RESULTS_DIR:-$SCRATCH}"
 mkdir -p "$RESULTS"
@@ -123,6 +132,8 @@ fi
 # FIRST_TEST_SECONDS, in seconds, are for its test, tests/test-run-guards-test.sh.)
 STALL_SECONDS="${STALL_SECONDS:-$(( ${STALL_MINUTES:-10} * 60 ))}"
 FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-$(( ${FIRST_TEST_MINUTES:-10} * 60 ))}"
+# The simulator's log kept for a test that hit its allowance reaches back to before it began.
+SIM_LOG_MINUTES="${SIM_LOG_MINUTES:-$(( ${TEST_MINUTES:-3} + 1 ))}"
 # shellcheck source=tests/stall-watchdog.sh
 source "$REPO_ROOT/tests/stall-watchdog.sh"
 
@@ -144,7 +155,8 @@ run_the_tests() {
         -parallel-testing-enabled NO \
         -test-timeouts-enabled YES \
         -default-test-execution-time-allowance "$TEST_SECONDS" \
-        -maximum-test-execution-time-allowance "$TEST_SECONDS"
+        -maximum-test-execution-time-allowance "$TEST_SECONDS" \
+        -collect-test-diagnostics never
 }
 
 # The five tests that took longest, from Swift Testing's "passed after N seconds", so every
@@ -164,16 +176,23 @@ set +e
 LOG="$BUILD_LOG"
 run_watched build xcodebuild_for build-for-testing
 STATUS=$WATCHED_STATUS
+pace_line "The build has ended."
 if [[ $STATUS -eq 0 ]]; then
     LOG="$TEST_LOG"
     run_the_tests
     # A simulator that never started the tests is started afresh and given one more try; the
-    # build is done, so the second try is the tests alone.
+    # build is done, so the second try is the tests alone. Only when the run has time left for
+    # a whole one: a try that can't finish only holds the runner.
     if [[ $STALL_KIND == never-started && $STALL_LEFT_BEHIND == false ]]; then
-        echo "Starting the simulator afresh and trying once more." >&2
-        mv "$TEST_LOG" "$RESULTS/test-first-try.log"
-        xcrun simctl shutdown "$DEVICE" >/dev/null 2>&1
-        run_the_tests
+        left=$(( ${STALL_DEADLINE:-0} - $(date +%s) ))
+        if [[ -n "${STALL_DEADLINE:-}" ]] && (( left < SECOND_TRY_SECONDS )); then
+            echo "No second try: $(( left / 60 )) min of the run's $RUN_MINUTES min is left, and a try needs $(( SECOND_TRY_SECONDS / 60 )) min." >&2
+        else
+            echo "Starting the simulator afresh and trying once more." >&2
+            mv "$TEST_LOG" "$RESULTS/test-first-try.log"
+            xcrun simctl shutdown "$DEVICE" >/dev/null 2>&1
+            run_the_tests
+        fi
     fi
     STATUS=$WATCHED_STATUS
 fi
@@ -201,14 +220,20 @@ slowest_tests "$TEST_LOG"
 # Every string is in its String Catalog, and every counted one has plural forms.
 # The build wrote each file's localizable strings, integers marked, to DerivedData;
 # the checks read them against the catalogs.
+# A run stopped at its deadline has no time left for them: the job keeps the rest for its
+# results.
 CATALOGS=0
 PLURALS=0
 WARNINGS=0
-"$REPO_ROOT/scripts/warnings-check.sh" "$BUILD_LOG" || WARNINGS=$?
-if [[ -d "$DERIVED_DATA/Build/Intermediates.noindex" ]]; then
-    python3 "$REPO_ROOT/scripts/catalog-check.py" "$DERIVED_DATA" \
-        ${RESULTS_DIR:+--write-to "$RESULTS/string-catalogs"} || CATALOGS=$?
-    python3 "$REPO_ROOT/scripts/plural-check.py" "$DERIVED_DATA" || PLURALS=$?
+if [[ $STALL_KIND == deadline ]]; then
+    echo "The catalog, plural and warning checks are left for the next run: this one is out of time." >&2
+else
+    "$REPO_ROOT/scripts/warnings-check.sh" "$BUILD_LOG" || WARNINGS=$?
+    if [[ -d "$DERIVED_DATA/Build/Intermediates.noindex" ]]; then
+        python3 "$REPO_ROOT/scripts/catalog-check.py" "$DERIVED_DATA" \
+            ${RESULTS_DIR:+--write-to "$RESULTS/string-catalogs"} || CATALOGS=$?
+        python3 "$REPO_ROOT/scripts/plural-check.py" "$DERIVED_DATA" || PLURALS=$?
+    fi
 fi
 
 if [[ $STATUS -ne 0 ]]; then

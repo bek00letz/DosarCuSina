@@ -273,6 +273,35 @@
         }
       }
     },
+    "%lld texte sunt prea lungi." : {
+      "comment" : "Share sheet, after some files arrived: how many texts are longer than the app reads. One is a word: „Un text e prea lung.”",
+      "localizations" : {
+        "ro" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld texte sunt prea lungi."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Un text e prea lung."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de texte sunt prea lungi."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld zile" : {
       "comment" : "A number of days, with Romanian plural forms: o zi, 2 zile, 20 de zile.",
       "localizations" : {
@@ -562,6 +591,45 @@
                     "stringUnit" : {
                       "state" : "translated",
                       "value" : "Fișierele sunt prea mari"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Cele %lld texte sunt prea lungi" : {
+      "comment" : "Share failed: the texts are longer than the app reads. Plural variations without the number: one „Textul e prea lung”, several „Textele sunt prea lungi”.",
+      "localizations" : {
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@texts@"
+          },
+          "substitutions" : {
+            "texts" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Textele sunt prea lungi"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Textul e prea lung"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Textele sunt prea lungi"
                     }
                   }
                 }
@@ -954,6 +1022,9 @@
           }
         }
       }
+    },
+    "Pot citi cel mult %@ de text. Păstrează doar partea cu documentul și trimite-o din nou." : {
+      "comment" : "Share sheet: what to do with text longer than the app reads. The argument is the limit, such as 1 MB."
     },
     "Pot primi poze, PDF-uri și text. Trimite factura sau actul ca poză sau PDF." : {
       "comment" : "Share sheet: what it can read."

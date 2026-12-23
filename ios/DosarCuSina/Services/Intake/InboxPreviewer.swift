@@ -81,9 +81,7 @@ enum InboxPreviewer {
             let size = CGSize(width: thumbnailPixels, height: thumbnailPixels)
             return FirstPage(payload: CaptureRequest.Payload.pdf(firstData), count: count, picture: page.thumbnail(of: size, for: .mediaBox).cgImage)
         case .text:
-            let text = files.compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            return FirstPage(payload: trimmed.isEmpty ? nil : .text(text), count: 1)
+            return FirstPage(payload: (try? CaptureInput.text(of: files)).map { .text($0) }, count: 1)
         }
     }
 

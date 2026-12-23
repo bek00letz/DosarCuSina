@@ -57,6 +57,7 @@ struct UndoEverywhereTests {
         let index = FakeSpotlightIndex()
         let folder: URL
         let coordinator: SideEffectsCoordinator
+        let indexer: SpotlightIndexer
 
         init() throws {
             house = try UndoReceiptTests.Household.make()
@@ -73,15 +74,17 @@ struct UndoEverywhereTests {
                 calendar: { .bucharest },
                 now: { noon("2026-11-03") }
             )
-            coordinator.register(SpotlightIndexer(
+            indexer = SpotlightIndexer(
                 index: index,
                 ledger: SpotlightLedgerStore(url: folder.appending(path: "spotlight/ledger.json")),
                 isEnabled: { true }
-            ))
+            )
+            coordinator.register(indexer)
         }
 
         func outside() async throws -> Outside {
             await coordinator.reconcileNow()
+            await indexer.written()
             let pending = await center.pending()
             let widget = try? Data(contentsOf: folder.appending(path: WidgetFeed.fileName))
             return Outside(

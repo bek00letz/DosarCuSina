@@ -129,6 +129,11 @@ object ShareReceiving {
     /** The way text the sender wrote is kept, in the share log. */
     const val TEXT_WAY: String = "data"
 
+    private const val UTF8_ONE_BYTE = 0x80
+    private const val UTF8_TWO_BYTES = 0x800
+    private const val UTF8_THREE_BYTES = 3L
+    private const val UTF8_PAIR = 4L
+
     /**
      * Receives one item into [holding] as `received-<index + 1>`, within [room] bytes. With no room
      * left, the item is refused as too large without being opened. „Renunță” ([stop]) ends it between
@@ -153,17 +158,51 @@ object ShareReceiving {
         room: Long,
         stop: ShareCancellation?,
     ): Outcome {
-        val bytes = item.text.toByteArray(Charsets.UTF_8)
         if (item.text.isBlank()) return refused(TEXT_WAY, ShareFailure.NOT_HANDED_OVER)
+        // The text came inside the share itself (the system holds it under about a megabyte): its
+        // size is counted before a second copy of it is made, as a file's is before it is read.
+        val limit = textLimit(room)
+        if (utf8Size(item.text) > limit) return failed(TEXT_WAY, pastTextLimit(room))
         return try {
+            val bytes = item.text.toByteArray(Charsets.UTF_8)
             val file = File(holding, "$base.txt")
-            val copied = ShareInbox.copyStreaming(bytes.inputStream(), file, room, bytes.size.toLong(), stop)
+            val copied = ShareInbox.copyStreaming(bytes.inputStream(), file, limit, bytes.size.toLong(), stop)
             Outcome.Arrived(Received(file, ShareInbox.IncomingKind.TEXT, copied, null))
         } catch (_: ShareCancellation.Stopped) {
             Outcome.Stopped
         } catch (error: IOException) {
             failed(TEXT_WAY, error)
         }
+    }
+
+    /**
+     * The bytes text may take: its own limit ([ShareInbox.MAX_TEXT_BYTES]), or the room the share
+     * has left when that is smaller. Text is read whole wherever it is read, so it has a limit of its own.
+     */
+    internal fun textLimit(room: Long): Long = minOf(room, ShareInbox.MAX_TEXT_BYTES)
+
+    /** Why text past [textLimit] didn't arrive: too long when its own limit was the one, else the share too full. */
+    private fun pastTextLimit(room: Long): IOException =
+        if (ShareInbox.MAX_TEXT_BYTES < room) ShareInbox.TextTooLong() else ShareInbox.TooLarge()
+
+    /** How many bytes [text] takes in UTF-8, counted without writing it. */
+    internal fun utf8Size(text: CharSequence): Long {
+        var size = 0L
+        var at = 0
+        while (at < text.length) {
+            val char = text[at]
+            val pair = Character.isHighSurrogate(char) && at + 1 < text.length &&
+                Character.isLowSurrogate(text[at + 1])
+            size += when {
+                pair -> UTF8_PAIR
+                // A half of a pair alone is written as one „?”, as the encoder writes it.
+                char.code < UTF8_ONE_BYTE || Character.isSurrogate(char) -> 1L
+                char.code < UTF8_TWO_BYTES -> 2L
+                else -> UTF8_THREE_BYTES
+            }
+            at += if (pair) 2 else 1
+        }
+        return size
     }
 
     private fun receiveStream(
@@ -179,15 +218,16 @@ object ShareReceiving {
         val extension = ShareInbox.extension(item.mimeType)
             ?: item.name?.substringAfterLast('.', "")?.takeIf { it.isNotEmpty() }
         val file = File(holding, if (extension == null) base else "$base.$extension")
+        val isText = declared == ShareInbox.IncomingKind.TEXT
         return try {
             val input = item.open() ?: return refused(STREAM_WAY, ShareFailure.NOT_HANDED_OVER)
-            val copied = input.use { ShareInbox.copyStreaming(it, file, room, item.statedSize, stop) }
-            val settled = ShareInbox(holding).settle(file, declared, ShareInbox.typeOfName(item.name))
-            if (settled == null) {
-                Outcome.Unsupported
-            } else {
-                Outcome.Arrived(Received(settled.first, settled.second, copied, item.name))
+            val limit = if (isText) textLimit(room) else room
+            val copied = try {
+                input.use { ShareInbox.copyStreaming(it, file, limit, item.statedSize, stop) }
+            } catch (_: ShareInbox.TooLarge) {
+                throw if (isText) pastTextLimit(room) else ShareInbox.TooLarge()
             }
+            settled(ShareInbox(holding).settle(file, declared, ShareInbox.typeOfName(item.name)), copied, item.name)
         } catch (_: ShareCancellation.Stopped) {
             Outcome.Stopped
         } catch (
@@ -197,6 +237,19 @@ object ShareReceiving {
         ) {
             if (stop?.isStopped == true) Outcome.Stopped else failed(STREAM_WAY, error)
         }
+    }
+
+    /**
+     * What a copied file is once its kind is known: nothing the inbox takes, or arrived. A file only
+     * its name showed to be text is held to text's limit too, now that its kind is known.
+     */
+    private fun settled(settled: Pair<File, ShareInbox.IncomingKind>?, copied: Long, name: String?): Outcome = when {
+        settled == null -> Outcome.Unsupported
+        settled.second == ShareInbox.IncomingKind.TEXT && copied > ShareInbox.MAX_TEXT_BYTES -> {
+            settled.first.delete()
+            failed(STREAM_WAY, ShareInbox.TextTooLong())
+        }
+        else -> Outcome.Arrived(Received(settled.first, settled.second, copied, name))
     }
 
     private fun refused(way: String, failure: ShareFailure): Outcome.Failed =

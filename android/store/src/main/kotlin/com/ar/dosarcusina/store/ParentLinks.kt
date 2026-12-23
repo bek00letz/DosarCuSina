@@ -29,12 +29,16 @@ object ParentLinks {
         val assets = IdOfRow { row -> step.row(Tables.assets, row)?.id }
         val entries = IdOfRow { row -> step.row(Tables.history, row)?.id }
         val attachments = IdOfRow { row -> step.row(Tables.attachments, row)?.id }
-        stamp(step, Tables.obligations) { stamp(it, assets) }
-        stamp(step, Tables.attachments) { stamp(it, assets) }
-        stamp(step, Tables.history) { stamp(it, assets) }
-        stamp(step, Tables.readings) { stamp(it, assets) }
-        stamp(step, Tables.items) { stamp(it, entries) }
-        stamp(step, Tables.pages) { stamp(it, attachments) }
+        // What a step takes out is no longer in it, so a holder gone in this step is gone here too.
+        val assetHere = HolderIsHere { id -> step.all(Tables.assets).any { it.id == id } }
+        val entryHere = HolderIsHere { id -> step.all(Tables.history).any { it.id == id } }
+        val attachmentHere = HolderIsHere { id -> step.all(Tables.attachments).any { it.id == id } }
+        stamp(step, Tables.obligations) { stamp(it, assets, assetHere) }
+        stamp(step, Tables.attachments) { stamp(it, assets, assetHere) }
+        stamp(step, Tables.history) { stamp(it, assets, assetHere) }
+        stamp(step, Tables.readings) { stamp(it, assets, assetHere) }
+        stamp(step, Tables.items) { stamp(it, entries, entryHere) }
+        stamp(step, Tables.pages) { stamp(it, attachments, attachmentHere) }
     }
 
     private fun <R : Any> stamp(step: Step, table: Table<R>, follow: (R) -> R) {
@@ -49,32 +53,51 @@ object ParentLinks {
         fun id(row: Long): UUID?
     }
 
+    /**
+     * Whether the record [isHere]'s id names is here once the step is saved: a link that let go of
+     * what is no longer here (another phone deleted it, or the step takes it out) keeps its id.
+     */
+    fun interface HolderIsHere {
+        fun isHere(id: UUID): Boolean
+    }
+
     // Stamping: every save writes the id of what holds a record from its link, before change
-    // times and undo read the step, so an id is never a change of its own.
+    // times and undo read the step, so an id is never a change of its own. A link that let go of
+    // what is no longer here keeps its id, so the record still goes back to a copy with that id or
+    // waits for „Recuperate” however often it is saved since, and reads as locked while anything
+    // is (its section can't be found); a link the app moved away from what is still here follows.
+    // The iOS app's `ParentLinks.stamp` with `holderIsGone`.
 
-    fun stamp(record: Obligation, assets: IdOfRow): Obligation =
-        follow(record.assetID, record.asset, assets)?.let { record.copy(assetID = it.value) } ?: record
+    fun stamp(record: Obligation, assets: IdOfRow, isHere: HolderIsHere): Obligation =
+        follow(record.assetID, record.asset, assets, isHere)?.let { record.copy(assetID = it.value) } ?: record
 
-    fun stamp(record: Attachment, assets: IdOfRow): Attachment =
-        follow(record.assetID, record.asset, assets)?.let { record.copy(assetID = it.value) } ?: record
+    fun stamp(record: Attachment, assets: IdOfRow, isHere: HolderIsHere): Attachment =
+        follow(record.assetID, record.asset, assets, isHere)?.let { record.copy(assetID = it.value) } ?: record
 
-    fun stamp(record: HistoryEntry, assets: IdOfRow): HistoryEntry =
-        follow(record.assetID, record.asset, assets)?.let { record.copy(assetID = it.value) } ?: record
+    fun stamp(record: HistoryEntry, assets: IdOfRow, isHere: HolderIsHere): HistoryEntry =
+        follow(record.assetID, record.asset, assets, isHere)?.let { record.copy(assetID = it.value) } ?: record
 
-    fun stamp(record: MeasurementLog, assets: IdOfRow): MeasurementLog =
-        follow(record.assetID, record.asset, assets)?.let { record.copy(assetID = it.value) } ?: record
+    fun stamp(record: MeasurementLog, assets: IdOfRow, isHere: HolderIsHere): MeasurementLog =
+        follow(record.assetID, record.asset, assets, isHere)?.let { record.copy(assetID = it.value) } ?: record
 
-    fun stamp(record: ServiceItem, entries: IdOfRow): ServiceItem =
-        follow(record.entryID, record.entry, entries)?.let { record.copy(entryID = it.value) } ?: record
+    fun stamp(record: ServiceItem, entries: IdOfRow, isHere: HolderIsHere): ServiceItem =
+        follow(record.entryID, record.entry, entries, isHere)?.let { record.copy(entryID = it.value) } ?: record
 
-    fun stamp(record: AttachmentPage, attachments: IdOfRow): AttachmentPage =
-        follow(record.attachmentID, record.attachment, attachments)
+    fun stamp(record: AttachmentPage, attachments: IdOfRow, isHere: HolderIsHere): AttachmentPage =
+        follow(record.attachmentID, record.attachment, attachments, isHere)
             ?.let { record.copy(attachmentID = it.value) } ?: record
 
-    /** The id to write when it isn't the one the link names (none for no link), or null when it already is. */
-    private fun follow(id: UUID?, link: Long?, ids: IdOfRow): Holder? {
+    /**
+     * The id to write when it isn't the one the link names (none for no link), or null when it
+     * already is, or when the link let go of what is no longer here.
+     */
+    private fun follow(id: UUID?, link: Long?, ids: IdOfRow, isHere: HolderIsHere): Holder? {
         val linked = link?.let(ids::id)
-        return if (linked == id) null else Holder(linked)
+        return when {
+            linked == id -> null
+            linked == null && id != null && !isHere.isHere(id) -> null
+            else -> Holder(linked)
+        }
     }
 
     private class Holder(val value: UUID?)

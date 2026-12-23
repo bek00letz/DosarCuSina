@@ -19,10 +19,19 @@ struct UserFacingError: Identifiable, Equatable {
     let id = UUID()
     var title: String
     var message: String
+    /// A step the alert offers beside closing it: a place that lets the person do what the message asks.
+    var action: Action?
 
-    init(title: String = String(localized: "Nu a mers", comment: "Title of an error alert."), message: String) {
+    /// A button that opens a place in the app.
+    struct Action: Equatable {
+        var title: String
+        var route: AppRoute
+    }
+
+    init(title: String = String(localized: "Nu a mers", comment: "Title of an error alert."), message: String, action: Action? = nil) {
         self.title = title
         self.message = message
+        self.action = action
     }
 
     /// Wraps an engine error. Engine errors already speak plain Romanian; anything
@@ -30,8 +39,16 @@ struct UserFacingError: Identifiable, Equatable {
     init(_ error: any Error, doing action: String? = nil) {
         self.init(
             title: action ?? String(localized: "Nu a mers", comment: "Title of an error alert."),
-            message: SaveFailure.message(for: error, formKept: false)
+            message: SaveFailure.message(for: error, formKept: false),
+            action: Self.action(for: error)
         )
+    }
+
+    /// The place an error's message sends the person, in one place for every screen that shows it:
+    /// a document too large for a backup opens its page, wherever a backup or a kept copy stopped on it.
+    static func action(for error: any Error) -> Action? {
+        guard case ArchiveError.documentTooLarge(_, let id)? = error as? ArchiveError else { return nil }
+        return Action(title: String(localized: "Vezi documentul", comment: "Opens the document a backup stopped on because it is too large."), route: .document(id))
     }
 }
 
@@ -67,16 +84,33 @@ enum SaveFailure {
 }
 
 extension View {
-    /// Shows `error` as an alert with one button that closes it.
+    /// Shows `error` as an alert with a button that closes it, and its action's button when it has one.
     func userErrorAlert(_ error: Binding<UserFacingError?>) -> some View {
-        alert(
-            error.wrappedValue?.title ?? "",
-            isPresented: Binding(get: { error.wrappedValue != nil }, set: { if !$0 { error.wrappedValue = nil } }),
-            presenting: error.wrappedValue
-        ) { _ in
+        modifier(UserErrorAlert(error: error))
+    }
+}
+
+private struct UserErrorAlert: ViewModifier {
+    @Binding var error: UserFacingError?
+    /// Nil where there is no shell (a preview): the alert then offers no place to open.
+    @Environment(ShellRouter.self) private var router: ShellRouter?
+
+    func body(content: Content) -> some View {
+        content.alert(
+            error?.title ?? "",
+            isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } }),
+            presenting: error
+        ) { shown in
+            if let action = shown.action, let router {
+                Button {
+                    router.open(action.route)
+                } label: {
+                    Text(verbatim: action.title)
+                }
+            }
             Button(role: .cancel) {} label: { Text("Am înțeles", comment: "Button that closes an error alert.") }
-        } message: { error in
-            Text(verbatim: error.message)
+        } message: { shown in
+            Text(verbatim: shown.message)
         }
     }
 }

@@ -13,13 +13,14 @@ import com.ar.dosarcusina.core.values.StoredDay
 import com.ar.dosarcusina.core.widgets.WidgetCompletion
 import com.ar.dosarcusina.store.PersistenceLog
 import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.locks.isLocked
 import com.ar.dosarcusina.store.obligations.ObligationActionError
 import com.ar.dosarcusina.store.obligations.completion
 import com.ar.dosarcusina.store.obligations.status
 import com.ar.dosarcusina.store.schema.keptBlueprints
 import com.ar.dosarcusina.store.templates.byKey
+import com.ar.dosarcusina.ui.locks.AppLockChoice
 import com.ar.dosarcusina.ui.shell.AppRoute
-import com.ar.dosarcusina.ui.shell.PREF_APP_LOCK
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,7 +28,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -345,10 +345,10 @@ class OutsideActionEngine(
         now: Instant,
         zone: ZoneId,
     ): OutsideOutcome {
-        val appLockOn = (preferences[PREF_APP_LOCK] as? JsonPrimitive)?.booleanOrNull == true
+        val appLockOn = AppLockChoice.isOn(preferences.values.value)
         val locks = binder.binderLocks(snap)
         val asset = obligation.asset?.let { pk -> snap.all(Tables.assets).firstOrNull { it.pk == pk } }
-        val isSensitive = locks.isLocked(namesSection = obligation.asset != null, found = asset)
+        val isSensitive = locks.isLocked(obligation, asset)
         // The lock's one rule: closing a locked one opens the app to unlock first; „Amână” goes through
         // where it is, even from the lock screen.
         if (action.change.asksToUnlock(inLockedCategory = OutsideAppLock.protects(appLockOn) || isSensitive)) {
