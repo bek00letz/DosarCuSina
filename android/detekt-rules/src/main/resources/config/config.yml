@@ -16,3 +16,5 @@ dosar:
     active: true
   DosarPictureOutsideDecoding:
     active: true
+  DosarSaveOutsideScreenSaves:
+    active: true
