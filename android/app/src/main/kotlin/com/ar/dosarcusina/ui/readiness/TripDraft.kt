@@ -4,6 +4,9 @@ import com.ar.dosarcusina.core.readiness.TripPlan
 import com.ar.dosarcusina.core.readiness.TripRegion
 import com.ar.dosarcusina.core.readiness.TripTraveller
 import com.ar.dosarcusina.core.values.CalendarDay
+import com.ar.dosarcusina.core.wording.DosarFormat
+import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.ui.ds.DSValidation
 import java.util.UUID
 
 /** Editable draft before saving a [TripPlan]. */
@@ -30,6 +33,21 @@ data class TripDraft(
             pets = pets,
         )
         return plan.takeIf { it.isValid }
+    }
+
+    /** A return day [end] before the day of leaving is refused, with the first day it may be. */
+    fun returnDayValidation(end: CalendarDay): DSValidation {
+        val leaves = start
+        return if (leaves != null && end < leaves) {
+            DSValidation.Invalid(
+                Word.app(
+                    "Întoarcerea e înainte de plecare. Alege o zi de după %@.",
+                    Word.text(DosarFormat.dayMonth(leaves)),
+                ).written(),
+            )
+        } else {
+            DSValidation.Valid
+        }
     }
 
     companion object {

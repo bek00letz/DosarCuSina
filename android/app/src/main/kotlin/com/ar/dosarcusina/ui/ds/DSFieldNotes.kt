@@ -76,11 +76,15 @@ internal fun textNote(
  */
 internal fun secretNote(value: String, validation: DSValidation, kind: DSSecretKind): DSValidation {
     if (validation != DSValidation.Valid) return validation
-    if (kind.cardNumbers == DSCardNumbers.LAST_FOUR_KEPT) cardNumberNote(value)?.let { return it }
-    if (kind != DSSecretKind.PIN) return validation
-    return when (val note = AppFieldFormatter.validate(value, FieldDefinition.SECRET)) {
-        is FieldValidation.Warning -> DSValidation.Warning(note.message)
-        is FieldValidation.Invalid -> DSValidation.Invalid(note.message)
-        FieldValidation.Empty, FieldValidation.Valid -> DSValidation.Valid
-    }
+    val card = if (kind.cardNumbers == DSCardNumbers.LAST_FOUR_KEPT) cardNumberNote(value) else null
+    return card ?: if (kind == DSSecretKind.PIN) pinNote(value) else validation
+}
+
+/** A PIN's own note, from the field type's rule: anything but digits is a warning, never a refusal. */
+private fun pinNote(value: String): DSValidation = when (
+    val note = AppFieldFormatter.validate(value, FieldDefinition.SECRET)
+) {
+    is FieldValidation.Warning -> DSValidation.Warning(note.message)
+    is FieldValidation.Invalid -> DSValidation.Invalid(note.message)
+    FieldValidation.Empty, FieldValidation.Valid -> DSValidation.Valid
 }
