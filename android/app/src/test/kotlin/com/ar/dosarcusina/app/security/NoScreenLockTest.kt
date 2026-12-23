@@ -66,6 +66,27 @@ class NoScreenLockTest {
     }
 
     @Test
+    fun `a screen lock changed while the app stays in front is followed without leaving it`() = runBlocking {
+        // Split screen: the lock is set in the other half, and the app never goes to the background.
+        val phone = Phone(hasScreenLock = false)
+        val session = session(phone, CountingPrompt(UnlockResult.SUCCESS))
+        assertTrue(session.isUnlocked)
+        phone.hasScreenLock = true
+        session.followScreenLock()
+        assertTrue(session.locksApply)
+        assertFalse(session.isUnlocked)
+
+        assertEquals(UnlockResult.SUCCESS, session.unlock("Deschide"))
+        phone.hasScreenLock = false
+        session.followScreenLock()
+        assertFalse(session.locksApply)
+        // Following the lock changes nothing else: set again, the session opened with it is still open.
+        phone.hasScreenLock = true
+        session.followScreenLock()
+        assertTrue(session.isUnlocked)
+    }
+
+    @Test
     fun `setting a screen lock brings the locks back by themselves, and taking it away opens them`() = runBlocking {
         val phone = Phone(hasScreenLock = false)
         val prompt = CountingPrompt(UnlockResult.SUCCESS)
