@@ -23,6 +23,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -45,6 +46,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002",
+          "sectionIsGone" : false,
           "sectionName" : "PawPaw",
           "snoozedUntil" : null,
           "status" : "active",
@@ -70,6 +72,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -93,6 +96,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -117,6 +121,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -143,6 +148,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -165,6 +171,7 @@
             "travelMarginDays" : 180
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0004",
+          "sectionIsGone" : false,
           "sectionName" : "Persoană Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -186,6 +193,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0005",
+          "sectionIsGone" : false,
           "sectionName" : "Monstera",
           "snoozedUntil" : null,
           "status" : "active",
@@ -208,6 +216,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0006",
+          "sectionIsGone" : false,
           "sectionName" : "Sală Exemplu",
           "snoozedUntil" : "2026-11-28",
           "status" : "active",
@@ -229,6 +238,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "paused",
@@ -251,6 +261,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "done",
@@ -274,6 +285,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "archived",
@@ -300,6 +312,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -322,6 +335,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : null,
+          "sectionIsGone" : false,
           "sectionName" : null,
           "snoozedUntil" : null,
           "status" : "active",
@@ -343,6 +357,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002",
+          "sectionIsGone" : false,
           "sectionName" : "PawPaw",
           "snoozedUntil" : null,
           "status" : "active",
@@ -365,6 +380,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -386,6 +402,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -455,6 +472,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0005",
+          "sectionIsGone" : false,
           "sectionName" : "Monstera"
         },
         {
@@ -473,6 +491,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu"
         },
         {
@@ -485,6 +504,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002",
+          "sectionIsGone" : false,
           "sectionName" : "PawPaw"
         },
         {
@@ -497,6 +517,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018"
         },
         {
@@ -509,6 +530,7 @@
             }
           ],
           "sectionId" : null,
+          "sectionIsGone" : false,
           "sectionName" : "Fără secțiune"
         }
       ],
@@ -537,6 +559,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -559,6 +582,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002",
+          "sectionIsGone" : false,
           "sectionName" : "PawPaw",
           "snoozedUntil" : null,
           "status" : "active",
@@ -584,6 +608,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -607,6 +632,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -631,6 +657,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -657,6 +684,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -679,6 +707,7 @@
             "travelMarginDays" : 180
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0004",
+          "sectionIsGone" : false,
           "sectionName" : "Persoană Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -700,6 +729,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0005",
+          "sectionIsGone" : false,
           "sectionName" : "Monstera",
           "snoozedUntil" : null,
           "status" : "active",
@@ -722,6 +752,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0006",
+          "sectionIsGone" : false,
           "sectionName" : "Sală Exemplu",
           "snoozedUntil" : "2026-11-28",
           "status" : "active",
@@ -743,6 +774,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "paused",
@@ -765,6 +797,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "done",
@@ -788,6 +821,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "archived",
@@ -814,6 +848,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -836,6 +871,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : null,
+          "sectionIsGone" : false,
           "sectionName" : null,
           "snoozedUntil" : null,
           "status" : "active",
@@ -857,6 +893,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002",
+          "sectionIsGone" : false,
           "sectionName" : "PawPaw",
           "snoozedUntil" : null,
           "status" : "active",
@@ -879,6 +916,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -900,6 +938,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -951,6 +990,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002",
+          "sectionIsGone" : false,
           "sectionName" : "PawPaw"
         },
         {
@@ -975,6 +1015,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu"
         },
         {
@@ -987,6 +1028,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0005",
+          "sectionIsGone" : false,
           "sectionName" : "Monstera"
         },
         {
@@ -1005,6 +1047,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018"
         },
         {
@@ -1017,6 +1060,7 @@
             }
           ],
           "sectionId" : null,
+          "sectionIsGone" : false,
           "sectionName" : "Fără secțiune"
         },
         {
@@ -1029,6 +1073,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0004",
+          "sectionIsGone" : false,
           "sectionName" : "Persoană Exemplu"
         }
       ],
@@ -1082,6 +1127,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1104,6 +1150,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002",
+          "sectionIsGone" : false,
           "sectionName" : "PawPaw",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1129,6 +1176,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1152,6 +1200,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1176,6 +1225,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1202,6 +1252,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1224,6 +1275,7 @@
             "travelMarginDays" : 180
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0004",
+          "sectionIsGone" : false,
           "sectionName" : "Persoană Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1245,6 +1297,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0005",
+          "sectionIsGone" : false,
           "sectionName" : "Monstera",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1267,6 +1320,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0006",
+          "sectionIsGone" : false,
           "sectionName" : "Sală Exemplu",
           "snoozedUntil" : "2026-11-28",
           "status" : "active",
@@ -1288,6 +1342,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "paused",
@@ -1310,6 +1365,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "done",
@@ -1333,6 +1389,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "archived",
@@ -1359,6 +1416,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1381,6 +1439,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : null,
+          "sectionIsGone" : false,
           "sectionName" : null,
           "snoozedUntil" : null,
           "status" : "active",
@@ -1402,6 +1461,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002",
+          "sectionIsGone" : false,
           "sectionName" : "PawPaw",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1424,6 +1484,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1445,6 +1506,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1485,6 +1547,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0004",
+          "sectionIsGone" : false,
           "sectionName" : "Persoană Exemplu"
         }
       ],
@@ -1508,6 +1571,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0010",
+          "sectionIsGone" : false,
           "sectionName" : "Plantă 1",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1529,6 +1593,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0011",
+          "sectionIsGone" : false,
           "sectionName" : "Plantă 2",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1550,6 +1615,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0012",
+          "sectionIsGone" : false,
           "sectionName" : "Plantă 3",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1571,6 +1637,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0013",
+          "sectionIsGone" : false,
           "sectionName" : "Plantă 4",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1592,6 +1659,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0014",
+          "sectionIsGone" : false,
           "sectionName" : "Plantă 5",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1613,6 +1681,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0015",
+          "sectionIsGone" : false,
           "sectionName" : "Plantă 6",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1634,6 +1703,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0016",
+          "sectionIsGone" : false,
           "sectionName" : "Plantă 7",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1655,6 +1725,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0017",
+          "sectionIsGone" : false,
           "sectionName" : "Plantă 8",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1717,6 +1788,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0015",
+          "sectionIsGone" : false,
           "sectionName" : "Plantă 6"
         },
         {
@@ -1729,6 +1801,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0016",
+          "sectionIsGone" : false,
           "sectionName" : "Plantă 7"
         },
         {
@@ -1741,6 +1814,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0017",
+          "sectionIsGone" : false,
           "sectionName" : "Plantă 8"
         }
       ],
@@ -1769,6 +1843,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1791,6 +1866,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002",
+          "sectionIsGone" : false,
           "sectionName" : "PawPaw",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1816,6 +1892,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1839,6 +1916,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1863,6 +1941,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1889,6 +1968,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1911,6 +1991,7 @@
             "travelMarginDays" : 180
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0004",
+          "sectionIsGone" : false,
           "sectionName" : "Persoană Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1932,6 +2013,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0005",
+          "sectionIsGone" : false,
           "sectionName" : "Monstera",
           "snoozedUntil" : null,
           "status" : "active",
@@ -1954,6 +2036,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0006",
+          "sectionIsGone" : false,
           "sectionName" : "Sală Exemplu",
           "snoozedUntil" : "2026-11-28",
           "status" : "active",
@@ -1975,6 +2058,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "paused",
@@ -1997,6 +2081,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "done",
@@ -2020,6 +2105,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "archived",
@@ -2046,6 +2132,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -2068,6 +2155,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : null,
+          "sectionIsGone" : false,
           "sectionName" : null,
           "snoozedUntil" : null,
           "status" : "active",
@@ -2089,6 +2177,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002",
+          "sectionIsGone" : false,
           "sectionName" : "PawPaw",
           "snoozedUntil" : null,
           "status" : "active",
@@ -2111,6 +2200,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -2132,6 +2222,7 @@
             "travelMarginDays" : 0
           },
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu",
           "snoozedUntil" : null,
           "status" : "active",
@@ -2203,6 +2294,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002",
+          "sectionIsGone" : false,
           "sectionName" : "PawPaw"
         },
         {
@@ -2215,6 +2307,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0005",
+          "sectionIsGone" : false,
           "sectionName" : "Monstera"
         },
         {
@@ -2233,6 +2326,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+          "sectionIsGone" : false,
           "sectionName" : "Apartament Exemplu"
         },
         {
@@ -2245,6 +2339,7 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
           "sectionName" : "VW Golf 2018"
         },
         {
@@ -2257,6 +2352,7 @@
             }
           ],
           "sectionId" : null,
+          "sectionIsGone" : false,
           "sectionName" : "Fără secțiune"
         },
         {
@@ -2269,14 +2365,175 @@
             }
           ],
           "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0004",
+          "sectionIsGone" : false,
           "sectionName" : "Persoană Exemplu"
         }
       ],
       "today" : "2026-12-26"
+    },
+    {
+      "deadlines" : [
+        {
+          "dueDay" : "2026-12-15",
+          "estimatedCost" : {
+            "amount" : "900",
+            "currency" : "RON"
+          },
+          "id" : "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0005",
+          "isSensitive" : false,
+          "kind" : "maintenance",
+          "reminders" : {
+            "consequence" : "comfort",
+            "followUpAfterLapse" : null,
+            "graceDays" : 0,
+            "leadDays" : [
+              14
+            ],
+            "travelMarginDays" : 0
+          },
+          "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
+          "sectionName" : "VW Golf 2018",
+          "snoozedUntil" : null,
+          "status" : "active",
+          "title" : "Revizie"
+        },
+        {
+          "dueDay" : "2026-12-20",
+          "estimatedCost" : null,
+          "id" : "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0014",
+          "isSensitive" : false,
+          "kind" : "tax",
+          "reminders" : {
+            "consequence" : "financial",
+            "followUpAfterLapse" : null,
+            "graceDays" : 0,
+            "leadDays" : [
+              14,
+              1
+            ],
+            "travelMarginDays" : 0
+          },
+          "sectionId" : null,
+          "sectionIsGone" : false,
+          "sectionName" : null,
+          "snoozedUntil" : null,
+          "status" : "active",
+          "title" : "Declarația unică"
+        },
+        {
+          "dueDay" : "2026-12-15",
+          "estimatedCost" : null,
+          "id" : "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0015",
+          "isSensitive" : false,
+          "kind" : "health",
+          "reminders" : {
+            "consequence" : "health",
+            "followUpAfterLapse" : null,
+            "graceDays" : 0,
+            "leadDays" : [
+              7
+            ],
+            "travelMarginDays" : 0
+          },
+          "sectionId" : null,
+          "sectionIsGone" : true,
+          "sectionName" : null,
+          "snoozedUntil" : null,
+          "status" : "active",
+          "title" : "Deparazitare"
+        },
+        {
+          "dueDay" : "2026-12-10",
+          "estimatedCost" : null,
+          "id" : "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0017",
+          "isSensitive" : false,
+          "kind" : "maintenance",
+          "reminders" : {
+            "consequence" : "comfort",
+            "followUpAfterLapse" : null,
+            "graceDays" : 0,
+            "leadDays" : [
+              14
+            ],
+            "travelMarginDays" : 0
+          },
+          "sectionId" : null,
+          "sectionIsGone" : true,
+          "sectionName" : null,
+          "snoozedUntil" : null,
+          "status" : "active",
+          "title" : "Schimb ulei"
+        }
+      ],
+      "hiddenCount" : 0,
+      "isAllClear" : true,
+      "later" : {
+        "count" : 0,
+        "estimatedCost" : [
+
+        ],
+        "nextDay" : null
+      },
+      "maxNow" : 5,
+      "name" : "deadlines whose section is gone, apart from the household's",
+      "needsActionCount" : 0,
+      "now" : [
+
+      ],
+      "overflowCount" : 0,
+      "soon" : [
+        {
+          "entries" : [
+            {
+              "daysRemaining" : 14,
+              "id" : "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0017",
+              "score" : 100,
+              "urgency" : "upcoming"
+            },
+            {
+              "daysRemaining" : 19,
+              "id" : "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0015",
+              "score" : 600,
+              "urgency" : "upcoming"
+            }
+          ],
+          "sectionId" : null,
+          "sectionIsGone" : true,
+          "sectionName" : "Rămase fără secțiune"
+        },
+        {
+          "entries" : [
+            {
+              "daysRemaining" : 19,
+              "id" : "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0005",
+              "score" : 108,
+              "urgency" : "upcoming"
+            }
+          ],
+          "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+          "sectionIsGone" : false,
+          "sectionName" : "VW Golf 2018"
+        },
+        {
+          "entries" : [
+            {
+              "daysRemaining" : 24,
+              "id" : "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0014",
+              "score" : 800,
+              "urgency" : "upcoming"
+            }
+          ],
+          "sectionId" : null,
+          "sectionIsGone" : false,
+          "sectionName" : "Fără secțiune"
+        }
+      ],
+      "today" : "2026-11-26"
     }
   ],
   "rule" : "AttentionModel.digest(_:now:calendar:limits:)",
-  "shape" : "today, maxNow (the most Acum lists) and the deadlines, each as in attention-entry; now: Acum's entries in order; soon: Curând's groups in order, each its sectionId (null for the household's own deadlines), the name it is ordered by (the household's own group: „Fără secțiune”, the screen's words) and its entries in order; later: how many, the first day and what they cost by currency (default first); overflowCount, hiddenCount (snoozed and paused), needsActionCount (the badge's count) and isAllClear.",
+  "shape" : "today, maxNow (the most Acum lists) and the deadlines, each as in attention-entry; now: Acum's entries in order; soon: Curând's groups in order, each its sectionId (null for the household's own deadlines and for those whose section is gone), whether it is the one group of those whose section is gone, whichever section each named (sectionIsGone), the name it is ordered by (the household's own group: „Fără secțiune”, the screen's words; those whose section is gone: „Rămase fără secțiune”) and its entries in order; later: how many, the first day and what they cost by currency (default first); overflowCount, hiddenCount (snoozed and paused), needsActionCount (the badge's count) and isAllClear.",
   "source" : "ios/DosarCuSina/Services/Attention/AttentionModel.swift",
   "writtenBy" : "ios/DosarCuSinaTests/AttentionVectorsTests.swift"
 }

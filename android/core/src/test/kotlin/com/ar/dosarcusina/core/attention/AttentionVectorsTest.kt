@@ -71,6 +71,7 @@ class AttentionVectorsTest {
                 JsonObject(
                     mapOf(
                         "sectionId" to JsonPrimitive(group.sectionId?.toString()),
+                        "sectionIsGone" to JsonPrimitive(group.sectionIsGone),
                         "sectionName" to JsonPrimitive(group.sectionName ?: UNASSIGNED),
                         "entries" to JsonArray(group.entries.map(::written)),
                     ),

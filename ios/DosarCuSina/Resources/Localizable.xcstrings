@@ -7678,7 +7678,7 @@
       "comment" : "Footer: recent searches are kept on device."
     },
     "Rămase fără secțiune" : {
-      "comment" : "Repair group: records whose section was deleted on another device."
+      "comment" : "Repair group, and Urmează's group: records whose section was deleted on another device."
     },
     "Rând nou" : {
       "comment" : "Title when adding a bill line."

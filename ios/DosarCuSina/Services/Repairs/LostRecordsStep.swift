@@ -28,7 +28,7 @@ struct LostRecordsStep: DataRepairStep {
     nonisolated static let symbol = "tray.full"
     nonisolated static let pockets: [SectionPocket] = [.upcoming, .documents, .history]
 
-    var title: String { String(localized: "Rămase fără secțiune", comment: "Repair group: records whose section was deleted on another device.") }
+    var title: String { LockedWording.lostSection }
     var applyTitle: String { String(localized: "Păstrează", comment: "Applies one repair: keep a record whose section was deleted on another device.") }
 
     /// One record left without its section.
