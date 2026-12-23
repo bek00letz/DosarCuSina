@@ -43,8 +43,6 @@
     <string name="app_x_pastreaza_un_numar_de_card_0287da">„%1$s” păstrează un număr de card întreg. Păstrez doar ultimele patru cifre?</string>
     <!-- iOS: „%@”: %@ -->
     <string name="app_x_x_fa7429">„%1$s”: %2$s</string>
-    <!-- iOS: „%@”: un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret. -->
-    <string name="app_x_un_cod_intr_o_nota_scoate_l_5cb7b4">„%1$s”: un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret.</string>
     <string name="app_cod_secret_38a642">(cod secret)</string>
     <!-- iOS: %@ -->
     <string name="app_x_ee17b0">%1$s</string>
@@ -190,11 +188,17 @@
         <item quantity="few">%1$,d coduri</item>
         <item quantity="other">%1$,d de coduri</item>
     </plurals>
-    <!-- iOS: %lld coduri în note -->
-    <plurals name="app_n_coduri_in_note_91d89d">
-        <item quantity="one">un cod într-o notă</item>
-        <item quantity="few">%1$,d coduri în note</item>
-        <item quantity="other">%1$,d de coduri în note</item>
+    <!-- iOS: %lld coduri de păstrat ca secrete -->
+    <plurals name="app_n_coduri_de_pastrat_ca_secrete_e94161">
+        <item quantity="one">un cod de păstrat ca secret</item>
+        <item quantity="few">%1$,d coduri de păstrat ca secrete</item>
+        <item quantity="other">%1$,d de coduri de păstrat ca secrete</item>
+    </plurals>
+    <!-- iOS: %lld coduri într-o notă. Scoate-le din notă: aici nu pot fi păstrate ca secrete. -->
+    <plurals name="app_n_coduri_intr_o_nota_scoate_le_42005c">
+        <item quantity="one">un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret.</item>
+        <item quantity="few">%1$,d coduri într-o notă. Scoate-le din notă: aici nu pot fi păstrate ca secrete.</item>
+        <item quantity="other">%1$,d de coduri într-o notă. Scoate-le din notă: aici nu pot fi păstrate ca secrete.</item>
     </plurals>
     <!-- iOS: %lld contacte -->
     <plurals name="app_n_contacte_50a11f">
@@ -3038,7 +3042,6 @@
     <!-- iOS: Un act e bun de călătorit încă %@ -->
     <string name="app_un_act_e_bun_de_calatorit_inca_x_2bd864">Un act e bun de călătorit încă %1$s</string>
     <string name="app_un_act_nou_b6e7cb">Un act nou</string>
-    <string name="app_un_cod_intr_o_nota_scoate_l_din_399ae6">Un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret.</string>
     <string name="app_un_control_o_durere_o_trimitere_a109e2">Un control, o durere, o trimitere…</string>
     <string name="app_un_document_158653">Un document</string>
     <string name="app_un_document_a_ramas_fara_d4d553">Un document a rămas fără secțiune: secțiunea lui a fost ștearsă pe alt dispozitiv. Îl păstrez într-o secțiune nouă, „Recuperate”?</string>

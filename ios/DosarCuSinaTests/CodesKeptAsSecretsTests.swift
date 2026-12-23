@@ -227,9 +227,15 @@ struct CodesKeptAsSecretsTests {
         }
     }
 
-    @Test func aLockedSectionsSuggestionNeverNamesIt() {
-        #expect(CodeKeepingWording.lockedSuggestion(count: 1) == "Secțiune protejată: un cod într-o notă")
-        #expect(CodeKeepingWording.suggestion(section: "Casa din exemplu", count: 2) == "„Casa din exemplu”: 2 coduri în note")
+    @Test func theSuggestionCountsCodesWhereverTheyStandAndALockedSectionsNeverNamesIt() {
+        #expect(CodeKeepingWording.suggestion(section: "Casa din exemplu", count: 2) == "„Casa din exemplu”: 2 coduri de păstrat ca secrete",
+                "Two codes may stand in one note, or in a row: counted by the codes alone")
+        #expect(CodeKeepingWording.lockedSuggestion(count: 1) == "Secțiune protejată: un cod de păstrat ca secret")
+        #expect(CodeKeepingWording.nowhereSuggestion(of: "Impozit locuință", count: 1)
+                == "„Impozit locuință”: un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret.")
+        #expect(CodeKeepingWording.nowhereSuggestion(of: nil, count: 2)
+                == "2 coduri într-o notă. Scoate-le din notă: aici nu pot fi păstrate ca secrete.", "One note, its codes counted in it")
+        #expect(CodeKeepingWording.nowhereSuggestion(of: nil, count: 1).hasPrefix("Un cod"), "On its own, it starts with a capital")
     }
 
     @Test func aNoteHoldingACodeKeepsDateImportanteOnThePageUntilItIsPutAway() throws {

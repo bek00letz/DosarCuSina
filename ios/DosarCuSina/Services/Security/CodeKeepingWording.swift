@@ -118,14 +118,18 @@ public enum CodeKeepingWording {
 
     /// A section whose notes or rows hold codes, by its name (or as locked), never the code.
     static func suggestion(section: String, count: Int) -> String {
-        let codes = String(localized: "\(count) coduri în note", locale: .dosarDefault, comment: "Suggestion: how many codes a section's notes hold, with Romanian plural forms (un cod într-o notă, 2 coduri în note, 20 de coduri în note).")
-        return String(localized: "„\(section)”: \(codes)", comment: "Suggestion: a section's notes hold codes. The first argument is the section's name; the second how many codes („2 coduri în note”).")
+        String(localized: "„\(section)”: \(toKeep(count))", comment: "Suggestion about codes typed in notes: a name, then what is said of it (a section's codes to keep, „2 coduri de păstrat ca secrete”, or a note's codes that can't be kept). The first argument is the section's or the record's name.")
     }
 
     /// The same for a section that is locked, or whose name can't be said: never its name.
     static func lockedSuggestion(count: Int) -> String {
-        let codes = String(localized: "\(count) coduri în note", locale: .dosarDefault, comment: "Suggestion: how many codes a section's notes hold, with Romanian plural forms (un cod într-o notă, 2 coduri în note, 20 de coduri în note).")
-        return LockedWording.section(saying: codes)
+        LockedWording.section(saying: toKeep(count))
+    }
+
+    /// How many codes a section holds to keep, said by the codes alone: they may stand in one note
+    /// or several, and in rows too.
+    private static func toKeep(_ count: Int) -> String {
+        String(localized: "\(count) coduri de păstrat ca secrete", locale: .dosarDefault, comment: "Suggestion: how many codes a section's notes or rows hold, with Romanian plural forms (un cod de păstrat ca secret, 2 coduri de păstrat ca secrete, 20 de coduri de păstrat ca secrete).")
     }
 
     /// Under the suggestions of codes in notes: what they leave as it was.
@@ -133,11 +137,11 @@ public enum CodeKeepingWording {
         String(localized: "Copiile de siguranță făcute înainte păstrează notele cum erau.", comment: "Footnote under the suggestions to keep codes typed in notes as secret rows: backups made before still hold the notes as they were.")
     }
 
-    /// A note with a code on something no section holds, by its name when it can be said.
-    static func nowhereSuggestion(of name: String?) -> String {
-        if let name {
-            return String(localized: "„\(name)”: un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret.", comment: "Suggestion that can't be applied: a household deadline's or a firm's note holds a code, which only a section can keep. The argument is its name.")
-        }
-        return String(localized: "Un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret.", comment: "Suggestion that can't be applied: a note no section holds has a code, which only a section can keep.")
+    /// A note with codes on something no section holds (one note, so its codes are counted in
+    /// it), by its name when it can be said.
+    static func nowhereSuggestion(of name: String?, count: Int) -> String {
+        let said = String(localized: "\(count) coduri într-o notă. Scoate-le din notă: aici nu pot fi păstrate ca secrete.", locale: .dosarDefault, comment: "Suggestion that can't be applied: a household deadline's or a firm's note holds codes, which only a section can keep, with Romanian plural forms (one: un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret.; other: 20 de coduri într-o notă…). Written after the record's name, or on its own with a capital first letter.")
+        guard let name else { return said.prefix(1).uppercased(with: .dosarDefault) + said.dropFirst() }
+        return String(localized: "„\(name)”: \(said)", comment: "Suggestion about codes typed in notes: a name, then what is said of it (a section's codes to keep, „2 coduri de păstrat ca secrete”, or a note's codes that can't be kept). The first argument is the section's or the record's name.")
     }
 }

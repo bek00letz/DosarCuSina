@@ -84,10 +84,7 @@
       "comment" : "Repair: a whole bank card number kept in a section's, a firm's or a category's text."
     },
     "„%@”: %@" : {
-      "comment" : "Suggestion: a section's notes hold codes. The first argument is the section's name; the second how many codes („2 coduri în note”)."
-    },
-    "„%@”: un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret." : {
-      "comment" : "Suggestion that can't be applied: a household deadline's or a firm's note holds a code, which only a section can keep. The argument is its name."
+      "comment" : "Suggestion about codes typed in notes: a name, then what is said of it (a section's codes to keep, „2 coduri de păstrat ca secrete”, or a note's codes that can't be kept). The first argument is the section's or the record's name."
     },
     "(cod secret)" : {
       "comment" : "Left in a note where a code typed in it stood, once it is kept as a secret row under Date importante."
@@ -693,8 +690,8 @@
         }
       }
     },
-    "%lld coduri în note" : {
-      "comment" : "Suggestion: how many codes a section's notes hold, with Romanian plural forms (un cod într-o notă, 2 coduri în note, 20 de coduri în note).",
+    "%lld coduri de păstrat ca secrete" : {
+      "comment" : "Suggestion: how many codes a section's notes or rows hold, with Romanian plural forms (un cod de păstrat ca secret, 2 coduri de păstrat ca secrete, 20 de coduri de păstrat ca secrete).",
       "localizations" : {
         "ro" : {
           "variations" : {
@@ -702,19 +699,48 @@
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld coduri în note"
+                  "value" : "%lld coduri de păstrat ca secrete"
                 }
               },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "un cod într-o notă"
+                  "value" : "un cod de păstrat ca secret"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld de coduri în note"
+                  "value" : "%lld de coduri de păstrat ca secrete"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld coduri într-o notă. Scoate-le din notă: aici nu pot fi păstrate ca secrete." : {
+      "comment" : "Suggestion that can't be applied: a household deadline's or a firm's note holds codes, which only a section can keep, with Romanian plural forms (one: un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret.; other: 20 de coduri într-o notă…). Written after the record's name, or on its own with a capital first letter.",
+      "localizations" : {
+        "ro" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld coduri într-o notă. Scoate-le din notă: aici nu pot fi păstrate ca secrete."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de coduri într-o notă. Scoate-le din notă: aici nu pot fi păstrate ca secrete."
                 }
               }
             }
@@ -9134,9 +9160,6 @@
     },
     "Un act nou" : {
       "comment" : "Title of the sheet that adds a document for a person."
-    },
-    "Un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret." : {
-      "comment" : "Suggestion that can't be applied: a note no section holds has a code, which only a section can keep."
     },
     "Un control, o durere, o trimitere…" : {
       "comment" : "Example of what a doctor's visit was for."

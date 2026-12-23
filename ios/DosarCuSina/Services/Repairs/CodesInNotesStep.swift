@@ -41,7 +41,7 @@ struct CodesInNotesStep: DataRepairStep {
             DataRepairFinding(
                 id: "\(Self.id.rawValue):\(place.recordID.uuidString):\(place.codeCount):nowhere",
                 step: Self.id,
-                message: CodeKeepingWording.nowhereSuggestion(of: place.nameOutside),
+                message: CodeKeepingWording.nowhereSuggestion(of: place.nameOutside, count: place.codeCount),
                 subject: .codeWithoutSection(recordID: place.recordID),
                 isFixable: false
             )
