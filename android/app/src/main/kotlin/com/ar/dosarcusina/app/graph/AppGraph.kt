@@ -101,10 +101,10 @@ class AppGraph(
     inboxPreviewer: InboxPreviewing = InboxPreviewing.NONE,
     /** The next midnight's pass ([AndroidMidnightAlarm] in [DosarApplication]); none in tests. */
     midnightAlarm: MidnightAlarm = MidnightAlarm.NONE,
-    /** The moment a step saves when it has no clock of its own. */
-    private val clock: () -> Instant = Instant::now,
     /** What says a step runs on the main thread ([MainThreadSaves.android] in [DosarApplication]); none in tests. */
     private val mainThread: MainThreadSaves = MainThreadSaves.NONE,
+    /** The moment a step saves when it has no clock of its own; last, so a test can pass it as a trailing lambda. */
+    private val clock: () -> Instant = Instant::now,
 ) {
     /** Where the person's saves run, off the main thread ([BinderSaves]). */
     val saves = BinderSaves(log = log)

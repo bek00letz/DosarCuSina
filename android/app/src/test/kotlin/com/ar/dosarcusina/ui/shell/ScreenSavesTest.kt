@@ -105,7 +105,7 @@ class ScreenSavesTest {
     }
 
     @Test
-    fun `a screen closed while its save runs: the save ends, its toast shows, the screen hears nothing`() {
+    fun `a screen closed while its save runs, and the save ends, its toast shows, the screen hears nothing`() {
         val screen = ScreenSaves(saves, router)
         val hold = CountDownLatch(1)
         var heard = false
