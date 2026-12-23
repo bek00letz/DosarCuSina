@@ -70,6 +70,13 @@ final class CloudArrival: Sendable {
         state.withLock { $0.isWhole }
     }
 
+    /// Whether the first download for the account has finished on this phone (the long stretch when
+    /// many sections are still missing); unlike `isWhole`, a later download or a launch still asking
+    /// iCloud which account it is doesn't count.
+    var firstDownloadFinished: Bool {
+        state.withLock { !$0.firstDownloadPending }
+    }
+
     /// Whether the first download for the account is still to finish on this phone.
     static func firstDownload(pending: Bool, in container: ModelContainer) {
         of(container).change(in: container) { $0.firstDownloadPending = pending }

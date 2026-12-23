@@ -22,6 +22,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+        "sectionIsGone" : false,
         "sectionName" : "VW Golf 2018",
         "snoozedUntil" : null,
         "status" : "active",
@@ -53,6 +54,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002",
+        "sectionIsGone" : false,
         "sectionName" : "PawPaw",
         "snoozedUntil" : null,
         "status" : "active",
@@ -87,6 +89,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+        "sectionIsGone" : false,
         "sectionName" : "Apartament Exemplu",
         "snoozedUntil" : null,
         "status" : "active",
@@ -119,6 +122,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+        "sectionIsGone" : false,
         "sectionName" : "VW Golf 2018",
         "snoozedUntil" : null,
         "status" : "active",
@@ -152,6 +156,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+        "sectionIsGone" : false,
         "sectionName" : "VW Golf 2018",
         "snoozedUntil" : null,
         "status" : "active",
@@ -187,6 +192,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001",
+        "sectionIsGone" : false,
         "sectionName" : "VW Golf 2018",
         "snoozedUntil" : null,
         "status" : "active",
@@ -218,6 +224,7 @@
           "travelMarginDays" : 180
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0004",
+        "sectionIsGone" : false,
         "sectionName" : "Persoană Exemplu",
         "snoozedUntil" : null,
         "status" : "active",
@@ -248,6 +255,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0005",
+        "sectionIsGone" : false,
         "sectionName" : "Monstera",
         "snoozedUntil" : null,
         "status" : "active",
@@ -279,6 +287,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0006",
+        "sectionIsGone" : false,
         "sectionName" : "Sală Exemplu",
         "snoozedUntil" : "2026-11-28",
         "status" : "active",
@@ -309,6 +318,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+        "sectionIsGone" : false,
         "sectionName" : "Apartament Exemplu",
         "snoozedUntil" : null,
         "status" : "paused",
@@ -340,6 +350,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+        "sectionIsGone" : false,
         "sectionName" : "Apartament Exemplu",
         "snoozedUntil" : null,
         "status" : "done",
@@ -372,6 +383,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+        "sectionIsGone" : false,
         "sectionName" : "Apartament Exemplu",
         "snoozedUntil" : null,
         "status" : "archived",
@@ -407,6 +419,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+        "sectionIsGone" : false,
         "sectionName" : "Apartament Exemplu",
         "snoozedUntil" : null,
         "status" : "active",
@@ -438,6 +451,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -468,6 +482,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002",
+        "sectionIsGone" : false,
         "sectionName" : "PawPaw",
         "snoozedUntil" : null,
         "status" : "active",
@@ -499,6 +514,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+        "sectionIsGone" : false,
         "sectionName" : "Apartament Exemplu",
         "snoozedUntil" : null,
         "status" : "active",
@@ -529,6 +545,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0003",
+        "sectionIsGone" : false,
         "sectionName" : "Apartament Exemplu",
         "snoozedUntil" : null,
         "status" : "active",
@@ -564,6 +581,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -599,6 +617,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -634,6 +653,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -669,6 +689,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -704,6 +725,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -739,6 +761,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -773,6 +796,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -807,6 +831,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -841,6 +866,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -875,6 +901,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -909,6 +936,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -943,6 +971,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -977,6 +1006,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -1009,6 +1039,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -1039,6 +1070,7 @@
           "travelMarginDays" : 0
         },
         "sectionId" : null,
+        "sectionIsGone" : false,
         "sectionName" : null,
         "snoozedUntil" : null,
         "status" : "active",
@@ -1054,7 +1086,7 @@
     }
   ],
   "rule" : "AttentionModel.entry(for:today:calendar:) and its score",
-  "shape" : "today and one deadline (its id, title, kind, stored status, due day, snoozedUntil, its reminders as in the urgency vectors' reminder-profile, estimatedCost {amount, currency} or null, sectionId and sectionName or null, isSensitive); entry: its daysRemaining, its urgency by the one rule (stored text) and its score.",
+  "shape" : "today and one deadline (its id, title, kind, stored status, due day, snoozedUntil, its reminders as in the urgency vectors' reminder-profile, estimatedCost {amount, currency} or null, sectionId and sectionName or null, sectionIsGone (it names a section that can't be found: another device deleted it), isSensitive); entry: its daysRemaining, its urgency by the one rule (stored text) and its score.",
   "source" : "ios/DosarCuSina/Services/Attention/AttentionModel.swift",
   "writtenBy" : "ios/DosarCuSinaTests/AttentionVectorsTests.swift"
 }

@@ -17,13 +17,19 @@ import com.ar.dosarcusina.store.repairs.DataRepairs
 import com.ar.dosarcusina.store.repairs.DayYearsStep
 import com.ar.dosarcusina.store.repairs.HomePolicySetsStep
 import com.ar.dosarcusina.store.repairs.LostRecordsStep
+import com.ar.dosarcusina.ui.locks.LockedWording
 
 /** Romanian wording for every [DataRepairGroup], [ApplyVerb], and [DataRepairSubject], matching iOS `DataRepairs`. */
 @Suppress("TooManyFunctions")
 object DataRepairWording {
-    fun groupTitle(group: DataRepairGroup): String = Word.app(groupKey(group)).written()
+    fun groupTitle(group: DataRepairGroup): String =
+        groupKey(group)?.let { Word.app(it).written() } ?: LockedWording.lostSection
 
-    private fun groupKey(group: DataRepairGroup): String = when (group) {
+    /**
+     * The catalog's key for a group's title; none for the records that lost their section, named as
+     * Urmează names them.
+     */
+    private fun groupKey(group: DataRepairGroup): String? = when (group) {
         DataRepairGroup.CHOICE_KEYS -> "Alegeri salvate ca text"
         DataRepairGroup.OLD_BACKUP_DEADLINES -> "Termene din copii de siguranță vechi"
         DataRepairGroup.MOVED_DOCUMENTS -> "Acte mutate"
@@ -53,7 +59,7 @@ object DataRepairWording {
         DataRepairGroup.CITIZENSHIPS -> "Cetățenii"
         DataRepairGroup.LEARNED_LABELS -> "Ce am învățat de pe documente"
         DataRepairGroup.LABOUR -> "Manoperă"
-        DataRepairGroup.LOST_RECORDS -> "Rămase fără secțiune"
+        DataRepairGroup.LOST_RECORDS -> null
         DataRepairGroup.DECIMAL_DOUBLES -> "Numere cu zecimale"
         DataRepairGroup.KIT_AND_EXTINGUISHER -> "Trusa medicală și stingătorul"
     }
