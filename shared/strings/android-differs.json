@@ -284,6 +284,188 @@
       "android": "Codurile secrete sunt închise pe acest telefon. Deschide-le din Setări › Protecție, apoi salvează.",
       "own": true,
       "why": "A save refused while the codes are closed on this phone, until the recovery code opens them again. The iPhone's codes open through iCloud Keychain and have no recovery code (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Arată codul de recuperare",
+      "android": "Arată codul de recuperare",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Why the phone's unlock is asked before the recovery code shows (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Blocarea ecranului a fost scoasă sau ai trecut pe alt telefon. Codul de recuperare deschide din nou codurile secrete.",
+      "android": "Blocarea ecranului a fost scoasă sau ai trecut pe alt telefon. Codul de recuperare deschide din nou codurile secrete.",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. What the screen to type the code says (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Cod de recuperare",
+      "android": "Cod de recuperare",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The recovery code's page, its row in Protecție and its field (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Codul de recuperare nou",
+      "android": "Codul de recuperare nou",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The title once a new code was made (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Codul nu s-a deschis. Încearcă din nou.",
+      "android": "Codul nu s-a deschis. Încearcă din nou.",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. A code that couldn't be opened just now (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Codul nu se potrivește. Verifică literele și cifrele, apoi încearcă din nou.",
+      "android": "Codul nu se potrivește. Verifică literele și cifrele, apoi încearcă din nou.",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. A recovery code typed wrong (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Codurile secrete au acum un cod de recuperare",
+      "android": "Codurile secrete au acum un cod de recuperare",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Urmează's quiet note until the code is noted (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Codurile secrete de până acum rămân închise. Le poți scrie din nou sau aduce dintr-o copie de siguranță cu parolă.",
+      "android": "Codurile secrete de până acum rămân închise. Le poți scrie din nou sau aduce dintr-o copie de siguranță cu parolă.",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. What going on without the code means (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Codurile secrete pe care le scrii de acum se deschid cu acest cod. Dacă îl găsești pe cel vechi, păstrează-l: deschide codurile de dinainte.",
+      "android": "Codurile secrete pe care le scrii de acum se deschid cu acest cod. Dacă îl găsești pe cel vechi, păstrează-l: deschide codurile de dinainte.",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. What a new code opens (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Codurile secrete se deschid din nou.",
+      "android": "Codurile secrete se deschid din nou.",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The codes opened again with the recovery code (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Codurile secrete se deschid doar pe acest telefon, după deblocarea lui. Dacă schimbi telefonul sau scoți blocarea ecranului, le deschizi din nou cu acest cod.",
+      "android": "Codurile secrete se deschid doar pe acest telefon, după deblocarea lui. Dacă schimbi telefonul sau scoți blocarea ecranului, le deschizi din nou cu acest cod.",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. What the recovery code is for (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Codurile secrete sunt închise pe acest telefon",
+      "android": "Codurile secrete sunt închise pe acest telefon",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Codes this phone can't open (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Continui fără codul de recuperare?",
+      "android": "Continui fără codul de recuperare?",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Asked before making a new code (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Deschide codurile",
+      "android": "Deschide codurile",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The button that opens the codes with the code typed (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Deschide codurile secrete pe alt telefon",
+      "android": "Deschide codurile secrete pe alt telefon",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The recovery code row's line while the codes open here (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Deschide codurile secrete scrise înainte de codul nou.",
+      "android": "Deschide codurile secrete scrise înainte de codul nou.",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. What the older recovery code opens (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Fă un cod nou",
+      "android": "Fă un cod nou",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Making a new recovery code when the old one is lost (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Introdu codul de recuperare",
+      "android": "Introdu codul de recuperare",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The screen to type the code (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Introdu codul de recuperare vechi",
+      "android": "Introdu codul de recuperare vechi",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The screen to type the older code (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "L-am notat",
+      "android": "L-am notat",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Saying the recovery code was written down (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Notează-l pe hârtie sau într-un manager de parole. Îl găsești oricând în Setări › Protecție.",
+      "android": "Notează-l pe hârtie sau într-un manager de parole. Îl găsești oricând în Setări › Protecție.",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Where to keep the recovery code and find it again (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Nu mai am codul",
+      "android": "Nu mai am codul",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. For someone who lost the recovery code (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Păstrează codul de recuperare",
+      "android": "Păstrează codul de recuperare",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The sheet shown after the first code is saved (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Se deschide cu codul de recuperare",
+      "android": "Se deschide cu codul de recuperare",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. A code that opens only with the recovery code (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Se deschide doar cu codul de recuperare vechi",
+      "android": "Se deschide doar cu codul de recuperare vechi",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. A code sealed before a new recovery code (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Telefonul nu are blocarea ecranului, așa că oricine îl ține în mână poate deschide codurile. O pornești din setările telefonului.",
+      "android": "Telefonul nu are blocarea ecranului, așa că oricine îl ține în mână poate deschide codurile. O pornești din setările telefonului.",
+      "own": true,
+      "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The recovery code's page on a phone with no screen lock (the owner's words, December 2026)."
     }
   ]
 }

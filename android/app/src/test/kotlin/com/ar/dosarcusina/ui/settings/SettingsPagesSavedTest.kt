@@ -2,7 +2,10 @@ package com.ar.dosarcusina.ui.settings
 
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.SaverScope
+import com.ar.dosarcusina.ui.shell.SettingsSection
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /** Setări comes back on the pages the person had open when Android closed the app in the background. */
@@ -30,4 +33,18 @@ class SettingsPagesSavedTest {
         val restored = SettingsPage.openPagesSaver.restore(arrayListOf("SOMEWHERE_NEW", SettingsPage.AI.name))
         assertEquals(listOf(SettingsPage.AI), restored?.toList())
     }
+
+    @Test
+    fun `a link opens its page, the recovery code's over Protecție, which alone lists it`() {
+        assertEquals(emptyList<SettingsPage>(), SettingsPage.opening(null))
+        assertEquals(listOf(SettingsPage.BACKUP), SettingsPage.opening(SettingsPage.BACKUP.section))
+        assertEquals(
+            listOf(SettingsPage.PROTECTION, SettingsPage.RECOVERY_CODE),
+            SettingsPage.opening(SettingsSection.RECOVERY_CODE),
+        )
+        val hub = SettingsPage.groups(hasExamples = true).flatten()
+        assertTrue(SettingsPage.PROTECTION in hub)
+        assertFalse(SettingsPage.RECOVERY_CODE in hub)
+    }
+
 }

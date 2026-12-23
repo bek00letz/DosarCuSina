@@ -15,9 +15,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.ar.dosarcusina.app.BuildConfig
@@ -32,6 +32,7 @@ import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.store.templates.byKey
+import com.ar.dosarcusina.ui.codes.RecoveryCodePage
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
@@ -59,9 +60,7 @@ fun SettingsScreen(initialSection: SettingsSection?) {
     // The pages open are kept with the sheet, so Setări comes back on the page the person left (and
     // a picker opened there answers it) when Android closes the app in the background.
     val pages = rememberSaveable(initialSection, saver = SettingsPage.openPagesSaver) {
-        mutableStateListOf<SettingsPage>().apply {
-            SettingsPage.of(initialSection)?.let(::add)
-        }
+        SettingsPage.opening(initialSection).toMutableStateList()
     }
     val currentPage = pages.lastOrNull()
 
@@ -165,7 +164,9 @@ private fun SettingsPageBody(
     ) {
         when (page) {
             SettingsPage.NOTIFICATIONS -> NotificationsSettingsSection()
-            SettingsPage.PROTECTION -> ProtectionSettingsSection()
+            SettingsPage.PROTECTION ->
+                ProtectionSettingsSection(onOpenRecovery = { onOpenPage(SettingsPage.RECOVERY_CODE) })
+            SettingsPage.RECOVERY_CODE -> RecoveryCodePage()
             SettingsPage.DOSAR_SCREEN -> DosarScreenSettingsSection()
             SettingsPage.BACKUP -> BackupSettingsSection()
             SettingsPage.AI -> AiSettingsSection(onOpenLearned = { onOpenPage(SettingsPage.LEARNED) })
@@ -209,6 +210,6 @@ private class SettingsHubStatus(
         SettingsPage.REPAIRS -> SettingsStatus.repairs(repairsCount)
         SettingsPage.EXAMPLES -> SettingsStatus.examples()
         SettingsPage.ABOUT -> SettingsStatus.about(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
-        SettingsPage.SHARE_PROBLEMS -> ""
+        SettingsPage.SHARE_PROBLEMS, SettingsPage.RECOVERY_CODE -> ""
     }
 }
