@@ -81,7 +81,10 @@ class IntakeInbox(
 
     private val current = MutableStateFlow(State())
 
-    /** One refresh at a time: the inbox read later is the one shown, never an older read after it. */
+    /**
+     * Whatever reads or writes the inbox's items, one at a time (a refresh, a removal): the inbox read
+     * later is the one shown, never an older read after it, nor a read from before a removal after it.
+     */
     private val refreshLock = Any()
 
     /** Guards [previewing] and [lookAgain]. */
@@ -100,6 +103,9 @@ class IntakeInbox(
     /** Run as a reading finds nothing left, before it decides to end: the tests' way into that moment. */
     internal var onNothingLeft: () -> Unit = {}
 
+    /** Run between reading the inbox and showing what was read: the tests' way into that moment. */
+    internal var onInboxRead: () -> Unit = {}
+
     val state: StateFlow<State> = current.asStateFlow()
 
     /** Re-reads the inbox folder (off the main thread). */
@@ -112,6 +118,7 @@ class IntakeInbox(
         val contents = runCatching { inbox.contents(clock()) }
             .onFailure { log.failed(READING, it) }
             .getOrNull() ?: return false
+        onInboxRead()
         val ids = contents.items.map { it.id }.toSet()
         current.update { old ->
             val previews = old.previews.filterKeys { it in ids }.toMutableMap()
@@ -139,14 +146,16 @@ class IntakeInbox(
     /** Removes an item once it was filed or the person dismissed it. */
     fun remove(item: InboxItem) {
         scope.launch(io) {
-            log.attempt(REMOVING) { inbox.remove(item.id) }
-            current.update { old ->
-                old.copy(
-                    items = old.items.filter { it.id != item.id },
-                    leaving = old.leaving - item.id,
-                    previews = old.previews - item.id,
-                    thumbnails = old.thumbnails - item.id,
-                )
+            synchronized(refreshLock) {
+                log.attempt(REMOVING) { inbox.remove(item.id) }
+                current.update { old ->
+                    old.copy(
+                        items = old.items.filter { it.id != item.id },
+                        leaving = old.leaving - item.id,
+                        previews = old.previews - item.id,
+                        thumbnails = old.thumbnails - item.id,
+                    )
+                }
             }
         }
     }
@@ -154,8 +163,10 @@ class IntakeInbox(
     /** Removes something that couldn't be opened. */
     fun remove(item: UnreadableInboxItem) {
         scope.launch(io) {
-            log.attempt(REMOVING) { inbox.removeUnreadable(item.id) }
-            current.update { old -> old.copy(unreadable = old.unreadable.filter { it.id != item.id }) }
+            synchronized(refreshLock) {
+                log.attempt(REMOVING) { inbox.removeUnreadable(item.id) }
+                current.update { old -> old.copy(unreadable = old.unreadable.filter { it.id != item.id }) }
+            }
         }
     }
 
