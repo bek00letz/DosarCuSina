@@ -136,7 +136,9 @@ class CaptureReviewDraft internal constructor(
     private fun sending(): ProviderSending {
         val snap = binder.snapshot.value
         val locks = binder.binderLocks(snap)
-        val startedFrom = input.preferredAssetId?.let { CaptureDestination.ExistingAsset(it) } ?: CaptureDestination.None
+        val startedFrom = input.preferredAssetId
+            ?.let { CaptureDestination.ExistingAsset(it) }
+            ?: CaptureDestination.None
         val isProtected = input.filesAsPersonalDocument ||
             headsForLocked(startedFrom, snap, locks) ||
             review?.let { headsForLocked(it.destination, snap, locks) } == true
@@ -301,10 +303,5 @@ internal fun headsForLocked(
 ): Boolean = when (destination) {
     CaptureDestination.None -> false
     is CaptureDestination.NewAsset -> binderLocks.isLocked(destination.templateKey)
-    is CaptureDestination.ExistingAsset -> {
-        val assets = snap.all(Tables.assets)
-        generateSequence(assets.firstOrNull { it.id == destination.assetId }) { node ->
-            node.parent?.let { parentPk -> assets.firstOrNull { it.pk == parentPk } }
-        }.any { binderLocks.isLocked(it.templateKey) }
-    }
+    is CaptureDestination.ExistingAsset -> sectionLocks(destination, snap, binderLocks).isNotEmpty()
 }

@@ -563,20 +563,12 @@ class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilin
         opensLocked: suspend () -> Boolean,
     ): PreparedFiling {
         // A locked section that exists is opened before anything is written into it.
-        val locks = withContext(Dispatchers.IO) { locksToOpen(review, binder.snapshot.value) }
+        val locks = withContext(Dispatchers.IO) {
+            val snap = binder.snapshot.value
+            sectionLocks(review.destination, snap, binder.binderLocks(snap))
+        }
         if (locks.isNotEmpty() && !opensLocked()) throw CaptureFilingError.Locked()
         return PreparedFiling(review, payload, locks)
-    }
-
-    /** The locked sections the review's place is, or is under. */
-    private fun locksToOpen(review: CaptureReviewState, snap: BinderSnapshot): Set<RecordLock> {
-        val locks = binder.binderLocks(snap)
-        val destination = (review.destination as? CaptureDestination.ExistingAsset)
-            ?.let { chosen -> snap.all(Tables.assets).firstOrNull { it.id == chosen.assetId } }
-        return generateSequence(destination) { node -> node.parent?.let { snap.row(Tables.assets, it) } }
-            .filter { locks.isLocked(it.templateKey) }
-            .map { RecordLock.Section(it.id) }
-            .toSet()
     }
 
     override fun file(
@@ -589,7 +581,8 @@ class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilin
         val now = Instant.now()
         val snap = binder.snapshot.value
         val templates = snap.all(Tables.templates).byKey()
-        if (!prepared.opened.containsAll(locksToOpen(review, snap))) throw CaptureFilingError.Locked()
+        val locked = sectionLocks(review.destination, snap, binder.binderLocks(snap))
+        if (!prepared.opened.containsAll(locked)) throw CaptureFilingError.Locked()
         val picked = preparePickedDocument(context, review, payload)
         var targetAsset: Asset? = null
         return try {

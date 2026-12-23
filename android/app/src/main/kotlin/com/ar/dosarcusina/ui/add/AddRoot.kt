@@ -134,7 +134,7 @@ fun AddRoot() {
     // The review being made of what waits, kept in memory through the activity being made again (it
     // holds the page's bytes). After Android closes the app, a shared item's review opens again from
     // its id, which is saved; anything else starts empty.
-    var inboxCaptureInput by rememberDraft<CaptureFlowInput?>("inbox capture") { null }
+    var inboxCaptureInput by rememberDraft<CaptureFlowInput?>(INBOX_CAPTURE_DRAFT) { null }
     var reopensItem by rememberSaveable { mutableStateOf<String?>(null) }
     var unreadableToRemove by remember { mutableStateOf<UnreadableInboxItem?>(null) }
     // The store screenshots' capture scene (debug builds only): the practice invoice, read as if just picked.
@@ -633,4 +633,5 @@ private fun ManualPathsCard(
     }
 }
 
-
+/** The key the review of what waits in De verificat is kept under while the screen is made again. */
+private const val INBOX_CAPTURE_DRAFT = "inbox capture"
