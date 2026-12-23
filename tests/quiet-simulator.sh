@@ -111,10 +111,12 @@ quiet_jobs() {
 }
 
 # Keeps the jobs in QUIET_SIMULATOR_JOBS from starting in the simulator ($1), then starts it
-# again without them. Writes every step; never fails, and ends by QUIET_MINUTES.
+# again without them. Whether one was kept from starting is read from the jobs it lists after
+# the restart, never from what launchctl answered. Writes every step; never fails, and ends by
+# QUIET_MINUTES.
 quiet_simulator() {
     set +e
-    local device=$1 started=$SECONDS entry label why present=0 kept=0 still first second
+    local device=$1 started=$SECONDS entry label why names asked="" first second total stopped=0 still=""
     QUIET_DEADLINE=$(( $(date +%s) + QUIET_SECONDS ))
     say_quiet "Booting $device to keep ${#QUIET_SIMULATOR_JOBS[@]} of its jobs from starting, while the app builds; $(load_now)."
     quiet_boot "$device"
@@ -122,46 +124,47 @@ quiet_simulator() {
         say_quiet "Its jobs couldn't be listed, so it is left as it is."
         return 0
     fi
+    # Looked up in a here-string, never through a pipe grep -q may close early (pipefail would
+    # read the closed pipe as a job that isn't there).
+    names=$(sed 's/^running //' <<<"$QUIET_LISTED")
     for entry in "${QUIET_SIMULATOR_JOBS[@]}"; do
         label=${entry%%|*} why=${entry#*|}
-        if ! sed 's/^running //' <<<"$QUIET_LISTED" | grep -qxF "$label"; then
+        if ! grep -qxF "$label" <<<"$names"; then
             say_quiet "Not on this image, nothing to do: $label."
             continue
         fi
-        present=$((present + 1))
-        # Either way of naming the job may be the one this simulator takes; one is enough.
+        asked="$asked $label"
+        # Either way of naming the job may be the one this simulator takes.
         first=0 second=0
         bounded_call 30 xcrun simctl spawn "$device" launchctl disable "system/$label" || first=$?
         bounded_call 30 xcrun simctl spawn "$device" launchctl disable "user/501/$label" || second=$?
-        if (( first == 0 || second == 0 )); then
-            say_quiet "Kept from starting: $label ($why)."
-            kept=$((kept + 1))
-        else
-            say_quiet "Couldn't keep from starting: $label (both ways of disabling it failed, exit $first and $second)."
+        say_quiet "Asked to stay stopped: $label ($why)."
+        if (( first != 0 && second != 0 )); then
+            say_quiet "Both ways of disabling $label answered with a failure (exit $first and $second); the list after the restart says whether it stayed stopped."
         fi
     done
-    if (( present == 0 )); then
+    if [[ -z "$asked" ]]; then
         say_quiet "None of its jobs is on this image; it is left as it is."
-        return 0
-    fi
-    if (( kept == 0 )); then
-        say_quiet "None of its jobs could be kept from starting; it is left as it is."
         return 0
     fi
     say_quiet "Starting it again without them."
     bounded_call 180 xcrun simctl shutdown "$device"
     quiet_boot "$device"
-    if quiet_jobs "$device"; then
-        still=""
-        for entry in "${QUIET_SIMULATOR_JOBS[@]}"; do
-            label=${entry%%|*}
-            if grep -qxF "running $label" <<<"$QUIET_LISTED"; then still="$still $label"; fi
+    if ! quiet_jobs "$device"; then
+        say_quiet "Its jobs couldn't be listed after the restart, so whether they stayed stopped isn't known."
+    else
+        for label in $asked; do
+            if grep -qxF "running $label" <<<"$QUIET_LISTED"; then
+                still="$still $label"
+            else
+                stopped=$((stopped + 1))
+            fi
         done
         [[ -n "$still" ]] && say_quiet "Running all the same:$still."
-    else
-        say_quiet "Its jobs couldn't be listed after the restart, so whether any runs all the same isn't known."
+        total=$(wc -w <<<"$asked" | tr -d ' ')
+        say_quiet "After the restart, $stopped of the $total asked to stay stopped are not running."
     fi
-    say_quiet "Done in $(( SECONDS - started )) s: $kept jobs kept from starting; $(load_now)."
+    say_quiet "Done in $(( SECONDS - started )) s; $(load_now)."
     return 0
 }
 

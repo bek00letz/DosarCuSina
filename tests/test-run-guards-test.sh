@@ -38,9 +38,10 @@
 # Quieting the simulator (tests/quiet-simulator.sh), with a stand-in simulator: on GitHub's
 # runners, while the app builds, the jobs on its list that the simulator has are kept from
 # starting, one it doesn't have is said and skipped, the simulator is started again, and the
-# tests begin only once that is done; a job is said to be kept from starting only when it was;
-# a list of its jobs that doesn't come, before the restart or after it, is said as such; on a
-# person's Mac nothing is changed; a simulator that never answers holds up neither the build
+# tests begin only once that is done; a job near the top of a long list is found; whether a job
+# stayed stopped is read from the list after the restart, never from launchctl's answer, and a
+# refused disable is said and restarted all the same; a list of its jobs that doesn't come,
+# before the restart or after it, is said as such; on a person's Mac nothing is changed; a simulator that never answers holds up neither the build
 # nor the tests, and nothing asked of it outlives them.
 # Keeping the results small (tests/keep-results-small.sh): a huge log keeps its start and its
 # end, a huge result bundle is left out with a note, and small ones are kept as they are.
@@ -627,7 +628,8 @@ echo "Quieting the simulator"
 # A simulator that has three of the list's jobs (one running, two not) and a job of its own,
 # and keeps one running all the same after it is started again; its list of jobs never comes
 # before the restart, or after it, when FAKE_LIST_HANGS says so, and it refuses every disable
-# when FAKE_DISABLE_FAILS does. And one that never answers at all.
+# when FAKE_DISABLE_FAILS does; FAKE_LONG_LIST puts chronod first in a list of 700 jobs, longer
+# than a pipe holds, as a real simulator's is. And one that never answers at all.
 quiet="$work/quiet-bin" quiet_stuck="$work/quiet-stuck-bin"
 mkdir -p "$quiet" "$quiet_stuck"
 cat >"$quiet/xcrun" <<'XCRUN'
@@ -637,7 +639,7 @@ case "$1 $2" in
     "simctl boot") echo "booting" ;;
     "simctl shutdown") touch "$FAKE_STATE/restarted" ;;
     "simctl spawn")
-        if [[ "$4 $5" == "launchctl disable" && -n "${FAKE_DISABLE_FAILS:-}" ]]; then
+        if [[ "$4 $5" == "launchctl disable" && "${FAKE_DISABLE_FAILS:-}" == yes ]]; then
             echo "Could not disable $6"
             exit 1
         fi
@@ -647,7 +649,10 @@ case "$1 $2" in
                 sleep 600
             fi
             printf 'PID\tStatus\tLabel\n'
-            if [[ -f "$FAKE_STATE/restarted" ]]; then
+            if [[ -n "${FAKE_LONG_LIST:-}" ]]; then
+                printf -- '-\t0\tcom.apple.chronod\n'
+                for i in $(seq 1 700); do printf -- '-\t0\tcom.example.a-label-as-long-as-real-ones-%d\n' "$i"; done
+            elif [[ -f "$FAKE_STATE/restarted" ]]; then
                 printf -- '-\t0\tcom.apple.chronod\n812\t0\tcom.apple.passd\n'
             else
                 printf -- '411\t0\tcom.apple.chronod\n-\t0\tcom.apple.passd\n'
@@ -661,19 +666,19 @@ XCRUN
 printf '#!/bin/bash\necho "$*" >>"$FAKE_STATE/xcrun"\nsleep 600\n' >"$quiet_stuck/xcrun"
 chmod +x "$quiet/xcrun" "$quiet_stuck/xcrun"
 quiet_script() {
-    local name=$1 bin=$2 on_github=$3 quiet_seconds=$4 list_hangs=${5:-never} disable_fails=${6:-} state="$work/$1"
+    local name=$1 bin=$2 on_github=$3 quiet_seconds=$4 list_hangs=${5:-never} disable_fails=${6:-} long_list=${7:-} state="$work/$1"
     mkdir -p "$state/results"
     date +%s >"$state/started"
     set +e
     PATH="$bin:$fake:$PATH" FAKE_STATE="$state" FAKE_NEVER_BEGINS=0 FAKE_BUILD_SECONDS=1 SIMULATOR_ID=FAKE-DEVICE \
         RESULTS_DIR="$state/results" STALL_SECONDS=10 STALL_LOOK_EVERY=1 STALL_GRACE=1 REPORT_SECONDS=2 FIRST_TEST_SECONDS=8 RUN_MINUTES=5 \
-        QUIET_SIMULATOR=true GITHUB_ACTIONS="$on_github" QUIET_SECONDS="$quiet_seconds" FAKE_LIST_HANGS="$list_hangs" FAKE_DISABLE_FAILS="$disable_fails" \
+        QUIET_SIMULATOR=true GITHUB_ACTIONS="$on_github" QUIET_SECONDS="$quiet_seconds" FAKE_LIST_HANGS="$list_hangs" FAKE_DISABLE_FAILS="$disable_fails" FAKE_LONG_LIST="$long_list" \
         bounded 150 bash -c '"$0"/tests/run_tests.sh >"$1/stdout" 2>"$1/stderr"; echo "exit=$?"' "$REPO_ROOT" "$state" >"$state/out"
     set -e
     echo $(( $(date +%s) - $(cat "$state/started") )) >"$state/took"
 }
 for run in "quieted $quiet true 60" "persons-mac $quiet false 60" "never-answers $quiet_stuck true 4" \
-    "list-never-comes $quiet true 4 before" "list-after-never-comes $quiet true 10 after" "disable-refused $quiet true 60 never yes"; do
+    "list-never-comes $quiet true 4 before" "list-after-never-comes $quiet true 10 after" "disable-refused $quiet true 60 never yes" "long-list $quiet true 60 never no yes"; do
     # shellcheck disable=SC2086 # each run's arguments, apart
     quiet_script $run &
     launched="$launched $!"
@@ -687,12 +692,15 @@ check "and as the person's" "simctl spawn FAKE-DEVICE launchctl disable user/501
 check "one that isn't running too" "launchctl disable system/com.apple.rapportd" "$calls"
 check "a job off the list is left alone" "left alone" "$(grep -q SpringBoard <<<"$calls" && echo touched || echo "left alone")"
 check "one the image doesn't have is said, and skipped" "Not on this image, nothing to do: com.apple.PosterBoard." "$said"
-check "with why each job is kept from starting" "Kept from starting: com.apple.passd (Wallet; nothing in the app uses PassKit)." "$said"
+check "with why each job is asked to stay stopped" "Asked to stay stopped: com.apple.passd (Wallet; nothing in the app uses PassKit)." "$said"
 check "the simulator is started again" "simctl shutdown FAKE-DEVICE" "$calls"
 check "a job running all the same is said" "Running all the same: com.apple.passd." "$said"
 check "the tests begin only once it is done" "restarted" "$(cat "$work/quieted/simulator-at-tests" 2>/dev/null)"
-check "what it did is in the run's log" "3 jobs kept from starting" "$said"
-check "and kept with the results" "Kept from starting" "$(cat "$work/quieted/results/quiet-simulator.log" 2>/dev/null)"
+check "what it did, from the list after the restart, is in the run's log" "After the restart, 2 of the 3 asked to stay stopped are not running." "$said"
+check "and kept with the results" "Asked to stay stopped" "$(cat "$work/quieted/results/quiet-simulator.log" 2>/dev/null)"
+said=$(cat "$work/long-list/stdout")
+check "a job near the top of a long list is found" "Asked to stay stopped: com.apple.chronod" "$said"
+check "and never said not to be on the image" "never" "$(grep -q 'Not on this image, nothing to do: com.apple.chronod' <<<"$said" && echo "said: $said" || echo never)"
 check "on a person's Mac, the run passes" "exit=0" "$(cat "$work/persons-mac/out")"
 check "with nothing of the simulator changed" "nothing" "$(grep -E 'launchctl|simctl (boot|shutdown)' "$work/persons-mac/xcrun" 2>/dev/null || echo nothing)"
 check "saying so" "this Mac's simulators are left as they are" "$(cat "$work/persons-mac/stderr")"
@@ -705,14 +713,13 @@ check "is said as not listed" "Its jobs couldn't be listed, so it is left as it 
 check "and never blamed on the image" "never" "$(grep -q 'Not on this image' <<<"$said" && echo blamed || echo never)"
 said=$(cat "$work/list-after-never-comes/stdout")
 check "one that never comes after the restart: the run passes" "exit=0" "$(cat "$work/list-after-never-comes/out")"
-check "is said as not known" "Its jobs couldn't be listed after the restart, so whether any runs all the same isn't known." "$said"
-check "and never as none running" "never" "$(grep -q 'Running all the same' <<<"$said" && echo "as none running: $said" || echo never)"
+check "is said as not known" "Its jobs couldn't be listed after the restart, so whether they stayed stopped isn't known." "$said"
+check "and never counted" "never" "$(grep -qE 'Running all the same|After the restart' <<<"$said" && echo "counted: $said" || echo never)"
 said=$(cat "$work/disable-refused/stdout")
 check "a job whose disable is refused: the run passes" "exit=0" "$(cat "$work/disable-refused/out")"
-check "is said not to be kept from starting" "Couldn't keep from starting: com.apple.chronod (both ways of disabling it failed, exit 1 and 1)." "$said"
-check "and never as kept" "never" "$(grep -q 'Kept from starting' <<<"$said" && echo "as kept: $said" || echo never)"
-check "with nothing kept, the simulator isn't started again" "not again" "$(grep -q 'simctl shutdown' "$work/disable-refused/xcrun" && echo again || echo "not again")"
-check "saying so" "None of its jobs could be kept from starting; it is left as it is." "$said"
+check "is said, with both exit codes" "Both ways of disabling com.apple.chronod answered with a failure (exit 1 and 1)" "$said"
+check "the simulator is started again all the same" "simctl shutdown FAKE-DEVICE" "$(cat "$work/disable-refused/xcrun" 2>/dev/null)"
+check "and what stayed stopped is read from the list after it" "Running all the same: com.apple.passd." "$said"
 check "nothing asked of a simulator that answers late outlives the run" "0" "$(pgrep -f "$quiet/xcrun" | grep -c . || true)"
 within "the build and the tests go on" 25 "$(cat "$work/never-answers/took")"
 check "nothing asked of it outlives the run" "0" "$(pgrep -f "$quiet_stuck" | grep -c . || true)"
