@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.core.wording
 
 import com.ar.dosarcusina.core.values.Money
+import com.ar.dosarcusina.core.values.MoneyTotals
 import com.ar.dosarcusina.core.values.RomanianNumber
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -11,6 +12,12 @@ fun Money.formatted(): String = MoneyWording.written(this, fractionDigits = 2)
 /** „350 lei”, „1,50 lei”: without decimals when the amount is whole, as `Money.formattedCompact()`. */
 fun Money.formattedCompact(): String =
     MoneyWording.written(this, fractionDigits = if (amount.stripTrailingZeros().scale() <= 0) 0 else 2)
+
+/**
+ * Sums in several currencies, „1.200 de lei · 15 EUR”: each as [formattedCompact], the leu first, as
+ * the iOS app's `MoneyTotals.formatted()`.
+ */
+fun MoneyTotals.formatted(): String = amounts.joinToString(" · ") { it.formattedCompact() }
 
 /**
  * The one way an amount is written, as the iOS app's `Money` (ios/DosarCuSina/Models/Values/Money.swift)

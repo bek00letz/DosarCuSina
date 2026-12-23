@@ -304,7 +304,7 @@ private fun SubscriptionsSection(snap: BinderSnapshot, template: CategoryTemplat
         DSCard {
             Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xxs)) {
                 DSText(Word.app("Pe lună, în total").written(), DSTextStyle.FOOTNOTE, color = DS.colors.secondaryLabel)
-                DSText(monthlyTotal.amounts.joinToString(" · ") { it.formatted() }, DSTextStyle.DISPLAY, numeric = true)
+                DSText(monthlyTotal.formatted(), DSTextStyle.DISPLAY, numeric = true)
             }
         }
     }
