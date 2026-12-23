@@ -47,7 +47,7 @@ internal class FormOnScreen(private val compose: ComposeTestRule) {
 
     /** Waits for [condition], the screen settled each time it asks. */
     fun waitFor(what: String, condition: () -> Boolean) {
-        OnThePhone.waitFor(what, state = { OnThePhone.graph.binder.value.toString() }) {
+        OnThePhone.waitFor(what, state = { "${OnThePhone.graph.binder.value}\n${showing()}" }) {
             compose.waitForIdle()
             condition()
         }
@@ -60,6 +60,20 @@ internal class FormOnScreen(private val compose: ComposeTestRule) {
         val all = List(found.fetchSemanticsNodes().size) { found[it] }
         pick(all).shown().performClick()
         compose.waitForIdle()
+    }
+
+    /** The words on screen, each field with what is typed in it: what a wait in vain says it saw. */
+    private fun showing(): String {
+        val words = SemanticsMatcher("shows words") {
+            SemanticsProperties.Text in it.config || SemanticsProperties.EditableText in it.config
+        }
+        val nodes = compose.onAllNodes(words, useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false)
+        return nodes.joinToString("\n", prefix = "On screen:\n") { node ->
+            val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ").orEmpty()
+            val typed = node.config.getOrNull(SemanticsProperties.EditableText)?.text
+            if (typed != null) "  field „$text”: „$typed”" else "  $text"
+        }
     }
 
     /** Whether a list on screen, scrolled, brings [matcher] into view: a row a lazy list hasn't drawn yet. */
