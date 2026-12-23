@@ -17,6 +17,7 @@ import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.PersistenceLog
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.schema.Asset
+import com.ar.dosarcusina.store.schema.keptFacts
 import com.ar.dosarcusina.store.security.BinderCodes
 import com.ar.dosarcusina.store.templates.byKey
 import com.ar.dosarcusina.ui.locks.LockPrompt
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.security.SecureRandom
 import java.time.Instant
+import java.util.Base64
 import java.util.UUID
 
 /**
@@ -175,6 +177,39 @@ class CodeMoveTest {
                 binder.close()
             }
         }
+
+    @Test
+    fun `a damaged code stays sealed to its pair, and the old recovery code still opens the others`() =
+        runBlocking {
+            val binder = openBinder()
+            try {
+                vault.prepare(binderHoldsSealedToAPair = false)
+                val card = card(binder)
+                val old = (vault.recovery.code("Arată codul de recuperare", session) as RecoveryReveal.Shown).code
+                val alarm = stored(binder, card).keptFacts.items.single()
+                val broken = CustomFact(UUID.randomUUID(), "Cod poartă", damaged(alarm.value), isSecret = true)
+                binder.assets.setCustomFacts(stored(binder, card), listOf(alarm, broken))
+                phoneKeys.ours().forEach(phoneKeys::lose)
+                vault.checkAgain()
+                checkNotNull(vault.recovery.newCode())
+
+                assertEquals(RecoveryOpening.OPENED, CodeMove.fromOlderPair(old, binder.unit, vault, log))
+                binder.refreshSnapshot()
+                val standings = BinderCodes.sealedIn(stored(binder, card)).map { CodeStanding.of(it, keys()) }.toList()
+                assertEquals(2, standings.count { it == CodeStanding.CURRENT_PAIR }, "The others moved")
+                assertEquals(listOf(CodeStanding.OLDER_PAIR), standings.filter { it != CodeStanding.CURRENT_PAIR })
+                assertTrue(failures.isEmpty())
+            } finally {
+                binder.close()
+            }
+        }
+
+    /** [sealed] with its last byte changed: still sealed to its pair, opened by no key. */
+    private fun damaged(sealed: String): String {
+        val bytes = Base64.getDecoder().decode(sealed.removePrefix(SealedText.V2_PREFIX))
+        bytes[bytes.lastIndex] = (bytes.last().toInt() xor 1).toByte()
+        return SealedText.V2_PREFIX + Base64.getEncoder().encodeToString(bytes)
+    }
 
     private val log = PersistenceLog { failures += it.step }
 

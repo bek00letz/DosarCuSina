@@ -274,4 +274,24 @@ class CodeRecoveryTest {
             assertTrue(codes.recovery.waitsToBeNoted(sequenceOf(current, codes.seal("0000"))))
         }
 
+    @Test
+    fun `while the phone's key is gone the current recovery code comes first, an older one after it`() =
+        runBlocking {
+            val codes = ready()
+            val firstSealed = codes.seal("0000")
+            keyGone(codes)
+            val second = checkNotNull(codes.recovery.newCode())
+            val secondSealed = codes.seal("0000")
+            keyGone(codes)
+            for (sealed in listOf(firstSealed, secondSealed)) {
+                val opening = codes.reveal(sealed, "PIN", session) as CodeOpening.NotOpened
+                assertEquals(CodeNotOpened.KEY_LOST, opening.why)
+            }
+            assertEquals(RecoveryOpening.OPENED, codes.recovery.openWith(second))
+            assertEquals(
+                CodeNotOpened.OLDER_PAIR,
+                (codes.reveal(firstSealed, "PIN", session) as CodeOpening.NotOpened).why,
+            )
+        }
+
 }
