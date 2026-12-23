@@ -58,7 +58,7 @@ public final class AssetActions {
     /// The clock its steps give their change times by (`UnitOfWork`).
     let now: () -> Date
     /// Seals secret fields (PIN codes) before they are saved.
-    private let sealer: SecretSealer
+    let sealer: SecretSealer
 
     public init(context: ModelContext, calendar: Calendar = .dosar, now: @escaping () -> Date = { Date() }, sealer: SecretSealer = .device) {
         self.context = context
