@@ -9,8 +9,8 @@
 #   - so are tests that never begin, however much they write, or that go quiet before one
 #     begins, saying the simulator never started them;
 #   - a run that outlives every signal it is sent is left behind, and the script that waits
-#     for it goes on at once, failing, so the step ends and its log is kept, even when the
-#     signal that wakes it is lost;
+#     for it goes on at once, failing, so the step ends and its log is kept; nothing signals
+#     that script, so going on never depends on a signal arriving;
 #   - a run still going at its deadline is stopped, though its tests keep moving;
 #   - Swift Testing's lines are read as they are written: a test with arguments, the
 #     zero-width space before some marks, a mark glued after other output, a test case (no test
@@ -230,9 +230,6 @@ launch quiet-before bash -c "echo 'Installing the app'; exec sleep 600 # $marker
 # No process can ignore KILL; one stuck inside the system outlives it anyway. This run stands
 # for it: it ignores TERM, and KILL is left out of what it is sent.
 SIGNALS="TERM" launch wont-stop bash -c "trap '' TERM; echo '◇ Test wontStop() started.'; while :; do sleep 1; done # $marker"
-# The same, with the signal that wakes the waiting script lost on the way (WINCH, which nothing
-# traps, stands for one a shell's wait misses): it goes on all the same.
-SIGNALS="TERM" STALL_WAKE=WINCH launch wont-stop-unwoken bash -c "trap '' TERM; echo '◇ Test wontStopUnwoken() started.'; while :; do sleep 1; done # $marker"
 
 STALL_DEADLINE=$(( $(date +%s) + 3 )) STALL_DEADLINE_MINUTES=33 launch deadline bash -c "echo '◇ Test keepsGoing() started.'
     i=0; while :; do i=\$((i + 1)); echo \"◇ Test t\$i() started.\"; sleep 0.3; echo \"✔ Test t\$i() passed after 0.3 seconds.\"; done # $marker"
@@ -390,13 +387,6 @@ check "says so" "didn't stop when asked" "$(cat "$work/wont-stop.log.report")"
 check "names the test that never ended" "Test wontStop()" "$(cat "$work/wont-stop.log.report")"
 within "the waiting script goes on at once" 25 "$(seconds_of "$out")"
 check "is still running when the script goes on" "yes" "$(pgrep -f "$marker" >/dev/null && echo yes || echo no)"
-
-echo "A run left behind while the signal that wakes the waiting script is lost"
-out=$(result wont-stop-unwoken)
-check "is left behind" "reported=true left=true" "$out"
-fails "$out"
-within "the waiting script goes on all the same" 25 "$(seconds_of "$out")"
-check "is still running when the script goes on" "yes" "$(pgrep -f "wontStopUnwoken" >/dev/null && echo yes || echo no)"
 
 echo "A run still going at its deadline, though its tests keep moving"
 out=$(result deadline)
@@ -612,6 +602,19 @@ out=$(cat "$work/no-time/out")
 check "no second try without the time for a whole one" "1" "$(cat "$work/no-time/calls")"
 check "fails" "failed" "$([[ $out == exit=0 || $out == "never ended" ]] && echo "not failed: $out" || echo failed)"
 check "saying why" "No second try: 4 min of the run's 5 min is left, and a try needs 6 min" "$(cat "$work/no-time/stderr")"
+
+echo "A helper that doesn't parse"
+# The script and its helpers in a tree of their own, one helper broken: bash 3.2 would end the
+# script at the source with success, the tests never run.
+broken="$work/broken-tree"
+mkdir -p "$broken/tests" "$broken/ios/DosarCuSina.xcodeproj" "$work/broken-state"
+cp "$REPO_ROOT"/tests/run_tests.sh "$REPO_ROOT"/tests/stall-watchdog.sh "$broken/tests/"
+: >"$broken/ios/DosarCuSina.xcodeproj/project.pbxproj"
+printf '\nbroken() { echo "${nothing:-isn'"'"'t}"; }\n' >>"$broken/tests/stall-watchdog.sh"
+said=$(PATH="$fake:$PATH" FAKE_STATE="$work/broken-state" SIMULATOR_ID=FAKE-DEVICE bounded 30 bash -c '"$0" 2>&1; echo "exit=$?"' "$broken/tests/run_tests.sh")
+check "fails the run" "exit=1" "$said"
+check "saying which" "tests/stall-watchdog.sh can't be read" "$said"
+check "and builds nothing" "nothing" "$([[ -f "$work/broken-state/builds" ]] && echo built || echo nothing)"
 
 echo "Swift Testing's lines, as they are written"
 zws=$(printf '\342\200\213') # the zero-width space, as bash 3.2 can write it

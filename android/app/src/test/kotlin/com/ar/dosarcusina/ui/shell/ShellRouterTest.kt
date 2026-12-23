@@ -115,12 +115,38 @@ class ShellRouterTest {
     }
 
     @Test
-    fun `a tab's entries are its first screen and then what is pushed, each keyed by its place`() {
+    fun `a tab's entries are its first screen and then what is pushed, the same route twice keyed twice`() {
         val router = ShellRouter()
         router.push(asset)
         router.push(asset)
         val entries = router.entries(AppTab.DOSAR)
         assertEquals(listOf(null, asset, asset), entries.map { it.route })
         assertEquals(entries.size, entries.map { it.key }.toSet().size, "the same route twice keeps two states")
+    }
+
+    @Test
+    fun `a page keeps its key when a page under it leaves, and only the page that left goes`() {
+        val router = ShellRouter()
+        val document = AppRoute.Document(Routes.document)
+        val entry = AppRoute.HistoryEntry(Routes.entry)
+        router.push(asset)
+        router.push(document)
+        router.push(entry)
+        val before = router.entries(AppTab.DOSAR).associate { it.route to it.key }
+        router.leave(asset)
+        val after = router.entries(AppTab.DOSAR)
+        assertEquals(listOf(null, document, entry), after.map { it.route })
+        after.forEach { assertEquals(before[it.route], it.key, "${it.route} kept its state") }
+    }
+
+    @Test
+    fun `leaving a page the tab no longer holds changes nothing`() {
+        val router = ShellRouter()
+        router.push(asset)
+        router.pop()
+        router.push(AppRoute.Document(Routes.document))
+        val keys = router.entries(AppTab.DOSAR).map { it.key }
+        router.leave(asset)
+        assertEquals(keys, router.entries(AppTab.DOSAR).map { it.key })
     }
 }

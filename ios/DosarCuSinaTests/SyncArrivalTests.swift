@@ -4,7 +4,8 @@ import Testing
 @testable import DosarCuSina
 
 /// What the app does by itself on what is missing waits for a binder still arriving from iCloud
-/// (`CloudArrival`), and a household deadline with something of the person's on it stays.
+/// (`CloudArrival`), and a household deadline with something of the person's on it stays. Urmează
+/// says a deadline's section is gone only once the account's first download has finished.
 @MainActor
 @Suite("A binder arriving from iCloud")
 struct SyncArrivalTests {
@@ -85,6 +86,63 @@ struct SyncArrivalTests {
         let left = try declarations(in: context)
         #expect(left.count == 1, "Its completion is the person's record")
         #expect(left.first?.historyEntries?.count == 1)
+    }
+
+    // MARK: A deadline whose section is gone, in Urmează
+
+    /// A car's ITP whose car another device deleted (its id still names it), with the cars locked.
+    private func deadlineThatLostItsSection() throws -> (ModelContext, UUID) {
+        let context = try makeContext()
+        let now = noon("2026-11-11")
+        let vehicle = try template(BuiltInTemplates.Key.vehicle, in: context)
+        let car = try AssetActions(context: context, calendar: .bucharest, now: { now })
+            .create(name: "VW Golf 2018", template: vehicle, values: FieldValues())
+        let itp = try ObligationActions(context: context, calendar: .bucharest, now: { now })
+            .create(title: "ITP", kind: .legal, dueDay: CalendarDay("2026-12-05"), for: car)
+        try vehicle.setLock(true)
+        try UnitOfWork.save(context)
+        // As iCloud brings another device's deletion in: the section goes, its deadline stays.
+        context.delete(car)
+        try context.save()
+        return (context, itp.id)
+    }
+
+    private func snapshot(_ id: UUID, in context: ModelContext) throws -> ObligationSnapshot {
+        try #require(try ObligationSnapshot.fetchAll(in: context, calendar: .bucharest).first { $0.id == id })
+    }
+
+    @Test("Before the account's first download has finished, its section may be on its way: it keeps the household's place, and stays locked")
+    func aSectionOnItsWay() throws {
+        let (context, id) = try deadlineThatLostItsSection()
+        CloudArrival.firstDownload(pending: true, in: context.container)
+        let itp = try snapshot(id, in: context)
+        #expect(!itp.sectionIsGone)
+        #expect(itp.assetId == nil, "With the household's, as before")
+        #expect(itp.isSensitive, "Locked while anything of the binder is, whatever the download")
+    }
+
+    @Test("Once the first download has finished, a later download or a launch still asking iCloud keeps it under „Rămase fără secțiune”")
+    func aSectionThatIsGone() throws {
+        let (context, id) = try deadlineThatLostItsSection()
+        let container = context.container
+        CloudArrival.firstDownload(pending: true, in: container)
+        CloudArrival.firstDownload(pending: false, in: container)
+        #expect(try snapshot(id, in: context).sectionIsGone)
+
+        CloudArrival.accountUnsettled(true, in: container)
+        #expect(try snapshot(id, in: context).sectionIsGone, "A launch still asking which account it is")
+        CloudArrival.accountUnsettled(false, in: container)
+        CloudArrival.follow(SyncEvent(kind: .download, finishedAt: nil, succeeded: false), in: container)
+        #expect(!CloudArrival.of(container).isWhole)
+        let itp = try snapshot(id, in: context)
+        #expect(itp.sectionIsGone, "A later download under way")
+        #expect(itp.isSensitive)
+    }
+
+    @Test("A binder no download is bringing shows a deadline whose section is gone as such")
+    func aBinderThatDoesNotSync() throws {
+        let (context, id) = try deadlineThatLostItsSection()
+        #expect(try snapshot(id, in: context).sectionIsGone)
     }
 }
 

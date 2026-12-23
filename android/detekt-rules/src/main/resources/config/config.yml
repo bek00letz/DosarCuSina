@@ -14,3 +14,5 @@ dosar:
     active: true
   DosarActivityOutsideOtherApps:
     active: true
+  DosarPictureOutsideDecoding:
+    active: true

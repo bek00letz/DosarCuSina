@@ -47,6 +47,7 @@ import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
+import com.ar.dosarcusina.ui.locks.LockedWording
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
@@ -328,13 +329,9 @@ private fun SoonSection(
             count = groups.sumOf { it.entries.size },
         )
         groups.forEach { group ->
-            val key = group.sectionId?.toString() ?: group.sectionName.orEmpty()
+            val key = group.id
             val hasMasked = group.entries.any { rowsById[it.id]?.isMasked(isUnlocked) == true }
-            val title = if (hasMasked) {
-                Word.app("Secțiune protejată").written()
-            } else {
-                group.sectionName ?: Word.app("Pentru toată casa").written()
-            }
+            val title = LockedWording.place(group.sectionName, group.sectionIsGone, isLocked = hasMasked)
             val expanded = key in expandedGroupKeys
             val firstEntry = group.entries.firstOrNull()
             DSCard {

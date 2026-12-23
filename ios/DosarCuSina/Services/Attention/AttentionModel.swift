@@ -15,16 +15,22 @@ public struct AttentionEntry: Hashable, Sendable, Identifiable {
     public var id: UUID { obligation.id }
 }
 
-/// Upcoming obligations of one asset, collapsed under it.
+/// Upcoming obligations of one asset, collapsed under it. The whole household's share one group,
+/// and so do those whose section is gone, whichever section each named, never with the household's.
 public struct AttentionAssetGroup: Hashable, Sendable, Identifiable {
+    /// Its section; nil for the household's group and for the group of those whose section is gone.
     public var assetId: UUID?
+    /// The name it is ordered by: its section's, „Rămase fără secțiune” for those whose section is
+    /// gone, „Fără secțiune” for the household's (the screen names that one itself).
     public var assetName: String
+    /// The group of deadlines whose section can't be found (`ObligationSnapshot.sectionIsGone`).
+    public var sectionIsGone: Bool = false
     public var symbol: String
     public var tint: TemplateTint
     /// Soonest first.
     public var entries: [AttentionEntry]
 
-    public var id: String { assetId?.uuidString ?? "unassigned" }
+    public var id: String { assetId?.uuidString ?? (sectionIsGone ? "lost" : "unassigned") }
     public var nextDay: CalendarDay? { entries.first?.obligation.dueDay }
     /// The soonest deadline's day with how exactly it is known, as it is written.
     public var nextDue: DueDate? { entries.first?.obligation.due }
@@ -61,6 +67,18 @@ public struct AttentionDigest: Hashable, Sendable {
 
 /// Ranks obligations by consequence, then by how soon, then by cost.
 public enum AttentionModel {
+    /// Which group of Curând a deadline goes in: its section's while it is here, the one group of
+    /// those whose section is gone, else the household's.
+    private struct GroupKey: Hashable {
+        var assetId: UUID?
+        var sectionIsGone: Bool
+
+        init(of obligation: ObligationSnapshot) {
+            sectionIsGone = obligation.sectionIsGone
+            assetId = obligation.sectionIsGone ? nil : obligation.assetId
+        }
+    }
+
     public struct Limits: Hashable, Sendable {
         /// Most items shown as "needs you now".
         public var maxNow: Int
@@ -119,15 +137,18 @@ public enum AttentionModel {
         let overflow = Array(nowCandidates.dropFirst(limits.maxNow))
         soonEntries.append(contentsOf: overflow)
 
-        let groups = Dictionary(grouping: soonEntries) { $0.obligation.assetId }
-            .map { assetId, entries -> AttentionAssetGroup in
+        let groups = Dictionary(grouping: soonEntries) { GroupKey(of: $0.obligation) }
+            .map { key, entries -> AttentionAssetGroup in
                 let sorted = entries.sorted { lhs, rhs in
                     lhs.obligation.dueDay != rhs.obligation.dueDay ? lhs.obligation.dueDay < rhs.obligation.dueDay : rank(lhs, rhs)
                 }
                 let first = sorted[0].obligation
                 return AttentionAssetGroup(
-                    assetId: assetId,
-                    assetName: first.assetName ?? String(localized: "Fără secțiune", comment: "Group for obligations not tied to an asset"),
+                    assetId: key.assetId,
+                    assetName: key.sectionIsGone
+                        ? LockedWording.lostSection
+                        : first.assetName ?? String(localized: "Fără secțiune", comment: "Group for obligations not tied to an asset"),
+                    sectionIsGone: key.sectionIsGone,
                     symbol: first.symbol,
                     tint: first.tint,
                     entries: sorted

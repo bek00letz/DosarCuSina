@@ -38,18 +38,19 @@ object ReminderCopy {
         val cutoff = rule.travelCutoff(deadline.dueDay)?.takeIf { fireDay <= it }
         val isSensitive = reminder.isProtected || deadline.isSensitive
         val route = "dosarcusina://obligation/${deadline.id.toString().lowercase()}"
-        if (cutoff != null && (reminder.purpose == ReminderPurpose.TRAVEL_LEAD || fireDay <= cutoff)) {
-            return describeTravel(deadline, fireDay, cutoff, isSensitive, route)
+        if (isSensitive) {
+            // Said from what the reminder carries, as when its deadline can't be read: one rule for both.
+            val carried = reminder.copy(
+                obligationId = deadline.id,
+                cycle = deadline.dueDay,
+                duePrecision = deadline.duePrecision,
+                travelCutoff = rule.travelCutoff(deadline.dueDay),
+            )
+            return withoutItsDeadline(carried, zone)
         }
+        if (cutoff != null) return describeTravel(deadline, fireDay, cutoff, route)
         val daysBefore = fireDay.daysTo(deadline.dueDay)
         val byMonth = deadline.duePrecision == DuePrecision.MONTH && daysBefore >= 0
-        if (isSensitive) {
-            return ReminderMessage(
-                title = if (byMonth) genericMonthTitle(deadline.dueDay, fireDay) else genericTitle(daysBefore, fireDay),
-                body = Word.app("Deschide Dosar cu Șină pentru detalii.").written(),
-                routePath = route,
-            )
-        }
         val title = when {
             // Still within the grace the person accepts, so the follow-up stays calm.
             rule.urgency(deadline.dueDay, fireDay) == AttentionUrgency.WITHIN_GRACE ->
@@ -127,9 +128,12 @@ object ReminderCopy {
     }
 
     /**
-     * What a reminder says when its deadline can't be read as it fires (the binder didn't open): a
-     * locked category's generic words about its cycle, never a name, so nothing a later change
-     * renamed or locked can show. One with no deadline or cycle says what [describe] says of it.
+     * A locked category's words, naming nothing, from what the reminder carries alone: what a locked
+     * category's reminder says, and what one says when its deadline can't be read as it fires (the
+     * binder didn't open), so nothing a later change renamed or locked can show. Its day is said as
+     * its page says it: the last day good for travel while that is ahead, by its month for a
+     * deadline known only by its month, else by the days to its cycle. One with no deadline or
+     * cycle says what [describe] says of it.
      */
     fun withoutItsDeadline(reminder: PlannedReminder, zone: ZoneId): ReminderMessage {
         val cycle = reminder.cycle
@@ -138,8 +142,15 @@ object ReminderCopy {
             return describe(reminder, null, zone)
         }
         val fireDay = CalendarDay.of(reminder.fireAt, zone)
+        val cutoff = reminder.travelCutoff?.takeIf { fireDay <= it }
+        val daysBefore = fireDay.daysTo(cycle)
+        val title = when {
+            cutoff != null -> genericTravelTitle(fireDay.daysTo(cutoff), fireDay)
+            reminder.duePrecision == DuePrecision.MONTH && daysBefore >= 0 -> genericMonthTitle(cycle, fireDay)
+            else -> genericTitle(daysBefore, fireDay)
+        }
         return ReminderMessage(
-            title = genericTitle(fireDay.daysTo(cycle), fireDay),
+            title = title,
             body = Word.app("Deschide Dosar cu Șină pentru detalii.").written(),
             routePath = "dosarcusina://obligation/${id.toString().lowercase()}",
         )
@@ -149,22 +160,15 @@ object ReminderCopy {
         deadline: DeadlineSnapshot,
         fireDay: CalendarDay,
         cutoff: CalendarDay,
-        isSensitive: Boolean,
         route: String,
     ): ReminderMessage {
-        val daysToCutoff = fireDay.daysTo(cutoff)
-        val title = if (isSensitive) {
-            genericTravelTitle(daysToCutoff, fireDay)
-        } else {
-            travelTitle(deadline.title, daysToCutoff, fireDay)
-        }
+        val title = travelTitle(deadline.title, fireDay.daysTo(cutoff), fireDay)
         val cutoffText = DosarFormat.dayMonth(cutoff)
         val sectionName = deadline.sectionName?.takeIf { it.isNotBlank() }
-        val body = when {
-            isSensitive -> Word.app("Deschide Dosar cu Șină pentru detalii.").written()
-            sectionName != null ->
-                Word.app("%@ · bun de călătorit până pe %@", Word.text(sectionName), Word.text(cutoffText)).written()
-            else -> Word.app("Bun de călătorit până pe %@", Word.text(cutoffText)).written()
+        val body = if (sectionName != null) {
+            Word.app("%@ · bun de călătorit până pe %@", Word.text(sectionName), Word.text(cutoffText)).written()
+        } else {
+            Word.app("Bun de călătorit până pe %@", Word.text(cutoffText)).written()
         }
         return ReminderMessage(title = title, body = body, routePath = route)
     }

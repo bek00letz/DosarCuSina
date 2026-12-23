@@ -3,6 +3,7 @@ package com.ar.dosarcusina.app
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import com.ar.dosarcusina.app.capture.AppCaptureIntegration
 import com.ar.dosarcusina.app.capture.PDFTextLines
 import com.ar.dosarcusina.app.graph.AppGraph
@@ -10,6 +11,7 @@ import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.PhoneDatabases
 import com.ar.dosarcusina.app.graph.PhoneLog
 import com.ar.dosarcusina.app.locale.AppLocale
+import com.ar.dosarcusina.app.saving.MainThreadSaves
 import com.ar.dosarcusina.app.security.AndroidDeviceSecurity
 import com.ar.dosarcusina.app.security.AndroidLockPrompt
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
@@ -22,11 +24,11 @@ import com.ar.dosarcusina.app.sideeffects.TimeChanges
 import com.ar.dosarcusina.app.sideeffects.WidgetUpdater
 import com.ar.dosarcusina.app.widgets.UpcomingWidgetProvider
 import com.ar.dosarcusina.ui.locks.UnlockSession
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import java.lang.ref.WeakReference
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * The app as it starts: in Romanian ([AppLocale]), with its one [graph], which opens the binder away
@@ -90,6 +92,10 @@ class DosarApplication : Application() {
             inboxNoticeCenter = AndroidInboxNoticeCenter(this),
             inboxPreviewer = CaptureInboxPreviewer(this),
             midnightAlarm = AndroidMidnightAlarm(this),
+            mainThread = MainThreadSaves.android(
+                log,
+                debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
+            ),
         )
         graph.start(scope)
         TimeChanges.listenWhileRunning(this)

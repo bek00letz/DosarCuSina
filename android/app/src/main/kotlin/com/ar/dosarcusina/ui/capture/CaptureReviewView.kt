@@ -3,7 +3,6 @@
 package com.ar.dosarcusina.ui.capture
 
 import android.content.Context
-import android.graphics.BitmapFactory
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,15 +25,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -43,10 +45,12 @@ import androidx.compose.ui.unit.dp
 import com.ar.dosarcusina.app.ai.AIProvider
 import com.ar.dosarcusina.app.ai.AISettingsStore
 import com.ar.dosarcusina.app.capture.CaptureInput
+import com.ar.dosarcusina.app.media.PictureDecoding
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.core.capture.CaptureAlternative
 import com.ar.dosarcusina.core.capture.CaptureAlternativeSource
+import com.ar.dosarcusina.core.capture.CaptureCardMask
 import com.ar.dosarcusina.core.capture.CaptureDocumentKind
 import com.ar.dosarcusina.core.capture.CaptureFieldKeys
 import com.ar.dosarcusina.core.capture.CaptureNotice
@@ -69,6 +73,7 @@ import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.store.templates.byKey
 import com.ar.dosarcusina.ui.add.PickedFileStorage
+import com.ar.dosarcusina.ui.dosar.DocumentMedia
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSAdaptiveStack
 import com.ar.dosarcusina.ui.ds.DSAnimatedVisibility
@@ -429,11 +434,8 @@ private fun ReviewSummaryCard(
     onScrollToDeadline: () -> Unit,
 ) {
     var kindMenuOpen by remember { mutableStateOf(false) }
-    val thumbBitmap = remember(previewPages.firstOrNull()) {
-        previewPages.firstOrNull()?.let { bytes ->
-            runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
-        }
-    }
+    val thumbEdge = with(LocalDensity.current) { maxOf(THUMB_WIDTH, THUMB_HEIGHT).roundToPx() }
+    val thumb = rememberPagePicture(previewPages.firstOrNull(), thumbEdge)
 
     DSCard {
         Column(verticalArrangement = Arrangement.spacedBy(DSSpace.m)) {
@@ -450,15 +452,17 @@ private fun ReviewSummaryCard(
                         .semantics { contentDescription = CaptureReviewWording.seeLarge },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (thumbBitmap != null) {
-                        Image(
-                            bitmap = thumbBitmap,
+                    when (thumb) {
+                        is PagePicture.Shown -> Image(
+                            bitmap = thumb.bitmap,
                             contentDescription = CaptureReviewWording.seeLarge,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
-                    } else {
-                        DSIcon(DSSymbol.DOCUMENT, DS.colors.secondaryLabel, size = DSIconSize.large)
+                        PagePicture.Unreadable ->
+                            DSIcon(DSSymbol.DOCUMENT, DS.colors.secondaryLabel, size = DSIconSize.large)
+                        // Its place is held, filled, until the picture arrives.
+                        PagePicture.Reading -> Unit
                     }
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DSSpace.xxs)) {
@@ -1153,9 +1157,7 @@ private fun CapturePagesPreviewSheet(
 ) {
     var pageIndex by remember { mutableIntStateOf(0) }
     val currentBytes = pages.getOrNull(pageIndex)
-    val bitmap = remember(currentBytes) {
-        currentBytes?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
-    }
+    val picture = rememberPagePicture(currentBytes, DocumentMedia.PAGE_SIDE)
     Column(modifier = Modifier.fillMaxSize()) {
         DSSheetTopBar(title = CaptureReviewWording.seeLarge, cancelTitle = CaptureReviewWording.close)
         Column(
@@ -1174,15 +1176,17 @@ private fun CapturePagesPreviewSheet(
                     .background(DS.colors.fill),
                 contentAlignment = Alignment.Center,
             ) {
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap,
+                when (picture) {
+                    is PagePicture.Shown -> Image(
+                        bitmap = picture.bitmap,
                         contentDescription = CaptureReviewWording.seeLarge,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
-                } else {
-                    DSIcon(DSSymbol.DOCUMENT, DS.colors.secondaryLabel, size = DSIconSize.hero)
+                    PagePicture.Unreadable ->
+                        DSIcon(DSSymbol.DOCUMENT, DS.colors.secondaryLabel, size = DSIconSize.hero)
+                    // The page before stays until the next one arrives; the first holds its place, filled.
+                    PagePicture.Reading -> Unit
                 }
             }
             if (pages.size > 1) {
@@ -1240,6 +1244,7 @@ private fun CaptureTypedFieldEditor(
                 val trimmed = raw.trim()
                 onFieldChange(field.confirmed(if (trimmed.isEmpty()) null else CaptureValue.Text(trimmed)))
             },
+            type = CaptureCardMask.typeKeptWhole(field.key),
         )
     }
 }
@@ -1294,4 +1299,30 @@ private fun CaptureNumericFieldEditor(
         unit = unit,
         fractionDigits = 0..3,
     )
+}
+
+/** A review's page picture: being read, shown, or not one the phone could open. */
+private sealed interface PagePicture {
+    data object Reading : PagePicture
+
+    data class Shown(val bitmap: ImageBitmap) : PagePicture
+
+    data object Unreadable : PagePicture
+}
+
+/**
+ * [bytes] drawn upright at [longEdge], read away from the main thread ([PictureDecoding]): reading
+ * until it arrives, and the picture before kept meanwhile when [bytes] change.
+ */
+@Composable
+private fun rememberPagePicture(bytes: ByteArray?, longEdge: Int): PagePicture {
+    val picture by produceState<PagePicture>(
+        if (bytes == null) PagePicture.Unreadable else PagePicture.Reading,
+        bytes,
+        longEdge,
+    ) {
+        val shown = bytes?.let { withContext(Dispatchers.IO) { PictureDecoding.shown(it, longEdge) } }
+        value = shown?.let { PagePicture.Shown(it.asImageBitmap()) } ?: PagePicture.Unreadable
+    }
+    return picture
 }

@@ -53,10 +53,19 @@ data class DeadlineSnapshot(
     val title: String = "",
     /** What it is expected to cost, when known: a nudge in the ranking and „Mai târziu”'s total. */
     val estimatedCost: Money? = null,
-    /** The section it belongs to; null for one of the household's own (local taxes). */
+    /**
+     * The section it belongs to, while that section is here; null for one of the household's own
+     * (local taxes) and for one whose section is gone ([sectionIsGone]).
+     */
     val sectionId: UUID? = null,
     /** That section's name, which orders the groups of „Curând”; null with no section. */
     val sectionName: String? = null,
+    /**
+     * It names a section that can't be found: another device deleted it, until the repair list keeps
+     * it in „Recuperate”. Never one of the household's own, which names none: Urmează lists it apart,
+     * as „Rămase fără secțiune”. The iOS app's `ObligationSnapshot.sectionIsGone`.
+     */
+    val sectionIsGone: Boolean = false,
     /** Stored symbol name of its section or category, for widgets. */
     val symbol: String = "checklist",
     /** Stored tint name of its section or category, for widgets. */

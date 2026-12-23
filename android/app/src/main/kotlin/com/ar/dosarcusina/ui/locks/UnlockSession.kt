@@ -56,7 +56,8 @@ fun interface DeviceSecurity {
 /**
  * The one unlock session for the app lock and category locks, matching the iOS app's
  * `BiometricVaultManager` timing rules: tracks time away using [monotonicClock] (never wall-clock
- * time, so changing the clock can't stretch a session) and closes after [AWAY_GRACE_MILLIS] away.
+ * time, so changing the clock can't stretch a session) and closes after [AWAY_GRACE_MILLIS] away
+ * ([away], which leaves out the time in a picker the app opened).
  */
 @Stable
 class UnlockSession(
@@ -65,7 +66,9 @@ class UnlockSession(
     private val deviceSecurity: DeviceSecurity = DeviceSecurity.Locked,
 ) {
     private val mutex = Mutex()
-    private var backgroundedAt: Long? = null
+
+    /** How long the app was away; pickers the app opens tell it when they start and answer. */
+    val away = AwayTime(monotonicClock)
     private val lowering = object : LockLowering.Confirmation() {
         override suspend fun confirmed(reason: String): Boolean = ask(reason) == UnlockResult.SUCCESS
     }
@@ -74,9 +77,9 @@ class UnlockSession(
     private var isOpen: Boolean by mutableStateOf(false)
 
     /**
-     * Whether the phone has a screen lock, read again whenever the app comes to the front and before every
-     * question. Without one, the locks don't lock: the person's choices stay, and apply again by themselves once a
-     * screen lock is set.
+     * Whether the phone has a screen lock, read again whenever the app comes to the front or its window
+     * gets the focus back ([onForegrounded]), and before every question. Without one, the locks don't
+     * lock: the person's choices stay, and apply again by themselves once a screen lock is set.
      */
     var locksApply: Boolean by mutableStateOf(deviceSecurity.hasScreenLock())
         private set
@@ -84,10 +87,19 @@ class UnlockSession(
     /** Whether locked parts show: the session is open, or the phone has no screen lock to ask with. */
     val isUnlocked: Boolean get() = isOpen || !locksApply
 
-    /** Asks the phone's lock, or answers yes at once on a phone without one: the one place every question goes. */
+    /**
+     * Asks the phone's lock, or answers yes at once on a phone without one: the one place every question
+     * goes. A yes from the phone's lock ends any stay away under way, which the question itself may have
+     * caused by covering the app (a PIN or pattern can): the person just proved who they are, so the time
+     * spent proving it isn't time away. It neither opens nor closes the session; a no or a cancel leaves
+     * the stay counting.
+     */
     private suspend fun ask(reason: String): UnlockResult {
         locksApply = deviceSecurity.hasScreenLock()
-        return if (locksApply) prompt.confirm(reason) else UnlockResult.SUCCESS
+        if (!locksApply) return UnlockResult.SUCCESS
+        val result = prompt.confirm(reason)
+        if (result == UnlockResult.SUCCESS) away.forget()
+        return result
     }
 
     var isAuthenticating: Boolean by mutableStateOf(false)
@@ -107,12 +119,17 @@ class UnlockSession(
     }
 
     /**
-     * Always asks for a fresh biometric or device-PIN check even when the session is already open
-     * (used before revealing or copying a sealed PIN/secret code, matching iOS `SecretReveal`). It never
-     * opens or closes the session: the answer is for this one reveal only, as iOS's
-     * `BiometricVaultManager.authenticateForReveal`.
+     * Asks for a fresh biometric or device-PIN check every time, even when the session is already open,
+     * whenever a lock covers what is asked for ([whenLocked]); otherwise it goes without asking. It
+     * never opens or closes the session: the answer is for this one step only. iOS's
+     * `BiometricVaultManager`, one rule for three of its questions:
+     * - revealing or copying a sealed code (`authenticateForReveal`, `SecretReveal`): always;
+     * - the whole binder leaving the app or brought in over it, a backup's export or either way of
+     *   bringing one in (`confirmWholeBinder`): whenever the app lock or any section lock is on;
+     * - a document of a locked category leaving the phone, „Trimite” (`confirmSharing`): only then.
      */
-    suspend fun confirmFresh(reason: String): UnlockResult = mutex.withLock {
+    suspend fun confirmFresh(reason: String, whenLocked: Boolean = true): UnlockResult = mutex.withLock {
+        if (!whenLocked) return@withLock UnlockResult.SUCCESS
         isAuthenticating = true
         try {
             ask(reason)
@@ -135,23 +152,6 @@ class UnlockSession(
     }
 
     /**
-     * Asks before the whole binder leaves the app or is brought in over it (a backup's export, either
-     * way of bringing one in), whenever any lock is on ([appLockOn] or [anySectionLocked]): every time,
-     * even with the session open, and never opening or closing it. With no lock on, nothing is asked.
-     * iOS's `BiometricVaultManager.confirmWholeBinder`.
-     */
-    suspend fun confirmWholeBinder(appLockOn: Boolean, anySectionLocked: Boolean, reason: String): UnlockResult =
-        if (appLockOn || anySectionLocked) confirmFresh(reason) else UnlockResult.SUCCESS
-
-    /**
-     * Asks before a document of a locked category leaves the phone („Trimite”): every time, even with
-     * the session open, never opening or closing it. A document no locked section holds goes without
-     * asking. iOS's `BiometricVaultManager.confirmSharing(fromLockedCategory:reason:)`.
-     */
-    suspend fun confirmSharing(fromLockedCategory: Boolean, reason: String): UnlockResult =
-        if (fromLockedCategory) confirmFresh(reason) else UnlockResult.SUCCESS
-
-    /**
      * Asks before a locked category's deadline is closed, when the session isn't open, and opens it, as
      * opening the section would; with the session open, nothing is asked. The caller asks only where
      * [com.ar.dosarcusina.core.deadlines.DeadlineChange] says closing asks. iOS's
@@ -161,7 +161,7 @@ class UnlockSession(
         if (isUnlocked) UnlockResult.SUCCESS else unlock(reason)
 
     /**
-     * Before [confirmWholeBinder] and [confirmClosing]: one answer for a backup and a locked deadline,
+     * Before [confirmFresh] for the whole binder and [confirmClosing]: one answer for a backup and a locked deadline,
      * which let a backup through without asking while the session was open and never opened the session
      * for a deadline. No longer called; kept as the way back.
      */
@@ -175,28 +175,42 @@ class UnlockSession(
         }
     }
 
-    /** Notes when the app leaves the foreground; closes the session if away beyond [AWAY_GRACE_MILLIS]. */
+    /**
+     * Notes when the app leaves the foreground, only while the session is open: a closed session has
+     * nothing to close, and the phone's lock question covering the app (a PIN or pattern can) must not
+     * count against the session its yes opens.
+     */
     fun onBackgrounded() {
-        if (isOpen && backgroundedAt == null) backgroundedAt = monotonicClock()
+        if (isOpen) away.left()
     }
 
+    /**
+     * The screen went off ([AwayTime.screenOff]); [screenIsOn] says whether it is on again by the time
+     * the app is told. Word of it that comes late, for a stay already settled, closes the session now.
+     */
+    fun onScreenOff(screenIsOn: Boolean) {
+        if (away.screenOff(screenIsOn)) isOpen = false
+    }
+
+    /**
+     * The app is in front again, or its window has the focus back: in split screen the app stays in
+     * front while the phone's screen lock is changed in the other half, so the lock is read again here
+     * either way. Time away counts only after [onBackgrounded]; a window that only lost the focus was
+     * never away.
+     */
     fun onForegrounded() {
         locksApply = deviceSecurity.hasScreenLock()
-        val awaySince = backgroundedAt ?: return
-        backgroundedAt = null
-        if (monotonicClock() - awaySince >= AWAY_GRACE_MILLIS) {
-            isOpen = false
-        }
+        if (away.cameBack()) isOpen = false
     }
 
     fun lockNow() {
-        backgroundedAt = null
+        away.forget()
         isOpen = false
     }
 
     companion object {
         /** One minute away before the session closes, matching iOS `BiometricVaultManager`. */
-        const val AWAY_GRACE_MILLIS: Long = 60_000L
+        const val AWAY_GRACE_MILLIS: Long = AwayTime.AWAY_GRACE_MILLIS
     }
 }
 

@@ -32,6 +32,7 @@ import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSAnimatedVisibility
 import com.ar.dosarcusina.ui.ds.DSButtonRole
+import com.ar.dosarcusina.ui.ds.DSCardNumbers
 import com.ar.dosarcusina.ui.ds.DSChoiceField
 import com.ar.dosarcusina.ui.ds.DSDelayedProgress
 import com.ar.dosarcusina.ui.ds.DSIcon
@@ -217,6 +218,7 @@ fun AISettingsContent(
                         validation = AIKeyWording.addressValidation(baseURL),
                         placeholder = Word.app("https://…/v1").written(),
                         footnote = AIKeyWording.addressFootnote,
+                        cardNumbers = DSCardNumbers.NOT_KEPT,
                     )
                 }
 
@@ -395,6 +397,7 @@ private fun AIModelPickerSheet(
                         value = typed,
                         onValueChange = { typed = it },
                         placeholder = Word.app("de exemplu gemini-3.8-pro").written(),
+                        cardNumbers = DSCardNumbers.NOT_KEPT,
                     )
                     DSPrimaryButton(
                         title = Word.app("Folosește acest model").written(),
