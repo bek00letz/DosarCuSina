@@ -11,6 +11,7 @@ import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.catalog.BuiltInTemplates
 import com.ar.dosarcusina.core.text.SealedText
+import com.ar.dosarcusina.core.values.MachineText
 import com.ar.dosarcusina.store.ChangeOrigin
 import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.PersistenceLog
@@ -43,9 +44,10 @@ class CodeMoveTest {
     private val random = SecureRandom()
     private val legacy = LegacyCodes(KeystoreSecretSealer.ephemeral(), keyKept = { true }, forgetKey = {})
     private val failures = mutableListOf<String>()
+    private val phoneKeys = SoftwarePhoneKeys()
     private val vault = CodeVault(
         legacy = legacy,
-        phoneKeys = SoftwarePhoneKeys(),
+        phoneKeys = phoneKeys,
         file = KeysFileStore(File(folder, "secrets")) {},
         hasScreenLock = { false },
         log = PersistenceLog { failures += it.step },
@@ -137,6 +139,41 @@ class CodeMoveTest {
             binder.close()
         }
     }
+
+    @Test
+    fun `the old recovery code moves the codes sealed to its pair to the current one, and its pair stays`() =
+        runBlocking {
+            val binder = openBinder()
+            try {
+                vault.prepare(binderHoldsSealedToAPair = false)
+                val card = card(binder)
+                val old = (vault.recovery.code("Arată codul de recuperare", session) as RecoveryReveal.Shown).code
+                phoneKeys.ours().forEach(phoneKeys::lose)
+                vault.checkAgain()
+                val newCode = checkNotNull(vault.recovery.newCode())
+                val before = stored(binder, card)
+                assertTrue(BinderCodes.sealedIn(before).all { CodeStanding.of(it, keys()) == CodeStanding.OLDER_PAIR })
+
+                assertEquals(RecoveryOpening.WRONG_CODE, CodeMove.fromOlderPair(newCode, binder.unit, vault, log))
+                assertEquals(RecoveryOpening.OPENED, CodeMove.fromOlderPair(old, binder.unit, vault, log))
+                binder.refreshSnapshot()
+                val after = stored(binder, card)
+                val codes = BinderCodes.sealedIn(after).toList()
+                assertEquals(2, codes.size)
+                assertTrue(codes.all { CodeStanding.of(it, keys()) == CodeStanding.CURRENT_PAIR })
+                codes.forEach { assertEquals(PIN, (vault.reveal(it, "PIN", session) as CodeOpening.Opened).code) }
+                assertEquals(before.updatedAt, after.updatedAt, "The app's own step")
+                assertEquals(2, keys().pairs.size, "The older pair stays for the codes a backup carries")
+                assertTrue(failures.isEmpty())
+            } finally {
+                binder.close()
+            }
+        }
+
+    private val log = PersistenceLog { failures += it.step }
+
+    private fun keys(): CodeKeys =
+        checkNotNull(CodeKeys.read(MachineText.parse(File(folder, "secrets/keys.json").readText())))
 
     /** An electronic identity card with its PIN and a code under Date importante, sealed as before the keys. */
     private fun card(binder: OpenBinder): Asset {

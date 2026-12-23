@@ -17,6 +17,9 @@ import com.ar.dosarcusina.store.schema.withKeptFacts
 import com.ar.dosarcusina.store.schema.withKeptValues
 import com.ar.dosarcusina.store.security.SecretFieldError
 import com.ar.dosarcusina.store.security.SecretSealer
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 
 /**
@@ -44,16 +47,62 @@ object CodeMove {
     }
 
     /** Every code of the first form sealed again to [vault]'s pair, in one app-made step. */
-    fun move(unit: UnitOfWork, vault: CodeVault, legacy: SecretSealer): Moved = unit.perform(ChangeOrigin.APP) { step ->
+    fun move(unit: UnitOfWork, vault: CodeVault, legacy: SecretSealer): Moved =
+        resealingEvery(unit, vault, mine = { it.startsWith(SealedText.PREFIX) }, open = legacy::open)
+
+    /**
+     * The codes sealed to an older pair moved to the current one with that pair's recovery [code]
+     * („Introdu codul de recuperare vechi”), in one app-made step, while the current pair opens here; the
+     * older pair stays, for the codes a backup still carries sealed to it. [RecoveryOpening.WRONG_CODE]
+     * when it opens no older pair, [RecoveryOpening.TRY_AGAIN] when a code didn't move (it is tried again
+     * the next time), [RecoveryOpening.NOT_NEEDED] while the current pair doesn't open here.
+     */
+    suspend fun fromOlderPair(
+        code: RecoveryCode,
+        unit: UnitOfWork,
+        vault: CodeVault,
+        log: PersistenceLog,
+        work: CoroutineDispatcher = Dispatchers.IO,
+    ): RecoveryOpening {
+        val ready = vault.isReady
+        val older = if (ready) vault.recovery.olderPair(code) else null
+        return when {
+            !ready -> RecoveryOpening.NOT_NEEDED
+            older == null -> RecoveryOpening.WRONG_CODE
+            else -> older.use { pair ->
+                var moved: Moved? = null
+                withContext(work) {
+                    log.attempt(MOVING_OLDER) {
+                        moved = resealingEvery(unit, vault, { CodeSealing.pairIdOf(it) == pair.id }) {
+                            CodeSealing.open(it, pair)
+                        }
+                    }
+                }
+                if (moved?.left == 0) RecoveryOpening.OPENED else RecoveryOpening.TRY_AGAIN
+            }
+        }
+    }
+
+    /**
+     * Every code [mine] names opened with [open] and sealed again to [vault]'s current pair, in one app-made
+     * step; how many moved, and how many stayed as they were.
+     */
+    private fun resealingEvery(
+        unit: UnitOfWork,
+        vault: CodeVault,
+        mine: (String) -> Boolean,
+        open: (String) -> String,
+    ): Moved = unit.perform(ChangeOrigin.APP) { step ->
         var moved = 0
         var left = 0
         val again = { sealed: String ->
-            val next = resealed(sealed, vault, legacy)
-            if (next == null) left += 1 else moved += 1
-            next
+            if (!mine(sealed)) {
+                null
+            } else {
+                resealed(sealed, vault, open).also { if (it == null) left += 1 else moved += 1 }
+            }
         }
-        val firstForm = { sealed: String -> if (sealed.startsWith(SealedText.PREFIX)) again(sealed) else null }
-        step.all(Tables.assets).forEach { asset -> moving(asset, firstForm)?.let { step.update(it) } }
+        step.all(Tables.assets).forEach { asset -> moving(asset, again)?.let { step.update(it) } }
         Moved(moved, left)
     }
 
@@ -76,13 +125,14 @@ object CodeMove {
         return next
     }
 
-    /** [sealed] opened with the key of before and sealed to the current pair; none when either can't be done. */
-    private fun resealed(sealed: String, vault: CodeVault, legacy: SecretSealer): String? = try {
-        vault.seal(legacy.open(sealed)).takeIf { it.startsWith(SealedText.V2_PREFIX) }
+    /** [sealed] opened with [open] and sealed to the current pair; none when either can't be done. */
+    private fun resealed(sealed: String, vault: CodeVault, open: (String) -> String): String? = try {
+        vault.seal(open(sealed)).takeIf { it.startsWith(SealedText.V2_PREFIX) }
     } catch (_: SecretFieldError) {
         null
     }
 
     private const val MOVING = "codes.moveFirstForm"
+    private const val MOVING_OLDER = "codes.moveFromOlderPair"
     private const val LEFT = "codesLeftInTheFirstForm"
 }

@@ -68,7 +68,16 @@ internal class KeysUpkeep(
     private val probe = KeysProbe(phoneKeys, random)
 
     /** The first pair, proven ([KeysProbe]) and kept; it throws, keeping nothing, when it can't be. */
-    fun firstPair(): CodeKeys {
+    fun firstPair(): CodeKeys = newPair(replacing = null).keys
+
+    /**
+     * A new pair with a new recovery code, proven and kept as the current one after every pair of
+     * [replacing], which stay for good with nothing sealed for a phone key (a code sealed to one, in the
+     * binder or a backup, still opens with its recovery code); its phone key goes once they are kept.
+     * It throws, keeping nothing, when it can't be. The new code is handed back once, to be shown.
+     */
+    fun newPair(replacing: CodeKeys?): MadePair {
+        val older = replacing?.pairs.orEmpty()
         val phoneKey = phoneKeys.make(phoneKeys.newAlias(), kindForThisPhone())
         var kept = false
         try {
@@ -76,17 +85,59 @@ internal class KeysUpkeep(
                 val code = RecoveryCode.random(random)
                 val recovery = RecoveryBox.seal(pair.scalar, code, pair.id, random, recoveryIterations)
                 if (!probe.holds(pair, code, recovery, phoneKey.size)) throw GeneralSecurityException("Unproven")
-                val first = KeptPair(pair.id, pair.point, recovery, halves.wrap(phoneKey, pair, code), codeSeen = false)
-                CodeKeys(phoneKey, listOf(first))
+                val wrapped = halves.wrap(phoneKey, pair, code)
+                val current = KeptPair(pair.id, pair.point, recovery, wrapped, codeSeen = false)
+                MadePair(CodeKeys(phoneKey, older.map { it.sealedFor(null) } + current), code)
             }
-            file.write(made)
+            file.write(made.keys)
             kept = true
+            replacing?.let { runCatching { phoneKeys.delete(it.phoneKey.alias) } }
             return made
         } finally {
             // Nothing names a phone key the keys weren't kept with, so it goes with the step that made it.
             if (!kept) phoneKeys.delete(phoneKey.alias)
         }
     }
+
+    /**
+     * [kept]'s current pair opened with its recovery [code] and sealed for a new phone key of this
+     * phone's kind, proven and kept, its code marked as written down (it was just typed); the key before
+     * goes once they are. None when [code] isn't the current pair's, an older one's included; it throws,
+     * keeping nothing, when the new key can't be proven or kept.
+     */
+    fun reopened(kept: CodeKeys, code: RecoveryCode): CodeKeys? {
+        val scalar = kept.current.recovery.open(code, kept.current.id) ?: return null
+        val reopened = CodePair(kept.current.point, scalar).use { pair ->
+            val phoneKey = phoneKeys.make(phoneKeys.newAlias(), kindForThisPhone())
+            var written = false
+            try {
+                if (!probe.holds(pair, code, kept.current.recovery, phoneKey.size)) {
+                    throw GeneralSecurityException("Unproven")
+                }
+                kept.rekeyed(phoneKey, halves.wrap(phoneKey, pair, code)).withCurrentSeen().also {
+                    file.write(it)
+                    written = true
+                }
+            } finally {
+                if (!written) phoneKeys.delete(phoneKey.alias)
+            }
+        }
+        // Gone already as a rule; one the phone keeps anyway goes with the next sweep.
+        runCatching { phoneKeys.delete(kept.phoneKey.alias) }
+        return reopened
+    }
+
+    /** [kept] with its current pair's recovery code marked as written down, kept. */
+    fun seen(kept: CodeKeys): CodeKeys = kept.withCurrentSeen().also { file.write(it) }
+
+    /**
+     * The older pair of [kept] whose recovery [code] it is, opened: every older pair is tried, since a
+     * new code can be made more than once. None when it is none of theirs.
+     */
+    fun olderOpened(kept: CodeKeys, code: RecoveryCode): CodePair? =
+        kept.pairs.dropLast(1).firstNotNullOfOrNull { older ->
+            older.recovery.open(code, older.id)?.let { CodePair(older.point, it) }
+        }
 
     /**
      * [kept], on a phone that had no screen lock when its key was made and has one now, moved to a new key
@@ -145,3 +196,6 @@ internal class KeysUpkeep(
 
     private fun kindForThisPhone(): PhoneKeyKind = if (hasScreenLock()) PhoneKeyKind.UNLOCK else PhoneKeyKind.OPEN
 }
+
+/** A pair just made: the keys kept with it, and its recovery code, to be shown once. */
+internal class MadePair(val keys: CodeKeys, val code: RecoveryCode)

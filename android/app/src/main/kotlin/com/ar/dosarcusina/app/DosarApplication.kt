@@ -43,6 +43,7 @@ import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -145,8 +146,10 @@ class DosarApplication : Application() {
             codes.prepare(binderHoldsSealedToAPair = BinderCodes.holdsSealedToAPair(binder.snapshot.value))
             // The phone's screen lock, set or taken away while the app runs, and keys that couldn't be read
             // just now, are followed each time the app is back in front, not only at the next start. Codes
-            // of the first form move to the pair once it is ready; one that didn't is tried again then.
-            snapshotFlow { unlockSession.locksApply to unlockSession.timesInFront }.collect {
+            // of the first form move to the pair once it is ready, and again once the recovery code opened
+            // the codes or made a new pair; one that didn't is tried again then.
+            val inFront = snapshotFlow { unlockSession.locksApply to unlockSession.timesInFront }
+            combine(inFront, codes.recovery.status) { front, _ -> front }.collect {
                 codes.checkAgain()
                 (graph.binder.value as? BinderState.Ready)?.binder?.let { open ->
                     CodeMove.follow(open.snapshot.value, open.unit, codes, legacy, log)
