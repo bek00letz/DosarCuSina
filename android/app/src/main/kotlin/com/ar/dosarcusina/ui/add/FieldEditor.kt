@@ -163,6 +163,7 @@ fun FieldEditor(
                 },
                 validation = if (isRequired && current.isBlank()) DSValidation.requiredMissing else DSValidation.Valid,
                 footnote = field.footnote,
+                isPIN = true,
             )
         }
         FieldValuesCheck.Kind.NUMBER -> DSNumberField(

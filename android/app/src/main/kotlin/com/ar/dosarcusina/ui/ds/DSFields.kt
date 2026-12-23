@@ -34,6 +34,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import com.ar.dosarcusina.app.wording.AppFieldFormatter
+import com.ar.dosarcusina.app.wording.FieldValidation
+import com.ar.dosarcusina.archive.v3.FieldDefinition
 import com.ar.dosarcusina.core.text.SealedText
 import com.ar.dosarcusina.core.wording.Word
 
@@ -72,7 +75,12 @@ fun DSTextField(
  * and offers „Schimbă”, which empties it for a new code, and „Scoate”, which empties it. A new code
  * is typed with its characters hidden. [value] holds the stored (sealed) text, or what the person
  * typed; saving seals it.
+ *
+ * A PIN ([isPIN]: a section's secret field, such as an electronic identity card's codes) is typed on
+ * the number pad, and a code with anything but digits in it is noted, never refused ([secretNote]).
+ * Any other code (a key, a password, a code under Date importante) takes the whole keyboard.
  */
+@Suppress("LongParameterList")
 @Composable
 fun DSSecretField(
     title: String,
@@ -81,6 +89,7 @@ fun DSSecretField(
     modifier: Modifier = Modifier,
     validation: DSValidation = DSValidation.Valid,
     footnote: String? = null,
+    isPIN: Boolean = false,
 ) {
     var wantsFocus by remember { mutableStateOf(false) }
     if (SecretFieldShows.of(value) == SecretFieldShows.KEPT) {
@@ -99,7 +108,7 @@ fun DSSecretField(
     var isShown by rememberSaveable { mutableStateOf(false) }
     val toggle = Word.app(if (isShown) "Ascunde" else "Arată").written()
     val chrome = rememberFieldChrome(
-        FieldLook(title, validation, footnote, placeholder = null),
+        FieldLook(title, secretNote(value, validation, isPIN), footnote, placeholder = null),
         value,
         onValueChange,
         modifier,
@@ -117,7 +126,10 @@ fun DSSecretField(
         supportingText = chrome.supportingText,
         isError = chrome.isError,
         textObfuscationMode = if (isShown) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (isPIN) KeyboardType.NumberPassword else KeyboardType.Password,
+            autoCorrectEnabled = false,
+        ),
         trailingIcon = {
             IconButton(
                 onClick = { isShown = !isShown },
@@ -129,6 +141,20 @@ fun DSSecretField(
         shape = DSShapes.control,
         colors = chrome.colors,
     )
+}
+
+/**
+ * What [DSSecretField] says under a code: what the screen says ([validation]) when it has something
+ * to say, else, for a PIN, the field type's own note (`secret` in [AppFieldFormatter.validate]:
+ * „Codurile PIN au de obicei doar cifre.”), a warning that still lets the code be saved.
+ */
+internal fun secretNote(value: String, validation: DSValidation, isPIN: Boolean): DSValidation {
+    if (validation != DSValidation.Valid || !isPIN) return validation
+    return when (val note = AppFieldFormatter.validate(value, FieldDefinition.SECRET)) {
+        is FieldValidation.Warning -> DSValidation.Warning(note.message)
+        is FieldValidation.Invalid -> DSValidation.Invalid(note.message)
+        FieldValidation.Empty, FieldValidation.Valid -> DSValidation.Valid
+    }
 }
 
 /**

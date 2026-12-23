@@ -388,6 +388,7 @@ private fun DynamicFieldInput(field: FieldDefinition, value: FieldValue?, onChan
             value = (value as? FieldValue.Text)?.value.orEmpty(),
             onValueChange = { onChange(it.takeIf { s -> s.isNotEmpty() }?.let(FieldValue::Text)) },
             footnote = field.footnote,
+            isPIN = true,
         )
         else -> DSTextField(
             title = field.label,
