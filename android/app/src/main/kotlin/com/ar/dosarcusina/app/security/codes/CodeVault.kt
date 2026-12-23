@@ -244,7 +244,11 @@ class CodeVault(
         val standing = CodeStanding.of(sealed, ready.keys)
         val wrapped = ready.keys.current.wrapped
         if (standing != CodeStanding.CURRENT_PAIR || wrapped == null || ready.needsTheCode) {
-            return CodeOpening.NotOpened(CodeNotOpened.of(standing))
+            // While the phone's key is gone the current recovery code comes first: an older pair's code
+            // opens only once the current pair does.
+            val known = standing != CodeStanding.UNKNOWN
+            val why = if (ready.needsTheCode && known) CodeNotOpened.KEY_LOST else CodeNotOpened.of(standing)
+            return CodeOpening.NotOpened(why)
         }
         val opening = opener.open(sealed, ready.keys, wrapped, reason, session)
         val keyGone = (opening as? CodeOpening.NotOpened)?.why == CodeNotOpened.KEY_LOST
