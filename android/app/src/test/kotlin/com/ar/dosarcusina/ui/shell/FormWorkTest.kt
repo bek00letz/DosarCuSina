@@ -59,13 +59,13 @@ class FormWorkTest {
     @Test
     fun whatTheWorkGaveWaitsForTheFormAndIsTakenOnce() {
         onMain { work.start { "factura.pdf" } }
-        waitUntil("the reading to end") { work.result != null }
-        val result = onMain { work.result!! }
+        waitUntil("the reading to end") { work.ended != null }
+        val ended = onMain { work.ended!! }
         assertTrue(onMain { work.isRunning }, "it still runs for the form until a form takes it")
-        assertTrue(onMain { work.take(result) })
-        assertFalse(onMain { work.take(result) }, "a second form takes nothing")
+        assertTrue(onMain { work.take(ended) })
+        assertFalse(onMain { work.take(ended) }, "a second form takes nothing")
         assertFalse(onMain { work.isRunning })
-        assertEquals("factura.pdf", result.getOrNull())
+        assertEquals("factura.pdf", ended.result.getOrNull())
         assertTrue(letGo.isEmpty(), "what the form took is the form's")
     }
 
@@ -76,10 +76,10 @@ class FormWorkTest {
         var secondRan = false
         onMain { work.start { secondRan = true; "second" } }
         reading.countDown()
-        waitUntil("the first reading to end") { work.result != null }
+        waitUntil("the first reading to end") { work.ended != null }
         onMain { work.start { secondRan = true; "third" } }
         assertFalse(secondRan, "nothing else starts while one is read or its reading waits for the form")
-        assertEquals("first", onMain { work.result?.getOrNull() })
+        assertEquals("first", onMain { work.ended?.result?.getOrNull() })
     }
 
     @Test
@@ -102,13 +102,13 @@ class FormWorkTest {
         formGone.countDown()
         waitUntil("the copy to be let go") { letGo.isNotEmpty() }
         assertEquals(listOf("copy-of-page"), letGo)
-        assertNull(onMain { work.result }, "nothing waits for a form that has gone")
+        assertNull(onMain { work.ended }, "nothing waits for a form that has gone")
     }
 
     @Test
     fun whatWaitsWhenTheFormGoesIsLetGo() {
         onMain { work.start { "factura.pdf" } }
-        waitUntil("the reading to end") { work.result != null }
+        waitUntil("the reading to end") { work.ended != null }
         onMain { work.onRetired() }
         assertEquals(listOf("factura.pdf"), letGo)
         onMain { work.start { "later.pdf" } }
@@ -118,23 +118,39 @@ class FormWorkTest {
     @Test
     fun workThatFailsLetsGoOfWhatItMadeAndSaysWhy() {
         onMain { work.start { made("copy-of-page"); error("not a document") } }
-        waitUntil("the reading to end") { work.result != null }
-        assertEquals("not a document", onMain { work.result?.exceptionOrNull()?.message })
+        waitUntil("the reading to end") { work.ended != null }
+        assertEquals("not a document", onMain { work.ended?.result?.exceptionOrNull()?.message })
         assertEquals(listOf("copy-of-page"), letGo)
     }
 
     @Test
     fun aTimeLimitInsideTheWorkIsAFailureAndThePaperCanBePickedAgain() {
         onMain { work.start { withTimeout(1) { awaitCancellation() } } }
-        waitUntil("the reading to end") { work.result != null }
-        val result = onMain { work.result!! }
-        assertTrue(result.exceptionOrNull() is TimeoutCancellationException, "a time limit is a failure")
-        assertTrue(onMain { work.take(result) })
+        waitUntil("the reading to end") { work.ended != null }
+        val ended = onMain { work.ended!! }
+        assertTrue(ended.result.exceptionOrNull() is TimeoutCancellationException, "a time limit is a failure")
+        assertTrue(onMain { work.take(ended) })
         assertFalse(onMain { work.isRunning }, "the picker isn't held for good")
 
         onMain { work.start { "factura.pdf" } }
-        waitUntil("the reading started again to end") { work.result != null }
-        assertEquals("factura.pdf", onMain { work.result?.getOrNull() })
+        waitUntil("the reading started again to end") { work.ended != null }
+        assertEquals("factura.pdf", onMain { work.ended?.result?.getOrNull() })
+    }
+
+    @Test
+    fun twoRunsThatGiveEqualAnswersEachReachTheFormOnceAndAnOldOneNeverStandsForTheNew() {
+        onMain { work.start { "factura.pdf" } }
+        waitUntil("the first reading to end") { work.ended != null }
+        val first = onMain { work.ended!! }
+        assertTrue(onMain { work.take(first) })
+
+        onMain { work.start { "factura.pdf" } }
+        waitUntil("the second reading to end") { work.ended != null }
+        val second = onMain { work.ended!! }
+        assertFalse(onMain { work.take(first) }, "the first run's end, already taken, takes nothing")
+        assertTrue(onMain { work.isRunning }, "the second still waits for the form")
+        assertTrue(onMain { work.take(second) }, "the second reaches the form, though it gave the same")
+        assertFalse(onMain { work.take(second) })
     }
 
     @Test

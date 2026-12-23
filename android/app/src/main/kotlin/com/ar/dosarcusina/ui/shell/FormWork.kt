@@ -45,8 +45,14 @@ class FormWork<T : Any> internal constructor(
 ) : RetainObserver {
     private var job: Job? = null
     private var running by mutableStateOf(false)
-    private var waiting by mutableStateOf<Result<T>?>(null)
+    private var waiting by mutableStateOf<Ended<T>?>(null)
     private var gone = false
+
+    /**
+     * How one run of the work ended, waiting for the form: known by itself, never by what it gave, so
+     * two runs that gave equal answers each reach the form once and an older one never stands for a newer.
+     */
+    internal class Ended<T>(val result: Result<T>)
 
     /** What one run of the work is handed: the app's context, and where it says what it made. */
     inner class Doing internal constructor(private val kept: AtomicReference<T?>) {
@@ -76,19 +82,19 @@ class FormWork<T : Any> internal constructor(
             }
             if (result.isFailure) kept.getAndSet(null)?.let(discard)
             running = false
-            if (gone) result.onSuccess(discard) else waiting = result
+            if (gone) result.onSuccess(discard) else waiting = Ended(result)
         }
     }
 
-    /** Takes [result] for the form, once: false when another form took it first. */
-    internal fun take(result: Result<T>): Boolean {
-        if (waiting !== result) return false
+    /** Takes [ended] for the form, once: false when another form took it first, or a newer run's waits. */
+    internal fun take(ended: Ended<T>): Boolean {
+        if (waiting !== ended) return false
         waiting = null
         return true
     }
 
-    /** What waits for the form, if anything: the tests' way to look. */
-    internal val result: Result<T>? get() = waiting
+    /** How the run that waits for the form ended, if one does: the tests' way to look. */
+    internal val ended: Ended<T>? get() = waiting
 
     /**
      * Hands what the work gave to [handle], in this form: once, after the form is drawn, even when the
@@ -99,7 +105,7 @@ class FormWork<T : Any> internal constructor(
         val shown = waiting
         val latest by rememberUpdatedState(handle)
         LaunchedEffect(shown) {
-            if (shown != null && take(shown)) latest(shown)
+            if (shown != null && take(shown)) latest(shown.result)
         }
     }
 
@@ -113,7 +119,7 @@ class FormWork<T : Any> internal constructor(
     override fun onRetired() {
         gone = true
         job?.cancel()
-        waiting?.onSuccess(discard)
+        waiting?.result?.onSuccess(discard)
         waiting = null
         scope.cancel()
     }
