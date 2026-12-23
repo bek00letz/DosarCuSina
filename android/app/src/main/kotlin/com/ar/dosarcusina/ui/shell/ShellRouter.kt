@@ -49,6 +49,17 @@ class ShellRouter(
         return true
     }
 
+    /**
+     * Takes [route] off every tab it was pushed on, wherever the person is and only where it still is,
+     * leaving the screens before and after it as they are: what a save that ends its page does
+     * ([ScreenSaves.run]'s `ends`), never a [pop], which would take whatever is on top of the tab
+     * showing. A tab's first screen isn't pushed, so it stays.
+     */
+    fun leave(route: AppRoute) {
+        if (stacks.values.none { route in it }) return
+        stacks = stacks.mapValues { (_, path) -> path.filterNot { it == route } }
+    }
+
     /** Selecting the tab that is already showing goes back to its first screen. */
     fun select(newTab: AppTab) {
         if (newTab == tab) setStack(newTab, emptyList())

@@ -68,7 +68,9 @@ import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.locks.LockedWording
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
-import com.ar.dosarcusina.ui.shell.showUndo
+import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.ScreenSaves
+import com.ar.dosarcusina.ui.shell.undoToast
 
 private const val ROLE_HERO_IDENTIFIER = "identifier"
 private const val ROLE_HERO_LOCATION = "location"
@@ -91,6 +93,8 @@ fun SectionHero(
     template: CategoryTemplate?,
     snap: BinderSnapshot,
     locks: BinderLocks,
+    /** The page's saves, the section page's own ([SectionScreen]). */
+    saves: ScreenSaves,
 ) {
     val binder = LocalOpenBinder.current
     val fields = remember(snap, asset) { DosarSnapshotQueries.categoryFields(snap, asset) }
@@ -126,7 +130,7 @@ fun SectionHero(
                     if (asset.isExample) DSExampleBadge()
                 }
             }
-            HeroStyleDetails(asset, template, fields, snap, locks)
+            HeroStyleDetails(asset, template, fields, snap, locks, saves)
             HeroStatusLine(asset, snap, locks)
         }
     }
@@ -162,6 +166,7 @@ private fun HeroStyleDetails(
     fields: List<FieldDefinition>,
     snap: BinderSnapshot,
     locks: BinderLocks,
+    saves: ScreenSaves,
 ) {
     val values = asset.keptValues.value
     when (template?.heroStyleRaw) {
@@ -179,7 +184,7 @@ private fun HeroStyleDetails(
                     DSText(formatted, DSTextStyle.HEADLINE, numeric = true, fontWeight = FontWeight.SemiBold)
                 }
             }
-            HeroMetricBlock(asset, fields, snap)
+            HeroMetricBlock(asset, fields, snap, saves)
         }
         HERO_HOME -> {
             AssetFacts.text(ROLE_HERO_LOCATION, values, fields)?.let {
@@ -211,13 +216,13 @@ private fun HeroStyleDetails(
         else -> if (template?.behavior?.role == Role.HOLDER) {
             MemberHeroDetails(asset, fields, snap, locks)
         } else {
-            HeroMetricBlock(asset, fields, snap)
+            HeroMetricBlock(asset, fields, snap, saves)
         }
     }
 }
 
 @Composable
-private fun HeroMetricBlock(asset: Asset, fields: List<FieldDefinition>, snap: BinderSnapshot) {
+private fun HeroMetricBlock(asset: Asset, fields: List<FieldDefinition>, snap: BinderSnapshot, saves: ScreenSaves) {
     val binder = LocalOpenBinder.current
     val toasts = LocalToastCenter.current
     val heroField = HeroMetric.field(fields)
@@ -245,13 +250,17 @@ private fun HeroMetricBlock(asset: Asset, fields: List<FieldDefinition>, snap: B
             DSLinkButton(
                 title = Word.app("Nu e contor nou").written(),
                 onClick = {
-                    runCatching { binder.assets.notANewCounter(reading) }
-                        .onSuccess { receipt ->
-                            toasts?.showUndo(Word.app("Citirile se socotesc din nou împreună.").written(), receipt)
+                    val title = Word.app("Citirile se socotesc din nou împreună.").written()
+                    saves.run(
+                        SaveKind.IN_ORDER,
+                        binder,
+                        save = { binder.assets.notANewCounter(reading) },
+                        toast = { receipt -> undoToast(title, receipt) },
+                    ) { result ->
+                        result.onFailure { error ->
+                            toasts?.show(DSToast.failure(SaveFailureWording.message(error, formKept = false)))
                         }
-                        .onFailure {
-                            toasts?.show(DSToast.failure(SaveFailureWording.message(it, formKept = false)))
-                        }
+                    }
                 },
             )
         }

@@ -50,6 +50,7 @@ import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.core.capture.CaptureAlternative
 import com.ar.dosarcusina.core.capture.CaptureAlternativeSource
+import com.ar.dosarcusina.core.capture.CaptureCardMask
 import com.ar.dosarcusina.core.capture.CaptureDocumentKind
 import com.ar.dosarcusina.core.capture.CaptureFieldKeys
 import com.ar.dosarcusina.core.capture.CaptureNotice
@@ -1243,6 +1244,7 @@ private fun CaptureTypedFieldEditor(
                 val trimmed = raw.trim()
                 onFieldChange(field.confirmed(if (trimmed.isEmpty()) null else CaptureValue.Text(trimmed)))
             },
+            type = CaptureCardMask.typeKeptWhole(field.key),
         )
     }
 }

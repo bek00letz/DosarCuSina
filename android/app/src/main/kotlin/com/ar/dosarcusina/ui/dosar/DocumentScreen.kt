@@ -67,21 +67,24 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
-import com.ar.dosarcusina.ui.ds.DSToastCenter
 import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.DSValueAction
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
+import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.RouteLockGate
+import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.ScreenSaves
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import com.ar.dosarcusina.ui.shell.showUndo
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
+import com.ar.dosarcusina.ui.shell.undoToast
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -99,7 +102,8 @@ private const val ACTION_DELETE = "delete"
 @Composable
 fun DocumentScreen(attachmentId: UUID) {
     val router = LocalShellRouter.current
-    val (snap, binderLocks) = rememberBinderView()
+    val saves = rememberScreenSaves()
+    val (snap, binderLocks) = rememberBinderView(holding = saves.holdsWhatItShowed)
     val attachment = remember(snap, attachmentId) {
         snap.all(Tables.attachments).firstOrNull { it.id == attachmentId }
     }
@@ -117,13 +121,13 @@ fun DocumentScreen(attachmentId: UUID) {
         DosarSnapshotQueries.routeLockFor(attachment, snap, binderLocks)
     }
     RouteLockGate(lock) {
-        DocumentViewerContent(attachment, snap)
+        DocumentViewerContent(attachment, snap, saves)
     }
 }
 
 @Suppress("MaxLineLength")
 @Composable
-private fun DocumentViewerContent(attachment: Attachment, snap: BinderSnapshot) {
+private fun DocumentViewerContent(attachment: Attachment, snap: BinderSnapshot, saves: ScreenSaves) {
     val binder = LocalOpenBinder.current
     val graph = LocalAppGraph.current
     val unlockSession = LocalUnlockSession.current
@@ -168,7 +172,7 @@ private fun DocumentViewerContent(attachment: Attachment, snap: BinderSnapshot) 
             }
         },
         onError = { errorMessage = it },
-        onDeleted = { router.pop(); toasts?.showUndo(Word.app("Șterge documentul").written(), it, tone = DSToastTone.DELETED) },
+        saves = saves,
     )
 }
 
@@ -189,15 +193,17 @@ private fun DocumentViewerScaffold(
     onNext: () -> Unit,
     onShare: () -> Unit,
     onError: (String?) -> Unit,
-    onDeleted: (com.ar.dosarcusina.store.UndoReceipt) -> Unit,
+    saves: ScreenSaves,
 ) {
     val binder = LocalOpenBinder.current
-    val toasts = LocalToastCenter.current
     var isRenaming by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
     var confirmingCareShare by remember { mutableStateOf(false) }
     val actions = remember(attachment.id, attachment.isArchived, canRotate, pageIndex) {
-        buildDocumentActions(attachment, canRotate, binder, pageIndex, toasts, { isRenaming = true }, { confirmingDelete = true }, { onError(it) })
+        buildDocumentActions(
+            attachment, canRotate, binder, saves, pageIndex,
+            { isRenaming = true }, { confirmingDelete = true }, { onError(it) },
+        )
     }
     Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {
         DSTopBar(
@@ -209,31 +215,56 @@ private fun DocumentViewerScaffold(
                     symbol = DSSymbol.SHARE,
                     onClick = { if (DocumentSharer.needsCare(snap, attachment)) confirmingCareShare = true else onShare() },
                 )
-                DSMoreActionsToolbar(actions)
+                DSMoreActionsToolbar(actions, enabled = !saves.isSaving)
             },
         )
         DocumentViewerBody(attachment, snap, pageBitmap, isLoading, pageIndex, totalPages, onPrevious, onNext) { confirmingDelete = true }
     }
     DocumentViewerOverlays(
-        displayTitle = displayTitle, isRenaming = isRenaming, confirmingCareShare = confirmingCareShare,
+        displayTitle = displayTitle, isRenaming = isRenaming, saving = saves.isSaving,
+        confirmingCareShare = confirmingCareShare,
         confirmingDelete = confirmingDelete, errorMessage = errorMessage,
         onRenameDismiss = { isRenaming = false },
-        onRenameSave = { newTitle ->
-            runCatching { binder.attachments.rename(attachment, newTitle) }
-                .onSuccess { receipt -> isRenaming = false; toasts?.showUndo(Word.app("Salvează").written(), receipt) }
-                .onFailure { onError(SaveFailureWording.message(it, formKept = true)) }
-        },
+        onRenameSave = { newTitle -> renameDocument(saves, binder, attachment, newTitle, { isRenaming = false }, onError) },
         onConfirmCareShare = { confirmingCareShare = false; onShare() },
         onDismissCareShare = { confirmingCareShare = false },
         onConfirmDelete = {
             confirmingDelete = false
-            runCatching { binder.attachments.delete(attachment) }.onSuccess(onDeleted)
-                .onFailure { onError(SaveFailureWording.message(it, formKept = false)) }
+            deleteDocument(saves, binder, attachment, onError)
         },
         onDismissDelete = { confirmingDelete = false },
         onDismissError = { onError(null) },
     )
 }
+
+/** Renames [attachment], with „Anulează”; [renamed] closes the sheet, [onError] says why it didn't. */
+@Suppress("LongParameterList")
+private fun renameDocument(
+    saves: ScreenSaves,
+    binder: OpenBinder,
+    attachment: Attachment,
+    title: String,
+    renamed: () -> Unit,
+    onError: (String?) -> Unit,
+) = saves.run(
+    SaveKind.ONCE,
+    binder,
+    save = { binder.attachments.rename(attachment, title) },
+    toast = { receipt -> undoToast(Word.app("Salvează").written(), receipt) },
+) { result ->
+    result.onSuccess { renamed() }
+        .onFailure { onError(SaveFailureWording.message(it, formKept = true)) }
+}
+
+/** Deletes [attachment], with „Anulează”, ending its page wherever it is ([ScreenSaves.run]'s `ends`). */
+private fun deleteDocument(saves: ScreenSaves, binder: OpenBinder, attachment: Attachment, onError: (String?) -> Unit) =
+    saves.run(
+        SaveKind.ONCE,
+        binder,
+        save = { binder.attachments.delete(attachment) },
+        ends = AppRoute.Document(attachment.id),
+        toast = { receipt -> undoToast(Word.app("Șterge documentul").written(), receipt, tone = DSToastTone.DELETED) },
+    ) { result -> result.onFailure { onError(SaveFailureWording.message(it, formKept = false)) } }
 
 @Suppress("LongParameterList")
 @Composable
@@ -288,6 +319,8 @@ private fun DocumentViewerBody(
 private fun DocumentViewerOverlays(
     displayTitle: String,
     isRenaming: Boolean,
+    /** The rename (or another of the page's saves) is running: the sheet takes no edits meanwhile. */
+    saving: Boolean,
     confirmingCareShare: Boolean,
     confirmingDelete: Boolean,
     errorMessage: String?,
@@ -300,7 +333,7 @@ private fun DocumentViewerOverlays(
     onDismissError: () -> Unit,
 ) {
     DSSheet(visible = isRenaming, onDismissRequest = onRenameDismiss) {
-        RenameDocumentSheet(initialTitle = displayTitle, onSave = onRenameSave)
+        RenameDocumentSheet(initialTitle = displayTitle, saving = saving, onSave = onRenameSave)
     }
     DSDialog(
         visible = confirmingCareShare,
@@ -333,13 +366,34 @@ private fun DocumentViewerOverlays(
     }
 }
 
+/**
+ * „Rotește”: page [pageIndex] of [attachment] turns a quarter from how it is stored when its turn
+ * comes ([SaveKind.IN_ORDER]), so quick taps all count; its „Anulează” takes back that one turn.
+ * One way for the document page and a personal document's page alike.
+ */
+internal fun turnPage(
+    saves: ScreenSaves,
+    binder: OpenBinder,
+    attachment: Attachment,
+    pageIndex: Int,
+    onError: (String) -> Unit,
+) {
+    saves.run(
+        SaveKind.IN_ORDER,
+        binder,
+        save = { binder.attachments.turnPage(attachment, pageIndex) },
+        toast = { receipt -> undoToast(Word.app("Rotește").written(), receipt) },
+    ) { result -> result.onFailure { onError(SaveFailureWording.message(it, formKept = false)) } }
+}
+
+
 @Suppress("LongParameterList")
 private fun buildDocumentActions(
     attachment: Attachment,
     canRotate: Boolean,
     binder: OpenBinder,
+    saves: ScreenSaves,
     pageIndex: Int,
-    toasts: DSToastCenter?,
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onError: (String) -> Unit,
@@ -351,11 +405,7 @@ private fun buildDocumentActions(
                 id = ACTION_ROTATE,
                 title = Word.app("Rotește").written(),
                 symbol = DSSymbol.ROTATE,
-                onClick = {
-                    runCatching { binder.attachments.turnPage(attachment, pageIndex) }
-                        .onSuccess { toasts?.showUndo(Word.app("Rotește").written(), it) }
-                        .onFailure { onError(SaveFailureWording.message(it, formKept = false)) }
-                },
+                onClick = { turnPage(saves, binder, attachment, pageIndex, onError) },
             ),
         )
     }
@@ -370,16 +420,17 @@ private fun buildDocumentActions(
             symbol = DSSymbol.FOLDER,
             onClick = {
                 val next = !attachment.isArchived
-                runCatching { binder.attachments.setArchived(attachment, next) }
-                    .onSuccess { receipt ->
-                        val msg = if (next) {
-                            Word.app("Mutat în arhivă").written()
-                        } else {
-                            Word.app("Scos din arhivă").written()
-                        }
-                        toasts?.showUndo(msg, receipt)
-                    }
-                    .onFailure { onError(SaveFailureWording.message(it, formKept = false)) }
+                val msg = if (next) {
+                    Word.app("Mutat în arhivă").written()
+                } else {
+                    Word.app("Scos din arhivă").written()
+                }
+                saves.run(
+                    SaveKind.ONCE,
+                    binder,
+                    save = { binder.attachments.setArchived(attachment, next) },
+                    toast = { receipt -> undoToast(msg, receipt) },
+                ) { result -> result.onFailure { onError(SaveFailureWording.message(it, formKept = false)) } }
             },
         ),
     )
@@ -503,12 +554,17 @@ private fun DocumentMetadataCard(attachment: Attachment, snap: BinderSnapshot) {
 }
 
 @Composable
-private fun RenameDocumentSheet(initialTitle: String, onSave: (String) -> Unit) {
+private fun RenameDocumentSheet(initialTitle: String, saving: Boolean, onSave: (String) -> Unit) {
     var title by remember(initialTitle) { mutableStateOf(initialTitle) }
     DSPinnedActionScaffold(
         action = {
-            DSPrimaryButton(Word.app("Salvează").written(), enabled = title.isNotBlank(), onClick = { onSave(title) })
+            DSPrimaryButton(
+                Word.app("Salvează").written(),
+                enabled = title.isNotBlank() && !saving,
+                onClick = { onSave(title) },
+            )
         },
+        saving = saving,
     ) { clearOfBar ->
         Column(
             modifier = Modifier

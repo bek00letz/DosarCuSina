@@ -34,7 +34,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.catalog.BinderBoxID
-import com.ar.dosarcusina.catalog.BinderLayout
 import com.ar.dosarcusina.catalog.BoxGrouping
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
@@ -42,8 +41,8 @@ import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSAddBox
 import com.ar.dosarcusina.ui.ds.DSBox
-import com.ar.dosarcusina.ui.ds.DSBoxMenuItem
 import com.ar.dosarcusina.ui.ds.DSBoxGrid
+import com.ar.dosarcusina.ui.ds.DSBoxMenuItem
 import com.ar.dosarcusina.ui.ds.DSButtonRole
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSCenteredScroll
@@ -64,7 +63,6 @@ import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSToast
 import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSTopBar
-import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsAtLeastSquare
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
@@ -74,10 +72,12 @@ import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
+import com.ar.dosarcusina.ui.shell.SaveKind
 import com.ar.dosarcusina.ui.shell.SettingsSection
 import com.ar.dosarcusina.ui.shell.ShellSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import com.ar.dosarcusina.ui.shell.showUndo
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
+import com.ar.dosarcusina.ui.shell.undoToast
 import kotlinx.coroutines.launch
 
 private const val BOX_PHOTO_SIDE = 240
@@ -91,7 +91,7 @@ fun DosarHomeView() {
     val binder = LocalOpenBinder.current
     val graph = LocalAppGraph.current
     val router = LocalShellRouter.current
-    val toasts = LocalToastCenter.current
+    val saves = rememberScreenSaves()
     val (snap, binderLocks) = rememberBinderView()
     val repairState by binder.repairs.state.collectAsState()
     val savedOrder by graph.boxOrder.changes.collectAsState(initial = graph.boxOrder.saved)
@@ -121,16 +121,19 @@ fun DosarHomeView() {
                 onAddFirst = { router.sheets.present(ShellSheet.AddSection(AddSectionRequest.TopLevel)) },
                 onLoadExamples = {
                     isLoadingExamples = true
-                    runCatching { binder.examples.loadExamples() }
-                        .onSuccess {
-                            toasts?.show(
-                                DSToast(
-                                    title = Word.app("Am pus exemplele. Le ștergi oricând de la capătul dosarului.").written(),
-                                ),
+                    saves.run(
+                        SaveKind.ONCE,
+                        binder,
+                        save = { binder.examples.loadExamples() },
+                        toast = {
+                            DSToast(
+                                title = Word.app("Am pus exemplele. Le ștergi oricând de la capătul dosarului.").written(),
                             )
-                        }
-                        .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
-                    isLoadingExamples = false
+                        },
+                    ) { result ->
+                        isLoadingExamples = false
+                        result.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+                    }
                 },
             )
         } else {
@@ -226,7 +229,7 @@ private fun DosarGridContent(
     val binder = LocalOpenBinder.current
     val graph = LocalAppGraph.current
     val router = LocalShellRouter.current
-    val toasts = LocalToastCenter.current
+    val saves = rememberScreenSaves()
     val haptics = LocalHapticFeedback.current
     val fontScale = LocalDensity.current.fontScale
     var confirmingRemoveExamples by remember { mutableStateOf(false) }
@@ -259,15 +262,7 @@ private fun DosarGridContent(
                 canMoveBox = { id, offset -> BinderBoxOrderOps.canMove(grid.order, id, offset) },
                 onRegroup = { box, offer ->
                     val template = box.categoryKey?.let(grid.templateByKey::get) ?: return@BoxGridRows
-                    val snap = binder.snapshot.value
-                    val members = BinderLayout.sectionBoxes(
-                        template.key,
-                        snap.all(Tables.assets).map(DosarSnapshotQueries::toSectionInfo),
-                    )
-                    runCatching {
-                        binder.templates.setGrouping(template, offer, graph.boxOrder)
-                        graph.boxOrder.keepAround(template.key, members, offer == BoxGrouping.GROUPED)
-                    }.onFailure { onError(SaveFailureWording.message(it, formKept = false)) }
+                    regroup(saves, binder, template, offer, graph.boxOrder, onError)
                 },
                 onAdd = onOpenAdd,
             )
@@ -286,16 +281,19 @@ private fun DosarGridContent(
         role = DSButtonRole.DESTRUCTIVE,
         onConfirm = {
             confirmingRemoveExamples = false
-            runCatching { binder.examples.removeExamples() }
-                .onSuccess { outcome ->
+            saves.run(
+                SaveKind.ONCE,
+                binder,
+                save = { binder.examples.removeExamples() },
+                toast = { outcome ->
                     val msg = if (outcome.value.isNotEmpty()) {
                         Word.app("Am șters exemplele. Ce ai pus tu în ele a rămas al tău.").written()
                     } else {
                         Word.app("Am șters exemplele.").written()
                     }
-                    toasts?.showUndo(msg, outcome.receipt, tone = DSToastTone.DELETED)
-                }
-                .onFailure { onError(SaveFailureWording.message(it, formKept = false)) }
+                    undoToast(msg, outcome.receipt, tone = DSToastTone.DELETED)
+                },
+            ) { result -> result.onFailure { onError(SaveFailureWording.message(it, formKept = false)) } }
         },
         onDismissRequest = { confirmingRemoveExamples = false },
     )

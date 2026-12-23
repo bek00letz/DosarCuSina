@@ -30,6 +30,7 @@ import com.ar.dosarcusina.ui.ds.DSMoneyField
 import com.ar.dosarcusina.ui.ds.DSMultiChoiceField
 import com.ar.dosarcusina.ui.ds.DSNumberField
 import com.ar.dosarcusina.ui.ds.DSSecretField
+import com.ar.dosarcusina.ui.ds.DSSecretKind
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSToggleField
 import com.ar.dosarcusina.ui.ds.DSValidation
@@ -153,18 +154,7 @@ fun FieldEditor(
 ) {
     when (FieldValuesCheck.kindOf(field.type)) {
         FieldValuesCheck.Kind.TEXT -> TextFieldEditor(field, values, onValuesChange, isRequired)
-        FieldValuesCheck.Kind.SECRET -> {
-            val current = values[field.key]?.textValue.orEmpty()
-            DSSecretField(
-                title = field.label,
-                value = current,
-                onValueChange = { next ->
-                    onValuesChange(values.with(field.key, if (next.isEmpty()) null else FieldValue.Text(next)))
-                },
-                validation = if (isRequired && current.isBlank()) DSValidation.requiredMissing else DSValidation.Valid,
-                footnote = field.footnote,
-            )
-        }
+        FieldValuesCheck.Kind.SECRET -> SecretFieldEditor(field, values, onValuesChange, isRequired)
         FieldValuesCheck.Kind.NUMBER -> DSNumberField(
             title = field.label,
             value = (values[field.key] as? FieldValue.Number)?.value,
@@ -211,6 +201,27 @@ fun FieldEditor(
     }
 }
 
+/** A section's secret field (an electronic identity card's codes): a PIN, typed on the number pad. */
+@Composable
+private fun SecretFieldEditor(
+    field: FieldDefinition,
+    values: FieldValues,
+    onValuesChange: (FieldValues) -> Unit,
+    isRequired: Boolean,
+) {
+    val current = values[field.key]?.textValue.orEmpty()
+    DSSecretField(
+        title = field.label,
+        value = current,
+        onValueChange = { next ->
+            onValuesChange(values.with(field.key, if (next.isEmpty()) null else FieldValue.Text(next)))
+        },
+        validation = if (isRequired && current.isBlank()) DSValidation.requiredMissing else DSValidation.Valid,
+        footnote = field.footnote,
+        kind = DSSecretKind.PIN,
+    )
+}
+
 @Composable
 private fun TextFieldEditor(
     field: FieldDefinition,
@@ -230,6 +241,7 @@ private fun TextFieldEditor(
         placeholder = field.placeholder,
         singleLine = !FieldValuesCheck.isMultiLine(field.type),
         keyboard = FieldValuesCheck.keyboardFor(field.type),
+        type = field.type,
     )
 }
 

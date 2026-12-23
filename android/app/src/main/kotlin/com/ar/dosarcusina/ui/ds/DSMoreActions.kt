@@ -45,30 +45,42 @@ enum class DSMoreActionsLayout {
     }
 }
 
-/** A page's extra actions in its top bar, by [DSMoreActionsLayout]. */
+/**
+ * A page's extra actions in its top bar, by [DSMoreActionsLayout]. While the page's save runs
+ * ([enabled] false: its [com.ar.dosarcusina.ui.shell.ScreenSaves.isSaving]) they wait, drawn off,
+ * so a tap never goes unanswered.
+ */
 @Composable
-fun DSMoreActionsToolbar(actions: List<DSMoreAction>) {
+fun DSMoreActionsToolbar(actions: List<DSMoreAction>, enabled: Boolean = true) {
     when (DSMoreActionsLayout.of(actions.size)) {
         DSMoreActionsLayout.NOTHING -> Unit
         DSMoreActionsLayout.DIRECT -> {
             val only = actions.first()
-            TextButton(onClick = only.onClick, modifier = Modifier.sizeIn(minHeight = DSControl.minimumHitTarget)) {
-                DSText(only.title, DSTextStyle.BODY, color = inkOf(only.role))
+            TextButton(
+                onClick = only.onClick,
+                enabled = enabled,
+                modifier = Modifier.sizeIn(minHeight = DSControl.minimumHitTarget),
+            ) {
+                DSText(only.title, DSTextStyle.BODY, color = if (enabled) inkOf(only.role) else DS.colors.tertiaryLabel)
             }
         }
-        DSMoreActionsLayout.MENU -> MoreMenu(actions)
+        DSMoreActionsLayout.MENU -> MoreMenu(actions, enabled)
     }
 }
 
 @Composable
-private fun MoreMenu(actions: List<DSMoreAction>) {
+private fun MoreMenu(actions: List<DSMoreAction>, enabled: Boolean) {
     var isOpen by remember { mutableStateOf(false) }
     val more = Word.app("Mai multe").written()
     Box {
-        IconButton(onClick = { isOpen = true }, modifier = Modifier.semantics { contentDescription = more }) {
-            DSIcon(DSSymbol.MORE, DS.colors.accent)
+        IconButton(
+            onClick = { isOpen = true },
+            enabled = enabled,
+            modifier = Modifier.semantics { contentDescription = more },
+        ) {
+            DSIcon(DSSymbol.MORE, if (enabled) DS.colors.accent else DS.colors.tertiaryLabel)
         }
-        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+        DropdownMenu(expanded = isOpen && enabled, onDismissRequest = { isOpen = false }) {
             actions.forEach { item ->
                 val ink = if (item.role == DSButtonRole.DESTRUCTIVE) DS.colors.statusText.overdue else DS.colors.label
                 DropdownMenuItem(

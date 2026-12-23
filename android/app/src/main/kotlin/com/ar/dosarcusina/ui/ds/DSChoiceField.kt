@@ -150,7 +150,7 @@ fun <T> DSChoiceList(
     ) {
         DSText(title, DSTextStyle.HEADLINE)
         message?.takeIf { query.isEmpty() }?.let { DSText(it, DSTextStyle.SUBHEADLINE) }
-        DSTextField(Word.app("Caută").written(), query, { query = it })
+        DSTextField(Word.app("Caută").written(), query, { query = it }, cardNumbers = DSCardNumbers.NOT_KEPT)
         LazyColumn {
             if (allowsNone && query.isEmpty()) {
                 item { ListOption(Word.app("Niciuna").written(), selection == null) { onChoose(null) } }
