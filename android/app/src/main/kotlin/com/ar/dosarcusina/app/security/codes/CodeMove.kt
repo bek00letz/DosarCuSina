@@ -31,8 +31,11 @@ import kotlinx.serialization.json.JsonElement
  * writes nothing over the moved one (`ThreeWay`).
  */
 object CodeMove {
-    /** How many codes moved, and how many stayed in the first form. */
-    data class Moved(val moved: Int, val left: Int)
+    /**
+     * How many codes moved, and how many stayed as they were; of those, how many the current pair refused
+     * just now ([refused]: the phone didn't let its key be used), which trying again may move.
+     */
+    data class Moved(val moved: Int, val left: Int, val refused: Int = 0)
 
     /**
      * Moves them once the keys are ready ([CodeVault.isReady]) and [binder] holds any; nothing otherwise.
@@ -54,8 +57,10 @@ object CodeMove {
      * The codes sealed to an older pair moved to the current one with that pair's recovery [code]
      * („Introdu codul de recuperare vechi”), in one app-made step, while the current pair opens here; the
      * older pair stays, for the codes a backup still carries sealed to it. [RecoveryOpening.WRONG_CODE]
-     * when it opens no older pair, [RecoveryOpening.TRY_AGAIN] when a code didn't move (it is tried again
-     * the next time), [RecoveryOpening.NOT_NEEDED] while the current pair doesn't open here.
+     * when it opens no older pair, [RecoveryOpening.TRY_AGAIN] when the step failed or the phone refused
+     * its key just now (nothing that stayed is lost: it moves the next time), [RecoveryOpening.NOT_NEEDED]
+     * while the current pair doesn't open here. A code the pair doesn't open (damaged) stays sealed to it,
+     * and its own row says so: the others moved, so it is [RecoveryOpening.OPENED].
      */
     suspend fun fromOlderPair(
         code: RecoveryCode,
@@ -78,7 +83,8 @@ object CodeMove {
                         }
                     }
                 }
-                if (moved?.left == 0) RecoveryOpening.OPENED else RecoveryOpening.TRY_AGAIN
+                val done = moved
+                if (done == null || done.refused > 0) RecoveryOpening.TRY_AGAIN else RecoveryOpening.OPENED
             }
         }
     }
@@ -95,15 +101,19 @@ object CodeMove {
     ): Moved = unit.perform(ChangeOrigin.APP) { step ->
         var moved = 0
         var left = 0
+        var refused = 0
         val again = { sealed: String ->
             if (!mine(sealed)) {
                 null
             } else {
-                resealed(sealed, vault, open).also { if (it == null) left += 1 else moved += 1 }
+                val next = resealed(sealed, vault, open)
+                if (next is Resealed.Done) moved += 1 else left += 1
+                if (next == Resealed.Refused) refused += 1
+                (next as? Resealed.Done)?.sealed
             }
         }
         step.all(Tables.assets).forEach { asset -> moving(asset, again)?.let { step.update(it) } }
-        Moved(moved, left)
+        Moved(moved, left, refused)
     }
 
     /** [asset] with its codes sealed again where [again] gives a new form; none when nothing changed. */
@@ -125,11 +135,30 @@ object CodeMove {
         return next
     }
 
-    /** [sealed] opened with [open] and sealed to the current pair; none when either can't be done. */
-    private fun resealed(sealed: String, vault: CodeVault, open: (String) -> String): String? = try {
-        vault.seal(open(sealed)).takeIf { it.startsWith(SealedText.V2_PREFIX) }
-    } catch (_: SecretFieldError) {
-        null
+    /** How sealing one code again ended. */
+    private sealed interface Resealed {
+        /** Sealed to the current pair. */
+        data class Done(val sealed: String) : Resealed
+
+        /** What opened it doesn't: it stays as it is. */
+        data object Damaged : Resealed
+
+        /** The current pair refused it just now: it moves the next time. */
+        data object Refused : Resealed
+    }
+
+    /** [sealed] opened with [open] and sealed to the current pair. */
+    private fun resealed(sealed: String, vault: CodeVault, open: (String) -> String): Resealed {
+        val plain = try {
+            open(sealed)
+        } catch (_: SecretFieldError) {
+            return Resealed.Damaged
+        }
+        return try {
+            vault.seal(plain).takeIf { it.startsWith(SealedText.V2_PREFIX) }?.let(Resealed::Done) ?: Resealed.Refused
+        } catch (_: SecretFieldError) {
+            Resealed.Refused
+        }
     }
 
     private const val MOVING = "codes.moveFirstForm"
