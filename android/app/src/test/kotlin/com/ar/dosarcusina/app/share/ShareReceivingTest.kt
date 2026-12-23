@@ -230,7 +230,7 @@ class ShareReceivingTest {
         }
         val holding = inbox.makeStagingFolder()
 
-        val share = ShareReceiving.receiveAll(opened + past, holding, inbox) { now }
+        val share = ShareReceiving.receiveAll(opened + past, holding, inbox, now = { now })
 
         assertEquals(ShareInbox.MAX_FILES, share.received.size)
         assertTrue(past.all { it.opened == 0 })
