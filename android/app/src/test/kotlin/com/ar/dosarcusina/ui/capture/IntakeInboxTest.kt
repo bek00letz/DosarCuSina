@@ -7,6 +7,7 @@ import com.ar.dosarcusina.ui.ds.DSToast
 import com.ar.dosarcusina.ui.ds.DSUndo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -14,6 +15,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * De verificat reads the share's inbox: an item leaves it only once its toast can't take that back,
@@ -110,5 +114,43 @@ class IntakeInboxTest {
         again.refresh()
         assertEquals(1, reads)
         assertEquals("Factură ENGIE Romania S.A.", again.state.value.previews[item.id]?.title)
+    }
+    @Test
+    fun `an item that arrives as a reading finds nothing left is still read`() {
+        val first = commit("Factura.pdf")
+        val io = Executors.newSingleThreadExecutor()
+        try {
+            val read = CountDownLatch(2)
+            val intake = IntakeInbox(
+                inbox = inbox,
+                scope = CoroutineScope(io.asCoroutineDispatcher()),
+                previewer = { _, _ ->
+                    read.countDown()
+                    InboxPreview(kind = null, title = null, categoryKey = null, pageCount = 1) to null
+                },
+                clock = { now },
+                io = io.asCoroutineDispatcher(),
+            )
+            var second: InboxItem? = null
+            // Right after the reading found nothing left, before it ends: a share lands and refreshes.
+            intake.onNothingLeft = {
+                if (second == null) {
+                    second = commit("Contract.pdf")
+                    intake.refresh()
+                }
+            }
+            intake.refresh()
+            assertTrue(read.await(WAIT_SECONDS, TimeUnit.SECONDS), intake.describe())
+            // The reading runs on the one thread without pausing: a task after it starts once it ended.
+            io.submit {}.get(WAIT_SECONDS, TimeUnit.SECONDS)
+            val previews = intake.state.value.previews.keys
+            assertEquals(setOf(first.id, second?.id), previews)
+        } finally {
+            io.shutdownNow()
+        }
+    }
+
+    private companion object {
+        const val WAIT_SECONDS = 5L
     }
 }
