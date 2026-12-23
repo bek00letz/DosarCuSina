@@ -76,11 +76,13 @@ class CodeSavedOffersTheRecoveryCodeTest {
         }
     }
 
-    /** A secret row under Date importante, written and saved as a person does. */
+    /**
+     * A secret row under Date importante, written and saved as a person does: a name that names a code
+     * („Cod …”) turns „Cod secret” on by itself.
+     */
     private fun saveACode(car: Asset, label: String) {
         screen.tap(ADD_ROW)
         screen.type(LABEL_FIELD, label)
-        screen.tap(SECRET_SWITCH)
         screen.type(CODE_FIELD, "0000")
         screen.tapLast(SAVE)
         screen.waitFor("the row saved") { codes(car) >= 1 && !screen.exists(hasText(CODE_FIELD)) }
@@ -99,7 +101,6 @@ class CodeSavedOffersTheRecoveryCodeTest {
         const val NOTED = "L-am notat"
         const val ADD_ROW = "Adaugă un rând"
         const val LABEL_FIELD = "Ce este"
-        const val SECRET_SWITCH = "Cod secret"
         const val CODE_FIELD = "Codul"
         const val SAVE = "Salvează"
 

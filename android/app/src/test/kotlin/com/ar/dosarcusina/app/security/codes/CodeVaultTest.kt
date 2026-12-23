@@ -240,7 +240,7 @@ class CodeVaultTest {
         assertThrows(SecretFieldError.ClosedHere::class.java) { codes.seal("0000") }
         val next = vault().also { it.prepare(binderHoldsSealedToAPair = true) }
         assertFalse(next.isReady)
-        assertThrows(SecretFieldError.KeyUnavailable::class.java) { next.seal("0000") }
+        assertThrows(SecretFieldError.ClosedHere::class.java) { next.seal("0000") }
     }
 
     @Test
