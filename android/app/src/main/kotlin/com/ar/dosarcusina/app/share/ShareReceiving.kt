@@ -96,8 +96,17 @@ sealed interface IncomingItem {
  * and once the share has no room left an item isn't opened at all.
  */
 object ShareReceiving {
-    /** One item that arrived, in the share's holding folder. */
-    data class Received(val file: File, val kind: ShareInbox.IncomingKind, val bytes: Long, val name: String?)
+    /**
+     * One item that arrived, in the share's holding folder. [place] is its place in the share as the
+     * sender handed it over, the same however many of the others arrive.
+     */
+    data class Received(
+        val file: File,
+        val kind: ShareInbox.IncomingKind,
+        val bytes: Long,
+        val name: String?,
+        val place: Int = 0,
+    )
 
     /** How receiving one item ended. */
     sealed interface Outcome {
@@ -145,10 +154,11 @@ object ShareReceiving {
             return refused("room", ShareFailure.TOO_LARGE)
         }
         val base = "received-${index + 1}"
-        return when (item) {
+        val outcome = when (item) {
             is IncomingItem.Text -> receiveText(item, holding, base, room, stop)
             is IncomingItem.Stream -> receiveStream(item, holding, base, room, stop)
         }
+        return if (outcome is Outcome.Arrived) Outcome.Arrived(outcome.item.copy(place = index)) else outcome
     }
 
     private fun receiveText(
@@ -265,7 +275,9 @@ object ShareReceiving {
      * [ShareInbox.MAX_FILES] have arrived. Every file that doesn't arrive is counted
      * ([Share.missed]) and kept in [log]'s share log as kinds only: one that failed, with its ways;
      * one the inbox can't take; and those past the limit, one entry for all of them, never opened.
-     * „Renunță” ([stop]) ends it at once: no item after is opened, and nothing more is logged.
+     * „Renunță” ([stop]) ends it at once: no item after is opened, and nothing more is logged. An item
+     * at a place [delivered] names (a run of the same share delivered it) is passed over: never
+     * opened, never counted.
      */
     fun receiveAll(
         items: List<IncomingItem>,
@@ -273,6 +285,7 @@ object ShareReceiving {
         log: ShareInbox?,
         stop: ShareCancellation? = null,
         now: () -> Instant = Instant::now,
+        delivered: (Int) -> Boolean = { false },
     ): Share {
         val received = mutableListOf<Received>()
         val missed = ShareFailure.Tally()
@@ -282,6 +295,9 @@ object ShareReceiving {
         while (index < items.size && !stopped) {
             if (stop?.isStopped == true) {
                 stopped = true
+            } else if (delivered(index)) {
+                // A run of the same share delivered it already: never opened again, never counted as missed.
+                index += 1
             } else if (received.size >= ShareInbox.MAX_FILES) {
                 // Never opened: counted, and the share ends here.
                 left(ShareFailure.OVER_FILE_LIMIT, "limit", items.size - index, missed, log, now())

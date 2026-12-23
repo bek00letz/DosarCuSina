@@ -134,6 +134,14 @@ STALL_SECONDS="${STALL_SECONDS:-$(( ${STALL_MINUTES:-10} * 60 ))}"
 FIRST_TEST_SECONDS="${FIRST_TEST_SECONDS:-$(( ${FIRST_TEST_MINUTES:-10} * 60 ))}"
 # The simulator's log kept for a test that hit its allowance reaches back to before it began.
 SIM_LOG_MINUTES="${SIM_LOG_MINUTES:-$(( ${TEST_MINUTES:-3} + 1 ))}"
+# Each helper is read whole before it is sourced: one that doesn't parse would otherwise end
+# this script there with bash 3.2 (a Mac's) reporting success, the tests never run.
+for helper in stall-watchdog; do
+    if ! bash -n "$REPO_ROOT/tests/$helper.sh"; then
+        echo "tests/$helper.sh can't be read (said above), so the tests can't run." >&2
+        exit 1
+    fi
+done
 # shellcheck source=tests/stall-watchdog.sh
 source "$REPO_ROOT/tests/stall-watchdog.sh"
 

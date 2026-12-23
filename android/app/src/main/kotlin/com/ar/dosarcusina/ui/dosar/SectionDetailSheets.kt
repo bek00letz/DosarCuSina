@@ -198,8 +198,7 @@ fun AssetEditSheet(
     val photoPicker = rememberOtherAppLauncher(OtherAppTask.PHOTOS, ActivityResultContracts.PickVisualMedia()) { uri ->
         uri ?: return@rememberOtherAppLauncher
         scope.launch {
-            val file = DocumentMedia.readPickedPhoto(context, uri) ?: return@launch
-            runCatching { binder.assets.setPhoto(asset, file) }
+            runCatching { binder.assets.setPhoto(asset, DocumentMedia.readPickedPhoto(context, uri)) }
                 .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
         }
     }

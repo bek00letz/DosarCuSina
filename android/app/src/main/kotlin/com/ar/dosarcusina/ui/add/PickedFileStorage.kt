@@ -13,7 +13,6 @@ import com.ar.dosarcusina.store.Undoable
 import com.ar.dosarcusina.store.documents.KeptPaper
 import com.ar.dosarcusina.store.schema.Attachment
 import java.io.File
-import java.io.IOException
 import java.io.InputStream
 import java.time.Instant
 
@@ -63,7 +62,7 @@ object PickedFileStorage {
             val hasher = Digests.hasher()
             val stated = statedSize(context, uri)
             if (stated != null && stated > CaptureInput.LARGEST_FILE) throw CaptureInput.InputError.TooLarge()
-            val input = resolver.openInputStream(uri) ?: throw IOException("Could not open picked URI")
+            val input = resolver.openInputStream(uri) ?: throw CaptureInput.InputError.Unreadable()
             val total = input.use { stream ->
                 temp.outputStream().use { out ->
                     CaptureInput.copyBounded(stream, out, stated) { piece, count -> hasher.update(piece, 0, count) }

@@ -13,6 +13,7 @@ import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSUndo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,16 +80,45 @@ class IntakeInbox(
     }
 
     private val current = MutableStateFlow(State())
+
+    /**
+     * Whatever reads or writes the inbox's items, one at a time (a refresh, a removal): the inbox read
+     * later is the one shown, never an older read after it, nor a read from before a removal after it.
+     */
+    private val refreshLock = Any()
+
+    /** Guards [previewing] and [lookAgain]. */
     private val previewLock = Any()
+
+    /** The reading under way, until it decides nothing is left ([looksAgain]). */
     private var previewing: Job? = null
+
+    /** A refresh came while [previewing] ran: it looks again before it ends. */
+    private var lookAgain = false
+
+    /** The item being read now, for a phone test that waited in vain ([describe]). */
+    @Volatile
+    private var readingNow: UUID? = null
+
+    /** Run as a reading finds nothing left, before it decides to end: the tests' way into that moment. */
+    internal var onNothingLeft: () -> Unit = {}
+
+    /** Run between reading the inbox and showing what was read: the tests' way into that moment. */
+    internal var onInboxRead: () -> Unit = {}
 
     val state: StateFlow<State> = current.asStateFlow()
 
     /** Re-reads the inbox folder (off the main thread). */
     fun refresh() {
+        if (synchronized(refreshLock) { readInbox() }) readMissing()
+    }
+
+    /** Reads the inbox into [state]: whether it could be read now. */
+    private fun readInbox(): Boolean {
         val contents = runCatching { inbox.contents(clock()) }
             .onFailure { log.failed(READING, it) }
-            .getOrNull() ?: return
+            .getOrNull() ?: return false
+        onInboxRead()
         val ids = contents.items.map { it.id }.toSet()
         current.update { old ->
             val previews = old.previews.filterKeys { it in ids }.toMutableMap()
@@ -100,7 +130,7 @@ class IntakeInbox(
             }
             State(contents.items, contents.unreadable, previews, thumbnails, old.leaving intersect ids)
         }
-        readMissing()
+        return true
     }
 
     /** Hides an item that is leaving, until [remove] takes it for good or [keep] brings it back. */
@@ -116,14 +146,16 @@ class IntakeInbox(
     /** Removes an item once it was filed or the person dismissed it. */
     fun remove(item: InboxItem) {
         scope.launch(io) {
-            log.attempt(REMOVING) { inbox.remove(item.id) }
-            current.update { old ->
-                old.copy(
-                    items = old.items.filter { it.id != item.id },
-                    leaving = old.leaving - item.id,
-                    previews = old.previews - item.id,
-                    thumbnails = old.thumbnails - item.id,
-                )
+            synchronized(refreshLock) {
+                log.attempt(REMOVING) { inbox.remove(item.id) }
+                current.update { old ->
+                    old.copy(
+                        items = old.items.filter { it.id != item.id },
+                        leaving = old.leaving - item.id,
+                        previews = old.previews - item.id,
+                        thumbnails = old.thumbnails - item.id,
+                    )
+                }
             }
         }
     }
@@ -131,8 +163,10 @@ class IntakeInbox(
     /** Removes something that couldn't be opened. */
     fun remove(item: UnreadableInboxItem) {
         scope.launch(io) {
-            log.attempt(REMOVING) { inbox.removeUnreadable(item.id) }
-            current.update { old -> old.copy(unreadable = old.unreadable.filter { it.id != item.id }) }
+            synchronized(refreshLock) {
+                log.attempt(REMOVING) { inbox.removeUnreadable(item.id) }
+                current.update { old -> old.copy(unreadable = old.unreadable.filter { it.id != item.id }) }
+            }
         }
     }
 
@@ -200,20 +234,78 @@ class IntakeInbox(
         }
     }
 
-    /** Reads, one after another, the items the phone hasn't read yet. */
+    /**
+     * Reads, one after another, the items the phone hasn't read yet. A refresh while a reading runs
+     * never starts a second one: it tells the one under way to look again before it ends, so an item
+     * that arrives as it finds nothing left is still read ([looksAgain]).
+     */
     private fun readMissing() {
         synchronized(previewLock) {
-            if (previewing?.isActive == true) return
+            if (previewing != null) {
+                lookAgain = true
+                return
+            }
             if (current.value.items.none { it.id !in current.value.previews }) return
-            previewing = scope.launch(io) {
-                val tried = mutableSetOf<UUID>()
-                var next = nextUnread(tried)
-                while (next != null) {
-                    tried += next.id
-                    preview(next)
-                    next = nextUnread(tried)
+            val reading = scope.launch(io, start = CoroutineStart.LAZY) { readAll() }
+            previewing = reading
+            // A reading that never ran (its scope was stopped) or stopped half way ends here too.
+            reading.invokeOnCompletion {
+                synchronized(previewLock) {
+                    if (previewing === reading) {
+                        previewing = null
+                        lookAgain = false
+                    }
                 }
             }
+            reading.start()
+        }
+    }
+
+    /** The reading itself: each item not read yet, once per look; failed ones again on the next look. */
+    private suspend fun readAll() {
+        var tried = mutableSetOf<UUID>()
+        var reading = true
+        while (reading) {
+            val next = nextUnread(tried)
+            if (next != null) {
+                tried += next.id
+                readingNow = next.id
+                try {
+                    preview(next)
+                } finally {
+                    readingNow = null
+                }
+            } else {
+                onNothingLeft()
+                if (looksAgain()) tried = mutableSetOf() else reading = false
+            }
+        }
+    }
+
+    /**
+     * Nothing is left to read: whether a refresh came meanwhile, else the reading ends. Deciding and
+     * ending are one step under [previewLock], so a refresh either asks this reading to look again
+     * or finds it ended and starts the next.
+     */
+    private fun looksAgain(): Boolean = synchronized(previewLock) {
+        val again = lookAgain
+        lookAgain = false
+        if (!again) previewing = null
+        again
+    }
+
+    /**
+     * What De verificat holds and does now, by ids and kinds only, never a name: for a phone test that
+     * waited in vain, so it says whether an item was never seen, never read, or read without end.
+     */
+    internal fun describe(): String {
+        val state = current.value
+        val running = synchronized(previewLock) { previewing?.let { "running, look again: $lookAgain" } ?: "none" }
+        return buildString {
+            append("items: ").append(state.items.map { "${it.id} ${it.payload}" }).append('\n')
+            append("previews: ").append(state.previews.keys).append('\n')
+            append("unreadable: ").append(state.unreadable.size).append(", leaving: ").append(state.leaving)
+            append('\n').append("reading: ").append(running).append(", item: ").append(readingNow)
         }
     }
 

@@ -1,12 +1,10 @@
 package com.ar.dosarcusina.app.share
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
-import androidx.core.graphics.scale
 import com.ar.dosarcusina.app.capture.CaptureInput
+import com.ar.dosarcusina.app.media.PictureDecoding
 import com.ar.dosarcusina.core.capture.CaptureDocumentKind
 import com.ar.dosarcusina.core.capture.CaptureFieldKeys
 import com.ar.dosarcusina.core.capture.CaptureResult
@@ -17,7 +15,6 @@ import com.ar.dosarcusina.core.search.SearchPrivacy
 import com.ar.dosarcusina.ui.capture.CapturePortsRegistry
 import com.ar.dosarcusina.ui.capture.InboxPreviewing
 import com.ar.dosarcusina.ui.capture.IntakeInbox
-import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
@@ -58,21 +55,7 @@ class CaptureInboxPreviewer(private val context: Context) : InboxPreviewing {
         }
     }.getOrNull()
 
-    private fun small(jpeg: ByteArray): ByteArray? {
-        val decoded = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) ?: return null
-        val longEdge = maxOf(decoded.width, decoded.height)
-        val ratio = minOf(1.0, THUMBNAIL_LONG_EDGE.toDouble() / longEdge)
-        val scaled = if (ratio < 1.0) {
-            val width = (decoded.width * ratio).toInt().coerceAtLeast(1)
-            decoded.scale(width, (decoded.height * ratio).toInt().coerceAtLeast(1))
-        } else {
-            decoded
-        }
-        return ByteArrayOutputStream().use { out ->
-            scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
-            out.toByteArray()
-        }
-    }
+    private fun small(jpeg: ByteArray): ByteArray? = PictureDecoding.jpeg(jpeg, THUMBNAIL_LONG_EDGE, JPEG_QUALITY)
 
     companion object {
         /** The picture's long edge, enough for a row's thumbnail on any screen. */

@@ -9,6 +9,7 @@ import com.ar.dosarcusina.core.reminders.ReminderActions
 import com.ar.dosarcusina.core.reminders.ReminderIdentifiers
 import com.ar.dosarcusina.core.reminders.ReminderMessage
 import com.ar.dosarcusina.core.reminders.ReminderPurpose
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.StoredDay
@@ -64,6 +65,9 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             isTimeSensitive = intent.getBooleanExtra(EXTRA_TIME_SENSITIVE, false),
             wasProtected = intent.getBooleanExtra(EXTRA_PROTECTED, false),
             closesInTheApp = intent.getBooleanExtra(EXTRA_CLOSES_IN_APP, false),
+            // An alarm set by an earlier version carries neither: it is said by its day, as then.
+            duePrecision = DuePrecision.stored(intent.getStringExtra(EXTRA_DUE_PRECISION)),
+            travelCutoff = StoredDay.day(intent.getStringExtra(EXTRA_TRAVEL_CUTOFF_ISO)),
         )
     }
 
@@ -124,6 +128,8 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         private const val EXTRA_TIME_SENSITIVE = "dosar.alarm.timeSensitive"
         private const val EXTRA_PROTECTED = "dosar.alarm.protected"
         private const val EXTRA_CLOSES_IN_APP = "dosar.alarm.closesInApp"
+        private const val EXTRA_DUE_PRECISION = "dosar.alarm.duePrecision"
+        private const val EXTRA_TRAVEL_CUTOFF_ISO = "dosar.alarm.travelCutoffIso"
 
         fun baseAlarmIntent(context: Context, identifier: String): Intent =
             Intent(context, ReminderAlarmReceiver::class.java).apply {
@@ -137,6 +143,8 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 planned.obligationId?.let { putExtra(EXTRA_OBLIGATION_ID, it.toString().lowercase()) }
                 planned.cycle?.let { putExtra(EXTRA_CYCLE_ISO, it.isoString) }
                 putExtra(EXTRA_FIRE_AT_MILLIS, planned.fireAt.toEpochMilli())
+                putExtra(EXTRA_DUE_PRECISION, planned.duePrecision.stored)
+                planned.travelCutoff?.let { putExtra(EXTRA_TRAVEL_CUTOFF_ISO, it.isoString) }
                 if (ALARM_CARRIES_WORDS) {
                     putExtra(EXTRA_TITLE, message.title)
                     putExtra(EXTRA_BODY, message.body)
