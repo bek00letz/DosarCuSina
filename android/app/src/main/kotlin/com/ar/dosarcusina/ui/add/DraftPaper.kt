@@ -53,7 +53,8 @@ class DraftPaper internal constructor() : RetainObserver {
         fun ended(saved: Boolean) {
             synchronized(this@DraftPaper) {
                 if (withSave === paper) withSave = null
-                if (paper != null && (saved || gone || paper !== picked)) paper.deleteTemp()
+                val formLetGo = gone || paper !== picked
+                if (saved || formLetGo) paper?.deleteTemp()
             }
         }
     }
