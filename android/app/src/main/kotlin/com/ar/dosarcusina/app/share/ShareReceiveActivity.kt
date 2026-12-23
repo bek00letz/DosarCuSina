@@ -17,6 +17,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.ar.dosarcusina.app.MainActivity
 import com.ar.dosarcusina.app.appGraph
@@ -24,6 +25,7 @@ import com.ar.dosarcusina.app.locale.AppLocale
 import com.ar.dosarcusina.ui.ds.DosarTheme
 import com.ar.dosarcusina.ui.ds.OwnScreens
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,7 +95,14 @@ class ShareReceiveActivity : ComponentActivity() {
  * once, delivers away from the main thread ([ShareDelivery]), and is stopped by „Renunță” or by the
  * screen going for good while it still copies.
  */
-class ShareReceiveModel(application: Application) : AndroidViewModel(application) {
+class ShareReceiveModel(application: Application, saved: SavedStateHandle) : AndroidViewModel(application) {
+    /**
+     * This share's name, kept with the screen: when Android closes the app under the confirmation and
+     * opens the screen again, the share runs again under the same name, and lands once ([ShareDelivery]).
+     */
+    private val share: UUID = saved.get<String>(SHARE_KEY)?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+        ?: UUID.randomUUID().also { saved[SHARE_KEY] = it.toString() }
+
     private val cancellation = ShareCancellation()
     private val current = MutableStateFlow<ShareConfirmation.Phase>(ShareConfirmation.Phase.Working)
     private val isStopping = MutableStateFlow(false)
@@ -143,6 +152,7 @@ class ShareReceiveModel(application: Application) : AndroidViewModel(application
                     center = AndroidInboxNoticeCenter(app),
                     notificationsOn = notificationsOn,
                     stop = cancellation,
+                    share = share,
                 )
             }
             // None: the person stopped the share; the screen is closing.
@@ -169,6 +179,10 @@ class ShareReceiveModel(application: Application) : AndroidViewModel(application
         // The screen went for good while copying: nothing of the share stays.
         cancellation.stop()
         super.onCleared()
+    }
+
+    private companion object {
+        const val SHARE_KEY = "dosar.share.id"
     }
 }
 

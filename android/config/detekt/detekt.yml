@@ -82,3 +82,8 @@ dosar:
     # The one way the app hands something to another app or starts a system picker, which says when
     # the device has no app for it, and the one way it opens its own screens (OwnScreens).
     excludes: ['**/ui/ds/OtherApps.kt']
+  DosarPictureOutsideDecoding:
+    # The one way a picture becomes a bitmap: upright, at the size asked for, none when memory runs out.
+    # Tests may decode plainly, to check what another app's decoder would see.
+    includes: ['**/src/main/**']
+    excludes: ['**/app/media/PictureDecoding.kt']

@@ -3,6 +3,7 @@ package com.ar.dosarcusina.ui.add
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.ar.dosarcusina.app.capture.CaptureInput
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.archive.v3.Digests
 import com.ar.dosarcusina.archive.v3.StoredFile
@@ -12,7 +13,6 @@ import com.ar.dosarcusina.store.Undoable
 import com.ar.dosarcusina.store.documents.KeptPaper
 import com.ar.dosarcusina.store.schema.Attachment
 import java.io.File
-import java.io.IOException
 import java.io.InputStream
 import java.time.Instant
 
@@ -43,11 +43,14 @@ data class PickedDocument(
 object PickedFileStorage {
     val DOCUMENT_MIME_TYPES: Array<String> = arrayOf("image/*", "application/pdf")
     const val IMAGE_MIME_TYPE: String = "image/*"
-    private const val BUFFER_BYTES = 64 * 1024
     private const val DEFAULT_FILE_NAME = "document"
     private const val KIND_OTHER = "other"
 
-    /** Reads [uri] into a temporary file, computing SHA-256 while streaming (never loading whole file in RAM). */
+    /**
+     * Reads [uri] into a temporary file, computing SHA-256 while streaming (never loading whole file in RAM).
+     * A file larger than a document may be ([CaptureInput.LARGEST_FILE]) is refused with
+     * [CaptureInput.InputError.TooLarge]: before it is read when its size is stated, else once the copy passes it.
+     */
     fun prepare(context: Context, uri: Uri): PickedDocument {
         val resolver = context.contentResolver
         val displayName = queryDisplayName(context, uri) ?: DEFAULT_FILE_NAME
@@ -57,8 +60,14 @@ object PickedFileStorage {
         var ok = false
         try {
             val hasher = Digests.hasher()
-            val input = resolver.openInputStream(uri) ?: throw IOException("Could not open picked URI")
-            val total = copyAndHash(input, temp, hasher)
+            val stated = statedSize(context, uri)
+            if (stated != null && stated > CaptureInput.LARGEST_FILE) throw CaptureInput.InputError.TooLarge()
+            val input = resolver.openInputStream(uri) ?: throw CaptureInput.InputError.Unreadable()
+            val total = input.use { stream ->
+                temp.outputStream().use { out ->
+                    CaptureInput.copyBounded(stream, out, stated) { piece, count -> hasher.update(piece, 0, count) }
+                }
+            }
             ok = true
             return PickedDocument(
                 displayName = displayName,
@@ -72,21 +81,23 @@ object PickedFileStorage {
         }
     }
 
-    private fun copyAndHash(input: InputStream, temp: File, hasher: java.security.MessageDigest): Long {
-        var total = 0L
-        input.use { stream ->
-            temp.outputStream().use { out ->
-                val buffer = ByteArray(BUFFER_BYTES)
-                while (true) {
-                    val read = stream.read(buffer)
-                    if (read < 0) break
-                    hasher.update(buffer, 0, read)
-                    out.write(buffer, 0, read)
-                    total += read
-                }
+    /**
+     * The size [uri]'s provider states without the file being read; none when it states none. A
+     * picked file's bytes are read through [CaptureInput], held to this size's limit.
+     */
+    fun statedSize(context: Context, uri: Uri): Long? =
+        runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                val index = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (index >= 0 && cursor.moveToFirst() && !cursor.isNull(index)) cursor.getLong(index) else null
             }
-        }
-        return total
+        }.getOrNull()
+
+    /** A picked file's bytes in memory (a page's photo), refused past [CaptureInput.LARGEST_FILE] as [prepare] does. */
+    fun bytes(context: Context, uri: Uri): ByteArray? {
+        val stated = statedSize(context, uri)
+        if (stated != null && stated > CaptureInput.LARGEST_FILE) throw CaptureInput.InputError.TooLarge()
+        return context.contentResolver.openInputStream(uri)?.let { CaptureInput.bytes(it, stated) }
     }
 
     /** Inserts an [Attachment] referencing [picked] into [step], keeping its bytes in [binder.store.files]. */

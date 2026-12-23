@@ -264,4 +264,7 @@ private fun fingerprint(reminder: PlannedReminder, message: ReminderMessage): St
     if (reminder.isTimeSensitive) "ts" else "a",
     if (reminder.isProtected) "locked" else "open",
     if (reminder.closesInTheApp) "inApp" else "outside",
+    // What the alarm carries to say its day when the binder can't be read as it shows.
+    reminder.duePrecision.stored,
+    reminder.travelCutoff?.isoString.orEmpty(),
 ).joinToString("|")

@@ -163,7 +163,7 @@ fun CaptureFlowView(
         CapturePhase.Idle, CapturePhase.Reading -> {
             CaptureReadingSkeleton(onClose = { onClose(CaptureFlowResult.Dismissed) })
         }
-        CapturePhase.Failed -> {
+        is CapturePhase.Failed -> {
             Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {
                 DSSheetTopBar(
                     title = Word.app("Citesc documentul").written(),
@@ -171,10 +171,11 @@ fun CaptureFlowView(
                 )
                 DSErrorState(
                     title = Word.app("Nu am putut citi documentul").written(),
-                    message = Word.app(
+                    message = currentPhase.refusal ?: Word.app(
                         "Încearcă din nou. Dacă tot nu merge, fă o poză mai clară, cu documentul întins și fără umbre.",
                     ).written(),
-                    onRetry = { coordinator.start(input.payload) },
+                    // What was refused for what it is stays refused: trying again is offered only otherwise.
+                    onRetry = if (currentPhase.refusal == null) ({ coordinator.start(input.payload) }) else null,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

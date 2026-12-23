@@ -58,9 +58,6 @@
 #   REPORT_SECONDS     the most seconds the report before a stop is given (default 45)
 #   STALL_SIGNALS      the signals sent, in order (default "TERM KILL"; a test that stands for a
 #                      process KILL can't end leaves KILL out, since no process can ignore it)
-#   STALL_WAKE         the signal that wakes the waiting script at once when its run is left
-#                      behind (default USR1; a test that stands for a wake-up lost on the way
-#                      sends WINCH, which nothing traps: the script still goes on within a second)
 #   STALL_DEADLINE     the time (seconds since 1970) by which the run must have ended, or ""
 #   STALL_DEADLINE_MINUTES  how many minutes that is from the start of the whole run, for the report
 #   STOOD_STILL_SECONDS     how long one look must take to mean the watchdog was held up (default 120)
@@ -85,7 +82,6 @@ STALL_LOOK_EVERY="${STALL_LOOK_EVERY:-30}"
 STALL_GRACE="${STALL_GRACE:-30}"
 REPORT_SECONDS="${REPORT_SECONDS:-45}"
 STALL_SIGNALS="${STALL_SIGNALS:-TERM KILL}"
-STALL_WAKE="${STALL_WAKE:-USR1}"
 STALL_DEADLINE="${STALL_DEADLINE:-}"
 STOOD_STILL_SECONDS="${STOOD_STILL_SECONDS:-120}"
 STALL_CLOCK="${STALL_CLOCK:-date +%s}"
@@ -420,10 +416,10 @@ report_within_time() {
 # deadline, coming after, stops it again without a second report. Each signal is sent with its
 # grace to the run and everything it started, found before the first: a process of it that
 # outlived a signal its run didn't is still sent the next, and once the run is gone, whatever
-# is left of it is killed. A run still there after the last signal is left behind, and the
-# waiting script ($2) is told to stop waiting.
+# is left of it is killed. A run still there after the last signal is left behind, which the
+# waiting script reads from its file.
 stop_run() {
-    local run=$1 waiting=$2 why=$3 kind=$4 signal tree pid
+    local run=$1 why=$2 kind=$3 signal tree pid
     # The watch and the deadline may both come at once: making the folder is the one that can't.
     if mkdir "$STALL_MARK.first" 2>/dev/null; then
         echo "$kind" >"$STALL_MARK"
@@ -443,18 +439,18 @@ stop_run() {
         fi
     done
     echo "The run didn't stop when asked (process $run); leaving it behind so the step can end." >&2
-    # The file is the word; the signal only wakes the waiting script sooner.
+    # The waiting script reads the file within a second; no signal is sent to it, so going on
+    # never depends on one arriving, or on how a shell's wait takes one.
     touch "$STALL_ABANDONED"
-    kill "-$STALL_WAKE" "$waiting" 2>/dev/null || true
 }
 
 # Keeps the run's deadline (STALL_DEADLINE, by the clock) apart from the watch over the log:
 # at the deadline the run ($1) is stopped, whatever else is happening.
 keep_deadline() {
-    local run=$1 waiting=$2
+    local run=$1
     while kill -0 "$run" 2>/dev/null; do
         if (( $(clock_now) >= STALL_DEADLINE )); then
-            stop_run "$run" "$waiting" deadline deadline
+            stop_run "$run" deadline deadline
             return 0
         fi
         sleep "$STALL_LOOK_EVERY"
@@ -462,10 +458,10 @@ keep_deadline() {
 }
 
 # Watches $LOG while the run ($1) lives. On a hang: reports, sends each signal with its grace,
-# and if the run is still there after the last, tells the waiting script ($2) to stop waiting.
+# and if the run is still there after the last, leaves it behind.
 # quiet, still and elapsed count the time the runner ran.
 watch_for_stall() {
-    local phase=$1 run=$2 waiting=$3 last=0 quiet=0 testing=false still=0 elapsed=0
+    local phase=$1 run=$2 last=0 quiet=0 testing=false still=0 elapsed=0
     local size why kind before after took ran
     while kill -0 "$run" 2>/dev/null; do
         before=$(clock_now)
@@ -510,7 +506,7 @@ watch_for_stall() {
             fi
             kind=never-started
         fi
-        stop_run "$run" "$waiting" "$why" "$kind"
+        stop_run "$run" "$why" "$kind"
         return 0
     done
 }
@@ -524,10 +520,10 @@ run_watched() {
     local phase=$1; shift
     "$@" >"$LOG" 2>&1 &
     local run=$!
-    watch_for_stall "$phase" "$run" "$$" &
+    watch_for_stall "$phase" "$run" &
     local watchdog=$! deadline="" sampler="" pacer="" pid
     if [[ -n "$STALL_DEADLINE" ]]; then
-        keep_deadline "$run" "$$" &
+        keep_deadline "$run" &
         deadline=$!
     fi
     if [[ $phase == tests && -n "${DEVICE:-}" ]]; then
@@ -541,10 +537,8 @@ run_watched() {
     # A script's background work doesn't get Ctrl-C or the runner's stop: pass them on.
     trap 'signal_tree KILL "$run"; signal_tree KILL "$watchdog"; [[ -z "$deadline" ]] || signal_tree KILL "$deadline"; [[ -z "$sampler" ]] || signal_tree KILL "$sampler"; [[ -z "$pacer" ]] || signal_tree KILL "$pacer"; exit 130' INT TERM
     # Waits for the run to end or for the watchdog's word that it is left behind
-    # ($STALL_ABANDONED), looking every second: going on never hangs on one signal arriving
-    # while wait can't take it, as a shell's wait may miss one. The watchdog's signal only
-    # wakes it sooner.
-    trap ':' USR1
+    # ($STALL_ABANDONED), looking every second. Nothing signals this script: going on never
+    # depends on a signal arriving, or on how a shell's wait takes one.
     WATCHED_STATUS=""
     while kill -0 "$run" 2>/dev/null && [[ ! -f "$STALL_ABANDONED" ]]; do
         sleep 1 &
@@ -572,7 +566,7 @@ run_watched() {
     [[ -z "$deadline" ]] || wait "$deadline" 2>/dev/null
     [[ -z "$sampler" ]] || wait "$sampler" 2>/dev/null
     [[ -z "$pacer" ]] || wait "$pacer" 2>/dev/null
-    trap - INT TERM USR1
+    trap - INT TERM
     STALL_REPORTED=false
     STALL_LEFT_BEHIND=false
     STALL_KIND=""

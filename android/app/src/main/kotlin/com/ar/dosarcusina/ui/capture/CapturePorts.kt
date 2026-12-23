@@ -5,7 +5,6 @@ package com.ar.dosarcusina.ui.capture
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -19,9 +18,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
 import com.ar.dosarcusina.app.ai.CloudCaptureExtractor
 import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.media.PictureDecoding
 import com.ar.dosarcusina.archive.v3.FieldDefinition
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.catalog.Behavior
@@ -303,7 +302,8 @@ class StandaloneCaptureProcessingPort(
                 is CapturePayload.Pdf -> renderPdfPages(context, resolved.bytes, maxPages = 1).firstOrNull()
                 is CapturePayload.Text, is CapturePayload.ContentUri -> null
             } ?: return@withContext null
-            scaleToJpeg(rawBytes, CloudCaptureExtractor.SENT_LONG_EDGE)
+            // Upright, at the size sent and never decoded whole (PictureDecoding).
+            PictureDecoding.jpeg(rawBytes, CloudCaptureExtractor.SENT_LONG_EDGE, JPEG_QUALITY)
         }
 
     override suspend fun previewPages(context: Context, payload: CapturePayload): List<ByteArray> =
@@ -370,41 +370,6 @@ class StandaloneCaptureProcessingPort(
             temp.delete()
         }
     }
-
-    private fun scaleToJpeg(raw: ByteArray, maxLongEdge: Int): ByteArray? {
-        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(raw, 0, raw.size, opts)
-        val width = opts.outWidth
-        val height = opts.outHeight
-        if (width <= 0 || height <= 0) return raw
-        val longEdge = maxOf(width, height)
-        var sampleSize = 1
-        while (longEdge / (sampleSize * 2) >= maxLongEdge) sampleSize *= 2
-        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        val decoded = BitmapFactory.decodeByteArray(raw, 0, raw.size, decodeOpts)
-        return decoded?.let { compressScaledJpeg(it, maxLongEdge) }
-    }
-
-    private fun compressScaledJpeg(decoded: Bitmap, maxLongEdge: Int): ByteArray =
-        try {
-            val currentLong = maxOf(decoded.width, decoded.height)
-            val scaled = if (currentLong > maxLongEdge) {
-                val ratio = maxLongEdge.toFloat() / currentLong.toFloat()
-                decoded.scale(
-                    (decoded.width * ratio).toInt().coerceAtLeast(1),
-                    (decoded.height * ratio).toInt().coerceAtLeast(1),
-                )
-            } else {
-                decoded
-            }
-            ByteArrayOutputStream().use { out ->
-                scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
-                if (scaled !== decoded) scaled.recycle()
-                out.toByteArray()
-            }
-        } finally {
-            decoded.recycle()
-        }
 
     private companion object {
         const val PREVIEW_PDF_LIMIT = 8

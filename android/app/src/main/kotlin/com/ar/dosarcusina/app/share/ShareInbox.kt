@@ -2,6 +2,7 @@ package com.ar.dosarcusina.app.share
 
 import com.ar.dosarcusina.core.text.PaymentCardNumbers
 import com.ar.dosarcusina.core.values.MachineText
+import com.ar.dosarcusina.core.wording.ByteWording
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -118,6 +119,9 @@ class ShareInbox(val directory: File) {
     /** A file, or the share, would pass the inbox's limits. */
     class TooLarge : IOException("too large")
 
+    /** Text longer than text may be ([MAX_TEXT_BYTES]): text is read whole, wherever it is read. */
+    class TextTooLong : IOException("text too long")
+
     /** A share committed no file. */
     class NothingToSave : IOException("nothing to save")
 
@@ -182,20 +186,27 @@ class ShareInbox(val directory: File) {
         return if (received.renameTo(renamed)) renamed to kind else received to kind
     }
 
-    /** Makes a staged folder visible as an inbox item, in one rename. */
+    /**
+     * Makes a staged folder visible as an inbox item, in one rename, as [id], then marks each of the
+     * share's files it holds ([marking]) as delivered into it ([deliveredInto]). A share run again after
+     * Android closed the app between its commits and its kept outcome ([keptOutcome]) delivers only
+     * the files never marked, so none lands twice.
+     */
     fun commit(
         staging: File,
         payload: InboxItem.Payload,
         files: List<String>,
         originalName: String?,
         receivedAt: Instant = Instant.now(),
+        id: UUID = UUID.randomUUID(),
+        marking: List<UUID> = emptyList(),
     ): InboxItem {
         if (files.isEmpty()) {
             staging.deleteRecursively()
             throw NothingToSave()
         }
         val item = InboxItem(
-            id = UUID.randomUUID(),
+            id = id,
             receivedAt = receivedAt,
             payload = payload,
             files = files,
@@ -203,8 +214,48 @@ class ShareInbox(val directory: File) {
         )
         writeAtomically(File(staging, MANIFEST_NAME), MachineText.json(encode(item)))
         move(staging, folder(item.id))
+        for (file in marking) {
+            // A mark that can't be written only leaves a rerun as it was: never an error.
+            runCatching {
+                deliveredFolder.mkdirs()
+                writeAtomically(mark(file), item.id.toString().lowercase())
+            }
+        }
         return item
     }
+
+    /**
+     * The item a share's file ([file], [ShareDelivery.fileId]) was delivered into, kept for
+     * [DELIVERED_KEPT] even once the person filed or dismissed it; none when it never was.
+     */
+    fun deliveredInto(file: UUID): UUID? =
+        runCatching { UUID.fromString(mark(file).readText().trim()) }.getOrNull()
+
+    /** Forgets that [files] were delivered: a share stopped once they were took them back. */
+    fun forgetDelivered(files: List<UUID>) {
+        for (file in files) mark(file).delete()
+    }
+
+    /** What a share's confirmation said once its items were in ([keepOutcome]); none for any other. */
+    fun keptOutcome(share: UUID): JsonObject? = readJson(outcomeFile(share)) as? JsonObject
+
+    /**
+     * Keeps what [share]'s confirmation said, so a share run again after Android closed the app under it
+     * says it again and receives nothing. One that can't be kept leaves the rerun to the marks.
+     */
+    fun keepOutcome(share: UUID, outcome: JsonObject) {
+        runCatching {
+            deliveredFolder.mkdirs()
+            writeAtomically(outcomeFile(share), MachineText.json(outcome))
+        }
+    }
+
+    private val deliveredFolder: File get() = File(directory, DELIVERED_FOLDER_NAME)
+
+    private fun mark(file: UUID): File = File(deliveredFolder, file.toString().lowercase())
+
+    private fun outcomeFile(share: UUID): File =
+        File(deliveredFolder, OUTCOME_PREFIX + share.toString().lowercase() + ".json")
 
     /** Removes a staging folder that was never committed. */
     fun discard(staging: File) {
@@ -280,6 +331,9 @@ class ShareInbox(val directory: File) {
             .filter { it.name.startsWith(STAGING_PREFIX) }
             .filter { folder -> touched(folder)?.let { Duration.between(it, now) > LONGEST_SHARE } == true }
             .forEach { it.deleteRecursively() }
+        deliveredFolder.listFiles().orEmpty()
+            .filter { mark -> touched(mark)?.let { Duration.between(it, now) > DELIVERED_KEPT } == true }
+            .forEach { it.delete() }
     }
 
     // Previews (the app)
@@ -411,6 +465,15 @@ class ShareInbox(val directory: File) {
         /** Most bytes one share may add to the inbox, across all its files. */
         const val MAX_SHARE_BYTES: Long = 150L * 1024 * 1024
 
+        /**
+         * Longest text accepted, shared or picked, in UTF-8 bytes: text is read whole, to show and to
+         * read, and a document's text is far shorter (a long contract is a few hundred kilobytes).
+         */
+        const val MAX_TEXT_BYTES: Long = 1L shl 20
+
+        /** The text limit in words („1 MB”), for what is said when text is longer. */
+        val textLimitWords: String get() = ByteWording.memory(MAX_TEXT_BYTES)
+
         /** How much of a file is read at a time while copying it. */
         const val CHUNK_LENGTH: Int = 1 shl 20
 
@@ -423,9 +486,17 @@ class ShareInbox(val directory: File) {
          */
         val LONGEST_SHARE: Duration = Duration.ofHours(1)
 
+        /**
+         * How long a share's kept outcome and its files' marks stay: a share's screen Android closed can
+         * come back from the recent apps for as long as its task lives, which a week covers with room to spare.
+         */
+        val DELIVERED_KEPT: Duration = Duration.ofDays(7)
+
         internal const val STAGING_PREFIX = ".staging-"
         internal const val MANIFEST_NAME = "manifest.json"
         internal const val ASIDE_FOLDER_NAME = ".unreadable"
+        internal const val DELIVERED_FOLDER_NAME = ".delivered"
+        private const val OUTCOME_PREFIX = "share-"
         internal const val FAILURE_LOG_NAME = ".share-failures.json"
         private const val LOCK_NAME = ".lock"
         private const val PREVIEW_NAME = "preview.json"
