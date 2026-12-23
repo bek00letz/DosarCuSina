@@ -5,6 +5,7 @@ import androidx.room3.withWriteTransaction
 import com.ar.dosarcusina.catalog.Catalog
 import com.ar.dosarcusina.store.schema.StoredMoment
 import com.ar.dosarcusina.store.search.SearchChanges
+import com.ar.dosarcusina.store.security.NewlySealedCodes
 import com.ar.dosarcusina.store.security.SecretsKeptSealed
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,6 +71,9 @@ class UnitOfWork(
     /** The unit open on this thread for [store], if any. */
     internal class Scope(val origin: ChangeOrigin, var now: Instant?, val step: Step, var receipt: UndoReceipt?) {
         val afterCommit = ArrayList<() -> Unit>()
+
+        /** Whether the person's step saved a code newly sealed to the binder's pair ([NewlySealedCodes]). */
+        var savedNewCode = false
     }
 
     /** Whether a unit of work is open on this thread. */
@@ -77,6 +81,7 @@ class UnitOfWork(
 
     private val generationState = MutableStateFlow(0L)
     private val savedListeners = CopyOnWriteArrayList<(SearchChanges) -> Unit>()
+    private val codeListeners = CopyOnWriteArrayList<() -> Unit>()
 
     /** Increments after every unit that wrote changes to the store. */
     val generation: StateFlow<Long> = generationState.asStateFlow()
@@ -84,6 +89,15 @@ class UnitOfWork(
     /** Registers [listener] to run after every unit that wrote changes to the store. */
     fun onSaved(listener: (SearchChanges) -> Unit) {
         savedListeners += listener
+    }
+
+    /**
+     * Registers [listener] to run once a step of the person's is kept that wrote a code newly sealed to the
+     * binder's pair (a PIN typed and saved): never for a step the app takes by itself (a code moved), a
+     * backup's writer, undo, a step that failed, or a save that kept its codes as they were.
+     */
+    fun onCodeSaved(listener: () -> Unit) {
+        codeListeners += listener
     }
 
     /** A failure the next save is to meet, for tests: cleared after one use. */
@@ -175,6 +189,7 @@ class UnitOfWork(
         if (wrote) {
             generationState.value += 1L
             for (listener in savedListeners) log.attempt("Notifying save listener") { listener(changes) }
+            if (scope.savedNewCode) for (listener in codeListeners) log.attempt(CODE_SAVED) { listener() }
         }
         afterSaving(log, scope.afterCommit)
         return result
@@ -191,6 +206,7 @@ class UnitOfWork(
         FreeText.mask(step)
         SecretsKeptSealed.check(step, Catalog.builtIn)
         ChangeTimes.stamp(step, scope.origin, now)
+        scope.savedNewCode = scope.origin == ChangeOrigin.PERSON && NewlySealedCodes.written(step)
         val receipt = scope.receipt
         val pending = receipt?.prepare(step, store.files, undoRoot)
         val wrote = step.hasChanges
@@ -219,6 +235,8 @@ class UnitOfWork(
     }
 
 }
+
+private const val CODE_SAVED = "Notifying a code saved"
 
 private fun namedFiles(store: BinderStore): Set<String> =
     runBlocking { store.reading { it.withReadTransaction { it.files().named().toSet() } } }
