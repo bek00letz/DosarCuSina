@@ -30,12 +30,19 @@ val LocalOpenBinder = staticCompositionLocalOf<OpenBinder> {
 /**
  * Observes the current [BinderSnapshot] and [BinderLocks] together, recomposing whenever any save
  * writes to the database or any lock changes on this phone.
+ *
+ * While [holding] (a page whose own save is ending it, [ScreenSaves.holdsWhatItShowed]), the page
+ * keeps the snapshot it last drew, so the record that save takes away still shows while the page
+ * leaves. The locks are never held: they are read again for that snapshot whenever a lock changes.
  */
 @Composable
-fun rememberBinderView(): Pair<BinderSnapshot, BinderLocks> {
+fun rememberBinderView(holding: Boolean = false): Pair<BinderSnapshot, BinderLocks> {
     val binder = LocalOpenBinder.current
-    val snap by binder.snapshot.collectAsState()
+    val live by binder.snapshot.collectAsState()
     val lockGeneration by binder.locks.choices.generation.collectAsState()
+    val drawn = remember { arrayOfNulls<BinderSnapshot>(1) }
+    val snap = drawn[0]?.takeIf { holding } ?: live
+    drawn[0] = snap
     return remember(snap, lockGeneration) {
         snap to binder.binderLocks(snap)
     }
@@ -48,28 +55,37 @@ fun UndoReceipt.asDSUndo(): DSUndo = object : DSUndo {
     override fun undo() = this@asDSUndo.undo()
 }
 
-/** Shows an undoable toast via [DSToastCenter] and discards [receipt] when the toast leaves unused. */
+/** Shows an undoable toast via [DSToastCenter] ([undoToast]). */
 fun DSToastCenter.showUndo(
     title: String,
     receipt: UndoReceipt,
     tone: DSToastTone = DSToastTone.DONE,
     offer: DSToast.Offer? = null,
     afterUndo: (() -> Unit)? = null,
-    durationMillis: Long = if (tone == DSToastTone.DELETED || offer != null) {
+) {
+    show(undoToast(title, receipt, tone, offer, afterUndo))
+}
+
+/**
+ * An undoable toast for [receipt], which it discards when the toast leaves unused: what a save hands
+ * [ScreenSaves.run] to show on the shell, whether or not its screen is still there.
+ */
+fun undoToast(
+    title: String,
+    receipt: UndoReceipt,
+    tone: DSToastTone = DSToastTone.DONE,
+    offer: DSToast.Offer? = null,
+    afterUndo: (() -> Unit)? = null,
+): DSToast = DSToast(
+    title = title,
+    tone = tone,
+    undo = receipt.asDSUndo(),
+    afterUndo = afterUndo,
+    offer = offer,
+    whenGone = { receipt.discard() },
+    durationMillis = if (tone == DSToastTone.DELETED || offer != null) {
         DSToast.LONGER_MILLIS
     } else {
         DSToast.STANDARD_MILLIS
     },
-) {
-    show(
-        DSToast(
-            title = title,
-            tone = tone,
-            undo = receipt.asDSUndo(),
-            afterUndo = afterUndo,
-            offer = offer,
-            whenGone = { receipt.discard() },
-            durationMillis = durationMillis,
-        ),
-    )
-}
+)

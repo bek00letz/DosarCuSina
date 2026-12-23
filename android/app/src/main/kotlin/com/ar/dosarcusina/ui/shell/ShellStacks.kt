@@ -25,17 +25,25 @@ import com.ar.dosarcusina.ui.upcoming.ReadinessScreen
 import com.ar.dosarcusina.ui.upcoming.UpcomingRoot
 
 /**
- * One place on a tab's back stack: the tab's first screen ([route] null) or a pushed route, keyed
- * by its place so the same route twice on a stack keeps two states.
+ * One place on a tab's back stack: the tab's first screen ([route] null) or a pushed route. It is
+ * keyed by its route and which time that route stands on the stack ([occurrence]: 0 for the first),
+ * never by its place, so the same route twice keeps two states and a page keeps its own (its scroll,
+ * an open sheet, what was typed) when a page under it leaves ([ShellRouter.leave]).
  */
-data class ShellEntry(val tab: AppTab, val index: Int, val route: AppRoute?) {
+data class ShellEntry(val tab: AppTab, val occurrence: Int, val route: AppRoute?) {
     /** What the entry's saved state is kept under. */
-    val key: String get() = "${tab.name}/$index/$route"
+    val key: String get() = "${tab.name}/$route/$occurrence"
 }
 
 /** The entries of [tab]'s stack, its first screen first. */
-fun ShellRouter.entries(tab: AppTab): List<ShellEntry> =
-    listOf(ShellEntry(tab, 0, null)) + stack(tab).mapIndexed { index, route -> ShellEntry(tab, index + 1, route) }
+fun ShellRouter.entries(tab: AppTab): List<ShellEntry> {
+    val seen = mutableMapOf<AppRoute, Int>()
+    return listOf(ShellEntry(tab, 0, null)) + stack(tab).map { route ->
+        val occurrence = seen[route] ?: 0
+        seen[route] = occurrence + 1
+        ShellEntry(tab, occurrence, route)
+    }
+}
 
 /**
  * The tabs: only the showing one is drawn, each keeping its screens' state while another shows.

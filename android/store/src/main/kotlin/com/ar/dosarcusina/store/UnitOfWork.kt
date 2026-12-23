@@ -61,6 +61,11 @@ class UnitOfWork(
     internal val clock: () -> Instant = Instant::now,
     /** Where receipts keep the pictures their steps took ([UndoFiles]): the app's cache folder. */
     private val undoRoot: File = File(System.getProperty("java.io.tmpdir"), "Anulare"),
+    /**
+     * Run as every outermost step starts, on its thread, before anything is read or written: every
+     * save passes here. The app's notes a step on the main thread; the store knows nothing of threads.
+     */
+    private val beforeStep: () -> Unit = {},
 ) {
     /** The unit open on this thread for [store], if any. */
     internal class Scope(val origin: ChangeOrigin, var now: Instant?, val step: Step, var receipt: UndoReceipt?) {
@@ -139,6 +144,7 @@ class UnitOfWork(
     }
 
     private fun <T> run(origin: ChangeOrigin, now: Instant?, receipt: UndoReceipt?, work: (Step) -> T): T {
+        beforeStep()
         runBlocking { store.writing.lock() }
         if (store.isClosed) {
             store.writing.unlock()

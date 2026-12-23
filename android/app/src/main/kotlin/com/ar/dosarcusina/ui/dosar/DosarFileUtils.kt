@@ -161,13 +161,14 @@ object DocumentMedia {
     /**
      * A section's photo from a picked one, read within a document's limit ([PickedFileStorage.bytes])
      * and kept as [sectionPhoto] makes it. One too large or that isn't a picture the phone opens throws,
-     * in words the person is shown ([CaptureInput.InputError]).
+     * in words the person is shown ([CaptureInput.InputError]). It reads the file there and then, so it
+     * runs away from the main thread: as the first part of the save that keeps it.
      */
-    suspend fun readPickedPhoto(context: Context, uri: Uri): StoredFile = withContext(Dispatchers.IO) {
+    fun readPickedPhoto(context: Context, uri: Uri): StoredFile {
         val picked = PickedFileStorage.bytes(context, uri) ?: throw CaptureInput.InputError.PhotoDidNotOpen()
         val bytes = sectionPhoto(picked) ?: throw CaptureInput.InputError.PhotoDidNotOpen()
         val digest = Digests.sha256(bytes)
-        object : StoredFile {
+        return object : StoredFile {
             override val sha256: String = digest
             override val size: Long = bytes.size.toLong()
             override fun open(): InputStream = bytes.inputStream()
