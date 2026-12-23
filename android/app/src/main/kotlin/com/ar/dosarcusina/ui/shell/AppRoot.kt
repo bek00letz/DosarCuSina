@@ -1,6 +1,11 @@
 package com.ar.dosarcusina.ui.shell
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
+import android.os.PowerManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +27,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -39,11 +46,14 @@ import com.ar.dosarcusina.ui.ds.DSDelayedProgress
 import com.ar.dosarcusina.ui.ds.DSErrorState
 import com.ar.dosarcusina.ui.ds.DSSecondaryButton
 import com.ar.dosarcusina.ui.ds.DSSpace
+import com.ar.dosarcusina.ui.ds.LocalPickerStay
+import com.ar.dosarcusina.ui.ds.PickerStay
 import com.ar.dosarcusina.ui.ds.ProvideToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.AppLockChoice
 import com.ar.dosarcusina.ui.locks.AppLockGate
 import com.ar.dosarcusina.ui.locks.ApplyWindowPrivacy
+import com.ar.dosarcusina.ui.locks.AwayTime
 import com.ar.dosarcusina.ui.locks.LocalAppCovered
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.LockCover
@@ -105,6 +115,7 @@ fun AppRoot(
     LaunchedEffect(windowFocused, unlockSession) {
         if (windowFocused) unlockSession.onForegrounded()
     }
+    val pickerStay = rememberPickerStay(unlockSession)
 
     val appLockOn = AppLockChoice.isOn(preferences)
     LaunchedEffect(appLockOn, unlockSession.isUnlocked) {
@@ -114,6 +125,7 @@ fun AppRoot(
     CompositionLocalProvider(
         LocalAppGraph provides graph,
         LocalUnlockSession provides unlockSession,
+        LocalPickerStay provides pickerStay,
     ) {
         Box(Modifier.fillMaxSize().background(DS.colors.background)) {
             when (val state = binderState) {
@@ -341,5 +353,30 @@ private fun LandOnInbox(graph: AppGraph, navigator: AppNavigator, isBusy: () -> 
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+}
+
+/**
+ * Tells [session] when a picker the app opened starts and answers ([LocalPickerStay]), and when the
+ * screen goes off, which is always time away, even in a picker ([AwayTime.screenOff]).
+ */
+@Composable
+private fun rememberPickerStay(session: UnlockSession): PickerStay {
+    val context = LocalContext.current
+    DisposableEffect(context, session) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) =
+                session.onScreenOff(context.getSystemService(PowerManager::class.java)?.isInteractive == true)
+        }
+        val screenOff = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        ContextCompat.registerReceiver(context, receiver, screenOff, ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    return remember(session) {
+        object : PickerStay {
+            override fun opened() = session.away.pickerOpened()
+
+            override fun answered() = session.away.pickerAnswered()
+        }
     }
 }

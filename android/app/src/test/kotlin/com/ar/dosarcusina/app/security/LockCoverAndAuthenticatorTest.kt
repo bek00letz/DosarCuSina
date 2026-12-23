@@ -92,25 +92,25 @@ class LockCoverAndAuthenticatorTest {
             monotonicClock = { 0L },
         )
         // No lock on: nothing is asked.
-        assertEquals(UnlockResult.SUCCESS, session.confirmWholeBinder(false, false, "Copie"))
+        assertEquals(UnlockResult.SUCCESS, session.confirmFresh("Copie", whenLocked = false))
         assertEquals(0, calls)
 
-        // A section locked, session closed: asked, and the session stays closed.
-        assertEquals(UnlockResult.SUCCESS, session.confirmWholeBinder(false, true, "Copie"))
+        // A lock on, session closed: asked, and the session stays closed.
+        assertEquals(UnlockResult.SUCCESS, session.confirmFresh("Copie", whenLocked = true))
         assertEquals(1, calls)
         assertFalse(session.isUnlocked)
 
-        // The app lock alone counts, and with the session open it still asks every time.
+        // With the session open it still asks every time.
         session.unlock("Open")
         calls = 0
-        assertEquals(UnlockResult.SUCCESS, session.confirmWholeBinder(true, false, "Copie"))
-        assertEquals(UnlockResult.SUCCESS, session.confirmWholeBinder(false, true, "Copie"))
+        assertEquals(UnlockResult.SUCCESS, session.confirmFresh("Copie", whenLocked = true))
+        assertEquals(UnlockResult.SUCCESS, session.confirmFresh("Copie", whenLocked = true))
         assertEquals(2, calls)
         assertTrue(session.isUnlocked)
 
         // Refused: no backup, and the open session isn't closed by it.
         answer = UnlockResult.CANCELLED
-        assertEquals(UnlockResult.CANCELLED, session.confirmWholeBinder(true, true, "Copie"))
+        assertEquals(UnlockResult.CANCELLED, session.confirmFresh("Copie", whenLocked = true))
         assertTrue(session.isUnlocked)
     }
 
@@ -125,16 +125,16 @@ class LockCoverAndAuthenticatorTest {
             },
             monotonicClock = { 0L },
         )
-        assertEquals(UnlockResult.SUCCESS, session.confirmSharing(fromLockedCategory = false, reason = "Trimite"))
+        assertEquals(UnlockResult.SUCCESS, session.confirmFresh("Trimite", whenLocked = false))
         assertEquals(0, calls, "An open category's document goes without asking")
 
         session.unlock("Open")
         calls = 0
-        assertEquals(UnlockResult.SUCCESS, session.confirmSharing(fromLockedCategory = true, reason = "Trimite"))
+        assertEquals(UnlockResult.SUCCESS, session.confirmFresh("Trimite", whenLocked = true))
         assertEquals(1, calls, "With the session open it still asks")
 
         answer = UnlockResult.CANCELLED
-        assertEquals(UnlockResult.CANCELLED, session.confirmSharing(fromLockedCategory = true, reason = "Trimite"))
+        assertEquals(UnlockResult.CANCELLED, session.confirmFresh("Trimite", whenLocked = true))
         assertTrue(session.isUnlocked, "A refusal sends nothing and leaves the session as it was")
     }
 

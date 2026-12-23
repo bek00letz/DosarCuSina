@@ -46,7 +46,7 @@ class NoScreenLockTest {
         assertEquals(UnlockResult.SUCCESS, session.confirmFresh("Arată codul"))
         assertEquals(
             UnlockResult.SUCCESS,
-            session.confirmWholeBinder(appLockOn = true, anySectionLocked = true, reason = "Copie"),
+            session.confirmFresh("Copie", whenLocked = true),
         )
         assertEquals(UnlockResult.SUCCESS, session.confirmClosing("Termen"))
         assertNotNull(session.confirmLowering("Oprește protecția"))
