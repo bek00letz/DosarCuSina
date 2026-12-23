@@ -26,10 +26,9 @@ object PictureDecoding {
             inSampleSize = PictureSize.sampleSize(bounds.outWidth, bounds.outHeight, longEdge)
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
-        val upright = turned(decoded, orientation(bytes))
-        if (upright !== decoded) decoded.recycle()
-        return upright
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.let { decoded ->
+            turned(decoded, orientation(bytes)).also { if (it !== decoded) decoded.recycle() }
+        }
     }
 
     /** [bitmap] brought down to [longEdge] on its long side ([PictureSize.fitted]); itself when within it. */
