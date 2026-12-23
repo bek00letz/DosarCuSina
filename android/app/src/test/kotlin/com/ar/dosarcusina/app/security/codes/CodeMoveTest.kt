@@ -43,15 +43,18 @@ class CodeMoveTest {
     private val random = SecureRandom()
     private val legacy = LegacyCodes(KeystoreSecretSealer.ephemeral(), keyKept = { true }, forgetKey = {})
     private val failures = mutableListOf<String>()
-    private val vault = CodeVault(
-        legacy = legacy,
-        phoneKeys = SoftwarePhoneKeys(),
-        file = KeysFileStore(File(folder, "secrets")) {},
-        hasScreenLock = { false },
-        log = PersistenceLog { failures += it.step },
-        random = random,
-        recoveryIterations = FEW_ROUNDS,
-    )
+    // Made once JUnit has given the test its folder.
+    private val vault by lazy {
+        CodeVault(
+            legacy = legacy,
+            phoneKeys = SoftwarePhoneKeys(),
+            file = KeysFileStore(File(folder, "secrets")) {},
+            hasScreenLock = { false },
+            log = PersistenceLog { failures += it.step },
+            random = random,
+            recoveryIterations = FEW_ROUNDS,
+        )
+    }
     private val session = UnlockSession(prompt = LockPrompt { UnlockResult.SUCCESS }, monotonicClock = { 0L })
 
     private fun openBinder(): OpenBinder {
