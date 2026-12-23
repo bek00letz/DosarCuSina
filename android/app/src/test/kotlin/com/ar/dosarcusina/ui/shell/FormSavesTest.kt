@@ -144,7 +144,7 @@ class FormSavesTest {
         assertEquals(DSToastTone.FAILURE, onMain { toasts.toast?.tone })
         assertNull(failing.waiting(), "nothing waits for a form that is gone")
 
-        onMain { toasts.toast?.let(toasts::takeBack) }
+        onMain { toasts.toast?.let { toasts.dismiss(it.id) } }
         val saving = FormSaves<String>(saves)
         val again = CountDownLatch(1)
         saving.tap(save = { again.await(WAIT_SECONDS, TimeUnit.SECONDS); 1 })

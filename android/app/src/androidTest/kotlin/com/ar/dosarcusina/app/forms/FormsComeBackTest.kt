@@ -67,7 +67,7 @@ class FormsComeBackTest {
                 screen.tap("Atașează factura")
                 screen.tap("Din Fișiere")
                 screen.waitFor("the invoice to be read") { screen.exists(hasText(REMOVE_PAPER)) }
-                screen.type("Notă", NOTE)
+                screen.writeWork(NOTE)
                 saved.watching(scenario) { scenario.recreate() }
 
                 screen.waitFor("the form made again") { screen.exists(hasSetTextAction() and hasText(NOTE)) }
@@ -85,7 +85,7 @@ class FormsComeBackTest {
         records.open(AppRoute.Intake).use { scenario ->
             screen.tap("Vizită")
             screen.tap(car.name)
-            screen.type("Notă", NOTE)
+            screen.writeWork(NOTE)
             scenario.recreate()
             screen.waitFor("the visit form made again") { screen.exists(hasSetTextAction() and hasText(NOTE)) }
         }
@@ -96,7 +96,7 @@ class FormsComeBackTest {
         val car = records.car()
         records.open(AppRoute.AddVisit(car.id)).use { scenario ->
             screen.type("Total", "350")
-            screen.type("Notă", NOTE)
+            screen.writeWork(NOTE)
             screen.tap(SAVE_VISIT)
             scenario.recreate()
             screen.waitFor("the visit filed") { records.visits(car) == 1 }
@@ -150,6 +150,12 @@ class FormsComeBackTest {
             screen.waitFor("the sheet to close") { !screen.exists(hasSetTextAction() and hasText(NOTE)) }
             assertEquals(1, records.completions(deadline))
         }
+    }
+
+    /** Writes [words] as a row of the visit's own work: a car's service asks what was done, not a note. */
+    private fun FormOnScreen.writeWork(words: String) {
+        tap("Adaugă un rând")
+        type("Ce s-a lucrat", words)
     }
 
     private companion object {
