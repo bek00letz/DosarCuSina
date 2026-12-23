@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -96,6 +97,13 @@ fun AppRoot(
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    // In split screen the app never leaves the front while the phone's screen lock is changed in the
+    // other half: the lock is read again as soon as the person comes back to the app's window.
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(windowFocused, unlockSession) {
+        if (windowFocused) unlockSession.onForegrounded()
     }
 
     val appLockOn = AppLockChoice.isOn(preferences)
