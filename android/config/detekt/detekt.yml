@@ -87,3 +87,25 @@ dosar:
     # Tests may decode plainly, to check what another app's decoder would see.
     includes: ['**/src/main/**']
     excludes: ['**/app/media/PictureDecoding.kt']
+  DosarSaveOutsideScreenSaves:
+    active: true
+    # Screens run a binder's step through their ScreenSaves, in the order tapped. Those still moving one
+    # to the pool themselves are listed here; the list only shrinks.
+    includes: ['**/src/main/**/ui/**']
+    excludes:
+      - '**/ui/add/AddRoot.kt'
+      - '**/ui/add/CustomCategoryForm.kt'
+      - '**/ui/add/DeadlineForm.kt'
+      - '**/ui/capture/CapturePorts.kt'
+      - '**/ui/dosar/AddPersonalDocumentFlow.kt'
+      - '**/ui/dosar/AddSectionFlow.kt'
+      - '**/ui/dosar/AddVisitFlow.kt'
+      - '**/ui/dosar/DosarFileUtils.kt'
+      - '**/ui/ds/DSPrompts.kt'
+      - '**/ui/onboarding/OnboardingFlow.kt'
+      - '**/ui/readiness/ReadinessActionsHost.kt'
+      - '**/ui/search/SearchScreen.kt'
+      - '**/ui/settings/BackupFlow.kt'
+      - '**/ui/settings/DataRepairsScreen.kt'
+      - '**/ui/settings/IssuerLessonsScreen.kt'
+      - '**/ui/upcoming/ObligationCompleteSheet.kt'
