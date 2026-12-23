@@ -1,15 +1,13 @@
 package com.ar.dosarcusina.app.capture
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.camera.core.ImageProxy
 import androidx.core.graphics.createBitmap
-import androidx.exifinterface.media.ExifInterface
+import com.ar.dosarcusina.app.media.PictureDecoding
 import com.ar.dosarcusina.catalog.CatalogComponentResolver
 import com.ar.dosarcusina.core.capture.CaptureAnalyzer
 import com.ar.dosarcusina.core.capture.CaptureBarcode
@@ -24,7 +22,6 @@ import com.ar.dosarcusina.core.capture.LessonBook
 import com.ar.dosarcusina.core.capture.RecognizedLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.time.Instant
 import kotlin.math.max
@@ -421,35 +418,16 @@ class CaptureInputProcessor(
         const val PDF_READING_LONG_EDGE = 2000
         private const val MIN_DIGITAL_TEXT_CHARS = 40
 
-        /** Decodes an image from [bytes], applying EXIF orientation and downsampling to [maxLongEdge]. */
+        /** Decodes an image from [bytes] upright, at about [maxLongEdge] ([PictureDecoding.upright]). */
         fun decodeImageBytes(
             bytes: ByteArray,
             maxLongEdge: Int = PagePerspectiveWarp.READABLE_LONG_EDGE,
         ): CapturePixelBuffer? {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            val raw = if (bounds.outWidth > 0 && bounds.outHeight > 0) {
-                val sampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, maxLongEdge)
-                val decodeOpts = BitmapFactory.Options().apply {
-                    inSampleSize = sampleSize
-                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
-            } else {
-                null
-            }
-            return raw?.let { decoded ->
-                val orientation = runCatching {
-                    ExifInterface(ByteArrayInputStream(bytes))
-                        .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-                }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
-                val upright = applyExifOrientation(decoded, orientation)
-                try {
-                    PagePerspectiveWarp.fromBitmap(upright)
-                } finally {
-                    if (upright !== decoded) upright.recycle()
-                    decoded.recycle()
-                }
+            val upright = PictureDecoding.upright(bytes, maxLongEdge) ?: return null
+            return try {
+                PagePerspectiveWarp.fromBitmap(upright)
+            } finally {
+                upright.recycle()
             }
         }
 
@@ -474,36 +452,6 @@ class CaptureInputProcessor(
                 }
             } ?: return null
             return raw.rotated(quarterTurns)
-        }
-
-        private fun computeInSampleSize(width: Int, height: Int, maxLongEdge: Int): Int {
-            var inSample = 1
-            val longEdge = max(width, height)
-            while (longEdge / (inSample * 2) >= maxLongEdge) {
-                inSample *= 2
-            }
-            return inSample
-        }
-
-        private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
-            val matrix = Matrix()
-            when (orientation) {
-                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
-                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
-                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
-                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
-                ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
-                ExifInterface.ORIENTATION_TRANSPOSE -> {
-                    matrix.postRotate(90f)
-                    matrix.postScale(-1f, 1f)
-                }
-                ExifInterface.ORIENTATION_TRANSVERSE -> {
-                    matrix.postRotate(270f)
-                    matrix.postScale(-1f, 1f)
-                }
-                else -> return bitmap
-            }
-            return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
         }
     }
 }

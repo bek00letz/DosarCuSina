@@ -14,9 +14,9 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
 import com.ar.dosarcusina.app.capture.CaptureInput
 import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.media.PictureDecoding
 import com.ar.dosarcusina.app.phone.ShareFileProvider
 import com.ar.dosarcusina.archive.v3.Digests
 import com.ar.dosarcusina.archive.v3.PageFraming
@@ -115,26 +115,31 @@ object DocumentMedia {
     private fun decodeSampled(file: StoredFile, maxSide: Int): Bitmap? = try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         file.open().use { BitmapFactory.decodeStream(it, null, bounds) }
-        val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds, maxSide) }
+        var sample = 1
+        while (bounds.outWidth / sample > maxSide || bounds.outHeight / sample > maxSide) sample *= SAMPLE_STEP
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
         file.open().use { BitmapFactory.decodeStream(it, null, opts) }
     } catch (_: Exception) {
         null
     }
 
-    /** [bytes] decoded at about [maxSide], never whole; none when they aren't a picture the phone opens. */
-    private fun decodeSampled(bytes: ByteArray, maxSide: Int): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds, maxSide) }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-    }
-
-    /** The fewest halvings that bring both sides within [maxSide]. */
-    private fun sampleSize(bounds: BitmapFactory.Options, maxSide: Int): Int {
-        var sample = 1
-        while (bounds.outWidth / sample > maxSide || bounds.outHeight / sample > maxSide) sample *= SAMPLE_STEP
-        return sample
+    /**
+     * A section's photo as it is kept: upright, [PHOTO_MAX_SIDE] on its long side (or as it came when
+     * smaller), written again as a JPEG, so no rotation mark is left to read; none when [picked] isn't a
+     * picture the phone opens ([PictureDecoding]).
+     */
+    fun sectionPhoto(picked: ByteArray): ByteArray? {
+        val upright = PictureDecoding.upright(picked, PHOTO_MAX_SIDE) ?: return null
+        val kept = PictureDecoding.fitted(upright, PHOTO_MAX_SIDE)
+        return try {
+            ByteArrayOutputStream().use { out ->
+                kept.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+                out.toByteArray()
+            }
+        } finally {
+            if (kept !== upright) kept.recycle()
+            upright.recycle()
+        }
     }
 
     fun applyFraming(source: Bitmap, framing: PageFraming?): Bitmap {
@@ -166,24 +171,13 @@ object DocumentMedia {
     }
 
     /**
-     * A section's photo from a picked one, at most [PHOTO_MAX_SIDE] on its long side: read within a
-     * document's limit ([PickedFileStorage.bytes]) and decoded at about the size kept, never whole.
-     * One too large or that isn't a picture the phone opens throws, in words the person is shown
-     * ([CaptureInput.InputError]).
+     * A section's photo from a picked one, read within a document's limit ([PickedFileStorage.bytes])
+     * and kept as [sectionPhoto] makes it. One too large or that isn't a picture the phone opens throws,
+     * in words the person is shown ([CaptureInput.InputError]).
      */
     suspend fun readPickedPhoto(context: Context, uri: Uri): StoredFile = withContext(Dispatchers.IO) {
         val picked = PickedFileStorage.bytes(context, uri) ?: throw CaptureInput.InputError.PhotoDidNotOpen()
-        val raw = decodeSampled(picked, PHOTO_MAX_SIDE) ?: throw CaptureInput.InputError.PhotoDidNotOpen()
-        val scale = maxOf(raw.width, raw.height).toFloat() / PHOTO_MAX_SIDE
-        val target = if (scale > 1f) {
-            raw.scale((raw.width / scale).toInt().coerceAtLeast(1), (raw.height / scale).toInt().coerceAtLeast(1))
-        } else {
-            raw
-        }
-        val bytes = ByteArrayOutputStream().use { out ->
-            target.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
-            out.toByteArray()
-        }
+        val bytes = sectionPhoto(picked) ?: throw CaptureInput.InputError.PhotoDidNotOpen()
         val digest = Digests.sha256(bytes)
         object : StoredFile {
             override val sha256: String = digest
