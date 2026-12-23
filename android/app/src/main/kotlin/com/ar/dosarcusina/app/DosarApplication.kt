@@ -139,8 +139,15 @@ class DosarApplication : Application() {
             },
         )
         graph.start(scope)
-        // The codes' keys are readied once the binder is open, away from it: until then codes are sealed and
-        // opened as before.
+        followCodes(codes, legacy, log)
+        TimeChanges.listenWhileRunning(this)
+    }
+
+    /**
+     * The codes' keys readied once the binder is open, away from it (until then codes are sealed and opened
+     * as before), and followed while the app runs.
+     */
+    private fun followCodes(codes: CodeVault, legacy: LegacyCodes, log: PhoneLog) {
         scope.launch(Dispatchers.IO) {
             val binder = graph.binder.filterIsInstance<BinderState.Ready>().first().binder
             codes.prepare(binderHoldsSealedToAPair = BinderCodes.holdsSealedToAPair(binder.snapshot.value))
@@ -156,7 +163,6 @@ class DosarApplication : Application() {
                 }
             }
         }
-        TimeChanges.listenWhileRunning(this)
     }
 
     /** The folder's own entries made durable after a rename; where the phone refuses, they stay as it left them. */
