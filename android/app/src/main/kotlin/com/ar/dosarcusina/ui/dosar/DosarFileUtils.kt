@@ -289,10 +289,17 @@ object DocumentSharer {
         // At its full sharpness, as it is kept: upright, then its framing.
         return PictureDecoding.readable {
             PictureDecoding.upright(file::open, PictureDecoding.WHOLE)?.let { raw ->
+                // Each page is decoded whole: both bitmaps go as soon as its PNG is written, so a document of
+                // several large pages never holds them all at once.
                 val framed = DocumentMedia.applyFraming(raw, picture.framing)
-                ByteArrayOutputStream().use { out ->
-                    framed.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, out)
-                    out.toByteArray()
+                try {
+                    ByteArrayOutputStream().use { out ->
+                        framed.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, out)
+                        out.toByteArray()
+                    }
+                } finally {
+                    if (framed !== raw) framed.recycle()
+                    raw.recycle()
                 }
             }
         }
