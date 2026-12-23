@@ -1,6 +1,5 @@
 package com.ar.dosarcusina.ui.add
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -37,6 +36,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ar.dosarcusina.app.ScreenshotStage
 import com.ar.dosarcusina.app.capture.CaptureInput
+import com.ar.dosarcusina.app.media.PictureDecoding
+import com.ar.dosarcusina.app.share.CaptureInboxPreviewer
 import com.ar.dosarcusina.app.share.InboxItem
 import com.ar.dosarcusina.app.share.UnreadableInboxItem
 import com.ar.dosarcusina.app.wording.SaveFailureWording
@@ -553,7 +554,7 @@ private fun rememberThumbnail(file: File?): ImageBitmap? {
     LaunchedEffect(file) {
         bitmap = file?.let { kept ->
             withContext(Dispatchers.IO) {
-                runCatching { BitmapFactory.decodeFile(kept.path)?.asImageBitmap() }.getOrNull()
+                PictureDecoding.shown(kept::inputStream, CaptureInboxPreviewer.THUMBNAIL_LONG_EDGE)?.asImageBitmap()
             }
         }
     }

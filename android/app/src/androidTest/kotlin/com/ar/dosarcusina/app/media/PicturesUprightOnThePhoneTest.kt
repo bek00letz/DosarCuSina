@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ar.dosarcusina.archive.v3.PageFraming
 import com.ar.dosarcusina.ui.dosar.DocumentMedia
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -43,6 +44,45 @@ class PicturesUprightOnThePhoneTest {
         assertEquals(20, plain.width)
         assertEquals(40, plain.height)
         assertTrue(isRed(plain.getPixel(10, 8)))
+    }
+
+    @Test
+    fun aMarkedPhotoKeptWholeIsDrawnUprightAsAPage() {
+        val photo = markedPhoto()
+        val page = DocumentMedia.pagePicture({ photo.inputStream() }, framing = null)
+        assertNotNull(page)
+        assertEquals(20, page!!.width)
+        assertEquals(40, page.height)
+        assertTrue(isRed(page.getPixel(10, 8)))
+        assertTrue(isBlue(page.getPixel(10, 32)))
+    }
+
+    @Test
+    fun aPagesFramingIsForTheUprightPicture() {
+        val photo = markedPhoto()
+        // A quarter turn on the upright page (red on top): red on the right, 40 wide and 20 tall.
+        val turned = DocumentMedia.pagePicture({ photo.inputStream() }, PageFraming(quarterTurns = 1))
+        assertNotNull(turned)
+        assertEquals(40, turned!!.width)
+        assertEquals(20, turned.height)
+        assertTrue(isRed(turned.getPixel(32, 10)))
+        assertTrue(isBlue(turned.getPixel(8, 10)))
+        // The left half of the upright page keeps both colours, top and bottom; of the picture as
+        // stored it would be red alone.
+        val leftHalf = listOf(0.0 to 0.0, 0.5 to 0.0, 0.5 to 1.0, 0.0 to 1.0)
+        val cropped = DocumentMedia.pagePicture({ photo.inputStream() }, PageFraming(crop = leftHalf))
+        assertNotNull(cropped)
+        assertEquals(10, cropped!!.width)
+        assertEquals(40, cropped.height)
+        assertTrue(isRed(cropped.getPixel(5, 8)))
+        assertTrue(isBlue(cropped.getPixel(5, 32)))
+    }
+
+    @Test
+    fun aPageIsDrawnAtTheSizeAskedForAndSharedAtItsOwn() {
+        val photo = markedPhoto()
+        assertEquals(20, PictureDecoding.shown(photo, longEdge = 20)!!.height)
+        assertEquals(40, PictureDecoding.upright({ photo.inputStream() }, PictureDecoding.WHOLE)!!.height)
     }
 
     @Test

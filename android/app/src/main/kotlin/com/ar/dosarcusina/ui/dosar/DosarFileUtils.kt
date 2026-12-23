@@ -5,7 +5,6 @@ package com.ar.dosarcusina.ui.dosar
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
@@ -47,30 +46,39 @@ private const val QUARTER_DEGREES = 90f
 private const val PDF_RENDER_SCALE = 2
 private const val JPEG_QUALITY = 90
 private const val PNG_QUALITY = 100
-private const val SAMPLE_STEP = 2
 private const val SHORT_ID_LENGTH = 8
 private const val SHARE_ROOT = "share"
 private const val PHOTO_MAX_SIDE = 1600
 
 /** Safe off-thread bitmap loading, framing crop/rotation, and PDF page rendering. */
 object DocumentMedia {
+    /** The long side a page is drawn at to be read on the screen, here and in capture's review. */
+    const val PAGE_SIDE: Int = PHOTO_MAX_SIDE
+
     suspend fun loadSectionPhoto(binder: OpenBinder, digest: String?, maxSide: Int): ImageBitmap? {
         digest ?: return null
-        return withContext(Dispatchers.IO) { decodeSampled(binder.store.files.file(digest), maxSide)?.asImageBitmap() }
+        val file = binder.store.files.file(digest)
+        return withContext(Dispatchers.IO) { PictureDecoding.shown(file::open, maxSide)?.asImageBitmap() }
     }
 
     suspend fun loadPageBitmap(
         binder: OpenBinder,
         digest: String?,
         framing: PageFraming?,
-        maxSide: Int = PHOTO_MAX_SIDE,
+        maxSide: Int = PAGE_SIDE,
     ): ImageBitmap? {
         digest ?: return null
-        return withContext(Dispatchers.IO) {
-            val raw = decodeSampled(binder.store.files.file(digest), maxSide) ?: return@withContext null
-            applyFraming(raw, framing).asImageBitmap()
-        }
+        val file = binder.store.files.file(digest)
+        return withContext(Dispatchers.IO) { pagePicture(file::open, framing, maxSide)?.asImageBitmap() }
     }
+
+    /**
+     * A page as it is shown: upright at [maxSide] first ([PictureDecoding.shown]), then its [framing], which
+     * is for the upright picture (as on the iPhone). None when it can't be read or drawn with the memory
+     * left: the page then says it can't show it.
+     */
+    fun pagePicture(open: () -> InputStream, framing: PageFraming?, maxSide: Int = PAGE_SIDE): Bitmap? =
+        PictureDecoding.readable { PictureDecoding.shown(open, maxSide)?.let { applyFraming(it, framing) } }
 
     suspend fun renderPdfPageCount(binder: OpenBinder, digest: String, cacheDir: File): Int =
         withContext(Dispatchers.IO) {
@@ -86,13 +94,16 @@ object DocumentMedia {
         withPdfRenderer(binder.store.files.file(digest), cacheDir) { renderer ->
             if (pageIndex !in 0 until renderer.pageCount) return@withPdfRenderer null
             renderer.openPage(pageIndex).use { page ->
-                val bmp = createBitmap(
-                    page.width * PDF_RENDER_SCALE,
-                    page.height * PDF_RENDER_SCALE,
-                )
-                bmp.eraseColor(android.graphics.Color.WHITE)
-                page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                bmp.asImageBitmap()
+                // A page too large for the memory left can't be drawn: the screen says so, the app goes on.
+                PictureDecoding.readable {
+                    val bmp = createBitmap(
+                        page.width * PDF_RENDER_SCALE,
+                        page.height * PDF_RENDER_SCALE,
+                    )
+                    bmp.eraseColor(android.graphics.Color.WHITE)
+                    page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    bmp.asImageBitmap()
+                }
             }
         }
     }
@@ -112,35 +123,12 @@ object DocumentMedia {
         }
     }
 
-    private fun decodeSampled(file: StoredFile, maxSide: Int): Bitmap? = try {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        file.open().use { BitmapFactory.decodeStream(it, null, bounds) }
-        var sample = 1
-        while (bounds.outWidth / sample > maxSide || bounds.outHeight / sample > maxSide) sample *= SAMPLE_STEP
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        file.open().use { BitmapFactory.decodeStream(it, null, opts) }
-    } catch (_: Exception) {
-        null
-    }
-
     /**
      * A section's photo as it is kept: upright, [PHOTO_MAX_SIDE] on its long side (or as it came when
      * smaller), written again as a JPEG, so no rotation mark is left to read; none when [picked] isn't a
      * picture the phone opens ([PictureDecoding]).
      */
-    fun sectionPhoto(picked: ByteArray): ByteArray? {
-        val upright = PictureDecoding.upright(picked, PHOTO_MAX_SIDE) ?: return null
-        val kept = PictureDecoding.fitted(upright, PHOTO_MAX_SIDE)
-        return try {
-            ByteArrayOutputStream().use { out ->
-                kept.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
-                out.toByteArray()
-            }
-        } finally {
-            if (kept !== upright) kept.recycle()
-            upright.recycle()
-        }
-    }
+    fun sectionPhoto(picked: ByteArray): ByteArray? = PictureDecoding.jpeg(picked, PHOTO_MAX_SIDE, JPEG_QUALITY)
 
     fun applyFraming(source: Bitmap, framing: PageFraming?): Bitmap {
         framing ?: return source
@@ -297,12 +285,16 @@ object DocumentSharer {
 
     /** A page drawn as it is shown (cut out, turned) and written as PNG: the picture alone, no details. */
     private fun drawPicture(binder: OpenBinder, picture: DocumentShareFiles.Source.Picture): ByteArray? {
-        val raw = binder.store.files.file(picture.digest).open().use { BitmapFactory.decodeStream(it) }
-            ?: return null
-        val framed = DocumentMedia.applyFraming(raw, picture.framing)
-        return ByteArrayOutputStream().use { out ->
-            framed.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, out)
-            out.toByteArray()
+        val file = binder.store.files.file(picture.digest)
+        // At its full sharpness, as it is kept: upright, then its framing.
+        return PictureDecoding.readable {
+            PictureDecoding.upright(file::open, PictureDecoding.WHOLE)?.let { raw ->
+                val framed = DocumentMedia.applyFraming(raw, picture.framing)
+                ByteArrayOutputStream().use { out ->
+                    framed.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, out)
+                    out.toByteArray()
+                }
+            }
         }
     }
 }
