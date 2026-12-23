@@ -58,6 +58,9 @@
 #   REPORT_SECONDS     the most seconds the report before a stop is given (default 45)
 #   STALL_SIGNALS      the signals sent, in order (default "TERM KILL"; a test that stands for a
 #                      process KILL can't end leaves KILL out, since no process can ignore it)
+#   STALL_WAKE         the signal that wakes the waiting script at once when its run is left
+#                      behind (default USR1; a test that stands for a wake-up lost on the way
+#                      sends WINCH, which nothing traps: the script still goes on within a second)
 #   STALL_DEADLINE     the time (seconds since 1970) by which the run must have ended, or ""
 #   STALL_DEADLINE_MINUTES  how many minutes that is from the start of the whole run, for the report
 #   STOOD_STILL_SECONDS     how long one look must take to mean the watchdog was held up (default 120)
@@ -82,6 +85,7 @@ STALL_LOOK_EVERY="${STALL_LOOK_EVERY:-30}"
 STALL_GRACE="${STALL_GRACE:-30}"
 REPORT_SECONDS="${REPORT_SECONDS:-45}"
 STALL_SIGNALS="${STALL_SIGNALS:-TERM KILL}"
+STALL_WAKE="${STALL_WAKE:-USR1}"
 STALL_DEADLINE="${STALL_DEADLINE:-}"
 STOOD_STILL_SECONDS="${STOOD_STILL_SECONDS:-120}"
 STALL_CLOCK="${STALL_CLOCK:-date +%s}"
@@ -439,8 +443,9 @@ stop_run() {
         fi
     done
     echo "The run didn't stop when asked (process $run); leaving it behind so the step can end." >&2
+    # The file is the word; the signal only wakes the waiting script sooner.
     touch "$STALL_ABANDONED"
-    kill -USR1 "$waiting" 2>/dev/null || true
+    kill "-$STALL_WAKE" "$waiting" 2>/dev/null || true
 }
 
 # Keeps the run's deadline (STALL_DEADLINE, by the clock) apart from the watch over the log:
@@ -535,10 +540,22 @@ run_watched() {
     fi
     # A script's background work doesn't get Ctrl-C or the runner's stop: pass them on.
     trap 'signal_tree KILL "$run"; signal_tree KILL "$watchdog"; [[ -z "$deadline" ]] || signal_tree KILL "$deadline"; [[ -z "$sampler" ]] || signal_tree KILL "$sampler"; [[ -z "$pacer" ]] || signal_tree KILL "$pacer"; exit 130' INT TERM
-    # The watchdog's word that the run is left behind: wait returns, and the step goes on.
+    # Waits for the run to end or for the watchdog's word that it is left behind
+    # ($STALL_ABANDONED), looking every second: going on never hangs on one signal arriving
+    # while wait can't take it, as a shell's wait may miss one. The watchdog's signal only
+    # wakes it sooner.
     trap ':' USR1
-    wait "$run"
-    WATCHED_STATUS=$?
+    WATCHED_STATUS=""
+    while kill -0 "$run" 2>/dev/null && [[ ! -f "$STALL_ABANDONED" ]]; do
+        sleep 1 &
+        wait "$!" 2>/dev/null || true
+    done
+    if [[ -f "$STALL_ABANDONED" ]] && kill -0 "$run" 2>/dev/null; then
+        WATCHED_STATUS=1
+    else
+        wait "$run"
+        WATCHED_STATUS=$?
+    fi
     # What a stop found the run had started and outlived it (a process that ignores TERM) goes
     # with it: the watch that would have killed it next ends here. A run left behind is left
     # with what it started.
