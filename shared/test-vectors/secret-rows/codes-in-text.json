@@ -1,0 +1,319 @@
+{
+  "beforeAYear" : [
+    "in",
+    "din",
+    "anul",
+    "since"
+  ],
+  "cases" : [
+    {
+      "found" : [
+        {
+          "label" : "Parola Wi-Fi",
+          "value" : "Soare2024"
+        }
+      ],
+      "text" : "Parola Wi-Fi: Soare2024"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola wifi",
+          "value" : "Soare2024"
+        }
+      ],
+      "text" : "parola wifi e Soare2024"
+    },
+    {
+      "found" : [
+        {
+          "label" : "PIN card",
+          "value" : "1234"
+        }
+      ],
+      "text" : "PIN card 1234"
+    },
+    {
+      "found" : [
+        {
+          "label" : "PIN",
+          "value" : "0000"
+        }
+      ],
+      "text" : "PIN:0000"
+    },
+    {
+      "found" : [
+        {
+          "label" : "PIN 2",
+          "value" : "0000"
+        }
+      ],
+      "text" : "PIN 2: 0000"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola",
+          "value" : "casa123"
+        }
+      ],
+      "text" : "parola=casa123"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola",
+          "value" : "casa"
+        }
+      ],
+      "text" : "Parola: casa"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parolă",
+          "value" : "casa"
+        }
+      ],
+      "text" : "Parolă - casa"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Cod alarmă",
+          "value" : "4321"
+        }
+      ],
+      "text" : "Cod alarmă 4321, apasă apoi OK."
+    },
+    {
+      "found" : [
+        {
+          "label" : "Codul interfonului",
+          "value" : "0000"
+        }
+      ],
+      "text" : "Codul interfonului este 0000"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola de la router",
+          "value" : "Exemplu#1"
+        }
+      ],
+      "text" : "Parola de la router: Exemplu#1"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola router",
+          "value" : "SoareMare"
+        }
+      ],
+      "text" : "Parola router SoareMare"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Wi Fi",
+          "value" : "retea-exemplu"
+        }
+      ],
+      "text" : "Wi Fi: retea-exemplu"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parolă wifi",
+          "value" : "Soare2024"
+        }
+      ],
+      "text" : "Parolă wifi:\nSoare2024"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola",
+          "value" : "Soare2024"
+        }
+      ],
+      "text" : "Parola e „Soare2024”."
+    },
+    {
+      "found" : [
+        {
+          "label" : "Seiful",
+          "value" : "0000"
+        }
+      ],
+      "text" : "Seiful: 0000"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola",
+          "value" : "Exemplu2024"
+        }
+      ],
+      "text" : "Am schimbat parola: Exemplu2024"
+    },
+    {
+      "found" : [
+        {
+          "label" : "PUK",
+          "value" : "12345678"
+        },
+        {
+          "label" : "PIN",
+          "value" : "0000"
+        }
+      ],
+      "text" : "PUK: 12345678\nPIN: 0000"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Poarta garaj",
+          "value" : "4444"
+        },
+        {
+          "label" : "Interfon",
+          "value" : "5555"
+        }
+      ],
+      "text" : "Poarta garaj 4444, interfon 5555"
+    },
+    {
+      "found" : [
+        {
+          "label" : "PIN",
+          "value" : "2024"
+        }
+      ],
+      "text" : "PIN: 2024"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Schimbă parola"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "parola expiră lunar"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Am schimbat parola în 2024"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Parola s-a schimbat acum 10 zile"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "PIN schimbat la 10:30"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Parola expirată de 3 luni"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Parola nouă din 12.05.2024"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Am schimbat parola, 1234 e altceva"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Am schimbat parola. Factura 1234 e plătită"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Parola e importantă"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Cod client 12345678"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Accesoriile costă 1200 de lei"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Pinguinul are 1234 de pene"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "parola\n1234"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Parola o știe Ana, sun-o la nevoie"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Parola cea veche și cea nouă diferă mult 1234"
+    }
+  ],
+  "joiners" : [
+    "e",
+    "este",
+    "era",
+    "is",
+    "sunt"
+  ],
+  "leads" : [
+    "cod",
+    "codul",
+    "code"
+  ],
+  "mostWordsBetween" : 3,
+  "rule" : "A text holds a code where a word that names one (CodeWords, looks-like-code.json's words, read with CodeWords.namesACode word by word, or two words together for a form of two) has a value after it on its line. The text is read in words apart by whitespace, each with its line; a word with \":\" or \"=\" inside is cut after the first one that has something after it, unless digits stand on both sides. The name starts at that word, with the word before it when that is one of leads (compared folded, letters and digits only); further words that name a code go on with it, and so do up to mostWordsBetween other words, joiners at its end left out. After a separator (a word of two characters or more ending in \":\" or \"=\", or one of separators alone) the next word is the value, even on a later line; without one a word is the value when, without the quotes before it and the punctuation after it (the characters ”“\"'»,;. and a \")\" with no \"(\" before it), it has at least shortestBareValue characters, is no day (d.m.y with . / or -), no time (h:mm) and no year 19xx or 20xx after one of beforeAYear, and has a digit, a letter with one of valueSymbols, or a capital after its first character with a small letter too. Nothing is found when a word of the name ends in , . ; ! or ? without a separator, when the value isn't on the name's line without one, or when more than mostWordsBetween other words come first. The label is the text from the name's first word to its last, the punctuation at its end left out, its first letter a capital; the value the text where it stands. Reading goes on after the value, or after the code's word when none was found.",
+  "separators" : [
+    ":",
+    "=",
+    "-",
+    "–",
+    "—"
+  ],
+  "shortestBareValue" : 4,
+  "source" : "ios/DosarCuSina/Services/Security/CodesInText.swift (CodesInText.find)",
+  "valueSymbols" : "!@#$%^&*_+?~",
+  "writtenBy" : "ios/DosarCuSinaTests/CodesInTextVectorsTests.swift"
+}
