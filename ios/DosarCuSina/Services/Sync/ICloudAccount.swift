@@ -69,13 +69,22 @@ public protocol SyncMemory: AnyObject {
     var firstDownloadFinishedFor: String? { get set }
     /// Whether the person chose to sync („Sincronizează cu iCloud”), as last kept; nil before it was.
     var syncChosen: Bool? { get set }
+    /// True while what is kept can't be read: every value reads as nil and nothing is written,
+    /// and a signed-in account counts as another one (`PersistenceController.accountMatch`).
+    var isUnread: Bool { get }
+    /// The person chose to sync with the phone's account (`syncWithThisAccount`): what couldn't
+    /// be read is set aside, never written over, and a new memory starts.
+    func startAfresh() throws
 }
 
 /// The phone's own copy, in a file of its own beside the store (as the section locks are,
 /// `SectionLocks`), kept as they are (readable from the phone's first unlock on) and safe from
 /// any thread. It is not the app's settings, so settings that are lost leave it. Taken over once
 /// from the settings, where earlier versions kept it. A file that is there and can't be read is
-/// never written over: what it holds is unknown until it reads.
+/// never written over: what it holds is unknown until it reads, or until the person chooses to
+/// sync with the phone's account (`startAfresh`), which sets it aside beside the new one
+/// ("<file>.unread-<id>", as `SectionLocks` does). With no file where one was set aside, it is
+/// unread too.
 public final class DeviceSyncMemory: SyncMemory, @unchecked Sendable {
     public static let shared = DeviceSyncMemory(file: file(forStoreAt: PersistenceController.defaultStoreURL), takingOverFrom: .standard)
 
@@ -121,7 +130,24 @@ public final class DeviceSyncMemory: SyncMemory, @unchecked Sendable {
         set { change { $0.syncChosen = newValue } }
     }
 
-    /// What is kept; nil while the file is there and can't be read.
+    public var isUnread: Bool { read() == nil }
+
+    public func startAfresh() throws {
+        mutex.lock()
+        defer { mutex.unlock() }
+        guard load() == nil else { return }
+        let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: url.path(percentEncoded: false)) {
+            let aside = url.deletingLastPathComponent().appending(path: url.lastPathComponent + Self.setAsideMark + UUID().uuidString)
+            try fileManager.moveItem(at: url, to: aside)
+        }
+        try write(Kept())
+    }
+
+    /// How a memory that couldn't be read is named once set aside, after its own name.
+    static let setAsideMark = ".unread-"
+
+    /// What is kept; nil while it can't be read.
     private func read() -> Kept? {
         mutex.lock()
         defer { mutex.unlock() }
@@ -136,21 +162,37 @@ public final class DeviceSyncMemory: SyncMemory, @unchecked Sendable {
         edit(&kept)
         guard kept != before || !FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return }
         do {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try MachineText.jsonEncoder().encode(kept).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            try write(kept)
         } catch {
             PersistenceLog.failed("sync memory", error)
         }
     }
 
+    private func write(_ kept: Kept) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try MachineText.jsonEncoder().encode(kept).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// What is kept: nil while the file is there and can't be read, or isn't there where one
+    /// was set aside (a new one that couldn't be written after it).
     private func load() -> Kept? {
         guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
+            if wasSetAside { return nil }
             return Kept(syncedAccount: earlier?.string(forKey: Key.syncedAccount),
                         firstDownloadFinishedFor: earlier?.string(forKey: Key.firstDownload),
                         syncChosen: earlier?.object(forKey: Key.syncsWithICloud) as? Bool)
         }
         guard let data = try? Data(contentsOf: url) else { return nil }
         return try? MachineText.jsonDecoder().decode(Kept.self, from: data)
+    }
+
+    /// Whether a memory that couldn't be read was set aside beside this one. A folder that can't
+    /// be listed may hold one; a folder that isn't there holds nothing.
+    private var wasSetAside: Bool {
+        let folder = url.deletingLastPathComponent().path(percentEncoded: false)
+        guard FileManager.default.fileExists(atPath: folder) else { return false }
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder) else { return true }
+        return names.contains { $0.hasPrefix(url.lastPathComponent + Self.setAsideMark) }
     }
 }
 
@@ -159,9 +201,18 @@ public final class InMemorySyncMemory: SyncMemory {
     public var syncedAccount: String?
     public var firstDownloadFinishedFor: String?
     public var syncChosen: Bool?
-    public init(syncedAccount: String? = nil, firstDownloadFinishedFor: String? = nil, syncChosen: Bool? = nil) {
+    public var isUnread: Bool
+    public init(syncedAccount: String? = nil, firstDownloadFinishedFor: String? = nil, syncChosen: Bool? = nil, isUnread: Bool = false) {
         self.syncedAccount = syncedAccount
         self.firstDownloadFinishedFor = firstDownloadFinishedFor
         self.syncChosen = syncChosen
+        self.isUnread = isUnread
+    }
+    public func startAfresh() throws {
+        guard isUnread else { return }
+        isUnread = false
+        syncedAccount = nil
+        firstDownloadFinishedFor = nil
+        syncChosen = nil
     }
 }

@@ -339,9 +339,16 @@ public final class FileChoicesMark: ChoicesMark {
 }
 
 /// A small file kept as the settings are (`completeUntilFirstUserAuthentication`): it reads, or
-/// can be written, exactly when they can.
+/// can be written, exactly when they can. A write refused because the phone is full
+/// (`SaveFailure.isOutOfSpace`) still counts as readable: before the first unlock the refusal is
+/// about permission, never space.
 struct ProtectionProbe {
     let url: URL
+    /// Writes the file; the file system's, or a test's own refusal.
+    var write: (Data, URL) throws -> Void = { data, url in
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
 
     func canRead() -> Bool {
         let path = url.path(percentEncoded: false)
@@ -349,11 +356,10 @@ struct ProtectionProbe {
             return (try? Data(contentsOf: url))?.isEmpty == false
         }
         do {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data("1".utf8).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            try write(Data("1".utf8), url)
             return true
         } catch {
-            return false
+            return SaveFailure.isOutOfSpace(error)
         }
     }
 }

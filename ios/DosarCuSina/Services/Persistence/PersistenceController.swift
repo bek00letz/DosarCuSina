@@ -274,6 +274,9 @@ public final class PersistenceController {
     private func accountMatch() async -> AccountMatch {
         let current = await account.current()
         lastAccount = current
+        // What sync remembers can't be read: the binder may have synced with another account,
+        // so a signed-in one counts as other until the person chooses (`syncWithThisAccount`).
+        if memory.isUnread, case .signedIn(_?) = current { return .other }
         return Self.match(current, syncedWith: memory.syncedAccount)
     }
 
@@ -322,13 +325,16 @@ public final class PersistenceController {
     }
 
     /// "Sincronizează cu contul acesta": the phone is signed into another account than the one
-    /// the binder synced with. A copy of the binder is kept on the phone first (`KeptCopies`,
-    /// offered in Settings to bring back in), then the binder syncs with this account, whose own
-    /// binder comes down in its place.
+    /// the binder synced with, or what sync remembers can't be read (`SyncMemory.isUnread`). A
+    /// copy of the binder is kept on the phone first (`KeptCopies`, offered in Settings to bring
+    /// back in), a memory that couldn't be read is set aside and a new one starts
+    /// (`SyncMemory.startAfresh`), then the binder syncs with this account, whose own binder comes
+    /// down in its place.
     public func syncWithThisAccount() async throws {
         guard sync == .otherAccount, let container else { return }
         guard case .signedIn(let id?) = await account.current() else { throw AccountUnreadable() }
         _ = try await keepCopy(container)
+        try memory.startAfresh()
         memory.syncedAccount = id
         await settleSync()
     }

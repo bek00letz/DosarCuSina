@@ -199,6 +199,17 @@ struct AppLockUnreadTests {
         #expect(!probe.canRead(), "A file that reads as nothing doesn't count as read")
     }
 
+    @Test("A full phone isn't a locked one: the probe's write refused for space still reads")
+    func fullPhoneIsReadable() throws {
+        let url = try folder().appending(path: "Preferences.readable")
+        let full = ProtectionProbe(url: url, write: { _, _ in throw CocoaError(.fileWriteOutOfSpace) })
+        #expect(full.canRead())
+        let fullDisk = ProtectionProbe(url: url, write: { _, _ in throw POSIXError(.ENOSPC) })
+        #expect(fullDisk.canRead())
+        let locked = ProtectionProbe(url: url, write: { _, _ in throw CocoaError(.fileWriteNoPermission) })
+        #expect(!locked.canRead(), "A refusal of permission is a phone not unlocked yet")
+    }
+
     @Test("Sync's memory, beside the store, outlives settings that are lost, and the person's „off” with it")
     func syncMemoryOutlivesLostSettings() throws {
         let file = DeviceSyncMemory.file(forStoreAt: try folder().appending(path: "Dosar.store"))
@@ -230,14 +241,39 @@ struct AppLockUnreadTests {
         #expect(!offAgain.syncsWithICloud, "Synced once, then turned off: never on again by itself")
     }
 
-    @Test("Sync's memory that can't be read is never written over")
+    @Test("Sync's memory that can't be read is never written over, and keeps sync off when settling")
     func unreadableSyncMemoryIsKept() throws {
         let file = DeviceSyncMemory.file(forStoreAt: try folder().appending(path: "Dosar.store"))
         try Data("not json".utf8).write(to: file)
         let memory = DeviceSyncMemory(file: file)
+        #expect(memory.isUnread)
         #expect(memory.syncedAccount == nil)
         memory.syncedAccount = "b"
         #expect(try Data(contentsOf: file) == Data("not json".utf8))
+
+        let lost = AppPreferences(defaults: try suite(), canRead: { true }, mark: MemoryChoicesMark(exists: true), syncMemory: memory)
+        lost.personOpenedTheApp()
+        #expect(!lost.isUnread)
+        #expect(!lost.syncsWithICloud, "Nothing says it synced: it stays off")
+        #expect(try Data(contentsOf: file) == Data("not json".utf8), "Still not written over")
+    }
+
+    @Test("Choosing this account sets an unread memory aside, writes a new one, and the next launch reads it")
+    func startingAfreshSetsTheUnreadAside() throws {
+        let folder = try folder()
+        let file = DeviceSyncMemory.file(forStoreAt: folder.appending(path: "Dosar.store"))
+        try Data("not json".utf8).write(to: file)
+        let memory = DeviceSyncMemory(file: file)
+        try memory.startAfresh()
+        memory.syncedAccount = "b"
+        #expect(!memory.isUnread)
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))
+        let aside = try #require(names.first { $0.hasPrefix(file.lastPathComponent + DeviceSyncMemory.setAsideMark) })
+        #expect(try Data(contentsOf: folder.appending(path: aside)) == Data("not json".utf8), "Kept beside the new one")
+        #expect(DeviceSyncMemory(file: file).syncedAccount == "b", "The next launch reads the new one")
+
+        try FileManager.default.removeItem(at: file)
+        #expect(DeviceSyncMemory(file: file).isUnread, "None where one was set aside: unread, never taken over from the settings again")
     }
 
     @Test("Settling keeps „Notificări” off where the App Group's settings still say so")

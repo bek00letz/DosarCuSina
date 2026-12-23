@@ -102,6 +102,21 @@ struct SyncAccountAndContainersTests {
         #expect(syncingNow(persistence))
     }
 
+    @Test func aSyncMemoryThatCantBeReadCountsAsAnotherAccount() async throws {
+        let store = Store()
+        let memory = InMemorySyncMemory(isUnread: true)
+        let persistence = controller(store, account: Account(.signedIn(id: "a")), memory: memory)
+        await persistence.settleSync()
+        #expect(persistence.sync == .otherAccount, "Never „on” with whichever account is on the phone")
+        #expect(!store.opens.contains(true))
+
+        try await persistence.syncWithThisAccount()
+        #expect(store.copiesKept == 1)
+        #expect(!memory.isUnread, "The person's answer starts a new memory")
+        #expect(memory.syncedAccount == "a")
+        #expect(persistence.sync == .on)
+    }
+
     @Test func signingOutWhileSyncingReopensOnThePhone() async {
         let store = Store()
         let account = Account(.signedIn(id: "a"))
