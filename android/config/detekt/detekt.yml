@@ -87,3 +87,6 @@ dosar:
     # Tests may decode plainly, to check what another app's decoder would see.
     includes: ['**/src/main/**']
     excludes: ['**/app/media/PictureDecoding.kt']
+  DosarTypedTextInSavedState:
+    active: true
+    # What a person types stays in memory: a form's with its draft, a search's beside the router.

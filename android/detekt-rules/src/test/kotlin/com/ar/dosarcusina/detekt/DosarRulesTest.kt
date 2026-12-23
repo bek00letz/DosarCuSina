@@ -57,6 +57,7 @@ class DosarRulesTest {
             "DosarUnitOutsideActions" to 2,
             "DosarActivityOutsideOtherApps" to 6,
             "DosarPictureOutsideDecoding" to 4,
+            "DosarTypedTextInSavedState" to 3,
         )
 
         @JvmStatic
