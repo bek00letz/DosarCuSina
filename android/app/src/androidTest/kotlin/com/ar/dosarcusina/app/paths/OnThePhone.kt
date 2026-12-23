@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ar.dosarcusina.app.appGraph
 import com.ar.dosarcusina.app.graph.AppGraph
@@ -94,18 +95,44 @@ internal object OnThePhone {
         return uri
     }
 
-    /** Waits for [condition], a bound only: the paths take a fraction of it. */
-    inline fun waitFor(what: String, timeoutMs: Long = WAIT_MS, condition: () -> Boolean) {
+    /**
+     * Waits for [condition], a bound only: the paths take a fraction of it. Waited in vain, it fails
+     * with what the app held then ([state]) and every thread's stack, so the failure says whether the
+     * app never started, or started and never ended.
+     */
+    inline fun waitFor(
+        what: String,
+        timeoutMs: Long = WAIT_MS,
+        noinline state: () -> String = { "" },
+        condition: () -> Boolean,
+    ) {
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
         while (!condition()) {
-            check(SystemClock.elapsedRealtime() < deadline) { "Waited ${timeoutMs / MS_PER_S} s for $what" }
+            if (SystemClock.elapsedRealtime() >= deadline) {
+                waitedInVain("Waited ${timeoutMs / MS_PER_S} s for $what", state)
+            }
             SystemClock.sleep(POLL_MS)
         }
+    }
+
+    /** Fails a wait, with [state] and every thread's stack, also written to the phone's log. */
+    fun waitedInVain(message: String, state: () -> String): Nothing {
+        val report = buildString {
+            append(message).append('\n')
+            runCatching(state).onSuccess { if (it.isNotEmpty()) append(it).append('\n') }
+            for ((thread, stack) in Thread.getAllStackTraces().entries.sortedBy { it.key.name }) {
+                append('\n').append('"').append(thread.name).append("\" ").append(thread.state).append('\n')
+                stack.forEach { append("    at ").append(it).append('\n') }
+            }
+        }
+        report.lineSequence().forEach { Log.e(LOG_TAG, it) }
+        throw AssertionError(report)
     }
 
     const val WAIT_MS = 60_000L
     const val POLL_MS = 100L
     const val MS_PER_S = 1_000L
+    private const val LOG_TAG = "DosarPhoneTests"
     private const val TIRAMISU = 33
     private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
 }

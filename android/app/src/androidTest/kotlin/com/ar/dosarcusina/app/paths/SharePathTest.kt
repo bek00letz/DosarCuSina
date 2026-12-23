@@ -52,7 +52,7 @@ class SharePathTest {
                 val files = graph.inbox.files(item)
                 assertTrue(item.toString(), files.isNotEmpty() && files.all { it.isFile && it.length() > 0 })
                 graph.intake.refresh()
-                OnThePhone.waitFor("De verificat to read the shared $mimeType") {
+                OnThePhone.waitFor("De verificat to read the shared $mimeType", state = graph.intake::describe) {
                     graph.intake.state.value.previews.containsKey(item.id)
                 }
             } finally {

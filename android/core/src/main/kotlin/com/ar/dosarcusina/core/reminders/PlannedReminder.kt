@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.core.reminders
 
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import java.time.Instant
 import java.time.LocalDateTime
@@ -74,6 +75,13 @@ data class PlannedReminder(
     val closesInTheApp: Boolean = false,
     /** The app's badge once it fires, the count of the day it fires on ([BadgePlanner]); null leaves it as it is. */
     val badge: Int? = null,
+    /**
+     * How its deadline's day is said: by its month for one known only by its month. Carried so a
+     * reminder whose deadline can't be read as it shows still says it the way its page does.
+     */
+    val duePrecision: DuePrecision = DuePrecision.DAY,
+    /** The last day its document is good for travel (a passport), when it has one; carried as [duePrecision]. */
+    val travelCutoff: CalendarDay? = null,
     /** False for a reminder that only sets the badge: no title, no sound, nothing shown. */
     val showsAlert: Boolean = true,
 )
