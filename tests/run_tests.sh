@@ -95,7 +95,7 @@ else
     DERIVED_DATA="$(mktemp -d "${TMPDIR:-/tmp}/dosarcusina-tests.XXXXXX")"
     SCRATCH="$DERIVED_DATA"
 fi
-trap 'stop_quieting; rm -rf "$SCRATCH"' EXIT
+trap 'rm -rf "$SCRATCH"' EXIT
 
 # The run's deadline counts from here, the build included, and so does the time each line on
 # the runner's load gives.
@@ -141,6 +141,8 @@ SIM_LOG_MINUTES="${SIM_LOG_MINUTES:-$(( ${TEST_MINUTES:-3} + 1 ))}"
 source "$REPO_ROOT/tests/stall-watchdog.sh"
 # shellcheck source=tests/quiet-simulator.sh
 source "$REPO_ROOT/tests/quiet-simulator.sh"
+# From here the quieting may run, so the end stops it too.
+trap 'stop_quieting; rm -rf "$SCRATCH"' EXIT
 
 # Run only through run_watched, which starts it in a process of its own: exec makes that
 # process xcodebuild itself, so the watchdog's signals and its "still running" reach xcodebuild.

@@ -19,7 +19,11 @@
 #                          GITHUB_ACTIONS=true, so the simulators on a person's Mac are never
 #                          changed
 #   QUIET_MINUTES=<n>      the quieting's whole time, every step included (default 12: it took
-#                          about 7½ minutes on that image, under the build's 15)
+#                          about 7½ minutes on that image, alone on the runner)
+#
+# It overlaps the build, but doesn't hide behind it: there the build took 6 to 7 minutes, so the
+# tests wait for the quieting's last minute or so and begin soon after the second boot, while
+# the load is still falling. Each run's log says how long the tests waited for it.
 
 # The jobs kept from starting, each "label|why". A label an image doesn't have is said in the
 # log and skipped.
@@ -90,50 +94,73 @@ quiet_boot() {
     fi
 }
 
-# The labels of the simulator's ($1) jobs, one a line, the running ones as "running <label>".
+# Reads the simulator's ($1) jobs into QUIET_LISTED, one label a line, the running ones as
+# "running <label>". Fails, writing what bounded_call said, when the list didn't come whole: a
+# call stopped, refused or never asked, or one that listed nothing.
+QUIET_LISTED=""
 quiet_jobs() {
-    bounded_call 60 xcrun simctl spawn "$1" launchctl list |
-        awk 'NF >= 3 && $1 != "PID" { print ($1 == "-" ? "" : "running ") $NF }'
+    local said code=0
+    QUIET_LISTED=""
+    said=$(bounded_call 60 xcrun simctl spawn "$1" launchctl list) || code=$?
+    if (( code != 0 )); then
+        [[ -n "$said" ]] && echo "$said"
+        return "$code"
+    fi
+    QUIET_LISTED=$(awk 'NF >= 3 && $1 != "PID" { print ($1 == "-" ? "" : "running ") $NF }' <<<"$said")
+    [[ -n "$QUIET_LISTED" ]]
 }
 
 # Keeps the jobs in QUIET_SIMULATOR_JOBS from starting in the simulator ($1), then starts it
 # again without them. Writes every step; never fails, and ends by QUIET_MINUTES.
 quiet_simulator() {
     set +e
-    local device=$1 started=$SECONDS listed entry label why kept=0 still
+    local device=$1 started=$SECONDS entry label why present=0 kept=0 still first second
     QUIET_DEADLINE=$(( $(date +%s) + QUIET_SECONDS ))
     say_quiet "Booting $device to keep ${#QUIET_SIMULATOR_JOBS[@]} of its jobs from starting, while the app builds; $(load_now)."
     quiet_boot "$device"
-    listed=$(quiet_jobs "$device")
-    if [[ -z "$listed" ]]; then
+    if ! quiet_jobs "$device"; then
         say_quiet "Its jobs couldn't be listed, so it is left as it is."
         return 0
     fi
     for entry in "${QUIET_SIMULATOR_JOBS[@]}"; do
         label=${entry%%|*} why=${entry#*|}
-        if ! sed 's/^running //' <<<"$listed" | grep -qxF "$label"; then
+        if ! sed 's/^running //' <<<"$QUIET_LISTED" | grep -qxF "$label"; then
             say_quiet "Not on this image, nothing to do: $label."
             continue
         fi
-        bounded_call 30 xcrun simctl spawn "$device" launchctl disable "system/$label"
-        bounded_call 30 xcrun simctl spawn "$device" launchctl disable "user/501/$label"
-        say_quiet "Kept from starting: $label ($why)."
-        kept=$((kept + 1))
+        present=$((present + 1))
+        # Either way of naming the job may be the one this simulator takes; one is enough.
+        first=0 second=0
+        bounded_call 30 xcrun simctl spawn "$device" launchctl disable "system/$label" || first=$?
+        bounded_call 30 xcrun simctl spawn "$device" launchctl disable "user/501/$label" || second=$?
+        if (( first == 0 || second == 0 )); then
+            say_quiet "Kept from starting: $label ($why)."
+            kept=$((kept + 1))
+        else
+            say_quiet "Couldn't keep from starting: $label (both ways of disabling it failed, exit $first and $second)."
+        fi
     done
-    if (( kept == 0 )); then
+    if (( present == 0 )); then
         say_quiet "None of its jobs is on this image; it is left as it is."
+        return 0
+    fi
+    if (( kept == 0 )); then
+        say_quiet "None of its jobs could be kept from starting; it is left as it is."
         return 0
     fi
     say_quiet "Starting it again without them."
     bounded_call 180 xcrun simctl shutdown "$device"
     quiet_boot "$device"
-    listed=$(quiet_jobs "$device")
-    still=""
-    for entry in "${QUIET_SIMULATOR_JOBS[@]}"; do
-        label=${entry%%|*}
-        if grep -qxF "running $label" <<<"$listed"; then still="$still $label"; fi
-    done
-    [[ -n "$still" ]] && say_quiet "Running all the same:$still."
+    if quiet_jobs "$device"; then
+        still=""
+        for entry in "${QUIET_SIMULATOR_JOBS[@]}"; do
+            label=${entry%%|*}
+            if grep -qxF "running $label" <<<"$QUIET_LISTED"; then still="$still $label"; fi
+        done
+        [[ -n "$still" ]] && say_quiet "Running all the same:$still."
+    else
+        say_quiet "Its jobs couldn't be listed after the restart, so whether any runs all the same isn't known."
+    fi
     say_quiet "Done in $(( SECONDS - started )) s: $kept jobs kept from starting; $(load_now)."
     return 0
 }
