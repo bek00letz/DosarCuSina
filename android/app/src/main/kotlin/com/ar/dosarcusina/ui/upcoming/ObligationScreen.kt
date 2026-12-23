@@ -123,25 +123,18 @@ private fun ObligationDetailContent(snap: BinderSnapshot, obligation: Obligation
     val dueDay = remember(obligation, zone) { obligation.dueDay(zone) }
     // How exactly its day is known: a month-only one (a first-aid kit) is written, counted and picked as its month.
     val precision = remember(snap, obligation) { DeadlineCategory.duePrecision(snap, obligation) }
-    val showReplacement = remember(snap, obligation, kind.shape) {
-        obligation.status == ObligationStatus.DONE &&
-            kind.shape.replacement?.let { !ObligationRequirements.hasSuccessor(snap, obligation, it) } == true
-    }
+    val showReplacement = remember(snap, obligation, kind.shape) { offersReplacement(snap, obligation, kind.shape) }
     var activeModal by remember { mutableStateOf<ObligationModal?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val runAction: (String, Boolean, () -> UndoReceipt) -> Unit = { msg, endsPage, block ->
-        val ends = AppRoute.Obligation(obligation.id).takeIf { endsPage }
-        launchUndoableAction(saves, binder, toastCenter, msg, block, ends)
+        launchUndoableAction(
+            saves, binder, toastCenter, msg, block, AppRoute.Obligation(obligation.id).takeIf { endsPage },
+        )
     }
     val actions = buildDetailActions(
         obligation = obligation, asset = asset, context = context, toastCenter = toastCenter,
         onModal = { activeModal = it }, onDelete = { confirmDelete = true },
-        onTogglePause = {
-            val paused = obligation.status == ObligationStatus.PAUSED
-            runAction(pauseStatusMessage(paused, obligation.title), false) {
-                if (paused) binder.obligations.resume(obligation) else binder.obligations.pause(obligation)
-            }
-        },
+        onTogglePause = { togglePause(binder.obligations, obligation, runAction) },
         onArchive = {
             runAction(Word.app("Mutat în arhivă").written(), true) { binder.obligations.archive(obligation) }
         },
