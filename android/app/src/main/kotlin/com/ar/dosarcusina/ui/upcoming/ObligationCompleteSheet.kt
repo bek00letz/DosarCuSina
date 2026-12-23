@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.graph.OpenBinder
@@ -39,8 +38,10 @@ import com.ar.dosarcusina.store.obligations.status
 import com.ar.dosarcusina.store.readings.HeroMetric
 import com.ar.dosarcusina.store.readings.LowerReadingAsked
 import com.ar.dosarcusina.store.schema.Obligation
+import com.ar.dosarcusina.ui.add.DraftPaper
 import com.ar.dosarcusina.ui.add.PickedDocument
 import com.ar.dosarcusina.ui.add.PickedFileStorage
+import com.ar.dosarcusina.ui.add.rememberDraftPaper
 import com.ar.dosarcusina.ui.capture.AttachedPaperSection
 import com.ar.dosarcusina.ui.capture.InlinePaperCaptureHost
 import com.ar.dosarcusina.ui.capture.applyToCompletionDraft
@@ -66,22 +67,21 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
-import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
-import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
+import com.ar.dosarcusina.ui.shell.FormOutcome
+import com.ar.dosarcusina.ui.shell.FormSaves
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.RouteLockGate
 import com.ar.dosarcusina.ui.shell.UnnamedLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import com.ar.dosarcusina.ui.shell.showUndo
+import com.ar.dosarcusina.ui.shell.rememberDraft
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
+import com.ar.dosarcusina.ui.shell.undoToast
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Shaped completion form for one deadline (`Am rezolvat`), driven by its [CompletionKind] and
@@ -126,7 +126,8 @@ private fun LoadedCompletionSheet(
     onCompleted: (nextDue: CalendarDay?) -> Unit,
 ) {
     val binder = LocalOpenBinder.current
-    val toastCenter = LocalToastCenter.current
+    val saves = rememberFormSaves<CompletionSaved>(obligation.id, cycle)
+    val paper = rememberDraftPaper(obligation.id, cycle)
     val zone = LocalToday.current.zone
     val today = LocalToday.current.day
     val asset = remember(snap, obligation.asset) { obligation.asset?.let { snap.row(Tables.assets, it) } }
@@ -134,38 +135,36 @@ private fun LoadedCompletionSheet(
     val dueDay = remember(obligation, zone) { obligation.dueDay(zone) }
     // How exactly its day is known: a month-only one's new end is picked as a month.
     val precision = remember(snap, obligation) { DeadlineCategory.duePrecision(snap, obligation) }
-    var draft by remember(obligation.id, dueDay) {
-        mutableStateOf(CompletionDraft(kind.shape, dueDay, obligation.recurrence, today, precision = precision))
+    var draft by rememberDraft(obligation.id, dueDay) {
+        CompletionDraft(kind.shape, dueDay, obligation.recurrence, today, precision = precision)
     }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
-    var isSaving by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
     // While a save runs (and after it closed the cycle, as the sheet goes) the moved due day is its own.
-    val cycleClosed = !isSaving && (obligation.status != ObligationStatus.ACTIVE || dueDay != cycle)
+    val cycleClosed = !saves.isSaving && (obligation.status != ObligationStatus.ACTIVE || dueDay != cycle)
     var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
     var readingQuestion by remember { mutableStateOf<LowerReadingQuestion?>(null) }
-    var pickedPaper by remember(obligation.id) { mutableStateOf<PickedDocument?>(null) }
-    var scannedPaper by remember(obligation.id) { mutableStateOf<CaptureResult?>(null) }
-    var keepsPaperPhoto by remember(obligation.id) { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    var scannedPaper by rememberDraft<CaptureResult?>(obligation.id, cycle) { null }
+    var keepsPaperPhoto by rememberDraft(obligation.id, cycle) { false }
 
-    val submit: (LowerReadingAnswer?) -> Unit = submit@{ lowerAnswer ->
-        // Set before the work starts, so a second tap while it runs files nothing twice.
-        if (isSaving) return@submit
+    saves.Outcome { outcome ->
+        when (outcome) {
+            is FormOutcome.Saved -> onCompleted(outcome.value.nextDue)
+            is FormOutcome.Refused -> when (val err = outcome.reason) {
+                is ExampleSectionQuestion -> exampleQuestion = err
+                is LowerReadingAsked -> readingQuestion = err.question
+                is ObligationActionError.CycleClosed -> failure = CompletionWording.cycleClosedMessage()
+                else -> failure = SaveFailureWording.message(err, formKept = true)
+            }
+        }
+    }
+    val submit: (LowerReadingAnswer?) -> Unit = { lowerAnswer ->
         if (!draft.canSave(today)) {
             reveal = reveal.revealed()
-        } else {
-            isSaving = true
-            launchCompletion(
-                scope = scope, binder = binder, obligation = obligation,
-                draft = draft, pickedPaper = pickedPaper,
-                keepAttachedPhoto = scannedPaper?.photoIsOnRequest() != true || keepsPaperPhoto,
-                cycle = cycle, lowerAnswer = lowerAnswer,
-                zone = zone, toastCenter = toastCenter,
-                onSavingChange = { isSaving = it }, onFailure = { failure = it },
-                onExample = { exampleQuestion = it }, onLowerReading = { readingQuestion = it },
-                onCompleted = onCompleted,
-            )
+        } else if (!saves.isSaving) {
+            failure = null
+            val keepsPhoto = scannedPaper?.photoIsOnRequest() != true || keepsPaperPhoto
+            startCompletion(saves, paper, binder, obligation, draft, keepsPhoto, cycle, lowerAnswer, zone)
         }
     }
 
@@ -173,14 +172,14 @@ private fun LoadedCompletionSheet(
         title = obligation.title, assetName = asset?.name, assetId = asset?.id, cycleClosed = cycleClosed,
         kind = kind, counter = counterFor(snap, obligation, kind.shape.counter),
         lastCost = lastRecordedCost(snap, obligation), today = today, draft = draft, reveal = reveal,
-        isSaving = isSaving, failure = failure, pickedPaper = pickedPaper, scannedPaper = scannedPaper,
+        isSaving = saves.isSaving, failure = failure, pickedPaper = paper.picked, scannedPaper = scannedPaper,
         keepsPaperPhoto = keepsPaperPhoto, exampleQuestion = exampleQuestion, readingQuestion = readingQuestion,
         onDraftChange = { draft = it },
         onPaperPicked = { doc, read ->
-            pickedPaper?.deleteTemp(); pickedPaper = doc; scannedPaper = read
+            paper.put(doc); scannedPaper = read
             keepsPaperPhoto = !(read?.photoIsOnRequest() ?: false); draft = read.applyToCompletionDraft(draft, today)
         },
-        onRemovePaper = { pickedPaper?.deleteTemp(); pickedPaper = null; scannedPaper = null; keepsPaperPhoto = false },
+        onRemovePaper = { paper.put(null); scannedPaper = null; keepsPaperPhoto = false },
         onKeepsPaperPhotoChange = { keepsPaperPhoto = it }, onError = { failure = it },
         onDismissExample = { exampleQuestion = null }, onDismissReading = { readingQuestion = null },
         onSubmit = submit, onDismiss = onDismiss,
@@ -404,80 +403,50 @@ private fun MissingCompletionTarget(onDismiss: () -> Unit) {
     }
 }
 
-@Suppress("LongParameterList")
-private fun launchCompletion(
-    scope: kotlinx.coroutines.CoroutineScope,
-    binder: OpenBinder,
-    obligation: Obligation,
-    draft: CompletionDraft,
-    pickedPaper: PickedDocument?,
-    keepAttachedPhoto: Boolean,
-    cycle: CalendarDay,
-    lowerAnswer: LowerReadingAnswer?,
-    zone: ZoneId,
-    toastCenter: com.ar.dosarcusina.ui.ds.DSToastCenter?,
-    onSavingChange: (Boolean) -> Unit,
-    onFailure: (String?) -> Unit,
-    onExample: (ExampleSectionQuestion) -> Unit,
-    onLowerReading: (LowerReadingQuestion) -> Unit,
-    onCompleted: (CalendarDay?) -> Unit,
-) {
-    scope.launch {
-        onFailure(null)
-        val res = runCompletionSave(
-            binder, obligation, draft, pickedPaper, keepAttachedPhoto, cycle, lowerAnswer, zone,
-        )
-        // Saved, the sheet goes and stays saving until then; refused, it can be tried again.
-        if (res.isFailure) onSavingChange(false)
-        res.onSuccess { undone ->
-            val nextDue = draft.previewNextDue()
-            toastCenter?.showUndo(
-                CompletionWording.doneToast(obligation.title, nextDue, draft.precision),
-                undone.receipt,
-                DSToastTone.DONE,
-            )
-            onCompleted(nextDue)
-        }.onFailure { err ->
-            when (err) {
-                is ExampleSectionQuestion -> onExample(err)
-                is LowerReadingAsked -> onLowerReading(err.question)
-                is ObligationActionError.CycleClosed -> onFailure(CompletionWording.cycleClosedMessage())
-                else -> onFailure(SaveFailureWording.message(err, formKept = true))
-            }
-        }
-    }
-}
+/** What a closed deadline's sheet needs of its save: when the next cycle is due, if it repeats. */
+private data class CompletionSaved(val nextDue: CalendarDay?)
 
+/**
+ * Closes the cycle as the sheet shows it now, with its paper, once, away from the main thread: saved,
+ * the sheet goes and stays saving until then; refused, it can be tried again with its paper.
+ */
 @Suppress("LongParameterList")
-private suspend fun runCompletionSave(
+private fun startCompletion(
+    saves: FormSaves<CompletionSaved>,
+    paper: DraftPaper,
     binder: OpenBinder,
     obligation: Obligation,
     draft: CompletionDraft,
-    pickedPaper: PickedDocument?,
     keepAttachedPhoto: Boolean,
     cycle: CalendarDay,
     lowerAnswer: LowerReadingAnswer?,
     zone: ZoneId,
-) = withContext(Dispatchers.IO) {
-    try {
-        runCatching {
+) {
+    // A second tap while it runs files nothing twice, and leaves its paper with the save that runs.
+    if (saves.isSaving) return
+    val nextDue = draft.previewNextDue()
+    saves.run(
+        binder,
+        save = paper.savingWith { picked ->
             val cost = draft.costAmount?.takeIf { it.signum() > 0 }?.let { Money(it, draft.costCurrency) }
             // The paper is kept in the completion's own step: both are saved or neither, one „Anulează”.
             binder.obligations.complete(
-            obligation = obligation,
-            on = if (draft.shape.asksDate) draft.doneDay.noon(zone) else null,
-            cost = if (draft.shape.cost != null) cost else null,
-            metricReading = if (draft.shape.asksReading) draft.counterReading else null,
-            note = draft.note.trim().ifEmpty { null },
-            lowerReading = lowerAnswer,
-            cycle = cycle,
-            continuingOn = if (draft.shape.asksNewExpiry) draft.newEndDay else null,
-            paper = pickedPaper?.takeIf { keepAttachedPhoto }?.asPaper(),
-        )
-        }
-    } finally {
-        pickedPaper?.deleteTemp()
-    }
+                obligation = obligation,
+                on = if (draft.shape.asksDate) draft.doneDay.noon(zone) else null,
+                cost = if (draft.shape.cost != null) cost else null,
+                metricReading = if (draft.shape.asksReading) draft.counterReading else null,
+                note = draft.note.trim().ifEmpty { null },
+                lowerReading = lowerAnswer,
+                cycle = cycle,
+                continuingOn = if (draft.shape.asksNewExpiry) draft.newEndDay else null,
+                paper = picked?.takeIf { keepAttachedPhoto }?.asPaper(),
+            )
+        },
+        toast = { undone ->
+            undoToast(CompletionWording.doneToast(obligation.title, nextDue, draft.precision), undone.receipt)
+        },
+        keep = { CompletionSaved(nextDue) },
+    )
 }
 
 private fun counterFor(

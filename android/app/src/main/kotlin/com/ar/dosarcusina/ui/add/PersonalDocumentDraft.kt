@@ -45,7 +45,6 @@ data class PersonalDocumentDraft(
     val newHolderName: String = "",
     val values: FieldValues = FieldValues(),
     val notes: String = "",
-    val pickedDocument: PickedDocument? = null,
     val closeExistingRenewal: Boolean = true,
 ) {
     val selectedTypeKey: String?
@@ -63,11 +62,12 @@ data class PersonalDocumentDraft(
         return hasTypeSelected() && holderOk && FieldValuesCheck.canSave(values, fields)
     }
 
-    fun hasUnsavedWork(initialHolderId: UUID?): Boolean =
+    /** Whether leaving loses something: what was typed or chosen, or a paper picked ([hasPaper]). */
+    fun hasUnsavedWork(initialHolderId: UUID?, hasPaper: Boolean): Boolean =
         values != FieldValues() ||
             notes.isNotBlank() ||
             newHolderName.isNotBlank() ||
-            pickedDocument != null ||
+            hasPaper ||
             holderId != initialHolderId ||
             creatingNewHolder
 

@@ -35,8 +35,10 @@ import com.ar.dosarcusina.ui.add.DocumentFieldsAndAttachmentSection
 import com.ar.dosarcusina.ui.add.DocumentHolderSection
 import com.ar.dosarcusina.ui.add.DocumentTypeSection
 import com.ar.dosarcusina.ui.add.PersonalDocumentDraft
+import com.ar.dosarcusina.ui.add.PickedDocument
 import com.ar.dosarcusina.ui.add.PickedFileStorage
 import com.ar.dosarcusina.ui.add.ReplaceableDocument
+import com.ar.dosarcusina.ui.add.rememberDraftPaper
 import com.ar.dosarcusina.ui.ds.DSDiscardGuard
 import com.ar.dosarcusina.ui.ds.DSErrorState
 import com.ar.dosarcusina.ui.ds.DSExamplePrompt
@@ -54,12 +56,15 @@ import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.locks.UnlockSession
+import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.LocalLockGate
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
 import com.ar.dosarcusina.ui.shell.LockGate
 import com.ar.dosarcusina.ui.shell.RouteLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.rememberDraft
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
 import com.ar.dosarcusina.ui.upcoming.ReminderPermissionExplanation
 import com.ar.dosarcusina.ui.upcoming.rememberReminderPermissionGate
 import kotlinx.coroutines.Dispatchers
@@ -150,9 +155,12 @@ internal fun AddPersonalDocumentContent(
     val scope = rememberCoroutineScope()
     val holders = remember(snap) { PersonalDocumentDraft.holders(snap) }
     val fixedHolder = remember(holderId, holders) { holderId?.let { id -> holders.firstOrNull { it.id == id } } }
-    var draft by remember(holderId) { mutableStateOf(PersonalDocumentDraft.initial(holderId, snap)) }
+    var draft by rememberDraft(holderId) { PersonalDocumentDraft.initial(holderId, snap) }
+    val saves = rememberFormSaves<UUID>(holderId)
+    val paper = rememberDraftPaper(holderId)
     var revealAttempt by remember { mutableIntStateOf(0) }
-    var isSaving by remember { mutableStateOf(false) }
+    // Face ID asked before the save, for a locked renewal: the button waits for its answer.
+    var confirming by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
     var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
 
@@ -164,39 +172,45 @@ internal fun AddPersonalDocumentContent(
         if (uri == null) return@rememberOtherAppLauncher
         scope.launch {
             val res = runCatching { withContext(Dispatchers.IO) { PickedFileStorage.prepare(context, uri) } }
-            res.onSuccess { doc ->
-                draft.pickedDocument?.deleteTemp()
-                draft = draft.copy(pickedDocument = doc)
-            }.onFailure { err ->
+            res.onSuccess(paper::put).onFailure { err ->
                 saveError = SaveFailureWording.message(err, formKept = true)
             }
         }
     }
 
-    LaunchedEffect(draft) { onHasChanges(draft.hasUnsavedWork(holderId)) }
+    LaunchedEffect(draft, paper.picked) { onHasChanges(draft.hasUnsavedWork(holderId, paper.picked != null)) }
 
     val permissionGate = rememberReminderPermissionGate()
 
+    saves.Outcome { outcome ->
+        when (outcome) {
+            is FormOutcome.Saved -> onFiled(outcome.value)
+            is FormOutcome.Refused -> when (val err = outcome.reason) {
+                is ExampleSectionQuestion -> exampleQuestion = err
+                else -> saveError = SaveFailureWording.message(err, formKept = true)
+            }
+        }
+    }
+
+    // Files the document as the form shows it now, with its paper: once, away from the main thread.
     fun file() {
-        if (isSaving) return
-        isSaving = true
+        if (saves.isSaving || confirming) return
         saveError = null
+        val shown = draft
+        val holder = selectedHolder
+        val replacing = replaceable
+        confirming = true
         scope.launch {
-            if (!mayCloseReplacedRenewal(replaceable, draft, lockGate, unlockSession)) {
-                isSaving = false
-                return@launch
-            }
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    persistPersonalDocument(binder, snap, template, draft, selectedHolder, replaceable)
-                }
-            }
-            isSaving = false
-            result.onSuccess(onFiled)
-                .onFailure { err ->
-                    if (err is ExampleSectionQuestion) exampleQuestion = err
-                    else saveError = SaveFailureWording.message(err, formKept = true)
-                }
+            val confirmed = mayCloseReplacedRenewal(replacing, shown, lockGate, unlockSession)
+            confirming = false
+            if (!confirmed || saves.isSaving) return@launch
+            saves.run(
+                binder,
+                save = paper.savingWith { picked ->
+                    persistPersonalDocument(binder, snap, template, shown, picked, holder, replacing)
+                },
+                keep = { it },
+            )
         }
     }
 
@@ -221,14 +235,12 @@ internal fun AddPersonalDocumentContent(
         draft = draft,
         replaceable = replaceable,
         revealAttempt = revealAttempt,
-        isSaving = isSaving,
+        isSaving = saves.isSaving || confirming,
         saveError = saveError,
         onDraftChange = { draft = it },
         onPickFile = { picker.launch(PickedFileStorage.DOCUMENT_MIME_TYPES) },
-        onRemoveFile = {
-            draft.pickedDocument?.deleteTemp()
-            draft = draft.copy(pickedDocument = null)
-        },
+        picked = paper.picked,
+        onRemoveFile = { paper.put(null) },
         onSave = ::submit,
     )
 }
@@ -246,6 +258,7 @@ private fun PersonalDocumentScaffold(
     revealAttempt: Int,
     isSaving: Boolean,
     saveError: String?,
+    picked: PickedDocument?,
     onDraftChange: (PersonalDocumentDraft) -> Unit,
     onPickFile: () -> Unit,
     onRemoveFile: () -> Unit,
@@ -286,6 +299,7 @@ private fun PersonalDocumentScaffold(
                         template = template,
                         draft = draft,
                         replaceable = replaceable,
+                        picked = picked,
                         onDraftChange = onDraftChange,
                         onPickFile = onPickFile,
                         onRemoveFile = onRemoveFile,
@@ -301,6 +315,7 @@ private fun persistPersonalDocument(
     snap: BinderSnapshot,
     template: CategoryTemplate,
     draft: PersonalDocumentDraft,
+    picked: PickedDocument?,
     selectedHolder: Asset?,
     replaceable: ReplaceableDocument?,
 ): UUID {
@@ -323,10 +338,5 @@ private fun persistPersonalDocument(
         DocumentFiling.Closing(shown, shown.dueDay(DosarCalendar.zone()))
     }
     // The document, its picture and the old one's renewal: one save, all or nothing.
-    return try {
-        DocumentFiling(binder.unit, binder.assets, binder.obligations)
-            .file(document, draft.pickedDocument?.asPaper(), closing).id
-    } finally {
-        draft.pickedDocument?.deleteTemp()
-    }
+    return DocumentFiling(binder.unit, binder.assets, binder.obligations).file(document, picked?.asPaper(), closing).id
 }
