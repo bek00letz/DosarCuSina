@@ -7,6 +7,8 @@ import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.graph.PhoneLog
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.catalog.BuiltInTemplates
+import com.ar.dosarcusina.core.attention.AttentionEntry
+import com.ar.dosarcusina.core.attention.AttentionSectionGroup
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.ObligationKind
@@ -15,6 +17,7 @@ import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.templates.byKey
 import com.ar.dosarcusina.ui.dosar.DosarSnapshotQueries
+import com.ar.dosarcusina.ui.locks.LockedWording
 import com.ar.dosarcusina.ui.shell.RouteLock
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -96,6 +99,50 @@ class LostSectionLockTest {
             assertEquals(RouteLock.UnknownSection, DosarSnapshotQueries.routeLockFor(lost, snap), "Its page and sheets")
             assertEquals(RouteLock.Open, DosarSnapshotQueries.routeLockFor(chore, snap))
             assertEquals(RouteLock.UnknownSection, DosarSnapshotQueries.routeLockFor(null, snap), "Not here any more")
+        } finally {
+            binder.close()
+        }
+    }
+
+    @Test
+    fun `a deadline that lost its section is listed apart from the household's, and says so`() = runBlocking {
+        val binder = openBinder()
+        try {
+            // Both a month away, so Urmează lists them under Curând, in their groups.
+            val chore = binder.obligations.create("Curățenie", ObligationKind.MAINTENANCE, today.addingDays(20), null)
+            val made = binder.obligations.create("Revizie", ObligationKind.MAINTENANCE, today.addingDays(25), null)
+            binder.unit.perform { step ->
+                step.update(requireNotNull(step.row(Tables.obligations, made.pk)).copy(assetID = gone))
+            }
+            binder.refreshSnapshot()
+            val snap = binder.snapshot.value
+            val locks = binder.binderLocks(snap)
+
+            val outside = DosarSnapshotQueries.deadlines(snap, locks).associateBy { it.id }
+            assertTrue(outside.getValue(made.id).sectionIsGone, "Reminders and the widget read the same answer")
+            assertFalse(outside.getValue(chore.id).sectionIsGone)
+
+            val state = UpcomingSnapshotBuilder.build(snap, locks, binder.repairs.state.value, today)
+            val lostGroup = state.digest.soon.single { made.id in it.entries.map(AttentionEntry::id) }
+            val household = state.digest.soon.single { chore.id in it.entries.map(AttentionEntry::id) }
+            assertTrue(lostGroup.sectionIsGone)
+            assertEquals(listOf(made.id), lostGroup.entries.map(AttentionEntry::id), "Never with the household's")
+            assertFalse(household.sectionIsGone)
+            fun header(group: AttentionSectionGroup) =
+                LockedWording.place(group.sectionName, group.sectionIsGone, isLocked = false)
+            fun row(id: UUID) = state.rowsById.getValue(id).displaySectionName(isUnlocked = true)
+            assertEquals("Rămase fără secțiune", header(lostGroup))
+            assertEquals("Pentru toată casa", header(household))
+            assertEquals("Rămase fără secțiune", row(made.id))
+            assertEquals("Pentru toată casa", row(chore.id))
+
+            lockSomething(binder)
+            val locked = binder.snapshot.value
+            val rows = UpcomingSnapshotBuilder
+                .build(locked, binder.binderLocks(locked), binder.repairs.state.value, today)
+                .rowsById
+            assertEquals("Secțiune protejată", rows.getValue(made.id).displaySectionName(isUnlocked = false))
+            assertEquals("Pentru toată casa", rows.getValue(chore.id).displaySectionName(isUnlocked = false))
         } finally {
             binder.close()
         }

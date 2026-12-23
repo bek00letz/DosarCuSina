@@ -8,6 +8,7 @@ import com.ar.dosarcusina.core.urgency.NeedsAction
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.MoneyTotals
 import com.ar.dosarcusina.core.values.ObligationStatus
+import com.ar.dosarcusina.core.wording.Word
 import java.util.UUID
 import kotlin.math.log10
 
@@ -24,15 +25,27 @@ data class AttentionEntry(
     val id: UUID get() = deadline.id
 }
 
-/** The deadlines of one section in „Curând”, gathered under it (the iOS app's `AttentionAssetGroup`). */
+/**
+ * The deadlines of one section in „Curând”, gathered under it (the iOS app's `AttentionAssetGroup`).
+ * The household's own share one group, and so do those whose section is gone, whichever section each
+ * named, never with the household's.
+ */
 data class AttentionSectionGroup(
-    /** The section; null for the household's own deadlines, which share one group. */
+    /** The section; null for the household's own group and for the group of those whose section is gone. */
     val sectionId: UUID?,
-    /** Its name, as the deadlines carry it; null for the household's own group, named by the screen. */
+    /**
+     * Its name, as the deadlines carry it; „Rămase fără secțiune” for those whose section is gone; null
+     * for the household's own group, named by the screen.
+     */
     val sectionName: String?,
     /** Soonest first. */
     val entries: List<AttentionEntry>,
+    /** The group of deadlines whose section can't be found ([DeadlineSnapshot.sectionIsGone]). */
+    val sectionIsGone: Boolean = false,
 ) {
+    /** Which group it is, the same on every pass: its section's id, `lost` or `unassigned`. */
+    val id: String get() = sectionId?.toString() ?: if (sectionIsGone) "lost" else "unassigned"
+
     /** The day the first of them is due. */
     val nextDay: CalendarDay? get() = entries.firstOrNull()?.deadline?.dueDay
 
@@ -207,12 +220,19 @@ object AttentionModel {
         return Shown(entries, hidden)
     }
 
+    /**
+     * The name of the group of deadlines whose section is gone, the one it is ordered by, and the one
+     * every screen says for what lost its section: Urmează's group and the repair list's.
+     */
+    val lostSectionName: String get() = Word.app("Rămase fără secțiune").written()
+
     /** [entries] gathered by section, as „Curând” lists them. */
     private fun groups(entries: List<AttentionEntry>, unassignedName: String): List<AttentionSectionGroup> {
         val byDay = compareBy<AttentionEntry> { it.deadline.dueDay }.then(RANK)
-        val groups = entries.groupBy { it.deadline.sectionId }.map { (sectionId, members) ->
+        val groups = entries.groupBy { GroupKey(it.deadline) }.map { (key, members) ->
             val sorted = members.sortedWith(byDay)
-            AttentionSectionGroup(sectionId, sorted.first().deadline.sectionName, sorted)
+            val name = if (key.sectionIsGone) lostSectionName else sorted.first().deadline.sectionName
+            AttentionSectionGroup(key.sectionId, name, sorted, sectionIsGone = key.sectionIsGone)
         }
         return groups.sortedWith(
             compareBy<AttentionSectionGroup> { it.nextDay }
@@ -222,4 +242,15 @@ object AttentionModel {
                 .thenBy { it.sectionId?.toString().orEmpty() },
         )
     }
+}
+
+/**
+ * Which group of „Curând” a deadline goes in: its section's while the section is here, the one group of
+ * those whose section is gone, else the household's (the iOS app's `AttentionModel.GroupKey`).
+ */
+private data class GroupKey(val sectionId: UUID?, val sectionIsGone: Boolean) {
+    constructor(deadline: DeadlineSnapshot) : this(
+        sectionId = deadline.sectionId.takeUnless { deadline.sectionIsGone },
+        sectionIsGone = deadline.sectionIsGone,
+    )
 }
