@@ -85,6 +85,18 @@ class CaptureInputTest {
     }
 
     @Test
+    fun `a picked file or photo that doesn't open says so in the person's words, never the system's`() {
+        val photo = CaptureInput.InputError.PhotoDidNotOpen()
+        val said = SaveFailureWording.message(photo, formKept = true)
+        assertEquals("Poza nu s-a putut deschide. Încearcă din nou.", said)
+        val file = CaptureInput.InputError.Unreadable()
+        assertEquals(file.message, SaveFailureWording.domainMessage(file))
+        assertTrue(file.message.orEmpty().startsWith("Fișierul nu se poate deschide."))
+        // Anything else is no refusal: the screen says what it was doing in its own words.
+        assertNull(SaveFailureWording.domainMessage(java.io.IOException("Could not open")))
+    }
+
+    @Test
     fun `text is read as UTF-8, with or without its mark`() {
         assertEquals("Factură nr. 12", CaptureInput.text(listOf(file("a.txt", "Factură nr. 12"))))
         val marked = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + "Șină".toByteArray()

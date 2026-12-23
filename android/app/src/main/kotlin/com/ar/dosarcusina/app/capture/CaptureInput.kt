@@ -41,6 +41,11 @@ object CaptureInput {
             ).written(),
         )
 
+        /** A picked photo that isn't a picture the phone can open. */
+        class PhotoDidNotOpen : InputError(
+            Word.app("Poza nu s-a putut deschide. Încearcă din nou.").written(),
+        )
+
         /** Not there, cut short, empty, or text that isn't UTF-8. */
         class Unreadable : InputError(
             Word.app(

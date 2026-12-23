@@ -1,13 +1,11 @@
 package com.ar.dosarcusina.app.capture
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
-import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.camera.core.ImageProxy
 import androidx.core.graphics.createBitmap
@@ -454,18 +452,6 @@ class CaptureInputProcessor(
                 }
             }
         }
-
-        fun loadImageFromUri(
-            context: Context,
-            uri: Uri,
-            maxLongEdge: Int = PagePerspectiveWarp.READABLE_LONG_EDGE,
-        ): CapturePixelBuffer? {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
-            return decodeImageBytes(bytes, maxLongEdge)
-        }
-
-        fun readPdfBytes(context: Context, uri: Uri): ByteArray? =
-            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
 
         /** Converts a CameraX [ImageProxy] (JPEG or RGBA_8888 / YUV_420_888) into an upright [CapturePixelBuffer]. */
         fun imageProxyToPixelBuffer(imageProxy: ImageProxy): CapturePixelBuffer? {
