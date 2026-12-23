@@ -5,6 +5,7 @@ import com.ar.dosarcusina.archive.ArchiveError
 import com.ar.dosarcusina.archive.DosarZipEngine
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.capture.CaptureFilingError
+import com.ar.dosarcusina.store.locks.LockLowering
 import com.ar.dosarcusina.store.obligations.ObligationActionError
 import com.ar.dosarcusina.store.sections.AssetActionError
 import com.ar.dosarcusina.store.security.SecretFieldError
@@ -39,6 +40,9 @@ object SaveFailureWording {
         is CaptureInput.InputError -> error.message
         is CaptureFilingError.Locked ->
             Word.app("Secțiunea e protejată. Deschide-o cu Face ID sau cu codul, apoi salvează.").written()
+        // A lock goes off only once the person confirms it is them; nothing changed.
+        is LockLowering.Needed ->
+            Word.app("Protecția a rămas pornită. Ca s-o oprești, confirmă că ești tu.").written()
         else -> null
     }
 

@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.AppSearchWording
-import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.providers.ProviderActions
 import com.ar.dosarcusina.store.providers.ProviderDetails
@@ -38,8 +37,8 @@ import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
-import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.handled
 import com.ar.dosarcusina.ui.shell.rememberDraft
 import com.ar.dosarcusina.ui.shell.rememberFormSaves
 
@@ -65,12 +64,7 @@ fun ProviderEditSheet(
     var pickedContact by rememberDraft<DSContactValue?>(provider?.id, linkTo?.id) { null }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
     var errorMessage by rememberDraft<String?>(provider?.id, linkTo?.id) { null }
-    saves.Outcome { outcome ->
-        when (outcome) {
-            is FormOutcome.Saved -> onDismiss()
-            is FormOutcome.Refused -> errorMessage = SaveFailureWording.message(outcome.reason, formKept = true)
-        }
-    }
+    saves.Outcome { it.handled({ onDismiss() }) { err -> errorMessage = err } }
 
     val draft = ProviderDetails(
         name = name,

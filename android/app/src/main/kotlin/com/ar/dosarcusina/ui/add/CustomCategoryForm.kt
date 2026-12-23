@@ -11,19 +11,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.ar.dosarcusina.app.graph.AppGraph
-import com.ar.dosarcusina.app.graph.OpenBinder
-import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
-import com.ar.dosarcusina.store.locks.LockLowering
 import com.ar.dosarcusina.store.schema.CategoryTemplate
-import com.ar.dosarcusina.store.templates.OwnFields
 import com.ar.dosarcusina.store.templates.TemplateStore
 import com.ar.dosarcusina.ui.ds.DSButtonRole
 import com.ar.dosarcusina.ui.ds.DSCard
@@ -46,20 +40,14 @@ import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.LockedWording
-import com.ar.dosarcusina.ui.locks.UnlockSession
 import com.ar.dosarcusina.ui.shell.DSDialog
-import com.ar.dosarcusina.ui.shell.FormOutcome
-import com.ar.dosarcusina.ui.shell.FormSaves
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
+import com.ar.dosarcusina.ui.shell.handled
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.shell.rememberDraft
 import com.ar.dosarcusina.ui.shell.rememberFormSaves
-import com.ar.dosarcusina.ui.shell.undoToast
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Creates or edits a custom category (`TemplateStore`). Preserves exact public signature expected by
@@ -83,7 +71,9 @@ fun CustomCategoryForm(editingKey: String? = null, onSaved: (templateKey: String
         return
     }
 
-    val baseline = remember(existing?.key, locks) { CustomCategoryDraft.from(existing, locks) }
+    // The category as the sheet opened stays with the draft: "changed" and whether it was locked are what
+    // the person saw.
+    val baseline by rememberDraft(existing?.key) { CustomCategoryDraft.from(existing, locks) }
     val sectionCount = remember(existing?.key, snap) {
         existing?.let { tpl -> snap.all(Tables.assets).count { it.templateKey == tpl.key } } ?: 0
     }
@@ -115,9 +105,10 @@ private fun CustomCategoryEditor(
     var revealAttempt by remember { mutableIntStateOf(0) }
     val saves = rememberFormSaves<String>(existing?.key)
     val deletes = rememberFormSaves<Unit>(existing?.key)
-    // What the change would pause read, or Face ID asked, before the save: the button waits for it.
-    var preparing by remember { mutableStateOf(false) }
-    val isSaving = preparing || saves.isSaving || deletes.isSaving
+    val saving = remember(binder, scope, saves, deletes) {
+        CustomCategorySaving(binder, graph, session, scope, saves, deletes)
+    }
+    val isSaving = saving.isSaving
     // What the form says after a save, and what it asks before one, come back with it too.
     var saveError by rememberDraft<String?>(existing?.key) { null }
     var pendingEffects by rememberDraft<TemplateStore.SwitchEffects?>(existing?.key) { null }
@@ -126,46 +117,22 @@ private fun CustomCategoryEditor(
     saves.Outcome { outcome -> outcome.handled(onSaved) { saveError = it } }
     deletes.Outcome { outcome -> outcome.handled({ onDeleted() }) { saveError = it } }
 
-    // Saves the category as the form shows it now: Face ID first when its lock is turned off, then
-    // once, away from the main thread.
-    fun executeSave(changingDeadlines: Boolean) {
-        if (!draft.canSave || isSaving) {
-            if (!draft.canSave) revealAttempt += 1
-            return
-        }
-        saveError = null
-        val shown = draft
-        val wasSensitive = baseline.isSensitive
-        preparing = true
-        scope.launch {
-            val failed = saves.saveAfterFaceId(
-                binder,
-                lowering = { resolveLockLowering(existing, wasSensitive, shown.isSensitive, session) },
-            ) { lowered ->
-                persistCustomCategory(binder, graph, existing, wasSensitive, shown, changingDeadlines, lowered)
-            }
-            preparing = false
-            failed?.let { saveError = SaveFailureWording.message(it, formKept = true) }
-        }
+    // Whether the form can save now: a refusal shows what is missing, a save under way does nothing.
+    fun ready(): Boolean {
+        if (!draft.canSave) revealAttempt += 1
+        return draft.canSave && !isSaving
     }
 
     fun onSubmitTap() {
-        if (!draft.canSave || isSaving) {
-            if (!draft.canSave) revealAttempt += 1
-            return
-        }
-        val edited = existing?.takeIf { !it.isBuiltIn }
-        if (edited == null) return executeSave(false)
-        // What the change would pause or bring back is read from the store away from the main thread;
-        // the form holds as it saves meanwhile, and asks before saving when there is something to say.
-        preparing = true
-        val switches = draft.switches
-        scope.launch {
-            val read = runCatching { withContext(Dispatchers.IO) { binder.templates.effects(switches, edited) } }
-            preparing = false
-            read.onSuccess { effects -> if (effects.isEmpty) executeSave(false) else pendingEffects = effects }
-                .onFailure { saveError = SaveFailureWording.message(it, formKept = true) }
-        }
+        if (!ready()) return
+        saveError = null
+        saving.submit(existing, baseline.isSensitive, draft, ask = { pendingEffects = it }) { saveError = it }
+    }
+
+    fun executeSave(changingDeadlines: Boolean) {
+        if (!ready()) return
+        saveError = null
+        saving.save(existing, baseline.isSensitive, draft, changingDeadlines) { saveError = it }
     }
 
     DSDiscardGuard(hasChanges = draft.hasChangesFrom(baseline) && !isSaving)
@@ -175,7 +142,7 @@ private fun CustomCategoryEditor(
     }
     DeleteCategoryDialog(confirmDelete, onDismiss = { confirmDelete = false }) {
         confirmDelete = false
-        existing?.let { deletes.deleting(binder, it) }
+        existing?.let(saving::delete)
     }
 
     val title = existing?.name?.takeIf { it.isNotBlank() } ?: Word.app("Categorie nouă").written()
@@ -337,85 +304,6 @@ private fun DeleteCategoryDialog(visible: Boolean, onDismiss: () -> Unit, onConf
         onConfirm = onConfirm,
         onDismissRequest = onDismiss,
     )
-}
-
-@Suppress("LongParameterList")
-/** A save's outcome on the form: [onDone] with what was saved, else why it didn't work ([onFailure]). */
-private fun <T> FormOutcome<T>.handled(onDone: (T) -> Unit, onFailure: (String) -> Unit) = when (this) {
-    is FormOutcome.Saved -> onDone(value)
-    is FormOutcome.Refused -> onFailure(SaveFailureWording.message(reason, formKept = true))
-}
-
-/**
- * Asks Face ID when the save turns a lock off ([lowering]), then runs [save] with its answer, once, away
- * from the main thread: why it can't save, when Face ID didn't confirm.
- */
-private suspend fun FormSaves<String>.saveAfterFaceId(
-    binder: OpenBinder,
-    lowering: suspend () -> LockLowering?,
-    save: (LockLowering?) -> String,
-): Throwable? {
-    val confirmed = runCatching { lowering() }.getOrElse { return it }
-    run(binder, save = { save(confirmed) }, keep = { it })
-    return null
-}
-
-/** Deletes [target], once, away from the main thread, with its „Anulează”. */
-private fun FormSaves<Unit>.deleting(binder: OpenBinder, target: CategoryTemplate) = run(
-    binder,
-    save = { binder.templates.delete(target) },
-    toast = { receipt -> undoToast(target.name, receipt) },
-    keep = {},
-)
-
-private suspend fun resolveLockLowering(
-    existing: CategoryTemplate?,
-    wasSensitive: Boolean,
-    nextSensitive: Boolean,
-    session: UnlockSession,
-): LockLowering? {
-    if (existing == null || !wasSensitive || nextSensitive) return null
-    val reason = Word.app("Protecția a rămas pornită. Ca s-o oprești, confirmă că ești tu.").written()
-    return session.confirmLowering(reason) ?: throw IllegalStateException(reason)
-}
-
-@Suppress("LongParameterList")
-private fun persistCustomCategory(
-    binder: OpenBinder,
-    graph: AppGraph,
-    existing: CategoryTemplate?,
-    wasSensitive: Boolean,
-    draft: CustomCategoryDraft,
-    changingDeadlines: Boolean,
-    lowering: LockLowering?,
-): String {
-    val extraSection = draft.buildExtraSection()
-    if (existing == null) {
-        val made = binder.templates.createCustom(
-            name = draft.name.trim(),
-            symbol = draft.symbolSystemName,
-            switches = draft.switches,
-            tint = draft.tintRaw,
-            isSensitive = draft.isSensitive,
-            ownFields = OwnFields(extraSection),
-        )
-        return made.key
-    }
-    if (!existing.isBuiltIn) {
-        binder.templates.editCustom(
-            template = existing,
-            name = draft.name.trim(),
-            symbol = draft.symbolSystemName,
-            switches = draft.switches,
-            changingDeadlines = changingDeadlines,
-            order = graph.boxOrder,
-            ownFields = OwnFields(extraSection),
-        )
-    }
-    if (draft.isSensitive != wasSensitive) {
-        binder.templates.setSensitive(existing, draft.isSensitive, lowering)
-    }
-    return existing.key
 }
 
 /**

@@ -101,19 +101,21 @@ private fun LoadedHistoryNoteSheet(
     val binder = LocalOpenBinder.current
     val sheet = LocalScreenSheet.current
     val zone = LocalToday.current.zone
-    val today = LocalToday.current.day
     val isEditing = entry != null
-    val initialNote = remember(entry) { entry?.note.orEmpty() }
+    // The note and the day as the sheet opened stay with the draft: "changed" is from what the person saw.
+    val initialNote by rememberDraft(entry?.id, asset?.id) { entry?.note.orEmpty() }
+    val today = LocalToday.current.day
+    val openedOn by rememberDraft(entry?.id, asset?.id) { today }
 
     var note by rememberDraft(entry?.id, asset?.id) { initialNote }
-    var day by rememberDraft(entry?.id, asset?.id) { today }
+    var day by rememberDraft(entry?.id, asset?.id) { openedOn }
     val saves = rememberFormSaves<Unit>(entry?.id, asset?.id)
     // What the form says after a save (a question, why it failed) comes back with it too.
     var failure by rememberDraft<String?>(entry?.id, asset?.id) { null }
     var exampleQuestion by rememberDraft<ExampleSectionQuestion?>(entry?.id, asset?.id) { null }
     val isSaving = saves.isSaving
 
-    val hasChanges = note != initialNote || (!isEditing && day != today)
+    val hasChanges = note != initialNote || (!isEditing && day != openedOn)
     val canSave = if (isEditing) note.trim() != initialNote.trim() else note.isNotBlank()
 
     saves.Outcome { outcome ->

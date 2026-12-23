@@ -11,6 +11,7 @@ import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.saving.BinderSaves
+import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.ui.ds.DSToast
 import kotlinx.coroutines.sync.Mutex
 
@@ -21,6 +22,16 @@ sealed interface FormOutcome<out T> {
 
     /** Not saved: what the step asked (a lower counter, an example) or why it failed. */
     data class Refused(val reason: Throwable) : FormOutcome<Nothing>
+}
+
+/**
+ * How a save went, said on its form: [onSaved] with what it kept, else why it didn't work in plain words
+ * ([onRefused]). A form whose save can also ask something (a lower counter, an example) reads
+ * [FormOutcome.Refused] itself.
+ */
+fun <T> FormOutcome<T>.handled(onSaved: (T) -> Unit, onRefused: (String) -> Unit) = when (this) {
+    is FormOutcome.Saved -> onSaved(value)
+    is FormOutcome.Refused -> onRefused(SaveFailureWording.message(reason, formKept = true))
 }
 
 /**
