@@ -277,6 +277,13 @@
       "android": "La baterie, alege «Neoptimizată».",
       "own": true,
       "why": "The same line on Android 11, whose battery setting for an app is the optimization list, where leaving it out reads „Neoptimizată” (the owner's choice, 21 December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Codurile secrete sunt închise pe acest telefon. Deschide-le din Setări › Protecție, apoi salvează.",
+      "android": "Codurile secrete sunt închise pe acest telefon. Deschide-le din Setări › Protecție, apoi salvează.",
+      "own": true,
+      "why": "A save refused while the codes are closed on this phone, until the recovery code opens them again. The iPhone's codes open through iCloud Keychain and have no recovery code (the owner's words, December 2026)."
     }
   ]
 }

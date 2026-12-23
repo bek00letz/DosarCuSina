@@ -189,7 +189,7 @@ class CodeRecoveryTest {
             val codes = vault().also { it.prepare(binderHoldsSealedToAPair = true) }
             assertEquals(RecoveryStatus.NeedsTheCode, codes.recovery.status.value)
             assertFalse(codes.isReady, "Nothing moves to it")
-            assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
+            assertThrows(SecretFieldError.ClosedHere::class.java) { codes.seal("0000") }
         }
 
     @Test
@@ -248,7 +248,7 @@ class CodeRecoveryTest {
             assertEquals(RecoveryStatus.NeedsTheCode, codes.recovery.status.value)
             assertArrayEquals(before, keysFile().readBytes())
             assertTrue(phoneKeys.ours().isEmpty(), "The keys made for them went with them")
-            assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
+            assertThrows(SecretFieldError.ClosedHere::class.java) { codes.seal("0000") }
             assertEquals(listOf("codes.openWithRecoveryCode", "codes.makeNewPair"), failures)
         }
 

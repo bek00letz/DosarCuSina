@@ -2485,6 +2485,7 @@
    "Ziua de plată": {"name": "app_ziua_de_plata_e69ade", "args": [], "text": "Ziua de plată"},
    "Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă două lucruri în setările aplicației:": {"name": "app_android_opreste_notificarile_0163be", "args": [], "text": "Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă două lucruri în setările aplicației:"},
    "Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă un lucru în setările aplicației:": {"name": "app_android_opreste_notificarile_87022b", "args": [], "text": "Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă un lucru în setările aplicației:"},
+   "Codurile secrete sunt închise pe acest telefon. Deschide-le din Setări › Protecție, apoi salvează.": {"name": "app_codurile_secrete_sunt_inchise_pe_7b160e", "args": [], "text": "Codurile secrete sunt închise pe acest telefon. Deschide-le din Setări › Protecție, apoi salvează."},
    "Deschide setările aplicației": {"name": "app_deschide_setarile_aplicatiei_b6f82d", "args": [], "text": "Deschide setările aplicației"},
    "La baterie, alege «Fără restricții».": {"name": "app_la_baterie_alege_fara_restrictii_a71779", "args": [], "text": "La baterie, alege «Fără restricții»."},
    "La baterie, alege «Neoptimizată».": {"name": "app_la_baterie_alege_neoptimizata_a2abc7", "args": [], "text": "La baterie, alege «Neoptimizată»."},

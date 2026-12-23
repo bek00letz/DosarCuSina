@@ -42,6 +42,13 @@ sealed class SecretFieldError(message: String) : Exception(message) {
     /** The phone's key store refused to keep or give the key. */
     class KeyUnavailable : SecretFieldError("The phone couldn't keep the code safely")
 
+    /**
+     * The codes are closed on this phone until they are opened again with the recovery code (the
+     * phone's own key went with its screen lock, a new phone, or keys that can't be read): nothing is
+     * sealed until then.
+     */
+    class ClosedHere : SecretFieldError("The codes are closed on this phone")
+
     /** The sealed value can't be opened with any key this phone has. */
     class Unreadable : SecretFieldError("No key on this phone opens the code")
 
