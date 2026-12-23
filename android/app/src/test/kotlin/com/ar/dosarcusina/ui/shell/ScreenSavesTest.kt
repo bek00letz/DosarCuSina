@@ -15,7 +15,9 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.Collections
@@ -68,14 +70,16 @@ class ScreenSavesTest {
     @Test
     fun `a save runs away from the main thread, and the screen hears how it went there`() {
         val screen = ScreenSaves(saves, router)
-        var savedOn = ""
-        var heardOn = ""
-        screen.tap(SaveKind.ONCE, save = { savedOn = Thread.currentThread().name; 1 }) {
-            heardOn = Thread.currentThread().name
+        // The threads themselves: a coroutine adds its own name to a thread's while it runs.
+        val main = onMain { Thread.currentThread() }
+        var savedOn: Thread? = null
+        var heardOn: Thread? = null
+        screen.tap(SaveKind.ONCE, save = { savedOn = Thread.currentThread(); 1 }) {
+            heardOn = Thread.currentThread()
         }
-        waitFor { heardOn.isNotEmpty() }
-        assertFalse(savedOn == "main", "the save ran on the main thread")
-        assertEquals("main", heardOn)
+        waitFor { heardOn != null }
+        assertNotSame(main, savedOn, "the save ran on the main thread")
+        assertSame(main, heardOn)
     }
 
     @Test
