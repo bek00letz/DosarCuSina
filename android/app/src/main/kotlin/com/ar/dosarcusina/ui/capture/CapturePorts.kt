@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.createBitmap
+import com.ar.dosarcusina.app.ai.AIClient
 import com.ar.dosarcusina.app.ai.CloudCaptureExtractor
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.media.PictureDecoding
@@ -248,6 +249,10 @@ fun interface CaptureCameraPreviewSlot {
 object CapturePortsRegistry {
     @Volatile
     var processingPort: CaptureProcessingPort = StandaloneCaptureProcessingPort()
+
+    /** How a review reaches the person's AI provider: the network, or a test's answers without it. */
+    @Volatile
+    var aiClient: AIClient = AIClient()
 
     @Volatile
     var filingPortFactory: (OpenBinder) -> CaptureFilingPort = { binder -> StandaloneCaptureFilingPort(binder) }

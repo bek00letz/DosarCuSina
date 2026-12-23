@@ -69,7 +69,7 @@ class CaptureReviewDraft internal constructor(
         scope = scope,
         processingPort = processingPort,
         aiSettings = aiSettings,
-        cloudExtractor = CloudCaptureExtractor(aiSettings),
+        cloudExtractor = CloudCaptureExtractor(aiSettings, client = CapturePortsRegistry.aiClient),
         ownerId = input.preferredAssetId,
         lessons = binder.issuerLessons.book(binder.snapshot.value, binder.binderLocks()),
         sending = ::sending,
