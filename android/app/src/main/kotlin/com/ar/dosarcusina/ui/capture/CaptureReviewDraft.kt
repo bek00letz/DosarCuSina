@@ -143,7 +143,7 @@ class CaptureReviewDraft internal constructor(
     private fun sending(): ProviderSending {
         val snap = binder.snapshot.value
         val locks = binder.binderLocks(snap)
-        val startedFrom = input.preferredAssetId?.let(CaptureDestination::ExistingAsset) ?: CaptureDestination.None
+        val startedFrom = input.preferredAssetId?.let { CaptureDestination.ExistingAsset(it) } ?: CaptureDestination.None
         val isProtected = input.filesAsPersonalDocument ||
             headsForLocked(startedFrom, snap, locks) ||
             review?.let { headsForLocked(it.destination, snap, locks) } == true

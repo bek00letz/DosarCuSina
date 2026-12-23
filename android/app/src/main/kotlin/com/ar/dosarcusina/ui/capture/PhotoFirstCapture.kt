@@ -202,9 +202,7 @@ fun PhotoFirstCaptureHost(
     var showCameraSheet by rememberSaveable { mutableStateOf(false) }
     // The capture being reviewed, kept in memory through the activity being made again with its review
     // (it holds the page's bytes or a link, never saved state): after Android closes the app, it starts empty.
-    var activeInput by rememberDraft("capture", preferredAssetId, filesAsPersonalDocument) {
-        null as CaptureFlowInput?
-    }
+    var activeInput by rememberDraft<CaptureFlowInput?>("capture", preferredAssetId, filesAsPersonalDocument) { null }
 
     val photoPicker = rememberOtherAppLauncher(OtherAppTask.PHOTOS, ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
