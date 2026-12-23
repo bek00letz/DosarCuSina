@@ -603,6 +603,19 @@ check "no second try without the time for a whole one" "1" "$(cat "$work/no-time
 check "fails" "failed" "$([[ $out == exit=0 || $out == "never ended" ]] && echo "not failed: $out" || echo failed)"
 check "saying why" "No second try: 4 min of the run's 5 min is left, and a try needs 6 min" "$(cat "$work/no-time/stderr")"
 
+echo "A helper that doesn't parse"
+# The script and its helpers in a tree of their own, one helper broken: bash 3.2 would end the
+# script at the source with success, the tests never run.
+broken="$work/broken-tree"
+mkdir -p "$broken/tests" "$broken/ios/DosarCuSina.xcodeproj" "$work/broken-state"
+cp "$REPO_ROOT"/tests/run_tests.sh "$REPO_ROOT"/tests/stall-watchdog.sh "$broken/tests/"
+: >"$broken/ios/DosarCuSina.xcodeproj/project.pbxproj"
+printf '\nbroken() { echo "${nothing:-isn'"'"'t}"; }\n' >>"$broken/tests/stall-watchdog.sh"
+said=$(PATH="$fake:$PATH" FAKE_STATE="$work/broken-state" SIMULATOR_ID=FAKE-DEVICE bounded 30 bash -c '"$0" 2>&1; echo "exit=$?"' "$broken/tests/run_tests.sh")
+check "fails the run" "exit=1" "$said"
+check "saying which" "tests/stall-watchdog.sh can't be read" "$said"
+check "and builds nothing" "nothing" "$([[ -f "$work/broken-state/builds" ]] && echo built || echo nothing)"
+
 echo "Swift Testing's lines, as they are written"
 zws=$(printf '\342\200\213') # the zero-width space, as bash 3.2 can write it
 cat >"$work/swift-testing.log" <<LINES
