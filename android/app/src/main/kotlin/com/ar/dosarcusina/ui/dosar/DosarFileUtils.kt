@@ -14,8 +14,9 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
+import com.ar.dosarcusina.app.capture.CaptureInput
 import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.media.PictureDecoding
 import com.ar.dosarcusina.app.phone.ShareFileProvider
 import com.ar.dosarcusina.archive.v3.Digests
 import com.ar.dosarcusina.archive.v3.PageFraming
@@ -29,6 +30,7 @@ import com.ar.dosarcusina.store.locks.isLocked
 import com.ar.dosarcusina.store.schema.Attachment
 import com.ar.dosarcusina.store.schema.keptFraming
 import com.ar.dosarcusina.store.schema.keptValues
+import com.ar.dosarcusina.ui.add.PickedFileStorage
 import com.ar.dosarcusina.ui.ds.DSToastCenter
 import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.locks.UnlockResult
@@ -121,6 +123,25 @@ object DocumentMedia {
         null
     }
 
+    /**
+     * A section's photo as it is kept: upright, [PHOTO_MAX_SIDE] on its long side (or as it came when
+     * smaller), written again as a JPEG, so no rotation mark is left to read; none when [picked] isn't a
+     * picture the phone opens ([PictureDecoding]).
+     */
+    fun sectionPhoto(picked: ByteArray): ByteArray? {
+        val upright = PictureDecoding.upright(picked, PHOTO_MAX_SIDE) ?: return null
+        val kept = PictureDecoding.fitted(upright, PHOTO_MAX_SIDE)
+        return try {
+            ByteArrayOutputStream().use { out ->
+                kept.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+                out.toByteArray()
+            }
+        } finally {
+            if (kept !== upright) kept.recycle()
+            upright.recycle()
+        }
+    }
+
     fun applyFraming(source: Bitmap, framing: PageFraming?): Bitmap {
         framing ?: return source
         val corners = framing.crop?.takeIf { it.size == FULL_ROTATION_TURNS }
@@ -149,24 +170,14 @@ object DocumentMedia {
         return Bitmap.createBitmap(cropped, 0, 0, cropped.width, cropped.height, matrix, true)
     }
 
-    /** Creates an in-memory [StoredFile] from a picked photo URI, downscaled safely. */
-    suspend fun readPickedPhoto(context: Context, uri: Uri): StoredFile? = withContext(Dispatchers.IO) {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
-            val raw = BitmapFactory.decodeStream(stream) ?: return@use null
-            val scale = maxOf(raw.width, raw.height).toFloat() / PHOTO_MAX_SIDE
-            val target = if (scale > 1f) {
-                raw.scale(
-                    (raw.width / scale).toInt().coerceAtLeast(1),
-                    (raw.height / scale).toInt().coerceAtLeast(1),
-                )
-            } else {
-                raw
-            }
-            ByteArrayOutputStream().use { out ->
-                target.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
-                out.toByteArray()
-            }
-        } ?: return@withContext null
+    /**
+     * A section's photo from a picked one, read within a document's limit ([PickedFileStorage.bytes])
+     * and kept as [sectionPhoto] makes it. One too large or that isn't a picture the phone opens throws,
+     * in words the person is shown ([CaptureInput.InputError]).
+     */
+    suspend fun readPickedPhoto(context: Context, uri: Uri): StoredFile = withContext(Dispatchers.IO) {
+        val picked = PickedFileStorage.bytes(context, uri) ?: throw CaptureInput.InputError.PhotoDidNotOpen()
+        val bytes = sectionPhoto(picked) ?: throw CaptureInput.InputError.PhotoDidNotOpen()
         val digest = Digests.sha256(bytes)
         object : StoredFile {
             override val sha256: String = digest
