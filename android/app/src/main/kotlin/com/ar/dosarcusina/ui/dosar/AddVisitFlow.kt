@@ -130,10 +130,11 @@ internal fun AddVisitContent(
     var scannedResult by rememberDraft<CaptureResult?>(asset.id) { null }
     var keepsPaperPhoto by rememberDraft(asset.id) { false }
     var provider by rememberDraft(asset.id) { VisitProviderTyped() }
-    var validationMessage by remember { mutableStateOf<String?>(null) }
-    var saveError by remember { mutableStateOf<String?>(null) }
-    var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
-    var readingQuestion by remember { mutableStateOf<LowerReadingQuestion?>(null) }
+    // What the form says after a save (a question, why it failed) comes back with it too.
+    var validationMessage by rememberDraft<String?>(asset.id) { null }
+    var saveError by rememberDraft<String?>(asset.id) { null }
+    var exampleQuestion by rememberDraft<ExampleSectionQuestion?>(asset.id) { null }
+    var readingQuestion by rememberDraft<LowerReadingQuestion?>(asset.id) { null }
     val providers = remember(snap) { VisitFormData.providersFor(snap) }
 
     LaunchedEffect(draft, picked, provider) {

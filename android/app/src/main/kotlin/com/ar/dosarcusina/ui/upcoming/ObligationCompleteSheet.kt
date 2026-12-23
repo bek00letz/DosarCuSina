@@ -139,11 +139,12 @@ private fun LoadedCompletionSheet(
         CompletionDraft(kind.shape, dueDay, obligation.recurrence, today, precision = precision)
     }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
-    var failure by remember { mutableStateOf<String?>(null) }
+    // What the form says after a save (a question, why it failed) comes back with it too.
+    var failure by rememberDraft<String?>(obligation.id, cycle) { null }
     // While a save runs (and after it closed the cycle, as the sheet goes) the moved due day is its own.
     val cycleClosed = !saves.isSaving && (obligation.status != ObligationStatus.ACTIVE || dueDay != cycle)
-    var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
-    var readingQuestion by remember { mutableStateOf<LowerReadingQuestion?>(null) }
+    var exampleQuestion by rememberDraft<ExampleSectionQuestion?>(obligation.id, cycle) { null }
+    var readingQuestion by rememberDraft<LowerReadingQuestion?>(obligation.id, cycle) { null }
     var scannedPaper by rememberDraft<CaptureResult?>(obligation.id, cycle) { null }
     var keepsPaperPhoto by rememberDraft(obligation.id, cycle) { false }
 

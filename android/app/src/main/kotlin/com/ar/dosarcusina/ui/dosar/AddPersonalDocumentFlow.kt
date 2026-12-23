@@ -161,8 +161,9 @@ internal fun AddPersonalDocumentContent(
     var revealAttempt by remember { mutableIntStateOf(0) }
     // Face ID asked before the save, for a locked renewal: the button waits for its answer.
     var confirming by remember { mutableStateOf(false) }
-    var saveError by remember { mutableStateOf<String?>(null) }
-    var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
+    // What the form says after a save (a question, why it failed) comes back with it too.
+    var saveError by rememberDraft<String?>(holderId) { null }
+    var exampleQuestion by rememberDraft<ExampleSectionQuestion?>(holderId) { null }
 
     val selectedHolder = fixedHolder ?: draft.holderId?.let { id -> holders.firstOrNull { it.id == id } }
     val replaceable = remember(selectedHolder?.pk, draft.selectedTypeKey, snap) {

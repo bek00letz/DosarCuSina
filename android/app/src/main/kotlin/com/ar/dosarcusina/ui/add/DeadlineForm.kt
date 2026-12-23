@@ -122,8 +122,9 @@ internal fun DeadlineFormContent(
     val available = remember(asset.pk, template, snap) { DeadlineDraft.availableBlueprints(snap, asset, template) }
     var draft by rememberDraft(asset.id) { DeadlineDraft.initial(available, values, today) }
     var revealAttempt by remember { mutableIntStateOf(0) }
-    var saveError by remember { mutableStateOf<String?>(null) }
-    var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
+    // What the form says after a save (a question, why it failed) comes back with it too.
+    var saveError by rememberDraft<String?>(asset.id) { null }
+    var exampleQuestion by rememberDraft<ExampleSectionQuestion?>(asset.id) { null }
 
     LaunchedEffect(draft) { onHasChanges(draft.hasChanges()) }
     val selectedBlueprint = available.firstOrNull { it.key == draft.blueprintKey }
