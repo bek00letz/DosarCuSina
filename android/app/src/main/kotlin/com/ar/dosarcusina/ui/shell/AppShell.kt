@@ -12,6 +12,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -60,7 +61,12 @@ fun AppShell(
     modifier: Modifier = Modifier,
     inboxCount: Int = 0,
 ) {
-    val toasts = remember { DSToastCenter() }
+    val saves = LocalAppGraph.current.saves
+    val toasts = remember(saves) { DSToastCenter(saves.undo) }
+    DisposableEffect(saves, toasts) {
+        saves.toasts.showing(toasts)
+        onDispose { saves.toasts.gone(toasts) }
+    }
     LaunchedEffect(navigator, router) {
         snapshotFlow { navigator.pendingRoute.takeIf { !navigator.isLocked } }
             .collect { if (it != null) navigator.consume()?.let(router::open) }

@@ -29,6 +29,7 @@ import com.ar.dosarcusina.store.schema.Provider
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSCard
 import java.util.UUID
+import com.ar.dosarcusina.ui.ds.DSCardNumbers
 import com.ar.dosarcusina.ui.ds.DSChoiceField
 import com.ar.dosarcusina.ui.ds.DSCompactButton
 import com.ar.dosarcusina.ui.ds.DSEmptyState
@@ -143,7 +144,12 @@ private fun AgendaBody(
             )
             return
         }
-        DSTextField(title = Word.app("Caută").written(), value = query, onValueChange = onQueryChange)
+        DSTextField(
+            title = Word.app("Caută").written(),
+            value = query,
+            onValueChange = onQueryChange,
+            cardNumbers = DSCardNumbers.NOT_KEPT,
+        )
         DSChoiceField(
             title = Word.app("Grupează").written(),
             options = AgendaGrouping.entries,

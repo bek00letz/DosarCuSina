@@ -3,6 +3,7 @@ package com.ar.dosarcusina.app.sideeffects
 import com.ar.dosarcusina.core.reminders.ReminderPurpose
 import com.ar.dosarcusina.core.urgency.Consequence
 import com.ar.dosarcusina.core.urgency.DeadlineSnapshot
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.urgency.ReminderProfile
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.ObligationStatus
@@ -126,5 +127,48 @@ class ReminderAtFireTimeTest {
         val (planned, message) = ReminderAtFireTime.reminder(lateEvening, listOf(deadline), false, zone, setBack)!!
         assertEquals("Azi: ITP", message.title)
         assertEquals(lateEvening.fireAt, planned.fireAt)
+    }
+
+    @Test
+    fun `a binder that can't be read says a month-only or travel deadline's day as a locked one read in time does`() {
+        val kit = deadline.copy(
+            dueDay = CalendarDay(2026, 12, 31),
+            reminders = ReminderProfile(
+                graceDays = 0,
+                leadDays = listOf(30),
+                consequence = Consequence.LEGAL,
+                duePrecision = DuePrecision.MONTH,
+            ),
+            isSensitive = true,
+        )
+        val passport = deadline.copy(
+            dueDay = CalendarDay(2027, 5, 15),
+            reminders = ReminderProfile(
+                graceDays = 0,
+                leadDays = listOf(0),
+                consequence = Consequence.LEGAL,
+                travelMarginDays = 180,
+            ),
+            isSensitive = true,
+        )
+        for (locked in listOf(kit, passport)) {
+            // What the alarm carries, as the plan set it.
+            val carried = alarm.copy(
+                cycle = locked.dueDay,
+                duePrecision = locked.duePrecision,
+                travelCutoff = locked.urgencyRule.travelCutoff(locked.dueDay),
+            )
+            val (_, read) = ReminderAtFireTime.reminder(carried, listOf(locked), false, zone, alarm.fireAt)!!
+            val (_, unread) = ReminderAtFireTime.reminder(carried, null, false, zone, alarm.fireAt)!!
+            assertEquals(read.title, unread.title)
+        }
+        val (_, kitWords) = ReminderAtFireTime.reminder(
+            alarm.copy(cycle = kit.dueDay, duePrecision = DuePrecision.MONTH),
+            null,
+            false,
+            zone,
+            alarm.fireAt,
+        )!!
+        assertEquals("Ai un termen luna viitoare", kitWords.title)
     }
 }

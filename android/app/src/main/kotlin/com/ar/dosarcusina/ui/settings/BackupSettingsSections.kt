@@ -133,10 +133,9 @@ private class BackupScreenState(
      * The phone's lock for the whole binder, whenever any lock is on, as iOS's `BackupFlow`: every time,
      * even with the session open, which it leaves as it is. The work is already marked started.
      */
-    private suspend fun confirmWholeBinder(reason: String): Boolean = unlockSession.confirmWholeBinder(
-        appLockOn = AppLockChoice.isOn(graph.preferences.values.value),
-        anySectionLocked = anySectionLocked(),
+    private suspend fun confirmWholeBinder(reason: String): Boolean = unlockSession.confirmFresh(
         reason = reason,
+        whenLocked = AppLockChoice.isOn(graph.preferences.values.value) || anySectionLocked(),
     ) == UnlockResult.SUCCESS
 
     fun inspectFile(file: File, password: String?) {

@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.v3.Digests
 import com.ar.dosarcusina.core.capture.CaptureFieldKeys
 import com.ar.dosarcusina.core.capture.CaptureResult
@@ -368,7 +369,8 @@ fun InlinePaperCaptureHost(
                 onResult(doc, read)
             }.onFailure { err ->
                 isReading = false
-                onError(err.message ?: failedReadingMessage)
+                // A refusal says why in its own words; anything else, that the document wasn't read.
+                onError(SaveFailureWording.domainMessage(err) ?: failedReadingMessage)
             }
         }
     }

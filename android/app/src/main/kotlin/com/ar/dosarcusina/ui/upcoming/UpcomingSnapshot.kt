@@ -30,7 +30,9 @@ import com.ar.dosarcusina.store.BinderView
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.history.HistoryRecords
 import com.ar.dosarcusina.store.locks.BinderLocks
+import com.ar.dosarcusina.store.locks.RecordLock
 import com.ar.dosarcusina.store.locks.isLocked
+import com.ar.dosarcusina.store.locks.lock
 import com.ar.dosarcusina.store.obligations.DeadlineCategory
 import com.ar.dosarcusina.store.obligations.cycleReminders
 import com.ar.dosarcusina.store.obligations.dueDay
@@ -44,6 +46,7 @@ import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.schema.snoozedUntil
 import com.ar.dosarcusina.store.templates.keys
+import com.ar.dosarcusina.ui.locks.LockedWording
 import java.time.ZoneId
 import java.util.UUID
 import kotlinx.serialization.json.JsonPrimitive
@@ -78,9 +81,9 @@ data class UpcomingRowMeta(
     fun displayTitle(isUnlocked: Boolean): String =
         UpcomingWording.maskedTitle(isMasked(isUnlocked), obligation.title)
 
-    /** Display section name respecting category lock and [isUnlocked]. */
-    fun displaySectionName(isUnlocked: Boolean): String? =
-        UpcomingWording.maskedSectionName(isMasked(isUnlocked), asset?.name)
+    /** Where it belongs, as its row says it ([LockedWording.place]), respecting its lock and [isUnlocked]. */
+    fun displaySectionName(isUnlocked: Boolean): String =
+        LockedWording.place(asset?.name, snapshot.sectionIsGone, isLocked = isMasked(isUnlocked))
 
     /** Due or travel line shown beneath the row title; hidden while locked. */
     fun displaySubtitle(isUnlocked: Boolean, today: CalendarDay): String? =
@@ -191,6 +194,7 @@ object UpcomingSnapshotBuilder {
             estimatedCost = estimatedCost,
             sectionId = asset?.id,
             sectionName = asset?.name,
+            sectionIsGone = obligation.lock(asset) == RecordLock.UnknownSection,
         )
         return UpcomingRowMeta(
             snapshot = snapshot,
@@ -261,10 +265,6 @@ object UpcomingWording {
     /** Masks a locked deadline's title until [unlocked] is false/true. */
     fun maskedTitle(isMasked: Boolean, title: String): String =
         if (isMasked) Word.app("Termen protejat").written() else title
-
-    /** Masks a locked section's name until unlocked. */
-    fun maskedSectionName(isMasked: Boolean, sectionName: String?): String? =
-        if (isMasked) Word.app("Secțiune protejată").written() else sectionName
 
     /** Title of a [CalmNote] inside „Din timp”. */
     fun calmTitle(note: CalmNote, sectionNames: Map<UUID, String>, isUnlocked: Boolean = false): String = when (note) {

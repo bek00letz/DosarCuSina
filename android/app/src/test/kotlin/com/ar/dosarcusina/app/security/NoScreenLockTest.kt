@@ -46,7 +46,7 @@ class NoScreenLockTest {
         assertEquals(UnlockResult.SUCCESS, session.confirmFresh("Arată codul"))
         assertEquals(
             UnlockResult.SUCCESS,
-            session.confirmWholeBinder(appLockOn = true, anySectionLocked = true, reason = "Copie"),
+            session.confirmFresh("Copie", whenLocked = true),
         )
         assertEquals(UnlockResult.SUCCESS, session.confirmClosing("Termen"))
         assertNotNull(session.confirmLowering("Oprește protecția"))
@@ -63,6 +63,27 @@ class NoScreenLockTest {
         assertNull(session.confirmLowering("Oprește protecția"))
         assertFalse(session.isUnlocked)
         assertEquals(3, prompt.asked)
+    }
+
+    @Test
+    fun `a screen lock changed while the app stays in front is followed without leaving it`() = runBlocking {
+        // Split screen: the lock is set in the other half, and the app never goes to the background.
+        val phone = Phone(hasScreenLock = false)
+        val session = session(phone, CountingPrompt(UnlockResult.SUCCESS))
+        assertTrue(session.isUnlocked)
+        phone.hasScreenLock = true
+        session.onForegrounded()
+        assertTrue(session.locksApply)
+        assertFalse(session.isUnlocked)
+
+        assertEquals(UnlockResult.SUCCESS, session.unlock("Deschide"))
+        phone.hasScreenLock = false
+        session.onForegrounded()
+        assertFalse(session.locksApply)
+        // The window getting the focus back was never time away: set again, the session opened with it is still open.
+        phone.hasScreenLock = true
+        session.onForegrounded()
+        assertTrue(session.isUnlocked)
     }
 
     @Test

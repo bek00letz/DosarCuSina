@@ -65,6 +65,8 @@ private struct DSDiscardGuardModifier: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     /// The sheet it guards, as the router knows it: a route waits while there are changes.
     @Environment(\.screenSheet) private var screenSheet
+    /// The form's draft (`formDraft`), which goes with the changes.
+    @Environment(\.dsDiscardDraft) private var discardDraft
     @State private var isConfirming = false
     @State private var actionID = UUID()
 
@@ -92,6 +94,7 @@ private struct DSDiscardGuardModifier: ViewModifier {
                 titleVisibility: .visible
             ) {
                 Button(role: .destructive) {
+                    discardDraft?()
                     dismiss()
                 } label: {
                     Text("Renunță la modificări", comment: "Destructive button that closes the sheet and drops unsaved changes.")
