@@ -10,8 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.saving.BinderSaves
+import com.ar.dosarcusina.app.saving.SaveTurns
 import com.ar.dosarcusina.ui.ds.DSToast
-import kotlinx.coroutines.sync.Mutex
 
 /** How a screen's save meets a tap that comes while it runs. Every save says which. */
 enum class SaveKind {
@@ -49,7 +49,7 @@ class ScreenSaves internal constructor(
     /** The router of the shell the screen is drawn in: where a page a save ends is taken off. */
     private val router: ShellRouter?,
 ) {
-    private val order = Mutex()
+    private val order = SaveTurns()
     private var onceRunning by mutableIntStateOf(0)
     private var ending by mutableIntStateOf(0)
     private var ended by mutableStateOf(false)
