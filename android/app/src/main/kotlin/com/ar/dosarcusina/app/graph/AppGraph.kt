@@ -33,7 +33,8 @@ import com.ar.dosarcusina.store.repairs.DataRepairs
 import com.ar.dosarcusina.store.security.SecretSealer
 import com.ar.dosarcusina.ui.capture.InboxPreviewing
 import com.ar.dosarcusina.ui.capture.IntakeInbox
-import com.ar.dosarcusina.ui.settings.BackupOperations
+import com.ar.dosarcusina.ui.locks.AppLockChoice
+import com.ar.dosarcusina.ui.settings.BackupLeftovers
 import com.ar.dosarcusina.ui.shell.InboxLanding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -102,7 +103,13 @@ class AppGraph(
     private val clock: () -> Instant = Instant::now,
 ) {
     /** This phone's own small things, in one file. */
-    val preferences = PhonePreferences(places.preferences, preferencesWriter, log)
+    val preferences = PhonePreferences(
+        places.preferences,
+        preferencesWriter,
+        log,
+        // A file that can't be read never opens the app: the whole-app lock reads as on.
+        whenUnreadable = AppLockChoice.WHEN_UNREADABLE,
+    )
 
     /** What other apps shared, waiting for De verificat: one inbox, written by the share, read by the app. */
     val inbox = ShareInbox(places.inbox)
@@ -221,8 +228,11 @@ class AppGraph(
         places.share.deleteRecursively()
         // What a share ended mid-copy left behind (the system stopped it, the phone restarted).
         log.attempt(INBOX_STAGING) { inbox.removeAbandonedStaging(clock()) }
-        // Copies of the whole binder made for saving or sending that no choice came back for.
-        log.attempt(BACKUP_EXPORTS) { BackupOperations.removeLeftoverExports(places.backups, clock()) }
+        // What a backup step of an earlier run left: copies being brought in or written, and copies of
+        // the whole binder made for saving or sending that no choice came back for.
+        log.attempt(BACKUP_LEFTOVERS) {
+            BackupLeftovers.removeLeftovers(places.backups, places.keptCopies, clock())
+        }
         preferences.load()
         return try {
             val store = BinderStore.open(places.binder, databases)
@@ -260,6 +270,6 @@ class AppGraph(
     private companion object {
         const val OPENING = "Opening the binder"
         const val INBOX_STAGING = "Removing abandoned share staging"
-        const val BACKUP_EXPORTS = "Removing leftover backup exports"
+        const val BACKUP_LEFTOVERS = "Removing what backups left"
     }
 }

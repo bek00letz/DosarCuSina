@@ -30,6 +30,10 @@
     },
     {
       "hidden" : true,
+      "label" : "Parolă–rețea"
+    },
+    {
+      "hidden" : true,
       "label" : "Password router"
     },
     {
@@ -187,6 +191,10 @@
     {
       "hidden" : false,
       "label" : "Serie șasiu"
+    },
+    {
+      "hidden" : false,
+      "label" : "Preț abonament"
     },
     {
       "hidden" : false,

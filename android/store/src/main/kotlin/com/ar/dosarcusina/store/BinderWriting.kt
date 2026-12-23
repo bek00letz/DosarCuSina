@@ -155,9 +155,10 @@ internal class BinderWriting(private val step: Step, private val changes: Binder
 
     private fun writeObligations() {
         val ids = idsOf(assets) { it.id }
+        val isHere = hereAfter(assets, changes.removed.assets)
         for (record in changes.written.obligations) {
             val row = pkOf(obligations, record.id)
-            update(row, ParentLinks.stamp(written(row, record), ids))
+            update(row, ParentLinks.stamp(written(row, record), ids, isHere))
         }
     }
 
@@ -174,9 +175,10 @@ internal class BinderWriting(private val step: Step, private val changes: Binder
 
     private fun writeHistory() {
         val ids = idsOf(assets) { it.id }
+        val isHere = hereAfter(assets, changes.removed.assets)
         for (record in changes.written.historyEntries) {
             val row = pkOf(history, record.id)
-            update(row, ParentLinks.stamp(written(row, record), ids))
+            update(row, ParentLinks.stamp(written(row, record), ids, isHere))
             step.setLinked(Tables.entryProviders, row.pk, record.providerIds.mapNotNull(providers::row))
         }
     }
@@ -194,9 +196,10 @@ internal class BinderWriting(private val step: Step, private val changes: Binder
 
     private fun writeItems() {
         val ids = idsOf(history) { it.id }
+        val isHere = hereAfter(history, changes.removed.historyEntries)
         for (record in changes.written.serviceItems) {
             val row = pkOf(items, record.id)
-            update(row, ParentLinks.stamp(written(row, record), ids))
+            update(row, ParentLinks.stamp(written(row, record), ids, isHere))
         }
     }
 
@@ -213,9 +216,10 @@ internal class BinderWriting(private val step: Step, private val changes: Binder
 
     private fun writeReadings() {
         val ids = idsOf(assets) { it.id }
+        val isHere = hereAfter(assets, changes.removed.assets)
         for (record in changes.written.measurements) {
             val row = pkOf(readings, record.id)
-            update(row, ParentLinks.stamp(written(row, record), ids))
+            update(row, ParentLinks.stamp(written(row, record), ids, isHere))
         }
     }
 
@@ -230,9 +234,10 @@ internal class BinderWriting(private val step: Step, private val changes: Binder
 
     private fun writeAttachments() {
         val ids = idsOf(assets) { it.id }
+        val isHere = hereAfter(assets, changes.removed.assets)
         for (record in changes.written.attachments) {
             val row = pkOf(attachments, record.id)
-            update(row, ParentLinks.stamp(written(row, record), ids))
+            update(row, ParentLinks.stamp(written(row, record), ids, isHere))
             writePages(row, record)
         }
     }
@@ -326,6 +331,10 @@ internal class BinderWriting(private val step: Step, private val changes: Binder
     private fun <R> pkOf(rows: Rows<R>, id: UUID): R = requireNotNull(rows.byId[id])
 
     private fun <R> idsOf(rows: Rows<R>, id: (R) -> UUID) = ParentLinks.IdOfRow { row -> rows.byRow[row]?.let(id) }
+
+    /** Whether a holder is here once the import is saved: the binder has it and the import doesn't take it out. */
+    private fun <R> hereAfter(rows: Rows<R>, removed: Collection<UUID>) =
+        ParentLinks.HolderIsHere { id -> id in rows.byId && id !in removed }
 
     private fun <R : Any> update(row: R, wanted: R) {
         if (wanted != row) step.update(wanted)

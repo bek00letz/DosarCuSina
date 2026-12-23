@@ -29,7 +29,7 @@ struct SecretRowVectorsTests {
     /// Labels that name a code, each a way people write one: accents or none, any case, a word
     /// alone or beside others, in another of its forms, inside punctuation, digits next to it.
     static let hidden = [
-        "Parolă Wi-Fi", "Parola Wifi", "PAROLĂ", "parola", "Parola:", "Parolele", "Parolă123",
+        "Parolă Wi-Fi", "Parola Wifi", "PAROLĂ", "parola", "Parola:", "Parolele", "Parolă123", "Parolă–rețea",
         "Password router", "Passcode",
         "Wi-Fi", "WiFi", "Wi Fi", "Wi-Fi-ul", "Wifiul",
         "PIN", "Cod PIN", "PIN card", "PIN 2", "Pin1", "PIN2", "(PIN)", "PIN/PUK", "PIN-ul", "Pinul", "PUK",
@@ -44,7 +44,7 @@ struct SecretRowVectorsTests {
     /// code's word), and longer words that only start or hold one („pinguin”, „accesorii”).
     static let ordinary = [
         "Cod client", "Cod POD", "Cod CLC", "Cod abonat", "Cod fiscal", "Cod poștal", "Cod de bare",
-        "Număr contract", "Serie șasiu",
+        "Număr contract", "Serie șasiu", "Preț abonament",
         "Pinguin", "Spinner", "Accesorii", "Parolist", "Alarmant",
     ]
 

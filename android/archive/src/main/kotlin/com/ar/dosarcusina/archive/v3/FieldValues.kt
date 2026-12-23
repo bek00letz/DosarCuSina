@@ -1,10 +1,12 @@
 package com.ar.dosarcusina.archive.v3
 
+import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.JsonCodec
 import com.ar.dosarcusina.core.values.JsonTrees
 import com.ar.dosarcusina.core.values.MachineText
 import com.ar.dosarcusina.core.values.Money
+import com.ar.dosarcusina.core.values.RomanianText
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -177,5 +179,32 @@ data class CustomFact(
 
             override fun encode(value: CustomFact): JsonElement = value.toJson()
         }
+
+        /**
+         * Words that name a code rather than a fact, as the iOS app's `CustomFact.codeWords`: a row
+         * labelled with one starts as a secret. Not „cod” alone: a client or POD code is an ordinary
+         * identifier. Both apps' tests check these against shared/test-vectors/secret-rows.
+         */
+        val CODE_WORDS: List<String> =
+            listOf("parola", "pin", "puk", "wifi", "wi-fi", "alarma", "interfon", "poarta", "seif", "acces")
+
+        /** What stands between two words of a label: anything but a letter, a digit or a hyphen. */
+        private val WORD_BREAKS = UnicodePattern.regex("[^\\p{L}\\p{N}-]+")
+
+        /** A code word this long or longer also names a code at the start of a longer word („Seiful”). */
+        const val CODE_WORD_STEM_FROM = 4
+
+        /**
+         * Whether [label] names a code (an alarm code, a Wi-Fi password), so the row is offered as a
+         * secret: one of its words, without case or diacritics, is a code word, or starts with one of
+         * at least four letters. Words are apart at anything but a letter, a digit or a hyphen.
+         */
+        fun looksLikeCode(label: String): Boolean {
+            val words = RomanianText.fold(label).split(WORD_BREAKS).filter(String::isNotEmpty)
+            return words.any { word ->
+                CODE_WORDS.any { code -> word == code || (code.length >= CODE_WORD_STEM_FROM && word.startsWith(code)) }
+            }
+        }
     }
 }
+

@@ -25,7 +25,10 @@ import java.util.concurrent.Executor
  * at a time, each the latest values, so the file never goes back to an older one; a write that fails
  * is logged by its kind and tried again with the next change. Keys this build doesn't know (a newer
  * version's) are kept as they are. A file that can't be read reads as empty: these are conveniences,
- * and the next change writes a good one.
+ * and the next change writes a good one. Never a value whose loss would open something, though: a
+ * file that is there and can't be read stands for [whenUnreadable], each such value at its safe
+ * side (the whole-app lock on), until the person chooses again. A value like that is changed with
+ * [keep], which counts only once it is on disk.
  */
 class PhonePreferences(
     /** The file, in the app's own storage. */
@@ -33,6 +36,8 @@ class PhonePreferences(
     /** Where the file is written, one write at a time: a single background thread in the app. */
     private val writer: Executor,
     private val log: PersistenceLog,
+    /** What a file that is there and can't be read stands for: the values that fail closed. */
+    private val whenUnreadable: Map<String, JsonElement> = emptyMap(),
 ) {
     private val mutex = Any()
     private val writing = Any()
@@ -67,6 +72,22 @@ class PhonePreferences(
         writer.execute(::flush)
     }
 
+    /**
+     * Keeps [value] for [key] on disk now, on the calling thread, and only then in memory: a value
+     * whose loss would open something (the whole-app lock) never counts while it isn't kept. Throws
+     * when it can't be written, and nothing changes.
+     */
+    fun keep(key: String, value: JsonElement?) = synchronized(writing) {
+        fun JsonObject.with(): JsonObject =
+            JsonObject(LinkedHashMap(this).apply { if (value == null) remove(key) else put(key, value) })
+        val next = synchronized(mutex) {
+            load()
+            current.value.with()
+        }
+        write(MachineText.json(next))
+        synchronized(mutex) { current.value = current.value.with() }
+    }
+
     /** Writes what is in memory now, whole or not at all. */
     private fun flush() = synchronized(writing) {
         val text = MachineText.json(current.value)
@@ -91,13 +112,17 @@ class PhonePreferences(
     }
 
     private fun read(): JsonObject {
+        if (!file.exists()) return JsonObject(emptyMap())
         val text = try {
-            file.takeIf { it.isFile }?.readText()
+            file.readText()
         } catch (error: IOException) {
             log.failed(READING, error)
-            null
-        } ?: return JsonObject(emptyMap())
-        return MachineText.parseOrNull(text) as? JsonObject ?: JsonObject(emptyMap())
+            return JsonObject(whenUnreadable)
+        }
+        return MachineText.parseOrNull(text) as? JsonObject ?: run {
+            log.failed(READING, IOException("The preferences' file isn't one JSON object"))
+            JsonObject(whenUnreadable)
+        }
     }
 
     private companion object {

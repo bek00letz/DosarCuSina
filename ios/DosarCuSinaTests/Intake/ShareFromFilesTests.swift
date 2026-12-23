@@ -41,10 +41,11 @@ struct SharePlanTests {
         #expect(plan.kind == .pdf)
     }
 
-    @Test func textIsAskedForAsBytesFirst() throws {
+    @Test func textIsAskedForAsAFileBeforeItsBytes() throws {
         let plan = try #require(ShareReceiving.plan(identifiers: [UTType.utf8PlainText.identifier]))
         #expect(plan.kind == .text)
-        #expect(plan.ways == [.data(UTType.utf8PlainText.identifier), .file(UTType.utf8PlainText.identifier)])
+        #expect(plan.ways == [.file(UTType.utf8PlainText.identifier), .data(UTType.utf8PlainText.identifier)],
+                "A file is measured as it is copied; bytes come whole into memory")
     }
 
     @Test func plainDataIsLookedAtThroughItsLinkFirst() throws {

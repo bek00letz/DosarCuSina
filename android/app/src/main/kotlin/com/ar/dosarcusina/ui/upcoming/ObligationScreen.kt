@@ -38,6 +38,7 @@ import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.schema.reminders
 import com.ar.dosarcusina.store.schema.snoozedUntil
+import com.ar.dosarcusina.ui.dosar.DosarSnapshotQueries
 import com.ar.dosarcusina.ui.ds.DSActionValueRow
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSCenteredScroll
@@ -73,6 +74,7 @@ import com.ar.dosarcusina.ui.shell.RouteLock
 import com.ar.dosarcusina.ui.shell.RouteLockGate
 import com.ar.dosarcusina.ui.shell.ScreenLock
 import com.ar.dosarcusina.ui.shell.ShellSheet
+import com.ar.dosarcusina.ui.shell.UnnamedLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import java.util.UUID
 
@@ -87,14 +89,10 @@ fun ObligationScreen(obligationId: UUID) {
         snap.all(Tables.obligations).firstOrNull { it.id == obligationId }
     }
     val asset = remember(snap, obligation) { obligation?.asset?.let { snap.row(Tables.assets, it) } }
-    val lock = remember(obligation, asset) {
-        when {
-            obligation == null -> RouteLock.UnknownSection
-            asset != null -> RouteLock.Section(asset.id)
-            else -> RouteLock.Open
-        }
-    }
-    RouteLockGate(lock = lock, inSheet = false, onClose = { router.pop() }) {
+    // The deadline's one lock: its section's; none for the whole household's; one whose section
+    // can't be found is locked while anything of the binder is.
+    val lock = remember(snap, obligation) { DosarSnapshotQueries.routeLockFor(obligation, snap) }
+    RouteLockGate(lock = lock, inSheet = false, onClose = { router.pop() }, unnamed = UnnamedLock.SECTION) {
         ScreenLock(lock) {
             if (obligation == null) {
                 MissingObligationContent(onBack = { router.pop() })
