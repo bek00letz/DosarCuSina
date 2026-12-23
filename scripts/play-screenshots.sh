@@ -53,6 +53,15 @@ if [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != "1" && "$(adb shell 
   exit 2
 fi
 
+# No system message covers the app: none is shown from now on, and the home app, which can stop
+# responding while the phone starts and leave its message up, is stopped, which takes its message
+# away. Which app is the home app is the phone's to say. Whether our own app stops responding is
+# read from the log (app_responds), never from a message.
+adb shell settings put global hide_error_dialogs 1
+home=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME |
+  tr -d '\r' | grep / | tail -1 | cut -d/ -f1 || true)
+[[ -n $home ]] && adb shell am force-stop "$home"
+
 adb uninstall "$APP_ID" >/dev/null 2>&1 || true
 adb install "$APK" >/dev/null
 # The run's own folder, named by the file the app looks for as it starts (ScreenshotStage), with
@@ -103,8 +112,27 @@ shows() {
   return 1
 }
 
+# What is in front of everything on the screen, as the phone names its window.
+front_window() {
+  adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus=' | sed -E 's/.*mCurrentFocus=//' || true
+}
+
+# Whether the app has kept responding, read from the log before it is cleared; said once when it hasn't.
+app_stopped=0
+app_responds() {
+  ((app_stopped)) && return 1
+  # grep reads the whole log (no -q), so the log's writer is never cut short and the pipe's status is grep's.
+  if adb logcat -d -b events -b system 2>/dev/null | grep -E "am_anr: \[[0-9]+,[0-9]+,$APP_ID,|ANR in $APP_ID( |\(|$)" >/dev/null; then
+    echo "The app stopped responding; the log is in $LOGS/logcat.txt." >&2
+    adb logcat -d > "$LOGS/logcat.txt" || true
+    app_stopped=1
+    return 1
+  fi
+}
+
 # Opens the app at scene $1 and waits for the stage to say it opened.
 open_scene() {
+  app_responds || missing=1
   adb shell am force-stop "$APP_ID"
   adb logcat -c
   adb shell am start -W -n "$ACTIVITY" --es dosar.screenshots.scene "$1" >/dev/null
@@ -144,13 +172,13 @@ for appearance in light dark; do
     read -r order scene words <<<"$entry"
     name="$order-$scene-$appearance"
     if ! open_scene "$scene"; then
-      echo "$name: the app didn't open the scene." >&2
+      echo "$name: the app didn't open the scene; in front: $(front_window)." >&2
       missing=1
       continue
     fi
     [[ $scene == search ]] && shows "Caută" && search_golf
     if ! shows "$words"; then
-      echo "$name: the screen never showed „$words”." >&2
+      echo "$name: the screen never showed „$words”; in front: $(front_window)." >&2
       screen_text > "$LOGS/$name.xml"
       adb exec-out screencap -p > "$LOGS/$name.png"
       missing=1
@@ -162,7 +190,8 @@ for appearance in light dark; do
     echo "$name"
   done
 done
-adb logcat -d > "$LOGS/logcat.txt" || true
+app_responds || missing=1
+((app_stopped)) || adb logcat -d > "$LOGS/logcat.txt" || true
 
 # The listing's icon, drawn by the app from its launcher icon.
 if open_scene icon; then
@@ -173,7 +202,9 @@ else
   missing=1
 fi
 
+app_responds || missing=1
 demo exit
+adb shell settings put global hide_error_dialogs 0
 adb shell cmd uimode night no >/dev/null
 adb shell am force-stop "$APP_ID"
 adb shell run-as "$APP_ID" rm -f files/screenshot-run
