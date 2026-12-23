@@ -33,9 +33,9 @@ class UnitOfWorkCodeSavedTest {
     fun aCodeThePersonSavedIsToldOnceTheStepIsKept() {
         unit.perform { step ->
             step.insert(section(PAIR_CODE))
-            unit.afterCommit { assertEquals(0, told, "Told after the save, with the rest") }
+            assertEquals(0, told, "Not while the step works")
         }
-        assertEquals(1, told)
+        assertEquals(1, told, "Told once the step is kept")
     }
 
     @Test
