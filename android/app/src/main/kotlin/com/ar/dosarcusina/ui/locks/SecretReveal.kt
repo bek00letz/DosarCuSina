@@ -57,6 +57,7 @@ class SecretReveal(private val session: UnlockSession, private val sealer: Secre
             CodeNotOpened.OLDER_PAIR,
             CodeNotOpened.KEY_LOST,
             CodeNotOpened.TRY_AGAIN,
+            CodeNotOpened.CLOSED_HERE,
             CodeNotOpened.UNKNOWN,
             -> SecretFieldError.Unreadable()
         }

@@ -115,10 +115,17 @@ internal class KeysUpkeep(
         return rekeyed
     }
 
-    /** Phone keys of ours that neither `keys.json` nor `.previous` names go, once both that are there read. */
+    /**
+     * Phone keys of ours that neither `keys.json` nor `.previous` names go, once both that are there read.
+     * One the phone won't let go of doesn't keep the others: each is tried, and the first refusal is
+     * passed on after them.
+     */
     fun sweep() {
         val named = file.namedAliases() ?: return
-        phoneKeys.ours().filterNot(named::contains).forEach(phoneKeys::delete)
+        val refusals = phoneKeys.ours().filterNot(named::contains).mapNotNull { alias ->
+            runCatching { phoneKeys.delete(alias) }.exceptionOrNull()
+        }
+        refusals.firstOrNull()?.let { throw it }
     }
 
     /**

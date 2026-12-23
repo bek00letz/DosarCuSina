@@ -8,6 +8,7 @@ import java.security.InvalidAlgorithmParameterException
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.KeyStoreException
 import java.security.PrivateKey
 import java.security.ProviderException
 import java.security.UnrecoverableKeyException
@@ -59,23 +60,28 @@ class KeystorePhoneKeys(
 
     override fun delete(alias: String) {
         val store = keyStore()
-        if (store.containsAlias(alias)) store.deleteEntry(alias)
+        if (!store.containsAlias(alias)) return
+        try {
+            store.deleteEntry(alias)
+        } catch (error: KeyStoreException) {
+            // A key the phone took back with its screen lock can leave an entry it refuses to delete
+            // (Android 11): the key is gone all the same. Any other refusal is passed on.
+            if (!takenBack(store, alias)) throw error
+        }
     }
 
     override fun ours(): Set<String> =
         keyStore().aliases().toList().filter { it.startsWith(prefix) }.toSet()
 
-    /**
-     * A key the phone took back (its screen lock was taken away, or a new fingerprint or face was added
-     * where that counts) is [PhoneKeyLost], whether the phone refuses it as it loads the key or as the
-     * cipher takes it; any other refusal is passed on as it is.
-     */
-    private fun lostOr(error: GeneralSecurityException): Exception =
-        if (error is UnrecoverableKeyException || error is KeyPermanentlyInvalidatedException) {
-            PhoneKeyLost(error)
-        } else {
-            error
-        }
+    /** Whether the key under [alias] is one the phone took back: nothing left to load, or refused as lost. */
+    private fun takenBack(store: KeyStore, alias: String): Boolean = try {
+        store.getKey(alias, null) == null
+    } catch (error: GeneralSecurityException) {
+        isLost(error)
+    }
+
+    /** [error] as [PhoneKeyLost] when it says the phone took the key back ([isLost]); as it is otherwise. */
+    private fun lostOr(error: GeneralSecurityException): Exception = if (isLost(error)) PhoneKeyLost(error) else error
 
     /**
      * The smaller size, only when the Keystore refused the larger one's size ([refusesSize]); any other
@@ -114,6 +120,16 @@ class KeystorePhoneKeys(
         const val KEYSTORE = "AndroidKeyStore"
         const val PREFERRED_SIZE = 3072
         const val FALLBACK_SIZE = 2048
+
+        /**
+         * Whether [error] says the phone took its key back (its screen lock was taken away, or a new
+         * fingerprint or face was added where that counts): the cipher refusing the key for good, or the
+         * key refused as it loads with no cause given, as the Keystore turns a key it took back. A key
+         * refused as it loads because the Keystore itself failed for a moment carries that failure as
+         * its cause: passing, not lost.
+         */
+        fun isLost(error: Throwable): Boolean =
+            error is KeyPermanentlyInvalidatedException || (error is UnrecoverableKeyException && error.cause == null)
 
         /**
          * Whether [error] is the Keystore refusing the key's size: a reason, anywhere in its chain, that

@@ -210,9 +210,14 @@ class KeysFileStore(
             output.write(MachineText.json(keys.toJson()).toByteArray(Charsets.UTF_8))
             output.fd.sync()
         }
-        if (main.exists() && !main.renameTo(previous)) throw IOException("The keys before couldn't be kept")
-        if (!next.renameTo(main)) throw IOException("The new keys couldn't take their place")
+        if (main.exists()) moved(main, previous)
+        moved(next, main)
         syncFolder(folder)
+    }
+
+    /** [from] renamed [to]; it throws when the phone didn't, so a write never goes on past a step that failed. */
+    private fun moved(from: File, to: File) {
+        if (!from.renameTo(to)) throw IOException("A file of keys couldn't be moved")
     }
 
     /**

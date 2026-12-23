@@ -7,6 +7,7 @@ import com.ar.dosarcusina.store.security.SecretSealer
 import com.ar.dosarcusina.ui.locks.KeyAnswer
 import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.locks.UnlockSession
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -53,6 +54,9 @@ enum class CodeNotOpened {
 
     /** Something passing went wrong: trying again may open it. */
     TRY_AGAIN,
+
+    /** The keys kept on this phone can't be used here (a later build wrote them, or they don't read). */
+    CLOSED_HERE,
 
     /** No pair this phone keeps opens it. */
     UNKNOWN,
@@ -104,7 +108,7 @@ class CodeVault(
 ) : SecretSealer {
     /** How far the keys are. */
     private sealed interface State {
-        /** [prepare] hasn't ended: codes are sealed as before. */
+        /** [prepare] hasn't ended: codes are sealed as before, and a code to open waits for it. */
         data object Preparing : State
 
         /** The first pair couldn't be made; the next start tries again, and codes are sealed as before. */
@@ -113,17 +117,19 @@ class CodeVault(
         /** The keys, and whether the phone took its own key back (only the recovery code opens them). */
         class Ready(val keys: CodeKeys, val phoneKeyLost: Boolean) : State
 
-        /** Keys were kept that can't be used here: nothing is sealed or made until they can. */
-        data object Closed : State
+        /**
+         * Keys were kept that can't be used here: nothing is sealed or made until they can. [justNow]: the
+         * phone didn't give the file this time, so it is read again when it is next needed.
+         */
+        class Closed(val justNow: Boolean) : State
     }
 
     @Volatile
     private var state: State = State.Preparing
     private val preparing = Any()
-    private val halves = HalfSealing(phoneKeys, random)
+    private val prepared = CompletableDeferred<Unit>()
     private val upkeep = KeysUpkeep(phoneKeys, file, hasScreenLock, random, recoveryIterations)
-
-    private val keys: CodeKeys? get() = (state as? State.Ready)?.keys
+    private val opener = CodeOpener(phoneKeys, HalfSealing(phoneKeys, random), work)
 
     /** Whether new codes are sealed to the current pair. */
     val isReady: Boolean get() = (state as? State.Ready)?.phoneKeyLost == false
@@ -138,7 +144,7 @@ class CodeVault(
             if (now.phoneKeyLost) throw SecretFieldError.KeyUnavailable()
             CodeSealing.seal(plain, now.keys.current.point, random)
         }
-        State.Closed -> throw SecretFieldError.KeyUnavailable()
+        is State.Closed -> throw SecretFieldError.KeyUnavailable()
     }
 
     /**
@@ -148,9 +154,6 @@ class CodeVault(
     override fun open(sealed: String): String =
         if (sealed.startsWith(SealedText.V2_PREFIX)) throw SecretFieldError.Unreadable() else legacy.open(sealed)
 
-    /** Where [sealed] stands with this phone's keys. */
-    fun standing(sealed: String): CodeStanding = CodeStanding.of(sealed, keys)
-
     /**
      * Readies the keys once the binder is open, away from the main thread: reads `keys.json`, makes the
      * first pair when there is none and the binder holds no code sealed to one ([binderHoldsSealedToAPair]),
@@ -159,42 +162,113 @@ class CodeVault(
      * replaced by a new pair; neither are keys a later build wrote.
      */
     fun prepare(binderHoldsSealedToAPair: Boolean): Unit = synchronized(preparing) {
-        state = when (val read = file.read()) {
-            is KeysFileStore.Read.Found -> ready(read.keys)
-            KeysFileStore.Read.None -> if (binderHoldsSealedToAPair) State.Closed else firstPair()
-            KeysFileStore.Read.Unreadable, KeysFileStore.Read.NotNow, KeysFileStore.Read.Newer -> State.Closed
+        try {
+            state = fromTheFile(binderHoldsSealedToAPair)
+        } finally {
+            prepared.complete(Unit)
         }
     }
 
     /**
-     * The phone may have a screen lock it didn't have (the app came back to the front): the current pair
-     * moves to a key the unlock opens now, not at the next start. Away from the main thread.
+     * Follows what may have changed since the keys were read, away from the main thread: the app is back
+     * in front (the phone's screen lock may be set or gone: the pair moves to a key the unlock opens, or
+     * a key the phone took back with its lock is known as gone), or a code is to open while the keys
+     * couldn't be read just now (read again).
      */
-    fun screenLockMayHaveChanged(): Unit = synchronized(preparing) {
+    fun checkAgain(): Unit = synchronized(preparing) {
         val now = state
-        if (now is State.Ready) state = ready(now.keys)
+        state = when {
+            now is State.Ready -> ready(now.keys)
+            // Keys were there a moment ago: none now is no reason to make a pair in their place.
+            now is State.Closed && now.justNow -> fromTheFile(binderHoldsSealedToAPair = true)
+            else -> now
+        }
     }
 
     /**
      * [sealed], a code sealed to a pair, opened after the phone's unlock lets the pair's private half
-     * through: asked every time, as for any code (`SecretReveal`), never opening the session.
+     * through: asked every time, as for any code (`SecretReveal`), never opening the session. A code
+     * asked for before the keys are read waits for them; keys that couldn't be read just now are read
+     * again first.
      */
     suspend fun reveal(sealed: String, reason: String, session: UnlockSession): CodeOpening {
-        val now = state as? State.Ready
-        val ready = now?.takeIf { CodeStanding.of(sealed, it.keys) == CodeStanding.CURRENT_PAIR }
-        val wrapped = ready?.takeUnless { it.phoneKeyLost }?.keys?.current?.wrapped
-        val opening = if (ready == null || wrapped == null) {
-            CodeOpening.NotOpened(CodeNotOpened.of(CodeStanding.of(sealed, now?.keys)))
-        } else {
-            openWithPhoneKey(sealed, ready.keys, wrapped, reason, session)
+        if (state == State.Preparing) prepared.await()
+        if ((state as? State.Closed)?.justNow == true) withContext(work) { checkAgain() }
+        return when (val now = state) {
+            is State.Ready -> opened(sealed, now, reason, session)
+            is State.Closed ->
+                CodeOpening.NotOpened(if (now.justNow) CodeNotOpened.TRY_AGAIN else CodeNotOpened.CLOSED_HERE)
+            State.Preparing, State.NoPairYet -> CodeOpening.NotOpened(CodeNotOpened.UNKNOWN)
         }
-        if ((opening as? CodeOpening.NotOpened)?.why == CodeNotOpened.KEY_LOST && ready != null) {
-            withContext(work) { lost(ready.keys) }
-        }
-        return opening
     }
 
-    private suspend fun openWithPhoneKey(
+    private suspend fun opened(
+        sealed: String,
+        ready: State.Ready,
+        reason: String,
+        session: UnlockSession,
+    ): CodeOpening {
+        val standing = CodeStanding.of(sealed, ready.keys)
+        val wrapped = ready.keys.current.wrapped
+        if (standing != CodeStanding.CURRENT_PAIR || wrapped == null || ready.phoneKeyLost) {
+            return CodeOpening.NotOpened(CodeNotOpened.of(standing))
+        }
+        val opening = opener.open(sealed, ready.keys, wrapped, reason, session)
+        val keyGone = (opening as? CodeOpening.NotOpened)?.why == CodeNotOpened.KEY_LOST
+        // A key that went because the pair moved to a new one while this code opened was replaced, not lost.
+        return if (keyGone && !withContext(work) { lost(ready.keys) }) {
+            CodeOpening.NotOpened(CodeNotOpened.TRY_AGAIN)
+        } else {
+            opening
+        }
+    }
+
+    private fun fromTheFile(binderHoldsSealedToAPair: Boolean): State = when (val read = file.read()) {
+        is KeysFileStore.Read.Found -> ready(read.keys)
+        KeysFileStore.Read.None -> if (binderHoldsSealedToAPair) State.Closed(justNow = false) else firstPair()
+        KeysFileStore.Read.NotNow -> State.Closed(justNow = true)
+        KeysFileStore.Read.Unreadable, KeysFileStore.Read.Newer -> State.Closed(justNow = false)
+    }
+
+    /** [found] as the phone can use it now: moved to a key the unlock opens where it can, swept, checked. */
+    private fun ready(found: CodeKeys): State.Ready {
+        var kept = found
+        log.attempt(LOCKING) { kept = upkeep.lockedWithTheScreenLock(found) }
+        log.attempt(SWEEPING) { upkeep.sweep() }
+        return State.Ready(kept, phoneKeyLost = !upkeep.phoneKeyThere(kept))
+    }
+
+    private fun firstPair(): State {
+        var made: CodeKeys? = null
+        log.attempt(MAKING) { made = upkeep.firstPair() }
+        return made?.let { State.Ready(it, phoneKeyLost = false) } ?: State.NoPairYet
+    }
+
+    /**
+     * The phone took its key back, as opening [lostWith]'s current pair found: nothing new is sealed to it.
+     * Whether these were still the keys: when they no longer are, the key went because the pair moved.
+     */
+    private fun lost(lostWith: CodeKeys): Boolean = synchronized(preparing) {
+        val now = state
+        val stillThese = now is State.Ready && now.keys === lostWith
+        if (stillThese) state = State.Ready(lostWith, phoneKeyLost = true)
+        stillThese
+    }
+
+    private companion object {
+        const val MAKING = "codes.makeFirstPair"
+        const val LOCKING = "codes.lockWithTheScreenLock"
+        const val SWEEPING = "codes.sweep"
+    }
+}
+
+/** A code sealed to the current pair opened through the phone's key: the key's work away from the main thread. */
+internal class CodeOpener(
+    private val phoneKeys: PhoneKeys,
+    private val halves: HalfSealing,
+    private val work: CoroutineDispatcher,
+) {
+    suspend fun open(
         sealed: String,
         kept: CodeKeys,
         wrapped: WrappedHalf,
@@ -230,32 +304,6 @@ class CodeVault(
     ): Cipher? = when (kind) {
         PhoneKeyKind.UNLOCK -> (session.confirmWithKey(reason, cipher) as? KeyAnswer.Authorized)?.cipher
         PhoneKeyKind.OPEN -> cipher.takeIf { session.confirmFresh(reason) == UnlockResult.SUCCESS }
-    }
-
-    /** [found] as the phone can use it now: moved to a key the unlock opens where it can, swept, checked. */
-    private fun ready(found: CodeKeys): State.Ready {
-        var kept = found
-        log.attempt(LOCKING) { kept = upkeep.lockedWithTheScreenLock(found) }
-        log.attempt(SWEEPING) { upkeep.sweep() }
-        return State.Ready(kept, phoneKeyLost = !upkeep.phoneKeyThere(kept))
-    }
-
-    private fun firstPair(): State {
-        var made: CodeKeys? = null
-        log.attempt(MAKING) { made = upkeep.firstPair() }
-        return made?.let { State.Ready(it, phoneKeyLost = false) } ?: State.NoPairYet
-    }
-
-    /** The phone took its key back, as opening [lostWith]'s current pair found: nothing new is sealed to it. */
-    private fun lost(lostWith: CodeKeys): Unit = synchronized(preparing) {
-        val now = state
-        if (now is State.Ready && now.keys === lostWith) state = State.Ready(lostWith, phoneKeyLost = true)
-    }
-
-    private companion object {
-        const val MAKING = "codes.makeFirstPair"
-        const val LOCKING = "codes.lockWithTheScreenLock"
-        const val SWEEPING = "codes.sweep"
     }
 }
 

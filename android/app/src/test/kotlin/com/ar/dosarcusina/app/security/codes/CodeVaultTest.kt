@@ -11,10 +11,11 @@ import com.ar.dosarcusina.ui.locks.LockPrompt
 import com.ar.dosarcusina.ui.locks.SecretReveal
 import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.locks.UnlockSession
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -83,7 +84,6 @@ class CodeVaultTest {
         assertTrue(keysFile().exists())
         val sealed = codes.seal("0000")
         assertTrue(sealed.startsWith(SealedText.V2_PREFIX))
-        assertEquals(CodeStanding.CURRENT_PAIR, codes.standing(sealed))
         val opened = codes.reveal(sealed, "PIN", session)
         assertEquals("0000", (opened as CodeOpening.Opened).code)
         assertEquals(1, keyQuestions)
@@ -146,6 +146,61 @@ class CodeVaultTest {
         assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
         assertEquals("""{"format":2}""", keysFile().readText())
         assertTrue(phoneKeys.ours().isEmpty())
+        val elsewhere = CodeSealing.newPair(random).use { CodeSealing.seal("0000", it.point, random) }
+        val opening = runBlocking { codes.reveal(elsewhere, "PIN", session) }
+        assertEquals(CodeNotOpened.CLOSED_HERE, (opening as CodeOpening.NotOpened).why)
+    }
+
+    @Test
+    fun `keys the phone doesn't give just now are read again when a code is to open`() = runBlocking {
+        val sealed = vault().also { it.prepare(binderHoldsSealedToAPair = false) }.seal("0000")
+        assertTrue(keysFile().setReadable(false))
+        val codes = try {
+            vault().also { it.prepare(binderHoldsSealedToAPair = true) }.also { closed ->
+                assertThrows(SecretFieldError.KeyUnavailable::class.java) { closed.seal("1111") }
+                val notYet = closed.reveal(sealed, "PIN", session)
+                assertEquals(CodeNotOpened.TRY_AGAIN, (notYet as CodeOpening.NotOpened).why)
+            }
+        } finally {
+            keysFile().setReadable(true)
+        }
+        assertEquals("0000", (codes.reveal(sealed, "PIN", session) as CodeOpening.Opened).code)
+        assertTrue(codes.seal("1111").startsWith(SealedText.V2_PREFIX))
+    }
+
+    @Test
+    fun `a code asked for while the keys are being read waits for them`() = runBlocking {
+        val sealed = vault().also { it.prepare(binderHoldsSealedToAPair = false) }.seal("0000")
+        val codes = vault()
+        val opening = async(Dispatchers.Default) { codes.reveal(sealed, "PIN", session) }
+        codes.prepare(binderHoldsSealedToAPair = true)
+        assertEquals("0000", (opening.await() as CodeOpening.Opened).code)
+    }
+
+    @Test
+    fun `a screen lock taken away while the app runs takes the key with it, and no code is sealed to it`() {
+        val codes = vault().also { it.prepare(binderHoldsSealedToAPair = false) }
+        assertTrue(codes.isReady)
+        screenLock = false
+        // The phone lets go of a key its unlock opened once the unlock is gone.
+        phoneKeys.ours().forEach(phoneKeys::lose)
+        codes.checkAgain()
+        assertFalse(codes.isReady)
+        assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
+    }
+
+    @Test
+    fun `a key replaced while a code opened says to try again, never that it is lost`() = runBlocking {
+        screenLock = false
+        val moving = MovesWhileOpening(phoneKeys)
+        val codes = vault(moving).also { it.prepare(binderHoldsSealedToAPair = false) }
+        val sealed = codes.seal("0000")
+        screenLock = true
+        moving.during = { codes.checkAgain() }
+        val opening = codes.reveal(sealed, "PIN", session)
+        assertEquals(CodeNotOpened.TRY_AGAIN, (opening as CodeOpening.NotOpened).why)
+        assertTrue(codes.isReady)
+        assertEquals("0000", (codes.reveal(sealed, "PIN", session) as CodeOpening.Opened).code)
     }
 
     @Test
@@ -197,7 +252,7 @@ class CodeVaultTest {
         val sealed = codes.seal("0000")
         val openKey = phoneKeys.ours().single()
         screenLock = true
-        codes.screenLockMayHaveChanged()
+        codes.checkAgain()
         assertNotEquals(setOf(openKey), phoneKeys.ours())
         assertEquals("0000", (codes.reveal(sealed, "PIN", session) as CodeOpening.Opened).code)
         assertEquals(1, keyQuestions)
@@ -269,9 +324,10 @@ class CodeVaultTest {
         assertEquals(CodeStanding.UNKNOWN, CodeStanding.of(legacy.seal("0000"), keys))
         assertEquals(CodeStanding.UNKNOWN, CodeStanding.of(CodeSealing.seal("0000", current.point, random), null))
         assertEquals(CodeNotOpened.OLDER_PAIR, CodeNotOpened.of(CodeStanding.OLDER_PAIR))
-        assertInstanceOf(CodeOpening.NotOpened::class.java, runBlocking {
-            vault().reveal(legacy.seal("0000"), "PIN", session)
-        })
+        val opening = runBlocking {
+            vault().also { it.prepare(binderHoldsSealedToAPair = false) }.reveal(legacy.seal("0000"), "PIN", session)
+        }
+        assertEquals(CodeNotOpened.UNKNOWN, (opening as CodeOpening.NotOpened).why)
     }
 
     private fun kept(pair: CodePair, wrapped: Boolean): KeptPair {
@@ -285,6 +341,18 @@ class CodeVaultTest {
     private class OtherPadding(private val inner: PhoneKeys) : PhoneKeys by inner {
         override fun wrapKey(alias: String, secret: ByteArray): ByteArray =
             inner.wrapKey(alias, secret).also { it[0] = (it[0].toInt() xor 1).toByte() }
+    }
+
+    /** A phone whose pair moves to a new key ([during]) just as a code's key is asked for, once. */
+    private class MovesWhileOpening(private val inner: PhoneKeys) : PhoneKeys by inner {
+        var during: (() -> Unit)? = null
+
+        override fun opener(alias: String): Cipher {
+            val step = during
+            during = null
+            step?.invoke()
+            return inner.opener(alias)
+        }
     }
 
     /** A phone whose key store refuses, for a moment, as it does with a runtime error. */

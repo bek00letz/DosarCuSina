@@ -41,7 +41,6 @@ import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -128,9 +127,9 @@ class DosarApplication : Application() {
         scope.launch(Dispatchers.IO) {
             val binder = graph.binder.filterIsInstance<BinderState.Ready>().first().binder
             codes.prepare(binderHoldsSealedToAPair = BinderCodes.holdsSealedToAPair(binder.snapshot.value))
-            // A screen lock set while the app runs moves the pair as soon as the session reads it (the app
-            // back in front), not at the next start.
-            snapshotFlow { unlockSession.locksApply }.filter { it }.collect { codes.screenLockMayHaveChanged() }
+            // The phone's screen lock, set or taken away while the app runs, and keys that couldn't be read
+            // just now, are followed each time the app is back in front, not only at the next start.
+            snapshotFlow { unlockSession.locksApply to unlockSession.timesInFront }.collect { codes.checkAgain() }
         }
         TimeChanges.listenWhileRunning(this)
     }

@@ -96,6 +96,8 @@ class CodesOnThePhoneTest {
             "Without its lock the key gave $afterTheLock, caused by ${afterTheLock?.cause}",
             afterTheLock is PhoneKeyLost,
         )
+        // What the phone leaves of a key it took back goes without a refusal.
+        keys.delete(alias)
     }
 
     private fun setPin() {

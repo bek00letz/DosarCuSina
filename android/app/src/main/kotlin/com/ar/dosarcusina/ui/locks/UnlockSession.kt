@@ -5,6 +5,7 @@ package com.ar.dosarcusina.ui.locks
 import android.os.SystemClock
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -84,6 +85,13 @@ class UnlockSession(
      * lock: the person's choices stay, and apply again by themselves once a screen lock is set.
      */
     var locksApply: Boolean by mutableStateOf(deviceSecurity.hasScreenLock())
+        private set
+
+    /**
+     * How many times the app came to the front or its window got the focus back ([onForegrounded]) since
+     * it started: what follows the phone's own settings (the codes' keys) reads them again each time.
+     */
+    var timesInFront: Int by mutableIntStateOf(0)
         private set
 
     /** Whether locked parts show: the session is open, or the phone has no screen lock to ask with. */
@@ -220,6 +228,7 @@ class UnlockSession(
      */
     fun onForegrounded() {
         locksApply = deviceSecurity.hasScreenLock()
+        timesInFront += 1
         if (away.cameBack()) isOpen = false
     }
 
