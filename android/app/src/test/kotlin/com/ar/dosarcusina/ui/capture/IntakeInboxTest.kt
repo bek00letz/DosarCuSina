@@ -7,6 +7,7 @@ import com.ar.dosarcusina.ui.ds.DSToast
 import com.ar.dosarcusina.ui.ds.DSUndo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -14,6 +15,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * De verificat reads the share's inbox: an item leaves it only once its toast can't take that back,
@@ -110,5 +114,113 @@ class IntakeInboxTest {
         again.refresh()
         assertEquals(1, reads)
         assertEquals("Factură ENGIE Romania S.A.", again.state.value.previews[item.id]?.title)
+    }
+
+    @Test
+    fun `an item that arrives as a reading finds nothing left is still read`() {
+        val first = commit("Factura.pdf")
+        val io = Executors.newSingleThreadExecutor()
+        try {
+            val read = CountDownLatch(2)
+            val intake = IntakeInbox(
+                inbox = inbox,
+                scope = CoroutineScope(io.asCoroutineDispatcher()),
+                previewer = { _, _ ->
+                    read.countDown()
+                    InboxPreview(kind = null, title = null, categoryKey = null, pageCount = 1) to null
+                },
+                clock = { now },
+                io = io.asCoroutineDispatcher(),
+            )
+            var second: InboxItem? = null
+            // Right after the reading found nothing left, before it ends: a share lands and refreshes.
+            intake.onNothingLeft = {
+                if (second == null) {
+                    second = commit("Contract.pdf")
+                    intake.refresh()
+                }
+            }
+            intake.refresh()
+            assertTrue(read.await(WAIT_SECONDS, TimeUnit.SECONDS), intake.describe())
+            // The reading runs on the one thread without pausing: a task after it starts once it ended.
+            io.submit {}.get(WAIT_SECONDS, TimeUnit.SECONDS)
+            val previews = intake.state.value.previews.keys
+            assertEquals(setOf(first.id, second?.id), previews)
+        } finally {
+            io.shutdownNow()
+        }
+    }
+
+    /** Pauses the first read of the inbox between reading it and showing it, until [go]. */
+    private class HeldRead {
+        val reached = CountDownLatch(1)
+        val go = CountDownLatch(1)
+        private var first = true
+
+        fun hold() {
+            if (!first) return
+            first = false
+            reached.countDown()
+            go.await(WAIT_SECONDS, TimeUnit.SECONDS)
+        }
+    }
+
+    /** Waits until [ran], or until [thread] waits for the lock [IntakeInbox] holds while it reads. */
+    private fun ranOrWaits(thread: Thread, ran: () -> Boolean = { !thread.isAlive }) {
+        val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS)
+        while (!ran() && thread.state != Thread.State.BLOCKED) {
+            check(System.nanoTime() < until) { "never ran nor waited" }
+            Thread.onSpinWait()
+        }
+    }
+
+    @Test
+    fun `a read of the inbox from before a share never shows after a later one`() {
+        val intake = intake()
+        val held = HeldRead()
+        intake.onInboxRead = held::hold
+        val older = Thread { intake.refresh() }.apply { start() }
+        assertTrue(held.reached.await(WAIT_SECONDS, TimeUnit.SECONDS))
+        // Read before the share landed, not shown yet: the share lands and a refresh reads it.
+        val item = commit("Factura.pdf")
+        val newer = Thread { intake.refresh() }.apply { start() }
+        ranOrWaits(newer)
+        held.go.countDown()
+        older.join()
+        newer.join()
+        assertEquals(listOf(item.id), intake.state.value.items.map { it.id })
+    }
+
+    @Test
+    fun `a read of the inbox from before a removal never brings the item back`() {
+        val item = commit("Factura.pdf")
+        val io = Executors.newSingleThreadExecutor()
+        try {
+            val dispatcher = io.asCoroutineDispatcher()
+            val intake = IntakeInbox(inbox, CoroutineScope(dispatcher), clock = { now }, io = dispatcher)
+            intake.refresh()
+            val held = HeldRead()
+            intake.onInboxRead = held::hold
+            val older = Thread { intake.refresh() }.apply { start() }
+            assertTrue(held.reached.await(WAIT_SECONDS, TimeUnit.SECONDS))
+            // Read with the item still there, not shown yet: the person files it and it is removed.
+            var removing: Thread? = null
+            io.submit { removing = Thread.currentThread() }.get(WAIT_SECONDS, TimeUnit.SECONDS)
+            intake.remove(item)
+            // The removal ran when a task after it on the same thread did.
+            val after = io.submit {}
+            ranOrWaits(checkNotNull(removing)) { after.isDone }
+            held.go.countDown()
+            older.join()
+            io.submit {}.get(WAIT_SECONDS, TimeUnit.SECONDS)
+            assertEquals(emptyList<InboxItem>(), intake.state.value.items)
+            assertEquals(emptyList<InboxItem>(), inbox.waitingItems())
+        } finally {
+            io.shutdownNow()
+        }
+    }
+
+    private companion object {
+        const val WAIT_SECONDS = 5L
     }
 }
