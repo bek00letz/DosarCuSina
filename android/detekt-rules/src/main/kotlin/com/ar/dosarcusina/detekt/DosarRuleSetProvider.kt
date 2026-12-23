@@ -29,6 +29,7 @@ class DosarRuleSetProvider : RuleSetProvider {
             ::DosarTodayOutsideClock,
             ::DosarUnitOutsideActions,
             ::DosarActivityOutsideOtherApps,
+            ::DosarPictureOutsideDecoding,
         ),
     )
 
