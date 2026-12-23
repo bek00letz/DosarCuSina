@@ -8,6 +8,7 @@ import com.ar.dosarcusina.core.text.SealedText
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.core.values.Money
+import com.ar.dosarcusina.store.locks.LockLowering
 import com.ar.dosarcusina.store.obligations.ObligationActionError
 import com.ar.dosarcusina.store.providers.ProviderTrade
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -96,5 +97,13 @@ class AppWordingFoundationTest {
     fun `save failure wording translates domain errors cleanly`() {
         val msg = SaveFailureWording.message(ObligationActionError.CycleClosed(), formKept = true)
         assertTrue(msg.contains("Termenul a fost bifat"))
+    }
+
+    @Test
+    fun `a lock the person didn't confirm turning off says it stayed on, not that saving failed`() {
+        assertEquals(
+            "Protecția a rămas pornită. Ca s-o oprești, confirmă că ești tu.",
+            SaveFailureWording.message(LockLowering.Needed(), formKept = true),
+        )
     }
 }

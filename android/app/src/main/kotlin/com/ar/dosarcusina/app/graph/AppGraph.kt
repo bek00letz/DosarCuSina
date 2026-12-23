@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.app.graph
 
+import com.ar.dosarcusina.app.phone.PageCopies
 import com.ar.dosarcusina.app.phone.PhoneBoxOrder
 import com.ar.dosarcusina.app.phone.PhonePreferences
 import com.ar.dosarcusina.app.phone.PhoneRecentSearches
@@ -233,6 +234,9 @@ class AppGraph(
     internal fun open(): BinderState {
         UndoFiles.removeLeftovers(places.undo)
         places.share.deleteRecursively()
+        // Copies of pages an earlier run was working on (a file picked for a form, a capture), before
+        // any form of this run holds one: nothing kept names them.
+        log.attempt(PAGE_COPIES) { PageCopies.removeLeftovers(places.pageCopies) }
         // What a share ended mid-copy left behind (the system stopped it, the phone restarted).
         log.attempt(INBOX_STAGING) { inbox.removeAbandonedStaging(clock()) }
         // What a backup step of an earlier run left: copies being brought in or written, and copies of
@@ -278,5 +282,6 @@ class AppGraph(
         const val OPENING = "Opening the binder"
         const val INBOX_STAGING = "Removing abandoned share staging"
         const val BACKUP_LEFTOVERS = "Removing what backups left"
+        const val PAGE_COPIES = "Removing pages' temporary copies"
     }
 }

@@ -54,7 +54,8 @@ import kotlinx.serialization.json.intOrNull
 
 internal enum class UpcomingListKind { LATER, HIDDEN }
 
-internal enum class ObligationModal { COMPLETE, EDIT, SNOOZE, RESCHEDULE }
+/** A sheet of a deadline's page other than „Am rezolvat”, which opens with its cycle ([CompletionRequest]). */
+internal enum class ObligationModal { EDIT, SNOOZE, RESCHEDULE }
 
 internal fun pauseStatusMessage(paused: Boolean, title: String): String =
     Word.app(if (paused) "Am readus %@ în Urmează." else "Pe pauză · %@", Word.text(title)).written()

@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -406,7 +407,7 @@ fun DosarScreenSettingsSection() {
     val boxOrder by graph.boxOrder.changes.collectAsState(initial = graph.boxOrder.saved)
 
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var editingCustomKey by remember { mutableStateOf<String?>(null) }
+    var editingCustomKey by rememberSaveable { mutableStateOf<String?>(null) }
     // Each switch's change is saved in the order flipped, so the last flip is the one kept.
     val saves = rememberScreenSaves()
     fun inOrder(save: () -> Unit) = saves.run(SaveKind.IN_ORDER, binder, save) { result ->

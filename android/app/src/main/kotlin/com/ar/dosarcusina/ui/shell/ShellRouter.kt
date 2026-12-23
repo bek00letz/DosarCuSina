@@ -19,6 +19,9 @@ class ShellRouter(
 ) {
     private var stacks by mutableStateOf(AppTab.entries.associateWith(restored::stack))
 
+    /** What was typed into the screens' searches, in memory only ([TypedSearches]). */
+    val typed: TypedSearches = TypedSearches()
+
     /** The shell's sheet and the screens' own, and the routes that wait for them. */
     val sheets: ShellSheets = ShellSheets(::follow).apply { present(restored.sheet) }
 
@@ -58,6 +61,7 @@ class ShellRouter(
     fun leave(route: AppRoute) {
         if (stacks.values.none { route in it }) return
         stacks = stacks.mapValues { (_, path) -> path.filterNot { it == route } }
+        typed.keepOnly(stacks.values)
     }
 
     /** Selecting the tab that is already showing goes back to its first screen. */
@@ -83,6 +87,7 @@ class ShellRouter(
 
     private fun setStack(tab: AppTab, path: List<AppRoute>) {
         stacks = stacks + (tab to path)
+        typed.keepOnly(stacks.values)
     }
 }
 
@@ -92,6 +97,7 @@ class ShellRouter(
  * unsaved work and when their dismissal has completed.
  */
 @Stable
+@Suppress("TooManyFunctions") // Each event of the one queue, told by the sheets and dialogs over the tabs.
 class ShellSheets internal constructor(private val follow: (ShellSheetQueue.RouteStep?) -> Unit) {
     private val queue = ShellSheetQueue()
 
@@ -117,6 +123,9 @@ class ShellSheets internal constructor(private val follow: (ShellSheetQueue.Rout
 
     /** The shell's sheet finished closing, however it closed: a route waiting for it goes on. */
     fun didDismiss() = follow(sync { queue.didDismiss() })
+
+    /** What draws the shell's sheet went (the screen made again): a sheet it was closing counts as closed. */
+    fun hostWent() = follow(sync { queue.hostWent() })
 
     /** A screen's own sheet came on screen ([DSSheet], [DSDialog]), with how a route closes it. */
     fun screenDidAppear(id: String, waitsByItself: Boolean, close: () -> Unit) {

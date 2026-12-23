@@ -199,6 +199,29 @@ class IntakeInbox(
         )
     }
 
+    /** The item [id], while it waits in De verificat: none once it is filed, removed or gone. */
+    fun waitingItem(id: UUID): InboxItem? = current.value.waiting.firstOrNull { it.id == id }
+
+    /**
+     * What filing a capture opened from [origin] ends with: a shared item still waiting leaves De
+     * verificat with the filing's toast ([leaving]). It is looked up by its id as the save ends,
+     * wherever the review is then; one gone meanwhile leaves nothing to do, and the filing stands.
+     */
+    fun filed(result: CaptureFlowResult, origin: CaptureOrigin?): CaptureFlowResult {
+        val shared = origin as? CaptureOrigin.Shared ?: return result
+        return waitingItem(shared.itemId)?.let { leaving(result, it) } ?: result
+    }
+
+    /**
+     * „Șterge din De verificat” in the review of a shared item still waiting ([dismissal]); nothing to
+     * do for one gone meanwhile.
+     */
+    fun removal(origin: CaptureOrigin?, title: String): CaptureFlowResult {
+        val shared = origin as? CaptureOrigin.Shared ?: return CaptureFlowResult.Dismissed
+        val item = waitingItem(shared.itemId) ?: return CaptureFlowResult.Dismissed
+        return CaptureFlowResult.RemovedFromInbox(dismissal(item, title))
+    }
+
     /**
      * What a capture of an inbox item ends with, as the item leaves De verificat: filed with a toast
      * that can take it back, the item is hidden until the toast is gone, and back if it is undone;

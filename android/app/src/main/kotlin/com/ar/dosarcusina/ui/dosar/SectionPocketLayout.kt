@@ -13,6 +13,7 @@ import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.values.MoneyTotals
 import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.core.wording.formatted
 import com.ar.dosarcusina.core.wording.formattedCompact
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
@@ -211,10 +212,10 @@ object MoneyPocket {
         }
         val summary = MoneySummary.make(totals, now)
         if (!summary.lastTwelveMonths.isEmpty) {
-            rows.add(MoneyFactRow(Word.app("În ultimul an").written(), summary.lastTwelveMonths.toString()))
+            rows.add(MoneyFactRow(Word.app("În ultimul an").written(), summary.lastTwelveMonths.formatted()))
         }
         if (!summary.allTime.isEmpty && summary.allTime != summary.lastTwelveMonths) {
-            rows.add(MoneyFactRow(Word.app("În total").written(), summary.allTime.toString()))
+            rows.add(MoneyFactRow(Word.app("În total").written(), summary.allTime.formatted()))
         }
         return rows
     }

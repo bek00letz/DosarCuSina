@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.ar.dosarcusina.app.capture.CaptureInput
 import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.phone.PageCopies
 import com.ar.dosarcusina.archive.v3.Digests
 import com.ar.dosarcusina.archive.v3.StoredFile
 import com.ar.dosarcusina.core.values.MachineText
@@ -56,7 +57,7 @@ object PickedFileStorage {
         val displayName = queryDisplayName(context, uri) ?: DEFAULT_FILE_NAME
         val mime = resolver.getType(uri)
         val uti = contentTypeFor(mime, displayName)
-        val temp = File.createTempFile("picked-", ".part", context.cacheDir)
+        val temp = PageCopies.create(context.cacheDir, PageCopies.Kind.PICKED, ".part")
         var ok = false
         try {
             val hasher = Digests.hasher()

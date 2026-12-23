@@ -129,6 +129,14 @@ class ShellSheetQueue {
     }
 
     /**
+     * What draws the shell's sheet went (the screen made again) while that sheet was closing: its
+     * dismissal will never be told, so it counts as done and what waited for it goes on. While the
+     * sheet is still up nothing changes: the screen drawn next shows it again, and whether its form
+     * holds work stays as it was, so no route lands over unsaved work.
+     */
+    fun hostWent(): RouteStep? = if (isOnScreen && shown == null) didDismiss() else null
+
+    /**
      * The sheet finished closing, however it closed: the waiting one opens now, and a route that
      * waited for it is looked at again.
      */

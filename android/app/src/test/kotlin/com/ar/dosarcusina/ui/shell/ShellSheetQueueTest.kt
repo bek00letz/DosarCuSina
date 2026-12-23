@@ -129,4 +129,39 @@ class ShellSheetQueueTest {
         assertNull(queue.didDismiss())
         assertFalse(queue.isBusy)
     }
+
+    @Test
+    fun `the screen made again while the shell's sheet closes lets the next sheet open`() {
+        val queue = ShellSheetQueue()
+        queue.present(visit)
+        queue.didAppear()
+        // The visit saved and its form closes it; the screen is made again before it is off.
+        queue.present(null)
+        assertEquals(null, queue.hostWent(), "nothing waited for it")
+        assertFalse(queue.isOnScreen)
+
+        queue.present(settings)
+        assertEquals(settings, queue.shown, "the next sheet opens at once")
+
+        // One asked for while it closed opens as the host goes.
+        queue.didAppear()
+        queue.present(visit)
+        queue.hostWent()
+        assertEquals(visit, queue.shown)
+    }
+
+    @Test
+    fun `the screen made again with the shell's sheet still up changes nothing`() {
+        val queue = ShellSheetQueue()
+        queue.present(visit)
+        queue.didAppear()
+        queue.shellSheet(holdsWork = true)
+        assertEquals(RouteStep.Wait, queue.arrive(asset))
+
+        assertNull(queue.hostWent())
+        assertEquals(visit, queue.shown, "the screen drawn next shows it again")
+        assertTrue(queue.isOnScreen)
+        assertTrue(queue.shellHoldsWork, "no route lands over its unsaved work")
+        assertEquals(asset, queue.waitingRoute)
+    }
 }

@@ -13,7 +13,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +37,7 @@ import com.ar.dosarcusina.store.history.VisitForm
 import com.ar.dosarcusina.store.history.VisitShape
 import com.ar.dosarcusina.store.readings.LowerReadingAsked
 import com.ar.dosarcusina.store.schema.Asset
+import com.ar.dosarcusina.ui.add.DraftPaper
 import com.ar.dosarcusina.ui.add.PickedDocument
 import com.ar.dosarcusina.ui.add.PickedFileStorage
 import com.ar.dosarcusina.ui.add.VisitDetailsAndProviderSection
@@ -46,8 +46,10 @@ import com.ar.dosarcusina.ui.add.VisitFormWording
 import com.ar.dosarcusina.ui.add.VisitPaperSection
 import com.ar.dosarcusina.ui.add.VisitProviderChoice
 import com.ar.dosarcusina.ui.add.VisitWorkSection
+import com.ar.dosarcusina.ui.add.rememberDraftPaper
 import com.ar.dosarcusina.ui.capture.InlinePaperCaptureHost
 import com.ar.dosarcusina.ui.capture.KeepPhotoChoice
+import com.ar.dosarcusina.ui.capture.rememberPaperReading
 import com.ar.dosarcusina.ui.ds.DSDelayedProgress
 import com.ar.dosarcusina.ui.ds.DSDiscardGuard
 import com.ar.dosarcusina.ui.ds.DSErrorState
@@ -59,16 +61,16 @@ import com.ar.dosarcusina.ui.ds.DSPrimaryButton
 import com.ar.dosarcusina.ui.ds.DSReadingPrompt
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSSpace
-import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.shell.FormOutcome
+import com.ar.dosarcusina.ui.shell.FormSaves
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import com.ar.dosarcusina.ui.shell.showUndo
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.ar.dosarcusina.ui.shell.rememberDraft
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
+import com.ar.dosarcusina.ui.shell.undoToast
 import java.time.Instant
 import java.util.UUID
 
@@ -119,39 +121,46 @@ internal fun AddVisitContent(
 ) {
     val binder = LocalOpenBinder.current
     val (snap, _) = rememberBinderView()
-    val toasts = LocalToastCenter.current
-    val scope = rememberCoroutineScope()
+    val saves = rememberFormSaves<Unit>(asset.id)
+    val paper = rememberDraftPaper(asset.id)
     // The form starts on the day it opened, and keeps that day as the person's draft.
     val opened = LocalToday.current
-    val initialDate = remember { opened.day.noon(opened.zone) }
-    var draft by remember(asset.id) { mutableStateOf(VisitDraft(date = initialDate)) }
-    var picked by remember(asset.id) { mutableStateOf<PickedDocument?>(null) }
-    var scannedResult by remember(asset.id) { mutableStateOf<CaptureResult?>(null) }
-    var keepsPaperPhoto by remember(asset.id) { mutableStateOf(false) }
-    var providerChoice by remember(asset.id) { mutableStateOf<VisitProviderChoice>(VisitProviderChoice.None) }
-    var newProviderName by remember(asset.id) { mutableStateOf("") }
-    var newProviderTaxId by remember(asset.id) { mutableStateOf("") }
-    var validationMessage by remember { mutableStateOf<String?>(null) }
-    var saveError by remember { mutableStateOf<String?>(null) }
-    var isSaving by remember { mutableStateOf(false) }
-    var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
-    var readingQuestion by remember { mutableStateOf<LowerReadingQuestion?>(null) }
+    val initialDate = rememberDraft { opened.day.noon(opened.zone) }.value
+    var draft by rememberDraft(asset.id) { VisitDraft(date = initialDate) }
+    val picked = paper.picked
+    var scannedResult by rememberDraft<CaptureResult?>(asset.id) { null }
+    var keepsPaperPhoto by rememberDraft(asset.id) { false }
+    var provider by rememberDraft(asset.id) { VisitProviderTyped() }
+    // What the form says after a save (a question, why it failed) comes back with it too.
+    var validationMessage by rememberDraft<String?>(asset.id) { null }
+    var saveError by rememberDraft<String?>(asset.id) { null }
+    var exampleQuestion by rememberDraft<ExampleSectionQuestion?>(asset.id) { null }
+    var readingQuestion by rememberDraft<LowerReadingQuestion?>(asset.id) { null }
     val providers = remember(snap) { VisitFormData.providersFor(snap) }
 
-    LaunchedEffect(draft, picked, providerChoice, newProviderName) {
-        val namedOk = providerChoice !is VisitProviderChoice.NewNamed || newProviderName.isNotBlank()
-        draft = draft.copy(hasProvider = providerChoice !is VisitProviderChoice.None && namedOk)
+    LaunchedEffect(draft, picked, provider) {
+        val namedOk = provider.choice !is VisitProviderChoice.NewNamed || provider.newName.isNotBlank()
+        draft = draft.copy(hasProvider = provider.choice !is VisitProviderChoice.None && namedOk)
         onHasChanges(hasVisitChanges(draft, picked))
     }
 
+    saves.Outcome { outcome ->
+        when (val refused = (outcome as? FormOutcome.Refused)?.reason) {
+            null -> onSaved()
+            is ExampleSectionQuestion -> exampleQuestion = refused
+            is LowerReadingAsked -> readingQuestion = refused.question
+            else -> saveError = SaveFailureWording.message(refused, formKept = true)
+        }
+    }
     val submit: (LowerReadingAnswer?) -> Unit = { lowerAnswer ->
-        submitVisit(
-            scope, binder, asset, form, draft, picked, scannedResult?.photoIsOnRequest() != true || keepsPaperPhoto,
-            providerChoice, newProviderName, newProviderTaxId, lowerAnswer, isSaving,
-            { validationMessage = it }, { isSaving = it }, { saveError = it },
-            { exampleQuestion = it }, { readingQuestion = it },
-            { r -> toasts?.showUndo(title = VisitFormWording.savedToast(form.kind), receipt = r); onSaved() },
-        )
+        validationMessage = VisitFormWording.requirementHint(form).takeUnless { draft.satisfies(form) }
+        if (validationMessage == null && !saves.isSaving) {
+            saveError = null
+            submitVisit(
+                saves, paper, binder, asset, form, draft, scannedResult?.photoIsOnRequest() != true || keepsPaperPhoto,
+                provider, lowerAnswer,
+            )
+        }
     }
 
     DSExamplePrompt(question = exampleQuestion, onDismiss = { exampleQuestion = null }, onKeep = { submit(null) })
@@ -159,25 +168,19 @@ internal fun AddVisitContent(
     VisitPaperAndForm(
         modifier = modifier, asset = asset, form = form, snap = snap, draft = draft,
         picked = picked, scannedResult = scannedResult, keepsPaperPhoto = keepsPaperPhoto,
-        providers = providers, providerChoice = providerChoice,
-        newProviderName = newProviderName, newProviderTaxId = newProviderTaxId,
-        bannerMessage = validationMessage ?: saveError, isSaving = isSaving,
+        providers = providers, provider = provider,
+        bannerMessage = validationMessage ?: saveError, isSaving = saves.isSaving,
         onPaperPicked = { doc, read ->
-            picked?.deleteTemp(); picked = doc; scannedResult = read
+            paper.put(doc); scannedResult = read
             keepsPaperPhoto = !(read?.photoIsOnRequest() ?: false); draft = applyVisitCapturePrefill(draft, read)
-            matchCapturedProvider(read, providers, providerChoice)?.let { m ->
-                providerChoice = m.choice
-                if (m.newName.isNotEmpty()) newProviderName = m.newName
-                if (m.newTaxId.isNotEmpty()) newProviderTaxId = m.newTaxId
-            }
+            matchCapturedProvider(read, providers, provider.choice)?.let { provider = provider.taking(it) }
         },
         onRemoveDocument = {
-            picked?.deleteTemp(); picked = null; scannedResult = null; keepsPaperPhoto = false
+            paper.put(null); scannedResult = null; keepsPaperPhoto = false
             draft = draft.copy(hasPaper = false)
         },
         onKeepsPaperPhotoChange = { keepsPaperPhoto = it }, onDraftChange = { draft = it },
-        onProviderChoiceChange = { providerChoice = it }, onNewProviderNameChange = { newProviderName = it },
-        onNewProviderTaxIdChange = { newProviderTaxId = it }, onError = { saveError = it }, onSave = { submit(null) },
+        onProviderChange = { provider = it }, onError = { saveError = it }, onSave = { submit(null) },
     )
 }
 
@@ -193,24 +196,22 @@ private fun VisitPaperAndForm(
     scannedResult: CaptureResult?,
     keepsPaperPhoto: Boolean,
     providers: List<com.ar.dosarcusina.store.schema.Provider>,
-    providerChoice: VisitProviderChoice,
-    newProviderName: String,
-    newProviderTaxId: String,
+    provider: VisitProviderTyped,
     bannerMessage: String?,
     isSaving: Boolean,
     onPaperPicked: (PickedDocument, CaptureResult?) -> Unit,
     onRemoveDocument: () -> Unit,
     onKeepsPaperPhotoChange: (Boolean) -> Unit,
     onDraftChange: (VisitDraft) -> Unit,
-    onProviderChoiceChange: (VisitProviderChoice) -> Unit,
-    onNewProviderNameChange: (String) -> Unit,
-    onNewProviderTaxIdChange: (String) -> Unit,
+    onProviderChange: (VisitProviderTyped) -> Unit,
     onError: (String) -> Unit,
     onSave: () -> Unit,
 ) {
     InlinePaperCaptureHost(
         title = Word.app("Factură").written(),
         cameraTitle = Word.app("Fotografiază factura").written(),
+        // The invoice being read is kept with the form, as its paper is.
+        reading = rememberPaperReading(asset.id),
         lessons = LessonBook.EMPTY,
         ownerId = asset.id,
         onResult = onPaperPicked,
@@ -221,79 +222,64 @@ private fun VisitPaperAndForm(
             remember(asset.pk, snap) { VisitFormData.snapshots(snap, asset) },
             providers,
             remember(asset.pk, draft.date, snap) { VisitFormData.estimateCounterOn(snap, asset, draft.date) },
-            providerChoice, newProviderName, newProviderTaxId,
+            provider.choice, provider.newName, provider.newTaxId,
             bannerMessage, isSaving,
             onPickDocument = openChooser,
             onRemoveDocument = onRemoveDocument,
             onKeepsPaperPhotoChange = onKeepsPaperPhotoChange,
             onDraftChange = onDraftChange,
-            onProviderChoiceChange = onProviderChoiceChange,
-            onNewProviderNameChange = onNewProviderNameChange,
-            onNewProviderTaxIdChange = onNewProviderTaxIdChange,
+            onProviderChoiceChange = { onProviderChange(provider.copy(choice = it)) },
+            onNewProviderNameChange = { onProviderChange(provider.copy(newName = it)) },
+            onNewProviderTaxIdChange = { onProviderChange(provider.copy(newTaxId = it)) },
             onSave = onSave,
         )
     }
 }
 
+/** Who did the visit, as the form has it: a firm chosen, or one typed with its tax ID. */
+internal data class VisitProviderTyped(
+    val choice: VisitProviderChoice = VisitProviderChoice.None,
+    val newName: String = "",
+    val newTaxId: String = "",
+) {
+    /** What the paper read of who did it, over what was typed: a name or tax ID it didn't read stays. */
+    fun taking(read: VisitProviderTyped) = VisitProviderTyped(
+        read.choice,
+        read.newName.ifEmpty { newName },
+        read.newTaxId.ifEmpty { newTaxId },
+    )
+}
+
+/** Files the visit as the form shows it now, with its paper: once, away from the main thread. */
 @Suppress("LongParameterList")
 private fun submitVisit(
-    scope: kotlinx.coroutines.CoroutineScope,
+    saves: FormSaves<Unit>,
+    paper: DraftPaper,
     binder: OpenBinder,
     asset: Asset,
     form: VisitForm,
     draft: VisitDraft,
-    picked: PickedDocument?,
     keepAttachedPhoto: Boolean,
-    providerChoice: VisitProviderChoice,
-    newProviderName: String,
-    newProviderTaxId: String,
+    provider: VisitProviderTyped,
     lowerAnswer: LowerReadingAnswer?,
-    isSaving: Boolean,
-    onValidation: (String?) -> Unit,
-    onSaving: (Boolean) -> Unit,
-    onSaveError: (String?) -> Unit,
-    onExample: (ExampleSectionQuestion) -> Unit,
-    onLowerReading: (LowerReadingQuestion) -> Unit,
-    onSavedDone: (UndoReceipt) -> Unit,
 ) {
-    if (!draft.satisfies(form) || isSaving) {
-        if (!draft.satisfies(form)) onValidation(VisitFormWording.requirementHint(form))
-        return
-    }
-    onValidation(null)
-    onSaveError(null)
-    onSaving(true)
-    scope.launch {
-        val res = runCatching {
-            withContext(Dispatchers.IO) {
-                persistVisit(
-                    binder, asset, form, draft, picked, keepAttachedPhoto,
-                    providerChoice, newProviderName, newProviderTaxId, lowerAnswer,
-                )
-            }
-        }
-        onSaving(false)
-        res.onSuccess(onSavedDone).onFailure { err ->
-            when (err) {
-                is ExampleSectionQuestion -> onExample(err)
-                is LowerReadingAsked -> onLowerReading(err.question)
-                else -> onSaveError(SaveFailureWording.message(err, formKept = true))
-            }
-        }
-    }
+    // A second tap while it runs files nothing twice, and leaves its paper with the save that runs.
+    if (saves.isSaving) return
+    val held = paper.hold()
+    saves.run(
+        binder,
+        save = { persistVisit(binder, asset, form, draft, held.paper, keepAttachedPhoto, provider, lowerAnswer) },
+        toast = { receipt -> undoToast(VisitFormWording.savedToast(form.kind), receipt) },
+        keep = {},
+        ended = held::ended,
+    )
 }
-
-private data class MatchedVisitProvider(
-    val choice: VisitProviderChoice,
-    val newName: String = "",
-    val newTaxId: String = "",
-)
 
 private fun matchCapturedProvider(
     read: CaptureResult?,
     providers: List<com.ar.dosarcusina.store.schema.Provider>,
     currentChoice: VisitProviderChoice,
-): MatchedVisitProvider? {
+): VisitProviderTyped? {
     if (read == null || currentChoice !is VisitProviderChoice.None) return null
     val pName = read.fields.firstOrNull { it.key == CaptureFieldKeys.PROVIDER }?.value?.text?.trim().orEmpty()
     val pTaxId = read.fields.firstOrNull { it.key == CaptureFieldKeys.PROVIDER_TAX_ID }?.value?.text?.trim().orEmpty()
@@ -304,8 +290,8 @@ private fun matchCapturedProvider(
         sameTax || sameName
     }
     return when {
-        existing != null -> MatchedVisitProvider(VisitProviderChoice.Existing(existing))
-        pName.isNotEmpty() -> MatchedVisitProvider(VisitProviderChoice.NewNamed, pName, pTaxId)
+        existing != null -> VisitProviderTyped(VisitProviderChoice.Existing(existing))
+        pName.isNotEmpty() -> VisitProviderTyped(VisitProviderChoice.NewNamed, pName, pTaxId)
         else -> null
     }
 }
@@ -426,27 +412,21 @@ private fun applyVisitCapturePrefill(draft: VisitDraft, read: CaptureResult?): V
     )
 }
 
+/** The visit and its invoice in one step: both are saved or neither, one „Anulează”. */
 @Suppress("LongParameterList")
-private fun persistVisit(
+internal fun persistVisit(
     binder: OpenBinder,
     asset: Asset,
     form: VisitForm,
     draft: VisitDraft,
     picked: PickedDocument?,
     keepAttachedPhoto: Boolean,
-    providerChoice: VisitProviderChoice,
-    newProviderName: String,
-    newProviderTaxId: String,
+    provider: VisitProviderTyped,
     lowerReading: LowerReadingAnswer?,
 ): UndoReceipt {
     val who = VisitFormData.resolveProviderWho(
-        providerChoice, newProviderName, newProviderTaxId, form.shape.providerTrade,
+        provider.choice, provider.newName, provider.newTaxId, form.shape.providerTrade,
     )
     val filing = draft.filing(asset, form, who)
-    // The invoice is kept in the visit's own step: both are saved or neither, one „Anulează”.
-    return try {
-        binder.history.file(filing, lowerReading, paper = picked?.takeIf { keepAttachedPhoto }?.asPaper()).receipt
-    } finally {
-        picked?.deleteTemp()
-    }
+    return binder.history.file(filing, lowerReading, paper = picked?.takeIf { keepAttachedPhoto }?.asPaper()).receipt
 }

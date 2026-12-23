@@ -34,9 +34,12 @@ import com.ar.dosarcusina.store.sections.DocumentFiling
 import com.ar.dosarcusina.ui.add.DocumentFieldsAndAttachmentSection
 import com.ar.dosarcusina.ui.add.DocumentHolderSection
 import com.ar.dosarcusina.ui.add.DocumentTypeSection
+import com.ar.dosarcusina.ui.add.DraftPaper
 import com.ar.dosarcusina.ui.add.PersonalDocumentDraft
+import com.ar.dosarcusina.ui.add.PickedDocument
 import com.ar.dosarcusina.ui.add.PickedFileStorage
 import com.ar.dosarcusina.ui.add.ReplaceableDocument
+import com.ar.dosarcusina.ui.add.rememberDraftPaper
 import com.ar.dosarcusina.ui.ds.DSDiscardGuard
 import com.ar.dosarcusina.ui.ds.DSErrorState
 import com.ar.dosarcusina.ui.ds.DSExamplePrompt
@@ -48,18 +51,22 @@ import com.ar.dosarcusina.ui.ds.DSRevealsValidation
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
+import com.ar.dosarcusina.ui.ds.OtherAppLauncher
 import com.ar.dosarcusina.ui.ds.OtherAppTask
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.locks.UnlockSession
+import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.LocalLockGate
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
 import com.ar.dosarcusina.ui.shell.LockGate
 import com.ar.dosarcusina.ui.shell.RouteLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.rememberDraft
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
 import com.ar.dosarcusina.ui.upcoming.ReminderPermissionExplanation
 import com.ar.dosarcusina.ui.upcoming.rememberReminderPermissionGate
 import kotlinx.coroutines.Dispatchers
@@ -132,6 +139,29 @@ private suspend fun mayCloseReplacedRenewal(
     ) == UnlockResult.SUCCESS
 }
 
+/** The file picker for the document's paper: the file picked becomes its paper, one that can't be read says why. */
+@Composable
+private fun rememberPaperPicker(paper: DraftPaper, onFailure: (String) -> Unit): OtherAppLauncher<Array<String>> {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return rememberOtherAppLauncher(OtherAppTask.FILES, ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberOtherAppLauncher
+        scope.launch {
+            val res = runCatching { withContext(Dispatchers.IO) { PickedFileStorage.prepare(context, uri) } }
+            res.onSuccess(paper::put).onFailure { err -> onFailure(SaveFailureWording.message(err, formKept = true)) }
+        }
+    }
+}
+
+/** Whether the form may leave the holder unchosen: capture decides it, or there are people to choose later. */
+private fun allowsNoHolder(filing: HolderDocumentFiling, holders: List<Asset>): Boolean =
+    filing == HolderDocumentFiling.CAPTURE_DECIDES || holders.isNotEmpty()
+
+/** What the form says of a save that was refused: the example's question, else why it didn't work. */
+private fun refused(reason: Throwable): Pair<ExampleSectionQuestion?, String?> =
+    if (reason is ExampleSectionQuestion) reason to null
+    else null to SaveFailureWording.message(reason, formKept = true)
+
 /** Reusable body shared with [com.ar.dosarcusina.ui.add.ManualAddFlow]. */
 @Composable
 internal fun AddPersonalDocumentContent(
@@ -146,57 +176,58 @@ internal fun AddPersonalDocumentContent(
     val lockGate = LocalLockGate.current
     val unlockSession = LocalUnlockSession.current
     val (snap, _) = rememberBinderView()
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val holders = remember(snap) { PersonalDocumentDraft.holders(snap) }
     val fixedHolder = remember(holderId, holders) { holderId?.let { id -> holders.firstOrNull { it.id == id } } }
-    var draft by remember(holderId) { mutableStateOf(PersonalDocumentDraft.initial(holderId, snap)) }
+    var draft by rememberDraft(holderId) { PersonalDocumentDraft.initial(holderId, snap) }
+    val saves = rememberFormSaves<UUID>(holderId)
+    val paper = rememberDraftPaper(holderId)
     var revealAttempt by remember { mutableIntStateOf(0) }
-    var isSaving by remember { mutableStateOf(false) }
-    var saveError by remember { mutableStateOf<String?>(null) }
-    var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
+    // Face ID asked before the save, for a locked renewal: the button waits for its answer.
+    var confirming by remember { mutableStateOf(false) }
+    // What the form says after a save (a question, why it failed) comes back with it too.
+    var saveError by rememberDraft<String?>(holderId) { null }
+    var exampleQuestion by rememberDraft<ExampleSectionQuestion?>(holderId) { null }
 
     val selectedHolder = fixedHolder ?: draft.holderId?.let { id -> holders.firstOrNull { it.id == id } }
     val replaceable = remember(selectedHolder?.pk, draft.selectedTypeKey, snap) {
         PersonalDocumentDraft.replaceableFor(snap, selectedHolder, draft.selectedTypeKey)
     }
-    val picker = rememberOtherAppLauncher(OtherAppTask.FILES, ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberOtherAppLauncher
-        scope.launch {
-            val res = runCatching { withContext(Dispatchers.IO) { PickedFileStorage.prepare(context, uri) } }
-            res.onSuccess { doc ->
-                draft.pickedDocument?.deleteTemp()
-                draft = draft.copy(pickedDocument = doc)
-            }.onFailure { err ->
-                saveError = SaveFailureWording.message(err, formKept = true)
+    val picker = rememberPaperPicker(paper) { saveError = it }
+
+    LaunchedEffect(draft, paper.picked) { onHasChanges(draft.hasUnsavedWork(holderId, paper.picked != null)) }
+
+    val permissionGate = rememberReminderPermissionGate()
+
+    saves.Outcome { outcome ->
+        when (outcome) {
+            is FormOutcome.Saved -> onFiled(outcome.value)
+            is FormOutcome.Refused -> refused(outcome.reason).let { (question, failure) ->
+                exampleQuestion = question
+                saveError = failure
             }
         }
     }
 
-    LaunchedEffect(draft) { onHasChanges(draft.hasUnsavedWork(holderId)) }
-
-    val permissionGate = rememberReminderPermissionGate()
-
+    // Files the document as the form shows it now, with its paper: once, away from the main thread.
     fun file() {
-        if (isSaving) return
-        isSaving = true
+        if (saves.isSaving || confirming) return
         saveError = null
+        val shown = draft
+        val holder = selectedHolder
+        val replacing = replaceable
+        confirming = true
         scope.launch {
-            if (!mayCloseReplacedRenewal(replaceable, draft, lockGate, unlockSession)) {
-                isSaving = false
-                return@launch
-            }
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    persistPersonalDocument(binder, snap, template, draft, selectedHolder, replaceable)
-                }
-            }
-            isSaving = false
-            result.onSuccess(onFiled)
-                .onFailure { err ->
-                    if (err is ExampleSectionQuestion) exampleQuestion = err
-                    else saveError = SaveFailureWording.message(err, formKept = true)
-                }
+            val confirmed = mayCloseReplacedRenewal(replacing, shown, lockGate, unlockSession)
+            confirming = false
+            if (!confirmed || saves.isSaving) return@launch
+            val held = paper.hold()
+            saves.run(
+                binder,
+                save = { persistPersonalDocument(binder, snap, template, shown, held.paper, holder, replacing) },
+                keep = { it },
+                ended = held::ended,
+            )
         }
     }
 
@@ -217,18 +248,16 @@ internal fun AddPersonalDocumentContent(
         template = template,
         holders = holders,
         fixedHolder = fixedHolder,
-        allowsNoHolder = filing == HolderDocumentFiling.CAPTURE_DECIDES || holders.isNotEmpty(),
+        allowsNoHolder = allowsNoHolder(filing, holders),
         draft = draft,
         replaceable = replaceable,
         revealAttempt = revealAttempt,
-        isSaving = isSaving,
+        isSaving = saves.isSaving || confirming,
         saveError = saveError,
         onDraftChange = { draft = it },
         onPickFile = { picker.launch(PickedFileStorage.DOCUMENT_MIME_TYPES) },
-        onRemoveFile = {
-            draft.pickedDocument?.deleteTemp()
-            draft = draft.copy(pickedDocument = null)
-        },
+        picked = paper.picked,
+        onRemoveFile = { paper.put(null) },
         onSave = ::submit,
     )
 }
@@ -246,6 +275,7 @@ private fun PersonalDocumentScaffold(
     revealAttempt: Int,
     isSaving: Boolean,
     saveError: String?,
+    picked: PickedDocument?,
     onDraftChange: (PersonalDocumentDraft) -> Unit,
     onPickFile: () -> Unit,
     onRemoveFile: () -> Unit,
@@ -286,6 +316,7 @@ private fun PersonalDocumentScaffold(
                         template = template,
                         draft = draft,
                         replaceable = replaceable,
+                        picked = picked,
                         onDraftChange = onDraftChange,
                         onPickFile = onPickFile,
                         onRemoveFile = onRemoveFile,
@@ -301,6 +332,7 @@ private fun persistPersonalDocument(
     snap: BinderSnapshot,
     template: CategoryTemplate,
     draft: PersonalDocumentDraft,
+    picked: PickedDocument?,
     selectedHolder: Asset?,
     replaceable: ReplaceableDocument?,
 ): UUID {
@@ -323,10 +355,5 @@ private fun persistPersonalDocument(
         DocumentFiling.Closing(shown, shown.dueDay(DosarCalendar.zone()))
     }
     // The document, its picture and the old one's renewal: one save, all or nothing.
-    return try {
-        DocumentFiling(binder.unit, binder.assets, binder.obligations)
-            .file(document, draft.pickedDocument?.asPaper(), closing).id
-    } finally {
-        draft.pickedDocument?.deleteTemp()
-    }
+    return DocumentFiling(binder.unit, binder.assets, binder.obligations).file(document, picked?.asPaper(), closing).id
 }

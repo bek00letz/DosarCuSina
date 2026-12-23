@@ -101,6 +101,14 @@ NOTES = [
 ]
 
 
+# Scripts only a workflow of their own runs (it starts on its own changes), so neither side's checks
+# read them: the Play images' (play-images.yml).
+OWN_WORKFLOW = {
+    "scripts/play-screenshots.sh": ".github/workflows/play-images.yml",
+    "scripts/play-images-check.py": ".github/workflows/play-images.yml",
+}
+
+
 def matches(path, patterns):
     return any(path.startswith(p) if p.endswith("/") else path == p for p in patterns)
 
@@ -109,6 +117,8 @@ def sides(files):
     """The sides a change to `files` needs, as (ios, android)."""
     ios = android = False
     for path in files:
+        if path in OWN_WORKFLOW:
+            continue
         on_ios, on_android = matches(path, IOS), matches(path, ANDROID)
         if not (on_ios or on_android or matches(path, NOTES)):
             return True, True
@@ -349,6 +359,11 @@ FIXTURES = [
     (["docs/SOMETHING_NEW.md"], True, True),
     ([".gitignore"], True, True),
     (["docs/HANDOFF.md", ".gitignore"], True, True),
+    # Run only by a workflow of their own: neither side, unless something beside them needs one.
+    (["scripts/play-screenshots.sh"], False, False),
+    (["scripts/play-screenshots.sh", "scripts/play-images-check.py"], False, False),
+    (["scripts/play-screenshots.sh", "android/app/src/debug/kotlin/com/ar/dosarcusina/app/ScreenshotStage.kt"], False, True),
+    ([".github/workflows/play-images.yml"], True, False),
     # Nothing changed (a pull request of merges only): nothing to check on either side.
     ([], False, False),
 ]
@@ -600,6 +615,16 @@ def self_test():
         got = sides(files)
         if got != (ios, android):
             failures.append(f"{files}: ios={got[0]} android={got[1]}, expected ios={ios} android={android}")
+    for path, workflow in OWN_WORKFLOW.items():
+        readers = sorted(str(found.relative_to(ROOT)) for found in (ROOT / ".github").rglob("*.yml")
+                         if path in found.read_text(encoding="utf-8"))
+        if readers != [workflow]:
+            failures.append(f"{path} is run by {readers}, not only by {workflow}: it is a side's again")
+        for script in (ROOT / "scripts").iterdir():
+            if script.is_file() and script.name not in (Path(path).name, Path(__file__).name) \
+                    and Path(path).name in script.read_text(encoding="utf-8", errors="replace") \
+                    and str(script.relative_to(ROOT)) not in OWN_WORKFLOW:
+                failures.append(f"{path} is run by {script.relative_to(ROOT)} too: it is a side's again")
     for pattern in NOTES:
         if matches(pattern, IOS) or matches(pattern, ANDROID):
             failures.append(f"{pattern} is a note and on a side's list")

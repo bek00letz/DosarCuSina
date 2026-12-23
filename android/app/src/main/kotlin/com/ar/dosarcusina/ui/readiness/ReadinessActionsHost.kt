@@ -54,8 +54,9 @@ fun ReadinessActionsHost(
     // Adding a document comes back when Android closes the app in the background: a file being picked arrives.
     var personalDocHolder by rememberSaveable { mutableStateOf<UUID?>(null) }
     var isAddingPersonalDoc by rememberSaveable { mutableStateOf(false) }
-    var deadlineAssetId by remember { mutableStateOf<UUID?>(null) }
-    var citizenshipHolderId by remember { mutableStateOf<UUID?>(null) }
+    // So do a new deadline's form, with what was typed in it, and the citizenship being chosen.
+    var deadlineAssetId by rememberSaveable { mutableStateOf<UUID?>(null) }
+    var citizenshipHolderId by rememberSaveable { mutableStateOf<UUID?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     pendingAction?.let { action ->

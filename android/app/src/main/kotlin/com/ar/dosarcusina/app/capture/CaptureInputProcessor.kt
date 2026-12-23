@@ -8,6 +8,7 @@ import android.os.ParcelFileDescriptor
 import androidx.camera.core.ImageProxy
 import androidx.core.graphics.createBitmap
 import com.ar.dosarcusina.app.media.PictureDecoding
+import com.ar.dosarcusina.app.phone.PageCopies
 import com.ar.dosarcusina.catalog.CatalogComponentResolver
 import com.ar.dosarcusina.core.capture.CaptureAnalyzer
 import com.ar.dosarcusina.core.capture.CaptureBarcode
@@ -125,7 +126,7 @@ class AndroidPdfRasterizer(private val cacheDir: File) : PdfRasterizer {
 
     private inline fun <T> withRenderer(pdfData: ByteArray, block: (PdfRenderer) -> T): T? {
         if (pdfData.isEmpty()) return null
-        val tempFile = File.createTempFile("dosar_pdf_", ".pdf", cacheDir)
+        val tempFile = PageCopies.create(cacheDir, PageCopies.Kind.PDF_READ, ".pdf")
         return try {
             tempFile.writeBytes(pdfData)
             ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->

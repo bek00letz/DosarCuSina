@@ -141,6 +141,7 @@ internal fun DocumentFieldsAndAttachmentSection(
     template: CategoryTemplate,
     draft: PersonalDocumentDraft,
     replaceable: ReplaceableDocument?,
+    picked: PickedDocument?,
     onDraftChange: (PersonalDocumentDraft) -> Unit,
     onPickFile: () -> Unit,
     onRemoveFile: () -> Unit,
@@ -181,7 +182,7 @@ internal fun DocumentFieldsAndAttachmentSection(
             }
         }
     }
-    DocumentAttachmentCard(picked = draft.pickedDocument, onPickFile = onPickFile, onRemoveFile = onRemoveFile)
+    DocumentAttachmentCard(picked = picked, onPickFile = onPickFile, onRemoveFile = onRemoveFile)
     DSTextField(
         title = Word.app("Note").written(),
         value = draft.notes,

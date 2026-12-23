@@ -10,7 +10,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedSecureTextField
@@ -260,7 +259,9 @@ private fun rememberFieldChrome(
 
 @Composable
 private fun rememberSyncedTextFieldState(value: String, onValueChange: (String) -> Unit): TextFieldState {
-    val state = rememberTextFieldState(value)
+    // The text is its form's ([value]): kept by the form (rememberDraft), in memory only, never in what
+    // Android saves of the screen, which a code typed here must never reach.
+    val state = remember { TextFieldState(value) }
     val latestValue by rememberUpdatedState(value)
     val latestOnChange by rememberUpdatedState(onValueChange)
     LaunchedEffect(value) {

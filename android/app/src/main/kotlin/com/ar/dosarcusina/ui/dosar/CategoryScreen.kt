@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.archive.v3.FieldDefinition
@@ -130,7 +131,7 @@ private fun CategoryContent(
     val assets = remember(snap, template.key) {
         snap.all(Tables.assets).filter { it.templateKey == template.key }
     }
-    var isEditingCategory by remember { mutableStateOf(false) }
+    var isEditingCategory by rememberSaveable { mutableStateOf(false) }
 
     val currentGrouping = BoxGrouping.of(template.behavior, template.boxGroupingRaw)
     val groupingOffer = BoxGrouping.offer(template.behavior, currentGrouping, assets.size)
@@ -303,7 +304,7 @@ private fun SubscriptionsSection(snap: BinderSnapshot, template: CategoryTemplat
         DSCard {
             Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xxs)) {
                 DSText(Word.app("Pe lună, în total").written(), DSTextStyle.FOOTNOTE, color = DS.colors.secondaryLabel)
-                DSText(monthlyTotal.amounts.joinToString(" · ") { it.formatted() }, DSTextStyle.DISPLAY, numeric = true)
+                DSText(monthlyTotal.formatted(), DSTextStyle.DISPLAY, numeric = true)
             }
         }
     }

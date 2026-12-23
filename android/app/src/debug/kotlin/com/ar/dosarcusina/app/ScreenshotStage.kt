@@ -84,7 +84,8 @@ object ScreenshotStage {
     /** The run's places while a run is under way; null in every other launch. */
     fun places(context: Context): AppPlaces? {
         val folder = runFolder(context) ?: return null
-        return AppPlaces.under(files = folder, cache = File(context.cacheDir, folder.relativeTo(context.filesDir).path))
+        val cache = File(context.cacheDir, folder.relativeTo(context.filesDir).path)
+        return AppPlaces.under(files = folder, cache = cache, pageCopies = context.cacheDir)
     }
 
     /** Opens [intent]'s scene, in a screenshot run only; does nothing in any other launch. */

@@ -34,6 +34,7 @@ class MoneyTotals private constructor(
 
     override fun hashCode(): Int = amounts.hashCode()
 
+    /** For logs and tests only: written for a person, these sums are `formatted()` (core.wording). */
     override fun toString(): String = amounts.joinToString(" · ")
 
     companion object {

@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.core.attention.AttentionEntry
@@ -91,9 +92,11 @@ private fun LoadedUpcomingRoot(
     val unsavedTaps = rememberUnsavedTaps(state)
     val scope = rememberCoroutineScope()
     var expandedGroupKeys by remember { mutableStateOf(emptySet<String>()) }
-    var completeTarget by remember { mutableStateOf<CompletionRequest?>(null) }
+    // „Am rezolvat” open on a row's cycle, kept in the screen's saved state: it comes back open when
+    // Android makes the screen again, with what was typed in it.
+    var completeTarget by rememberSaveable(stateSaver = CompletionRequest.saver) { mutableStateOf(null) }
     var snoozeTarget by remember { mutableStateOf<UpcomingRowMeta?>(null) }
-    var showingNewDeadline by remember { mutableStateOf(false) }
+    var showingNewDeadline by rememberSaveable { mutableStateOf(false) }
     var fullListKind by remember { mutableStateOf<UpcomingListKind?>(null) }
     var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
     val unlockAll: () -> Unit = {

@@ -6,9 +6,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.graph.OpenBinder
@@ -37,14 +35,14 @@ import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.shell.AddSectionRequest
 import com.ar.dosarcusina.ui.shell.DSSheet
+import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.rememberDraft
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
 import com.ar.dosarcusina.ui.upcoming.ReminderPermissionExplanation
 import com.ar.dosarcusina.ui.upcoming.rememberReminderPermissionGate
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
@@ -61,12 +59,9 @@ fun AddSectionFlow(request: AddSectionRequest, onAdded: (assetId: UUID, isTopLev
     val fixedParent = remember(request.parentId, snap) {
         request.parentId?.let { id -> snap.all(Tables.assets).firstOrNull { it.id == id } }
     }
-    var draft by remember(request.templateKey, request.parentId) {
+    var draft by rememberDraft(request.templateKey, request.parentId) {
         val initialTpl = request.templateKey?.let(templatesByKey::get)
-        mutableStateOf(
-            initialTpl?.let { AddSectionDraft().selectingTemplate(it, snap, request.parentId, today) }
-                ?: AddSectionDraft(),
-        )
+        initialTpl?.let { AddSectionDraft().selectingTemplate(it, snap, request.parentId, today) } ?: AddSectionDraft()
     }
     AddSectionFlowBody(
         request = request,
@@ -94,41 +89,45 @@ private fun AddSectionFlowBody(
 ) {
     val binder = LocalOpenBinder.current
     val sheet = LocalScreenSheet.current
-    val scope = rememberCoroutineScope()
     val today = LocalToday.current.day
     val offers = remember(templates) { AddSectionDraft.offers(templates) }
-    var creatingCustom by remember { mutableStateOf(false) }
+    // Its own category being made comes back open with the flow, as the flow's draft does.
+    var creatingCustom by rememberDraft(request.templateKey, request.parentId) { false }
     var revealAttempt by remember { mutableIntStateOf(0) }
-    var isSaving by remember { mutableStateOf(false) }
-    var saveError by remember { mutableStateOf<String?>(null) }
-    var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
-    var readingQuestion by remember { mutableStateOf<LowerReadingQuestion?>(null) }
+    val saves = rememberFormSaves<Added>(request.templateKey, request.parentId)
+    // What the form says after a save (a question, why it failed) comes back with it too.
+    var saveError by rememberDraft<String?>(request.templateKey, request.parentId) { null }
+    var exampleQuestion by rememberDraft<ExampleSectionQuestion?>(request.templateKey, request.parentId) { null }
+    var readingQuestion by rememberDraft<LowerReadingQuestion?>(request.templateKey, request.parentId) { null }
+    val isSaving = saves.isSaving
     val selectedTemplate = draft.templateKey?.let(templatesByKey::get)
 
     val permissionGate = rememberReminderPermissionGate()
 
-    fun create(tpl: CategoryTemplate, resolvedPlanned: List<PlannedObligation>, computedName: String?) {
-        if (isSaving) return
-        isSaving = true
-        saveError = null
-        scope.launch {
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    persistNewSection(binder, snap, tpl, draft, fixedParent, resolvedPlanned, computedName)
-                }
-            }
-            isSaving = false
-            result.onSuccess { created ->
-                onAdded(created.id, created.parent == null)
+    saves.Outcome { outcome ->
+        when (outcome) {
+            is FormOutcome.Saved -> {
+                onAdded(outcome.value.id, outcome.value.isTopLevel)
                 sheet?.close()
-            }.onFailure { err ->
-                when (err) {
-                    is ExampleSectionQuestion -> exampleQuestion = err
-                    is LowerReadingAsked -> readingQuestion = err.question
-                    else -> saveError = SaveFailureWording.message(err, formKept = true)
-                }
+            }
+            is FormOutcome.Refused -> when (val err = outcome.reason) {
+                is ExampleSectionQuestion -> exampleQuestion = err
+                is LowerReadingAsked -> readingQuestion = err.question
+                else -> saveError = SaveFailureWording.message(err, formKept = true)
             }
         }
+    }
+
+    // Makes the section as the form shows it now: once, away from the main thread.
+    fun create(tpl: CategoryTemplate, resolvedPlanned: List<PlannedObligation>, computedName: String?) {
+        if (saves.isSaving) return
+        saveError = null
+        val shown = draft
+        saves.run(
+            binder,
+            save = { persistNewSection(binder, snap, tpl, shown, fixedParent, resolvedPlanned, computedName) },
+            keep = { created -> Added(created.id, isTopLevel = created.parent == null) },
+        )
     }
 
     fun submitCreate() {
@@ -172,6 +171,9 @@ private fun AddSectionFlowBody(
         onClose = { sheet?.close() },
     )
 }
+
+/** A section the flow made: where it lands. */
+private data class Added(val id: UUID, val isTopLevel: Boolean)
 
 @Suppress("LongParameterList")
 @Composable
