@@ -258,6 +258,29 @@ struct CodesInBackupsTests {
         #expect(try asset(household.person.id, in: target).customFacts.map(\.label) == ["Număr contract apă"])
     }
 
+    /// The data files are written to the import's folder and read from there one at a time; the
+    /// codes never are. Reading stops at the first file, which can't be read, so the folder still
+    /// holds all that was written for the rest.
+    @Test func theCodesAreNeverWrittenToTheImportsFolder() throws {
+        let (_, service) = try household()
+        let opened = try ArchiveEncryption.decrypt(try service.exportData(password: Self.password), password: Self.password)
+        let files = try DosarZipEngine.unpackArchive(opened)
+        let codes = try #require(files.first { $0.path == DossierV3.Path.secrets }).data
+        let sections = try #require(files.first { $0.path == DossierV3.Path.assets }).data
+        let broken = try Self.replacing(DossierV3.Path.templates, with: Data("[".utf8), in: opened)
+        let protected = try ArchiveEncryption.encrypt(broken, password: Self.password)
+        let folder = URL.temporaryDirectory.appending(path: "read-test-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        #expect(throws: ArchiveError.unreadableFile(DossierV3.Path.templates)) {
+            try ArchiveFile.holding(protected) { try DossierArchiveReader.read(contentsOf: $0, password: Self.password, extractingTo: folder) }
+        }
+
+        let written = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).map { try Data(contentsOf: $0) }
+        #expect(written.contains(sections), "The other data files were written, so the folder says what was")
+        #expect(!written.contains(codes), "The codes' file was not")
+    }
+
     // MARK: The backup screen
 
     @Test func replacingSaysHowManyCodesGo() {
@@ -293,6 +316,19 @@ struct CodesInBackupsTests {
 
     /// `archive` with one more file, listed in its manifest's checksums.
     static func adding(_ path: String, _ contents: Data, to archive: Data) throws -> Data {
+        try rewriting(archive, path, contents) { entries in entries.insert(DosarZipEngine.Entry(path: path, data: contents), at: 0) }
+    }
+
+    /// `archive` with the file at `path` holding `contents`, its checksum with it.
+    static func replacing(_ path: String, with contents: Data, in archive: Data) throws -> Data {
+        try rewriting(archive, path, contents) { entries in
+            let index = try #require(entries.firstIndex { $0.path == path })
+            entries[index] = DosarZipEngine.Entry(path: path, data: contents)
+        }
+    }
+
+    /// `archive` with its files changed by `change`, and `contents`' checksum listed for `path`.
+    private static func rewriting(_ archive: Data, _ path: String, _ contents: Data, _ change: (inout [DosarZipEngine.Entry]) throws -> Void) throws -> Data {
         var entries = try DosarZipEngine.unpackArchive(archive)
         let index = try #require(entries.firstIndex { $0.path == DossierV3.Path.manifest })
         var manifest = try #require(try JSONSerialization.jsonObject(with: entries[index].data) as? [String: Any])
@@ -300,7 +336,7 @@ struct CodesInBackupsTests {
         checksums[path] = SHA256.hash(data: contents).map { String(format: "%02x", $0) }.joined()
         manifest["checksums"] = checksums
         entries[index] = DosarZipEngine.Entry(path: DossierV3.Path.manifest, data: try JSONSerialization.data(withJSONObject: manifest))
-        entries.insert(DosarZipEngine.Entry(path: path, data: contents), at: index)
+        try change(&entries)
         return try DosarZipEngine.createArchive(entries: entries)
     }
 }

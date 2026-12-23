@@ -126,6 +126,7 @@ public enum DossierArchiveReader {
 
     /// The archive, checked and decoded, its documents' files written to `directory` for the
     /// importer to read one at a time. The caller removes `directory` once the package is written.
+    /// The codes (`data/secrets.json`) are never written there, not even for a moment.
     static func read(contentsOf url: URL, password: String? = nil, extractingTo directory: URL, limits: DosarZipEngine.Limits = .standard, run: BackupRun = BackupRun()) throws -> DossierV3.Package {
         try read(try ArchiveFileSource(url: url), password: password, limits: limits, extractingTo: directory, run: run)
     }
@@ -211,8 +212,11 @@ public enum DossierArchiveReader {
         guard let manifest = try? decoder.decode(DossierV3.Manifest.self, from: manifestData) else {
             throw ArchiveError.unreadableFile(DossierV3.Path.manifest)
         }
+        // Held in memory: the codes when they are brought in, so an opened one never stands in a
+        // file of its own; the sections when the archive is only checked, for the summary below.
+        let held = if case .extract = keeping { DossierV3.Path.secrets } else { DossierV3.Path.assets }
         let checked = try check(zip, checksums: manifest.checksums, dataFiles: Set(DossierV3.Path.readDataFiles), refusingUnlisted: true,
-                                keeping: keeping, holdingData: false, holding: [DossierV3.Path.assets], run: run)
+                                keeping: keeping, holdingData: false, holding: [held], run: run)
         guard case .extract = keeping else {
             // Which sections it has, for what „Înlocuiește tot” would take away (`BackupWording`).
             struct Section: Decodable { let id: String }
@@ -223,8 +227,12 @@ public enum DossierArchiveReader {
             return .summary(summary)
         }
 
-        /// Each file read from where it was written, decoded, and let go before the next.
+        /// Each file read from memory when it was held, else from where it was written, decoded,
+        /// and let go before the next.
         func decode<T: Decodable>(_ type: [T].Type, _ path: String) throws -> [T] {
+            if let held = checked.data[path] {
+                do { return try decoder.decode(type, from: held) } catch { throw ArchiveError.unreadableFile(path) }
+            }
             guard let url = checked.dataFiles[path] else { return [] }
             defer { try? FileManager.default.removeItem(at: url) }
             do { return try decoder.decode(type, from: try Data(contentsOf: url)) } catch { throw ArchiveError.unreadableFile(path) }
@@ -251,8 +259,8 @@ public enum DossierArchiveReader {
         return .package(package)
     }
 
-    /// What checking an archive's files kept: the data files held (`holdingData`) or written
-    /// out (where they are), and the documents' files.
+    /// What checking an archive's files kept: the data files held (`holdingData`, `holding`) or
+    /// written out (where they are), and the documents' files.
     struct Checked {
         var data: [String: Data] = [:]
         var dataFiles: [String: URL] = [:]
@@ -262,8 +270,8 @@ public enum DossierArchiveReader {
     /// Every listed file must exist and match its SHA-256; with `refusingUnlisted`, every
     /// other file (but the manifest) must be listed. Each file is read once, a piece at a time:
     /// kept as `keeping` says (only checked, or written to a file of its own in the folder,
-    /// named by its place, never by the archive's own path), a data file held whole only with
-    /// `holdingData`.
+    /// named by its place, never by the archive's own path), a data file held whole in memory, and
+    /// never written, with `holdingData` or when it is in `holding`.
     static func check(
         _ zip: DosarZipEngine.Reader,
         checksums: [String: String],
@@ -298,7 +306,7 @@ public enum DossierArchiveReader {
             defer { run.did() }
             var hasher = SHA256()
             let isData = dataFiles.contains(item.path)
-            if isData, holdingData || (holding.contains(item.path) && folder == nil) {
+            if isData, holdingData || holding.contains(item.path) {
                 let bytes = try zip.data(of: item)
                 hasher.update(data: bytes)
                 data[item.path] = bytes
