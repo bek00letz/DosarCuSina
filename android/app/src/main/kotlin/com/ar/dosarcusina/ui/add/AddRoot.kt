@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ar.dosarcusina.app.ScreenshotStage
+import com.ar.dosarcusina.app.capture.CaptureInput
 import com.ar.dosarcusina.app.share.InboxItem
 import com.ar.dosarcusina.app.share.UnreadableInboxItem
 import com.ar.dosarcusina.app.wording.SaveFailureWording
@@ -223,9 +224,10 @@ fun AddRoot() {
                     inboxItemTitle = title,
                     onRemoveFromInbox = { CaptureFlowResult.RemovedFromInbox(intake.dismissal(item, title)) },
                 )
-            }.onFailure {
-                // The files went (another device, the phone's cleanup): it is read again, set aside.
-                errorMessage = unreadableFileMessage
+            }.onFailure { error ->
+                // Text too long or not UTF-8 says so; else the files went (another device, the phone's
+                // cleanup), and it is read again, set aside.
+                errorMessage = (error as? CaptureInput.InputError)?.message ?: unreadableFileMessage
                 scope.launch(Dispatchers.IO) { intake.refresh() }
             }
         }
