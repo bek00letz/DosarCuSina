@@ -6,6 +6,7 @@ import com.ar.dosarcusina.core.reminders.ReminderMessage
 import com.ar.dosarcusina.core.reminders.ReminderPurpose
 import com.ar.dosarcusina.core.reminders.TriggerParts
 import com.ar.dosarcusina.core.urgency.DeadlineSnapshot
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.ObligationStatus
 import java.time.Instant
@@ -24,6 +25,10 @@ internal data class ReminderAlarm(
     /** It was a locked category's (or the app was locked) when it was planned. */
     val wasProtected: Boolean,
     val closesInTheApp: Boolean,
+    /** How its deadline's day is said, as planned: by its month for one known only by its month. */
+    val duePrecision: DuePrecision = DuePrecision.DAY,
+    /** Its document's last day good for travel, as planned, when it has one. */
+    val travelCutoff: CalendarDay? = null,
 )
 
 /**
@@ -63,7 +68,11 @@ internal object ReminderAtFireTime {
         val onItsCycle = alarm.cycle == null || deadline.dueDay == alarm.cycle
         if (deadline.status != ObligationStatus.ACTIVE || !onItsCycle) return null
         val planned = planned(
-            alarm.copy(cycle = deadline.dueDay),
+            alarm.copy(
+                cycle = deadline.dueDay,
+                duePrecision = deadline.duePrecision,
+                travelCutoff = deadline.urgencyRule.travelCutoff(deadline.dueDay),
+            ),
             isProtected = deadline.isSensitive || OutsideAppLock.protects(appLockOn),
             closesInTheApp = deadline.closesInTheApp || deadline.isExample,
             zone = zone,
@@ -96,6 +105,8 @@ internal object ReminderAtFireTime {
             isTimeSensitive = alarm.isTimeSensitive,
             isProtected = isProtected,
             closesInTheApp = closesInTheApp,
+            duePrecision = alarm.duePrecision,
+            travelCutoff = alarm.travelCutoff,
         )
     }
 }
