@@ -50,7 +50,7 @@ enum class CaptureReread {
     CLOUD,
 }
 
-/** Review model edited on [CaptureReviewView] before [CaptureFilingPort.save]. */
+/** Review model edited on [CaptureReviewView] before [CaptureFilingPort.prepare] and [CaptureFilingPort.file]. */
 data class CaptureReviewState(
     val id: UUID = UUID.randomUUID(),
     val result: CaptureResult,
@@ -534,8 +534,24 @@ sealed interface CapturePhase {
 }
 
 /**
+ * What the place a capture goes to says about sending its page to the AI provider: whether it is
+ * locked, or under a lock ([isProtected]), and whether its values are read on the phone only
+ * ([staysOnPhone]). Worked out from the review and the binder as they are just before a page is sent.
+ */
+data class ProviderSending(val isProtected: Boolean, val staysOnPhone: Boolean) {
+    companion object {
+        /** A place that asks nothing before sending. */
+        val OPEN = ProviderSending(isProtected = false, staysOnPhone = false)
+    }
+}
+
+/**
  * Coordinates one capture session from picked payload -> on-device reading -> optional
  * BYOK AI second opinion (automatic or on-demand) -> multi-page additions -> close/cancel.
+ * It holds the app's [context] and runs in a [scope] of its own, never a screen's, so a reading,
+ * and a page being sent to the AI provider, go on while Android makes the screen again and are
+ * never sent twice; they stop for good when the capture ends ([close]). Whether a page may be sent
+ * is asked of [sending] just before it is.
  */
 class CaptureCoordinator(
     private val context: Context,
@@ -545,6 +561,7 @@ class CaptureCoordinator(
     private val cloudExtractor: CloudCaptureExtractor,
     private val ownerId: UUID? = null,
     private val lessons: LessonBook = LessonBook.EMPTY,
+    private val sending: () -> ProviderSending = { ProviderSending.OPEN },
 ) {
     private val _phase = MutableStateFlow<CapturePhase>(CapturePhase.Idle)
     val phase: StateFlow<CapturePhase> = _phase.asStateFlow()
@@ -570,22 +587,20 @@ class CaptureCoordinator(
     var currentPayload: CapturePayload? = null
         private set
 
-    var destinationProtected: Boolean = false
-    var destinationStaysOnPhone: Boolean = false
-
     private var hasAnsweredSending = false
     private var activeJob: Job? = null
 
-    /** The pages the reading shown now staged: held until a newer reading replaces it or the session ends. */
-    private var heldDocument: CapturedDocumentRef? = null
+    /** The pages the reading shown now staged: held until a newer reading replaces them or the session ends. */
+    private val staged = CapturePageHolding(processingPort::release)
 
     /** Holds [result]'s pages, letting go of the ones an earlier reading staged (iOS `Holdings`). */
-    private fun hold(result: CaptureResult) {
-        val document = result.document
-        if (document == heldDocument) return
-        heldDocument?.let(processingPort::release)
-        heldDocument = document
-    }
+    private fun hold(result: CaptureResult) = staged.hold(result.document)
+
+    /** A save reads [document]'s pages now: they are the save's until it ends ([giveBack]). */
+    fun lend(document: CapturedDocumentRef?) = staged.lend(document)
+
+    /** The save that read the pages ended: [saved] when it filed them. */
+    fun giveBack(saved: Boolean) = staged.giveBack(saved)
 
     fun start(payload: CapturePayload) {
         if (_phase.value is CapturePhase.Reading) return
@@ -617,7 +632,8 @@ class CaptureCoordinator(
     }
 
     private fun afterInitialReading(result: CaptureResult) {
-        when (aiSettings.automaticReading(result, destinationProtected, destinationStaysOnPhone)) {
+        val place = sending()
+        when (aiSettings.automaticReading(result, place.isProtected, place.staysOnPhone)) {
             AISettingsStore.AutomaticReading.NONE -> Unit
             AISettingsStore.AutomaticReading.READ -> readWithCloud(sensitiveConfirmed = false)
             AISettingsStore.AutomaticReading.ASK_FIRST -> {
@@ -636,7 +652,8 @@ class CaptureCoordinator(
         if (_rereading.value != null) return
         val payload = currentPayload ?: return
         val current = _rereadResult.value ?: (_phase.value as? CapturePhase.Read)?.result ?: return
-        if (destinationStaysOnPhone || PhoneOnlyReading.mayBeOne(current)) return
+        val place = sending()
+        if (place.staysOnPhone || PhoneOnlyReading.mayBeOne(current)) return
 
         _readAgainError.value = null
         _cloudFailureMessage.value = null
@@ -645,13 +662,14 @@ class CaptureCoordinator(
 
         activeJob?.cancel()
         activeJob = scope.launch {
-            runCloudRead(current, payload, sensitiveConfirmed)
+            runCloudRead(current, payload, place, sensitiveConfirmed)
         }
     }
 
     private suspend fun runCloudRead(
         current: CaptureResult,
         payload: CapturePayload,
+        place: ProviderSending,
         sensitiveConfirmed: Boolean,
     ) {
         try {
@@ -660,8 +678,8 @@ class CaptureCoordinator(
                 val outcome = cloudExtractor.readSecondOpinion(
                     current = current,
                     firstPageJpeg = jpeg,
-                    staysOnPhone = destinationStaysOnPhone,
-                    isSensitiveOrProtected = destinationProtected,
+                    staysOnPhone = place.staysOnPhone,
+                    isSensitiveOrProtected = place.isProtected,
                     sensitiveConfirmed = sensitiveConfirmed,
                 )
             ) {
@@ -721,11 +739,13 @@ class CaptureCoordinator(
         }
     }
 
-    /** Ends the session: stops any reading and lets go of the pages it staged (kept ones are in the binder). */
+    /**
+     * Ends the session: stops any reading and lets go of the pages it staged (kept ones are in the
+     * binder), unless a save reads them, which lets go of them when it ends.
+     */
     fun close() {
         activeJob?.cancel()
         activeJob = null
-        heldDocument?.let(processingPort::release)
-        heldDocument = null
+        staged.close()
     }
 }

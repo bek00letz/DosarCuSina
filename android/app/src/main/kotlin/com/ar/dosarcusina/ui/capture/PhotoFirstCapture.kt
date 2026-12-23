@@ -42,6 +42,7 @@ import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.OtherAppTask
 import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import com.ar.dosarcusina.ui.shell.DSSheet
+import com.ar.dosarcusina.ui.shell.rememberDraft
 import com.ar.dosarcusina.ui.upcoming.CompletionDraft
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -149,25 +150,24 @@ fun CaptureCameraSheet(
 }
 
 /**
- * Wraps [CaptureFlowView] inside a routed [DSSheet] and surfaces an undo toast on filing. [shaping]
- * lays what else the ending does over its result before its toast shows (an item of De verificat
- * leaving it: [IntakeInbox.leaving]).
+ * Wraps [CaptureFlowView] inside a routed [DSSheet]. A filing's toast is on the shell already, shown as
+ * its save ended (wherever the review was then); what else the capture ends with is shown here.
+ * [onRemoveUnfiled] takes an earlier version's unfiled document out of De verificat.
  */
 @Composable
 fun CaptureFlowSheet(
     input: CaptureFlowInput?,
     onDismiss: () -> Unit,
     onCompleted: (CaptureFlowResult) -> Unit = {},
-    shaping: (CaptureFlowResult) -> CaptureFlowResult = { it },
+    onRemoveUnfiled: (UUID) -> Unit = {},
 ) {
     val toasts = LocalToastCenter.current
     DSSheet(visible = input != null, onDismissRequest = onDismiss) {
         input?.let { active ->
-            CaptureFlowView(input = active) { ended ->
-                val result = shaping(ended)
+            CaptureFlowView(input = active, onRemoveUnfiled = onRemoveUnfiled) { result ->
                 onDismiss()
                 when (result) {
-                    is CaptureFlowResult.Filed -> toasts?.show(result.toast)
+                    is CaptureFlowResult.Filed -> Unit
                     is CaptureFlowResult.VisitSaved -> toasts?.show(result.toast)
                     is CaptureFlowResult.RemovedFromInbox -> toasts?.show(result.toast)
                     CaptureFlowResult.Dismissed -> Unit
@@ -200,7 +200,11 @@ fun PhotoFirstCaptureHost(
     // taken there still arrives.
     var showSourceSheet by remember { mutableStateOf(false) }
     var showCameraSheet by rememberSaveable { mutableStateOf(false) }
-    var activeInput by remember { mutableStateOf<CaptureFlowInput?>(null) }
+    // The capture being reviewed, kept in memory through the activity being made again with its review
+    // (it holds the page's bytes or a link, never saved state): after Android closes the app, it starts empty.
+    var activeInput by rememberDraft("capture", preferredAssetId, filesAsPersonalDocument) {
+        null as CaptureFlowInput?
+    }
 
     val photoPicker = rememberOtherAppLauncher(OtherAppTask.PHOTOS, ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {

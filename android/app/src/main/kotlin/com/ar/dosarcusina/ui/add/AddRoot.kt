@@ -46,8 +46,8 @@ import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.schema.Attachment
 import com.ar.dosarcusina.ui.capture.CaptureFlowInput
-import com.ar.dosarcusina.ui.capture.CaptureFlowResult
 import com.ar.dosarcusina.ui.capture.CaptureFlowSheet
+import com.ar.dosarcusina.ui.capture.CaptureOrigin
 import com.ar.dosarcusina.ui.capture.CapturePayload
 import com.ar.dosarcusina.ui.capture.CapturePortsRegistry
 import com.ar.dosarcusina.ui.capture.LegacyAttachmentInbox
@@ -82,6 +82,8 @@ import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellSheets
 import com.ar.dosarcusina.ui.shell.ShellSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.rememberDraft
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -129,12 +131,17 @@ fun AddRoot() {
     val hasCamera = remember(context) { CapturePortsRegistry.isCameraAvailable(context) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isOpeningInbox by remember { mutableStateOf(false) }
-    var inboxCaptureInput by remember { mutableStateOf<CaptureFlowInput?>(null) }
-    var inboxCaptureItem by remember { mutableStateOf<InboxItem?>(null) }
+    // The review being made of what waits, kept in memory through the activity being made again (it
+    // holds the page's bytes). After Android closes the app, a shared item's review opens again from
+    // its id, which is saved; anything else starts empty.
+    var inboxCaptureInput by rememberDraft("inbox capture") { null as CaptureFlowInput? }
+    var reopensItem by rememberSaveable { mutableStateOf<String?>(null) }
     var unreadableToRemove by remember { mutableStateOf<UnreadableInboxItem?>(null) }
     // The store screenshots' capture scene (debug builds only): the practice invoice, read as if just picked.
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { ScreenshotStage.captureInput(context) }?.let { inboxCaptureInput = it }
+        if (inboxCaptureInput == null) {
+            withContext(Dispatchers.IO) { ScreenshotStage.captureInput(context) }?.let { inboxCaptureInput = it }
+        }
     }
     // Comes back when Android closes the app in the background: a file being picked in it arrives.
     var manualMode by rememberSaveable { mutableStateOf<ManualAddMode?>(null) }
@@ -182,13 +189,11 @@ fun AddRoot() {
             }
             isOpeningInbox = false
             loaded.onSuccess { payload ->
+                // Opened as a copy of its bytes, as before; see CaptureOrigin.Unfiled for the way it should go.
                 inboxCaptureInput = CaptureFlowInput(
                     payload = payload,
                     inboxItemTitle = LegacyAttachmentInbox.rowTitle(attachment),
-                    onRemoveFromInbox = {
-                        removeLegacy(attachment)
-                        CaptureFlowResult.Dismissed
-                    },
+                    origin = CaptureOrigin.Unfiled(attachment.id),
                 )
             }.onFailure { err ->
                 errorMessage = SaveFailureWording.message(err, formKept = true)
@@ -212,6 +217,7 @@ fun AddRoot() {
             val reason = Word.app("Deschide ce ai trimis").written()
             if (row.isProtected && session.unlock(reason) != UnlockResult.SUCCESS) {
                 isOpeningInbox = false
+                reopensItem = null
                 return@launch
             }
             val loaded = runCatching { withContext(Dispatchers.IO) { intake.payload(item) } }
@@ -219,13 +225,14 @@ fun AddRoot() {
             loaded.onSuccess { payload ->
                 // Opened, so its lock is open: the review names it as it is.
                 val title = InboxWording.title(item, shared.previews[item.id], emptySet(), isSessionUnlocked = true)
-                inboxCaptureItem = item
+                reopensItem = item.id.toString()
                 inboxCaptureInput = CaptureFlowInput(
                     payload = payload,
                     inboxItemTitle = title,
-                    onRemoveFromInbox = { CaptureFlowResult.RemovedFromInbox(intake.dismissal(item, title)) },
+                    origin = CaptureOrigin.Shared(item.id),
                 )
             }.onFailure { error ->
+                reopensItem = null
                 // Text too long or not UTF-8 says so; else the files went (another device, the phone's
                 // cleanup), and it is read again, set aside.
                 errorMessage = (error as? CaptureInput.InputError)?.message ?: unreadableFileMessage
@@ -234,12 +241,23 @@ fun AddRoot() {
         }
     }
 
+    // Android closed the app while a shared item's review was open: it opens again once the item is
+    // read back as waiting (its lock asked again), and not once it has left De verificat.
+    LaunchedEffect(shared.waiting, reopensItem) {
+        val id = reopensItem?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return@LaunchedEffect
+        if (inboxCaptureInput != null || isOpeningInbox) return@LaunchedEffect
+        shared.waiting.firstOrNull { it.id == id }?.let(::openShared)
+    }
+
     CaptureFlowSheet(
         input = inboxCaptureInput,
         onDismiss = {
             inboxCaptureInput = null
+            reopensItem = null
         },
-        shaping = { result -> inboxCaptureItem?.let { intake.leaving(result, it) } ?: result },
+        onRemoveUnfiled = { id ->
+            snap.all(Tables.attachments).firstOrNull { it.id == id }?.let(::removeLegacy)
+        },
     )
 
     DSDialog(

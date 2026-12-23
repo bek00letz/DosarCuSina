@@ -38,7 +38,9 @@ import com.ar.dosarcusina.store.learning.IssuerLessons
 import com.ar.dosarcusina.store.learning.LessonLocks
 import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.locks.DocumentSections
+import com.ar.dosarcusina.store.locks.RecordLock
 import com.ar.dosarcusina.store.locks.isLocked
+import com.ar.dosarcusina.store.locks.lock
 import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.providers.ProviderActions
 import com.ar.dosarcusina.store.providers.ProviderTrade
@@ -82,7 +84,7 @@ sealed class CaptureFilingError(message: String) : Exception(message) {
  * entries, service items, providers, meter/odometer readings and attachments), matching iOS
  * `CaptureFiler`. What the review's paper teaches the phone's reader ([CaptureLessonLearner]) is
  * worked out before the unit opens and kept in it, so "Anulează" takes the lessons back too.
- * Opening a locked section the filing writes into is asked first ([opensLockedSection]).
+ * Opening a locked section the filing writes into is asked first ([locksToOpen]).
  */
 @Suppress("TooManyFunctions", "LongParameterList")
 class CaptureFiler(
@@ -141,14 +143,17 @@ class CaptureFiler(
         CaptureFilingPlan.make(review, unit.view(), catalog, documentTypes, zone(), CalendarDay.of(now(), zone()))
 
     /**
-     * Whether filing [review] writes into a locked section that already exists, or moves a kept document
-     * out of one, by the one answer for each ([BinderLocks]): the section it goes to and every section
-     * above it, the person a personal document joins, the person whose bonus-malus class the policy
-     * brings, and every section the kept document belongs to ([DocumentSections]). A new section reveals
-     * nothing, so it doesn't count. As iOS `CaptureFiler.openLockedSections`: the screen opens the unlock
-     * session first when this holds, and nothing is written when the person doesn't open it.
+     * The locks filing [review] goes through now, by the one answer for each ([BinderLocks]): each locked
+     * section it writes into that already exists (the section it goes to or one above it, the person a
+     * personal document joins, the person whose bonus-malus class the policy brings), and the lock of the
+     * kept document it moves when that is locked ([DocumentSections]), [RecordLock.UnknownSection] for
+     * one whose section is gone. A new section reveals nothing, so it doesn't count. As iOS
+     * `CaptureFiler.openLockedSections`: the screen opens the unlock session first when there is any,
+     * and nothing is written when the person doesn't open it. Worked out again as the filing saves, a
+     * lock not among those opened then (a category locked meanwhile, a policy that now reaches another
+     * person) refuses the save.
      */
-    fun opensLockedSection(review: CaptureReview, view: BinderView, locks: BinderLocks): Boolean {
+    fun locksToOpen(review: CaptureReview, view: BinderView, locks: BinderLocks): Set<RecordLock> {
         val written = buildList {
             when (val destination = review.destination) {
                 is CaptureReview.Destination.Section -> add(destination.asset)
@@ -158,17 +163,17 @@ class CaptureFiler(
             }
             plan(review, view).bonusMalus?.person?.let(::add)
         }
-        val writesIntoLocked = written.any { section ->
+        val sections = written.flatMap { section ->
             generateSequence(view.row(Tables.assets, section.pk) ?: section) { node ->
                 node.parent?.let { view.row(Tables.assets, it) }
-            }.any { locks.isLocked(it.templateKey) }
+            }.filter { locks.isLocked(it.templateKey) }.map { RecordLock.Section(it.id) }.toList()
         }
-        return writesIntoLocked || keptDocumentIsLocked(review, view, locks)
+        return (sections + listOfNotNull(keptDocumentLock(review, view, locks))).toSet()
     }
 
-    private fun keptDocumentIsLocked(review: CaptureReview, view: BinderView, locks: BinderLocks): Boolean {
-        val kept = review.result.document?.let(StoreDocumentRef::fromCore) as? StoreDocumentRef.Kept ?: return false
-        val document = view.all(Tables.attachments).firstOrNull { it.id == kept.attachmentId } ?: return false
+    private fun keptDocumentLock(review: CaptureReview, view: BinderView, locks: BinderLocks): RecordLock? {
+        val kept = review.result.document?.let(StoreDocumentRef::fromCore) as? StoreDocumentRef.Kept ?: return null
+        val document = view.all(Tables.attachments).firstOrNull { it.id == kept.attachmentId } ?: return null
         val sections = DocumentSections(
             view.all(Tables.assets),
             view.all(Tables.obligations),
@@ -176,7 +181,7 @@ class CaptureFiler(
             view.all(Tables.items),
             view.all(Tables.readings),
         )
-        return locks.isLocked(document, sections)
+        return locks.lock(document, sections).takeIf { locks.isLocked(document, sections) }
     }
 
     private fun plan(review: CaptureReview, view: BinderView): CaptureFilingPlan =

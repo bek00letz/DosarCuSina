@@ -121,7 +121,7 @@ class Phase5CaptureIntegrationTest {
             assertNotNull(filingPort.plan(editedReview, snap, today).templateKey)
 
             // 3. File via StoreCaptureFilingPort -> CaptureFiler + Room + IssuerLessons
-            val outcome = filingPort.save(context, editedReview, payload)
+            val outcome = filingPort.file(context, filingPort.prepare(editedReview, payload))
             assertFiledAndLearned(binder, staging, outcome)
         } finally {
             recognizer.close()

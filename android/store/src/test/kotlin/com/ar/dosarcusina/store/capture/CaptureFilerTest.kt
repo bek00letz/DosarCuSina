@@ -26,11 +26,13 @@ import com.ar.dosarcusina.store.TestBinderStore
 import com.ar.dosarcusina.store.bucharest
 import com.ar.dosarcusina.store.history.HistoryRecords
 import com.ar.dosarcusina.store.learning.IssuerLessons
+import com.ar.dosarcusina.store.locks.RecordLock
 import com.ar.dosarcusina.store.noon
 import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.obligations.status
 import com.ar.dosarcusina.store.readings.kind
 import com.ar.dosarcusina.store.readings.measurementUnit
+import com.ar.dosarcusina.store.schema.Attachment
 import com.ar.dosarcusina.store.schema.dueDay
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.sections.AssetActions
@@ -42,6 +44,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
+import java.util.UUID
 
 class CaptureFilerTest {
     private fun newFiler(
@@ -452,7 +455,7 @@ class CaptureFilerTest {
         // No car yet: the policy makes a new one, which shows nothing that was locked.
         val newCar = CaptureReview.build(result, binder.snapshot())
         assertTrue(newCar.destination is CaptureReview.Destination.NewSection)
-        assertFalse(filer.opensLockedSection(newCar, binder.snapshot(), locks()))
+        assertTrue(filer.locksToOpen(newCar, binder.snapshot(), locks()).isEmpty())
 
         val car = AssetActions(binder.unit).create(
             name = "VW Golf 2018",
@@ -461,6 +464,19 @@ class CaptureFilerTest {
         )
         val intoCar = CaptureReview.build(result, binder.snapshot(), car)
         assertTrue(intoCar.destination is CaptureReview.Destination.Section)
-        assertTrue(filer.opensLockedSection(intoCar, binder.snapshot(), locks()))
+        assertEquals(setOf(RecordLock.Section(car.id)), filer.locksToOpen(intoCar, binder.snapshot(), locks()))
+
+        // A kept document whose section another phone deleted names no section, and is still locked.
+        val lost = binder.unit.perform { step ->
+            step.insert(
+                Attachment(fileName = "factura.pdf", contentType = "com.adobe.pdf", assetID = UUID.randomUUID()),
+            )
+        }
+        val keptResult = result.copy(document = StoreDocumentRef.Kept(lost.id).toCore("factura.pdf", "pdf", 1))
+        val moving = CaptureReview.build(keptResult, binder.snapshot(), car)
+        assertEquals(
+            setOf(RecordLock.Section(car.id), RecordLock.UnknownSection),
+            filer.locksToOpen(moving, binder.snapshot(), locks()),
+        )
     }
 }

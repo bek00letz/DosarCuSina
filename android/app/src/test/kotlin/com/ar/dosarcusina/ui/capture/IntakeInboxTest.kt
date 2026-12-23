@@ -1,15 +1,21 @@
 package com.ar.dosarcusina.ui.capture
 
+import com.ar.dosarcusina.app.saving.BinderSaves
 import com.ar.dosarcusina.app.share.InboxItem
 import com.ar.dosarcusina.app.share.InboxPreview
 import com.ar.dosarcusina.app.share.ShareInbox
+import com.ar.dosarcusina.store.PersistenceLog
 import com.ar.dosarcusina.ui.ds.DSToast
 import com.ar.dosarcusina.ui.ds.DSUndo
+import com.ar.dosarcusina.ui.shell.FormSaves
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -89,6 +95,60 @@ class IntakeInboxTest {
         val filedForGood = CaptureFlowResult.Filed(DSToast("Salvat"), assetId = null)
         intake.leaving(filedForGood, item)
         assertEquals(emptyList<InboxItem>(), inbox.waitingItems())
+    }
+
+    @Test
+    fun `a filing finds its shared item by its id as it ends, and one gone meanwhile leaves the filing as it is`() {
+        val item = commit("Contract.pdf")
+        val intake = intake()
+        intake.refresh()
+        val filed = CaptureFlowResult.Filed(DSToast("Salvat"), assetId = null)
+
+        assertSame(filed, intake.filed(filed, origin = null), "a capture of no shared item")
+        intake.filed(filed, CaptureOrigin.Shared(item.id))
+        assertEquals(emptyList<InboxItem>(), inbox.waitingItems())
+
+        assertSame(filed, intake.filed(filed, CaptureOrigin.Shared(item.id)), "gone already: nothing to do")
+        assertEquals(CaptureFlowResult.Dismissed, intake.removal(CaptureOrigin.Shared(item.id), "Contract"))
+    }
+
+    @Test
+    fun `a filing that ends after its review went for good still takes its item out of De verificat`() {
+        val item = commit("Factura.pdf")
+        val intake = intake()
+        intake.refresh()
+        val main = Executors.newSingleThreadExecutor()
+        val io = Executors.newCachedThreadPool()
+        val scope = CoroutineScope(SupervisorJob() + io.asCoroutineDispatcher())
+        try {
+            val saves = BinderSaves(scope, main.asCoroutineDispatcher(), PersistenceLog { })
+            val form = FormSaves<CaptureFlowResult>(saves)
+            val filing = CountDownLatch(1)
+            val ended = CountDownLatch(1)
+            main.submit {
+                form.through(
+                    door = { it() },
+                    save = { filing.await(WAIT_SECONDS, TimeUnit.SECONDS) },
+                    toast = {
+                        val result = CaptureFlowResult.Filed(DSToast("Salvat"), assetId = null)
+                        (intake.filed(result, CaptureOrigin.Shared(item.id)) as CaptureFlowResult.Filed).toast
+                    },
+                    keep = { CaptureFlowResult.Dismissed },
+                    ended = { ended.countDown() },
+                )
+            }.get(WAIT_SECONDS, TimeUnit.SECONDS)
+            main.submit { form.onRetired() }.get(WAIT_SECONDS, TimeUnit.SECONDS)
+
+            filing.countDown()
+            assertTrue(ended.await(WAIT_SECONDS, TimeUnit.SECONDS), "the save ends")
+            // The toast is made right after, on the main thread.
+            main.submit { }.get(WAIT_SECONDS, TimeUnit.SECONDS)
+            assertEquals(emptyList<InboxItem>(), inbox.waitingItems())
+        } finally {
+            scope.cancel()
+            main.shutdownNow()
+            io.shutdownNow()
+        }
     }
 
     @Test

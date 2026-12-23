@@ -54,6 +54,7 @@ import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.UndoReceipt
 import com.ar.dosarcusina.store.capture.CaptureFilingError
+import com.ar.dosarcusina.store.locks.RecordLock
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.schema.keptBlueprints
@@ -196,18 +197,38 @@ interface CaptureFilingPort {
     ): CaptureFilingPlanSummary
 
     /**
-     * Files [review]. When the filing writes into a locked section that exists, or moves a kept
-     * document out of one, [opensLocked] is asked first (the unlock session); nothing is written and it
-     * throws [com.ar.dosarcusina.store.capture.CaptureFilingError.Locked] when it isn't opened.
+     * The first part of saving [review], while its screen is there: the locks the filing goes through
+     * now, and the person asked to open them ([opensLocked], the unlock session) when there are any.
+     * Throws [com.ar.dosarcusina.store.capture.CaptureFilingError.Locked] when they aren't opened;
+     * nothing is written either way.
      */
-    suspend fun save(
-        context: Context,
+    suspend fun prepare(
         review: CaptureReviewState,
         payload: CapturePayload,
-        lowerReading: LowerReadingAnswer? = null,
         opensLocked: suspend () -> Boolean = { false },
+    ): PreparedFiling
+
+    /**
+     * Files what [prepare] made ready, at once and off the main thread (a form's save): its pages kept,
+     * its values written, in one undoable step. The locks are worked out again from the binder as it
+     * is now; one not opened as it was prepared (a category locked meanwhile, a policy that now reaches
+     * another person) refuses it with [com.ar.dosarcusina.store.capture.CaptureFilingError.Locked].
+     * What the step asks (an example, a lower counter) it throws before writing anything, to be saved
+     * again with the answer ([lowerReading]).
+     */
+    fun file(
+        context: Context,
+        prepared: PreparedFiling,
+        lowerReading: LowerReadingAnswer? = null,
     ): CaptureFilingOutcome
 }
+
+/** A review made ready to file ([CaptureFilingPort.prepare]): the locks it goes through, opened then. */
+data class PreparedFiling(
+    val review: CaptureReviewState,
+    val payload: CapturePayload,
+    val opened: Set<RecordLock>,
+)
 
 /**
  * Slot for Wave 5-B2's CameraX document scanner preview (`CaptureCameraPreviewSlot`).
@@ -531,27 +552,42 @@ class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilin
         )
     }
 
-    override suspend fun save(
-        context: Context,
+    override suspend fun prepare(
         review: CaptureReviewState,
         payload: CapturePayload,
-        lowerReading: LowerReadingAnswer?,
         opensLocked: suspend () -> Boolean,
-    ): CaptureFilingOutcome = withContext(Dispatchers.IO) {
-        val now = Instant.now()
-        val snap = binder.snapshot.value
-        val templates = snap.all(Tables.templates).byKey()
+    ): PreparedFiling {
         // A locked section that exists is opened before anything is written into it.
+        val locks = withContext(Dispatchers.IO) { locksToOpen(review, binder.snapshot.value) }
+        if (locks.isNotEmpty() && !opensLocked()) throw CaptureFilingError.Locked()
+        return PreparedFiling(review, payload, locks)
+    }
+
+    /** The locked sections the review's place is, or is under. */
+    private fun locksToOpen(review: CaptureReviewState, snap: BinderSnapshot): Set<RecordLock> {
         val locks = binder.binderLocks(snap)
         val destination = (review.destination as? CaptureDestination.ExistingAsset)
             ?.let { chosen -> snap.all(Tables.assets).firstOrNull { it.id == chosen.assetId } }
-        val writesIntoLocked = generateSequence(destination) { node ->
-            node.parent?.let { parent -> snap.row(Tables.assets, parent) }
-        }.any { locks.isLocked(it.templateKey) }
-        if (writesIntoLocked && !opensLocked()) throw CaptureFilingError.Locked()
+        return generateSequence(destination) { node -> node.parent?.let { snap.row(Tables.assets, it) } }
+            .filter { locks.isLocked(it.templateKey) }
+            .map { RecordLock.Section(it.id) }
+            .toSet()
+    }
+
+    override fun file(
+        context: Context,
+        prepared: PreparedFiling,
+        lowerReading: LowerReadingAnswer?,
+    ): CaptureFilingOutcome {
+        val review = prepared.review
+        val payload = prepared.payload
+        val now = Instant.now()
+        val snap = binder.snapshot.value
+        val templates = snap.all(Tables.templates).byKey()
+        if (!prepared.opened.containsAll(locksToOpen(review, snap))) throw CaptureFilingError.Locked()
         val picked = preparePickedDocument(context, review, payload)
         var targetAsset: Asset? = null
-        try {
+        return try {
             val undoable = binder.unit.performUndoable(now) { step ->
                 val resolvedAsset = resolveOrCreateAsset(step, snap, templates, review, now)
                 targetAsset = resolvedAsset

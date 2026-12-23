@@ -29,6 +29,8 @@ import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.BinderView
 import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.locks.BinderLocks
+import com.ar.dosarcusina.store.locks.RecordLock
 import com.ar.dosarcusina.store.view
 import com.ar.dosarcusina.store.capture.CaptureDocumentStore
 import com.ar.dosarcusina.store.capture.CaptureFilingError
@@ -47,6 +49,7 @@ import com.ar.dosarcusina.ui.capture.CapturePortsRegistry
 import com.ar.dosarcusina.ui.capture.CaptureProcessingPort
 import com.ar.dosarcusina.ui.capture.CaptureReminderPreview
 import com.ar.dosarcusina.ui.capture.CaptureReviewState
+import com.ar.dosarcusina.ui.capture.PreparedFiling
 import com.ar.dosarcusina.ui.capture.StandaloneCaptureFilingPort
 import com.ar.dosarcusina.ui.capture.StandaloneCaptureProcessingPort
 import kotlinx.coroutines.CancellationException
@@ -322,22 +325,35 @@ class StoreCaptureFilingPort(
         )
     }
 
-    override suspend fun save(
-        context: Context,
+    override suspend fun prepare(
         review: CaptureReviewState,
         payload: UiCapturePayload,
-        lowerReading: LowerReadingAnswer?,
         opensLocked: suspend () -> Boolean,
-    ): CaptureFilingOutcome = withContext(Dispatchers.IO) {
-        val view = binder.unit.view()
+    ): PreparedFiling {
         // A locked section the filing writes into, or moves a kept copy out of, opens first: nothing
         // is written when the person doesn't open it (iOS `CaptureFiler.openLockedSections`).
-        val asStaged = toStoreReview(review, view)
-        if (binder.captureFiler.opensLockedSection(asStaged, view, binder.binderLocks(binder.snapshot.value)) &&
-            !opensLocked()
-        ) {
-            throw CaptureFilingError.Locked()
-        }
+        val locks = withContext(Dispatchers.IO) { locksToOpen(review, binder.unit.view()) }
+        if (locks.isNotEmpty() && !opensLocked()) throw CaptureFilingError.Locked()
+        return PreparedFiling(review, payload, locks)
+    }
+
+    /** The locks filing [review] goes through, read from the binder as it is in [view]. */
+    private fun locksToOpen(review: CaptureReviewState, view: BinderView): Set<RecordLock> {
+        val naming = view.all(Tables.assets).map { it.templateKey }
+        val locks = BinderLocks.of(view.all(Tables.templates), naming, binder.locks)
+        return binder.captureFiler.locksToOpen(toStoreReview(review, view), view, locks)
+    }
+
+    override fun file(
+        context: Context,
+        prepared: PreparedFiling,
+        lowerReading: LowerReadingAnswer?,
+    ): CaptureFilingOutcome {
+        val review = prepared.review
+        val payload = prepared.payload
+        val view = binder.unit.view()
+        // Worked out again as it saves: a lock that came on since the person opened the others refuses it.
+        if (!prepared.opened.containsAll(locksToOpen(review, view))) throw CaptureFilingError.Locked()
         val staged = review.result.document?.let(StoreDocumentRef::fromCore) as? StoreDocumentRef.Pending
         val (coreRef, binderCopy) = if (review.keepsPhoto) {
             transferToBinderStore(context, review, payload, view)
@@ -357,7 +373,7 @@ class StoreCaptureFilingPort(
         }
         // Kept, or saved without its photo: the staged pages are no longer needed.
         staged?.let { stagingDocuments?.release(it) }
-        CaptureFilingOutcome(
+        return CaptureFilingOutcome(
             assetId = outcome.asset?.id,
             assetName = outcome.asset?.name,
             receipt = outcome.receipt,
