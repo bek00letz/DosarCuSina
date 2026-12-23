@@ -96,8 +96,8 @@ sealed interface CodeOpening {
  * [prepare] has ended (after the binder opens), and when the first pair couldn't be made, codes are sealed
  * and opened as before ([legacy], [SealedText.PREFIX]). Once keys were kept, a code is never sealed the
  * way before: while they can't be used here, saving one is refused: [SecretFieldError.ClosedHere] while only
- * the recovery code opens them, [SecretFieldError.KeyUnavailable] while the phone doesn't give them just now
- * or a later build wrote them.
+ * the recovery code opens them, [SecretFieldError.Newer] while a later build wrote them,
+ * [SecretFieldError.KeyUnavailable] while the phone doesn't give them just now.
  */
 class CodeVault(
     private val legacy: SecretSealer,
@@ -177,10 +177,10 @@ class CodeVault(
             if (now.needsTheCode) throw SecretFieldError.ClosedHere()
             CodeSealing.seal(plain, now.keys.current.point, random)
         }
-        is State.Closed -> throw if (now.why == ClosedWhy.LOST) {
-            SecretFieldError.ClosedHere()
-        } else {
-            SecretFieldError.KeyUnavailable()
+        is State.Closed -> throw when (now.why) {
+            ClosedWhy.LOST -> SecretFieldError.ClosedHere()
+            ClosedWhy.NEWER -> SecretFieldError.Newer()
+            ClosedWhy.NOT_NOW -> SecretFieldError.KeyUnavailable()
         }
     }
 

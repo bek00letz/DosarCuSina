@@ -46,7 +46,7 @@ class SecretRevealRecoveryTest {
             says(CodeNotOpened.TRY_AGAIN) to RecoveryWording.tryAgain,
             says(CodeNotOpened.CLOSED_HERE, ClosedWhy.NOT_NOW) to RecoveryWording.tryAgain,
             says(CodeNotOpened.CLOSED_HERE, null) to RecoveryWording.tryAgain,
-            says(CodeNotOpened.CLOSED_HERE, ClosedWhy.NEWER) to RecoveryWording.closedHere,
+            says(CodeNotOpened.CLOSED_HERE, ClosedWhy.NEWER) to RecoveryWording.newer,
             says(CodeNotOpened.UNKNOWN) to unreadable,
         )
         cases.forEach { (failed, message) ->

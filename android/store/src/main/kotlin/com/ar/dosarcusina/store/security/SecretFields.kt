@@ -49,6 +49,9 @@ sealed class SecretFieldError(message: String) : Exception(message) {
      */
     class ClosedHere : SecretFieldError("The codes are closed on this phone")
 
+    /** The codes' keys were written by a newer version of the app: nothing is sealed until it is updated. */
+    class Newer : SecretFieldError("A newer version of the app keeps the codes' keys")
+
     /** The sealed value can't be opened with any key this phone has. */
     class Unreadable : SecretFieldError("No key on this phone opens the code")
 

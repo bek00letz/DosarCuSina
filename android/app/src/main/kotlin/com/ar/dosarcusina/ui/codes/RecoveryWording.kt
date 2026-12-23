@@ -62,6 +62,9 @@ object RecoveryWording {
     /** A new code, or that it was noted, couldn't be kept: the words a code's save says for it. */
     val notKept: String get() = SaveFailureWording.secretMessage(SecretFieldError.KeyUnavailable())
 
+    /** The codes' keys written by a newer version of the app: what to do is update it. */
+    val newer: String get() = SaveFailureWording.secretMessage(SecretFieldError.Newer())
+
     /** Protecție's row, and a code's own row while its key is gone. */
     val opensWithCode: String get() = Word.app("Se deschide cu codul de recuperare").written()
     val opensWithOldCode: String get() = Word.app("Se deschide doar cu codul de recuperare vechi").written()

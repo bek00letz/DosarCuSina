@@ -80,6 +80,9 @@ object SaveFailureWording {
         is SecretFieldError.ClosedHere -> Word.app(
             "Codurile secrete sunt închise pe acest telefon. Deschide-le din Setări › Protecție, apoi salvează.",
         ).written()
+        is SecretFieldError.Newer -> Word.app(
+            "Codurile secrete au fost salvate de o versiune mai nouă a aplicației. Actualizează aplicația ca să le deschizi.",
+        ).written()
         is SecretFieldError.Unreadable -> Word.app(
             "Codul a fost scris pe alt dispozitiv. Deschide aplicația pe el, apoi încearcă din nou aici peste câteva minute. Dacă tot nu se deschide, pornește Parole în iCloud pe ambele, din Configurări.",
         ).written()

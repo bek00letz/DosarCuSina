@@ -146,7 +146,8 @@ private fun KeptSection(vault: CodeVault, newCode: RecoveryCode?, codeSeen: Bool
 @Composable
 private fun ClosedSection(why: ClosedWhy, problem: String?, making: Boolean, onMakeNew: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.m)) {
-        DSNotice(DSNoticeKind.WARNING, RecoveryWording.closedHere)
+        val notice = if (why == ClosedWhy.NEWER) RecoveryWording.newer else RecoveryWording.closedHere
+        DSNotice(DSNoticeKind.WARNING, notice)
         if (why == ClosedWhy.LOST) {
             DSSectionHeader(RecoveryWording.withoutTitle)
             DSText(RecoveryWording.withoutText, DSTextStyle.BODY)

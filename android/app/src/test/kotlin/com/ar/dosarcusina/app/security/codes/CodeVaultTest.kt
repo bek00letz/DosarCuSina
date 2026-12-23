@@ -143,7 +143,7 @@ class CodeVaultTest {
         File(folder, "secrets").mkdirs()
         keysFile().writeText("""{"format":2}""")
         val codes = vault().also { it.prepare(binderHoldsSealedToAPair = false) }
-        assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
+        assertThrows(SecretFieldError.Newer::class.java) { codes.seal("0000") }
         assertEquals("""{"format":2}""", keysFile().readText())
         assertTrue(phoneKeys.ours().isEmpty())
         val elsewhere = CodeSealing.newPair(random).use { CodeSealing.seal("0000", it.point, random) }

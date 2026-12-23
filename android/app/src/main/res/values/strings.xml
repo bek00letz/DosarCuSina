@@ -3152,6 +3152,8 @@
     <string name="app_codul_nu_se_potriveste_verifica_e7d510">Codul nu se potrivește. Verifică literele și cifrele, apoi încearcă din nou.</string>
     <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Urmează's quiet note until the code is noted (the owner's words, December 2026). -->
     <string name="app_codurile_secrete_au_acum_un_cod_12de3f">Codurile secrete au acum un cod de recuperare</string>
+    <!-- Android's own, said on no iPhone screen: The codes' keys on this phone were written by a newer version of the Android app; said on the recovery page, when a code is shown or copied and when a save is refused. The iPhone keeps its keys in its own Keychain and has no such state. -->
+    <string name="app_codurile_secrete_au_fost_salvate_a6bb40">Codurile secrete au fost salvate de o versiune mai nouă a aplicației. Actualizează aplicația ca să le deschizi.</string>
     <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. What going on without the code means (the owner's words, December 2026). -->
     <string name="app_codurile_secrete_de_pana_acum_352a2d">Codurile secrete de până acum rămân închise. Le poți scrie din nou sau aduce dintr-o copie de siguranță cu parolă.</string>
     <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. What a new code opens (the owner's words, December 2026). -->

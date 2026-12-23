@@ -466,6 +466,13 @@
       "android": "Telefonul nu are blocarea ecranului, așa că oricine îl ține în mână poate deschide codurile. O pornești din setările telefonului.",
       "own": true,
       "why": "Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The recovery code's page on a phone with no screen lock (the owner's words, December 2026)."
+    },
+    {
+      "book": "app",
+      "key": "Codurile secrete au fost salvate de o versiune mai nouă a aplicației. Actualizează aplicația ca să le deschizi.",
+      "android": "Codurile secrete au fost salvate de o versiune mai nouă a aplicației. Actualizează aplicația ca să le deschizi.",
+      "own": true,
+      "why": "The codes' keys on this phone were written by a newer version of the Android app; said on the recovery page, when a code is shown or copied and when a save is refused. The iPhone keeps its keys in its own Keychain and has no such state."
     }
   ]
 }

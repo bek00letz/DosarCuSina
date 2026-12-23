@@ -88,7 +88,7 @@ class SecretReveal(
                 CodeNotOpened.TRY_AGAIN -> SecretRevealOutcome.Failed(RecoveryWording.tryAgain)
                 CodeNotOpened.CLOSED_HERE -> when (closed) {
                     ClosedWhy.LOST -> opening(RecoveryWording.closedHere, RecoveryScreen.PAGE)
-                    ClosedWhy.NEWER -> SecretRevealOutcome.Failed(RecoveryWording.closedHere)
+                    ClosedWhy.NEWER -> SecretRevealOutcome.Failed(RecoveryWording.newer)
                     ClosedWhy.NOT_NOW, null -> SecretRevealOutcome.Failed(RecoveryWording.tryAgain)
                 }
                 CodeNotOpened.UNKNOWN ->
