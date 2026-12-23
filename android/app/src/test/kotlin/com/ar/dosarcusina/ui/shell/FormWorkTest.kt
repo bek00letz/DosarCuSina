@@ -1,0 +1,123 @@
+package com.ar.dosarcusina.ui.shell
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/**
+ * A form's work that isn't its save (a paper being read), kept while Android makes the activity again:
+ * what it gave waits for the form shown next and is taken once, one runs at a time, and when the form
+ * is gone for good it stops and what it made is let go, also what it finished making just then.
+ */
+class FormWorkTest {
+    private val mainThread = Executors.newSingleThreadExecutor { Thread(it, "main") }
+    private val main = mainThread.asCoroutineDispatcher()
+    private val ioThreads = Executors.newCachedThreadPool()
+    private val io = ioThreads.asCoroutineDispatcher()
+    private val letGo = CopyOnWriteArrayList<String>()
+    private val scope = CoroutineScope(SupervisorJob() + main)
+    private val work = FormWork<String>({ error("no screen in these tests") }, { letGo += it }, scope)
+
+    @AfterEach
+    fun stop() {
+        scope.cancel()
+        mainThread.shutdownNow()
+        ioThreads.shutdownNow()
+    }
+
+    /** Runs [step] on the main thread and waits for it. */
+    private fun <T> onMain(step: () -> T): T = mainThread.submit(step).get(WAIT_SECONDS, TimeUnit.SECONDS)
+
+    /** Waits until [condition] holds on the main thread, or fails saying [what] never came. */
+    private fun waitUntil(what: String, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS)
+        while (!onMain(condition)) {
+            check(System.nanoTime() < deadline) { "Never came: $what" }
+            Thread.sleep(POLL_MILLIS)
+        }
+    }
+
+    @Test
+    fun whatTheWorkGaveWaitsForTheFormAndIsTakenOnce() {
+        onMain { work.start { "factura.pdf" } }
+        waitUntil("the reading to end") { work.result != null }
+        val result = onMain { work.result!! }
+        assertTrue(onMain { work.isRunning }, "it still runs for the form until a form takes it")
+        assertTrue(onMain { work.take(result) })
+        assertFalse(onMain { work.take(result) }, "a second form takes nothing")
+        assertFalse(onMain { work.isRunning })
+        assertEquals("factura.pdf", result.getOrNull())
+        assertTrue(letGo.isEmpty(), "what the form took is the form's")
+    }
+
+    @Test
+    fun aSecondPaperPickedWhileOneIsReadNeverGetsTheFirstOnesReading() {
+        val reading = CountDownLatch(1)
+        onMain { work.start { withContext(io) { reading.await(WAIT_SECONDS, TimeUnit.SECONDS) }; "first" } }
+        var secondRan = false
+        onMain { work.start { secondRan = true; "second" } }
+        reading.countDown()
+        waitUntil("the first reading to end") { work.result != null }
+        onMain { work.start { secondRan = true; "third" } }
+        assertFalse(secondRan, "nothing else starts while one is read or its reading waits for the form")
+        assertEquals("first", onMain { work.result?.getOrNull() })
+    }
+
+    @Test
+    fun theFormGoneForGoodStopsTheWorkAndLetsGoOfTheCopyItFinishedJustThen() {
+        val copying = CountDownLatch(1)
+        val formGone = CountDownLatch(1)
+        onMain {
+            work.start {
+                withContext(io) {
+                    copying.countDown()
+                    // The copy is still being written as the form goes; it is finished just after.
+                    formGone.await(WAIT_SECONDS, TimeUnit.SECONDS)
+                    "copy-of-page".also { made(it) }
+                }
+                error("never read: the form has gone")
+            }
+        }
+        assertTrue(copying.await(WAIT_SECONDS, TimeUnit.SECONDS))
+        onMain { work.onRetired() }
+        formGone.countDown()
+        waitUntil("the copy to be let go") { letGo.isNotEmpty() }
+        assertEquals(listOf("copy-of-page"), letGo)
+        assertNull(onMain { work.result }, "nothing waits for a form that has gone")
+    }
+
+    @Test
+    fun whatWaitsWhenTheFormGoesIsLetGo() {
+        onMain { work.start { "factura.pdf" } }
+        waitUntil("the reading to end") { work.result != null }
+        onMain { work.onRetired() }
+        assertEquals(listOf("factura.pdf"), letGo)
+        onMain { work.start { "later.pdf" } }
+        assertFalse(onMain { work.isRunning }, "a form that has gone starts nothing")
+    }
+
+    @Test
+    fun workThatFailsLetsGoOfWhatItMadeAndSaysWhy() {
+        onMain { work.start { made("copy-of-page"); error("not a document") } }
+        waitUntil("the reading to end") { work.result != null }
+        assertEquals("not a document", onMain { work.result?.exceptionOrNull()?.message })
+        assertEquals(listOf("copy-of-page"), letGo)
+    }
+
+    private companion object {
+        const val WAIT_SECONDS = 10L
+        const val POLL_MILLIS = 10L
+    }
+}

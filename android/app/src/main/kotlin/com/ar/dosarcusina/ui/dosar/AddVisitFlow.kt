@@ -49,6 +49,7 @@ import com.ar.dosarcusina.ui.add.VisitWorkSection
 import com.ar.dosarcusina.ui.add.rememberDraftPaper
 import com.ar.dosarcusina.ui.capture.InlinePaperCaptureHost
 import com.ar.dosarcusina.ui.capture.KeepPhotoChoice
+import com.ar.dosarcusina.ui.capture.rememberPaperReading
 import com.ar.dosarcusina.ui.ds.DSDelayedProgress
 import com.ar.dosarcusina.ui.ds.DSDiscardGuard
 import com.ar.dosarcusina.ui.ds.DSErrorState
@@ -209,6 +210,8 @@ private fun VisitPaperAndForm(
     InlinePaperCaptureHost(
         title = Word.app("Factură").written(),
         cameraTitle = Word.app("Fotografiază factura").written(),
+        // The invoice being read is kept with the form, as its paper is.
+        reading = rememberPaperReading(asset.id),
         lessons = LessonBook.EMPTY,
         ownerId = asset.id,
         onResult = onPaperPicked,

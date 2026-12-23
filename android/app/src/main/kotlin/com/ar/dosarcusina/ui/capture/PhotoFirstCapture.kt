@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,10 +51,11 @@ import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.OtherAppTask
 import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import com.ar.dosarcusina.ui.shell.DSSheet
+import com.ar.dosarcusina.ui.shell.FormWork
+import com.ar.dosarcusina.ui.shell.rememberFormWork
 import com.ar.dosarcusina.ui.upcoming.CompletionDraft
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -331,55 +331,60 @@ object CaptureInlineReading {
     }
 }
 
+/** A paper picked for a form and what reading it on the phone gave: none when it couldn't be read. */
+data class PaperRead(val document: PickedDocument, val result: CaptureResult?)
+
+/**
+ * A form's paper being read, kept with the form ([rememberFormWork], by the same [keys] as its paper):
+ * it goes on while Android makes the screen again, and a reading no form takes lets its copy go.
+ */
+@Composable
+fun rememberPaperReading(vararg keys: Any?): FormWork<PaperRead> =
+    rememberFormWork(*keys) { read: PaperRead -> read.document.deleteTemp() }
+
 /**
  * Convenience host for inline paper attachment on existing forms ([AddVisitFlow], [ObligationCompleteSheet])
- * that prepares a [PickedDocument] and runs local OCR without replacing the form.
+ * that prepares a [PickedDocument] and runs local OCR without replacing the form. The reading is the
+ * form's [reading]: it reaches the form shown when it ends ([onResult], [onError]), once.
  */
 @Composable
 fun InlinePaperCaptureHost(
     title: String,
     cameraTitle: String,
+    reading: FormWork<PaperRead>,
     lessons: LessonBook = LessonBook.EMPTY,
     ownerId: UUID? = null,
     onResult: (PickedDocument, CaptureResult?) -> Unit,
     onError: (String) -> Unit,
     content: @Composable (openChooser: () -> Unit, isReading: Boolean) -> Unit,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     // The camera's sheet comes back when Android closes the app in the background, so the photo being
     // taken there still arrives.
     var showSourceSheet by remember { mutableStateOf(false) }
     var showCameraSheet by rememberSaveable { mutableStateOf(false) }
-    var isReading by remember { mutableStateOf(false) }
     val failedReadingMessage = Word.app("Nu am putut citi documentul").written()
 
-    fun processPrepared(loader: () -> PickedDocument) {
-        if (isReading) return
-        isReading = true
-        scope.launch {
-            runCatching {
-                val doc = withContext(Dispatchers.IO) { loader() }
-                val read = runCatching {
-                    CaptureInlineReading.readDocument(context, doc, lessons = lessons, ownerId = ownerId)
-                }.getOrNull()
-                doc to read
-            }.onSuccess { (doc, read) ->
-                isReading = false
-                onResult(doc, read)
-            }.onFailure { err ->
-                isReading = false
-                // A refusal says why in its own words; anything else, that the document wasn't read.
-                onError(SaveFailureWording.domainMessage(err) ?: failedReadingMessage)
-            }
+    reading.Outcome { read ->
+        read.onSuccess { onResult(it.document, it.result) }.onFailure { err ->
+            // A refusal says why in its own words; anything else, that the document wasn't read.
+            onError(SaveFailureWording.domainMessage(err) ?: failedReadingMessage)
         }
     }
 
+    // Copies the paper and reads it, with the app's context: a copy made is the form's to let go of.
+    fun processPrepared(loader: (Context) -> PickedDocument) = reading.start {
+        val doc = withContext(Dispatchers.IO) { loader(appContext).also { made(it) } }
+        val read = runCatching {
+            CaptureInlineReading.readDocument(appContext, doc, lessons = lessons, ownerId = ownerId)
+        }.getOrNull()
+        PaperRead(doc, read)
+    }
+
     val photoPicker = rememberOtherAppLauncher(OtherAppTask.PHOTOS, ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null) processPrepared { PickedFileStorage.prepare(context, uri) }
+        if (uri != null) processPrepared { app -> PickedFileStorage.prepare(app, uri) }
     }
     val filePicker = rememberOtherAppLauncher(OtherAppTask.FILES, ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) processPrepared { PickedFileStorage.prepare(context, uri) }
+        if (uri != null) processPrepared { app -> PickedFileStorage.prepare(app, uri) }
     }
 
     CaptureSourceSheet(
@@ -397,12 +402,12 @@ fun InlinePaperCaptureHost(
         onDismiss = { showCameraSheet = false },
         onPagesCaptured = { pages ->
             val first = pages.firstOrNull() ?: return@CaptureCameraSheet
-            processPrepared { CaptureInlineReading.documentFromBytes(context, first) }
+            processPrepared { app -> CaptureInlineReading.documentFromBytes(app, first) }
         },
         onError = onError,
     )
 
-    content({ showSourceSheet = true }, isReading)
+    content({ showSourceSheet = true }, reading.isRunning)
 }
 
 @Composable

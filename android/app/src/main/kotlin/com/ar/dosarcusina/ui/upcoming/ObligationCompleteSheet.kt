@@ -44,7 +44,9 @@ import com.ar.dosarcusina.ui.add.PickedFileStorage
 import com.ar.dosarcusina.ui.add.rememberDraftPaper
 import com.ar.dosarcusina.ui.capture.AttachedPaperSection
 import com.ar.dosarcusina.ui.capture.InlinePaperCaptureHost
+import com.ar.dosarcusina.ui.capture.PaperRead
 import com.ar.dosarcusina.ui.capture.applyToCompletionDraft
+import com.ar.dosarcusina.ui.capture.rememberPaperReading
 import com.ar.dosarcusina.ui.dosar.DosarSnapshotQueries
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSCenteredScroll
@@ -72,6 +74,7 @@ import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.FormSaves
+import com.ar.dosarcusina.ui.shell.FormWork
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.RouteLockGate
 import com.ar.dosarcusina.ui.shell.UnnamedLock
@@ -128,6 +131,8 @@ private fun LoadedCompletionSheet(
     val binder = LocalOpenBinder.current
     val saves = rememberFormSaves<CompletionSaved>(obligation.id, cycle)
     val paper = rememberDraftPaper(obligation.id, cycle)
+    // The paper being read is kept with the form, as its paper is.
+    val reading = rememberPaperReading(obligation.id, cycle)
     val zone = LocalToday.current.zone
     val today = LocalToday.current.day
     val asset = remember(snap, obligation.asset) { obligation.asset?.let { snap.row(Tables.assets, it) } }
@@ -175,7 +180,7 @@ private fun LoadedCompletionSheet(
         lastCost = lastRecordedCost(snap, obligation), today = today, draft = draft, reveal = reveal,
         isSaving = saves.isSaving, failure = failure, pickedPaper = paper.picked, scannedPaper = scannedPaper,
         keepsPaperPhoto = keepsPaperPhoto, exampleQuestion = exampleQuestion, readingQuestion = readingQuestion,
-        onDraftChange = { draft = it },
+        reading = reading, onDraftChange = { draft = it },
         onPaperPicked = { doc, read ->
             paper.put(doc); scannedPaper = read
             keepsPaperPhoto = !(read?.photoIsOnRequest() ?: false); draft = read.applyToCompletionDraft(draft, today)
@@ -207,6 +212,7 @@ private fun CompletionPromptsAndCapture(
     keepsPaperPhoto: Boolean,
     exampleQuestion: ExampleSectionQuestion?,
     readingQuestion: LowerReadingQuestion?,
+    reading: FormWork<PaperRead>,
     onDraftChange: (CompletionDraft) -> Unit,
     onPaperPicked: (PickedDocument, CaptureResult?) -> Unit,
     onRemovePaper: () -> Unit,
@@ -223,6 +229,7 @@ private fun CompletionPromptsAndCapture(
     InlinePaperCaptureHost(
         title = Word.app("Document").written(),
         cameraTitle = Word.app("Fotografiază documentul").written(),
+        reading = reading,
         lessons = LessonBook.EMPTY,
         ownerId = assetId,
         onResult = onPaperPicked,
