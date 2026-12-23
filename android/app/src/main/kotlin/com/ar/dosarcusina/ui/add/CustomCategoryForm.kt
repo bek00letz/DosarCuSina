@@ -134,12 +134,22 @@ private fun CustomCategoryEditor(
     }
 
     fun onSubmitTap() {
-        if (!draft.canSave) {
-            revealAttempt += 1
+        if (!draft.canSave || isSaving) {
+            if (!draft.canSave) revealAttempt += 1
             return
         }
-        val effects = existing?.takeIf { !it.isBuiltIn }?.let { binder.templates.effects(draft.switches, it) }
-        if (effects != null && !effects.isEmpty) pendingEffects = effects else executeSave(false)
+        val edited = existing?.takeIf { !it.isBuiltIn }
+        if (edited == null) return executeSave(false)
+        // What the change would pause or bring back is read from the store away from the main thread;
+        // the form holds as it saves meanwhile, and asks before saving when there is something to say.
+        isSaving = true
+        val switches = draft.switches
+        scope.launch {
+            val read = runCatching { withContext(Dispatchers.IO) { binder.templates.effects(switches, edited) } }
+            isSaving = false
+            read.onSuccess { effects -> if (effects.isEmpty) executeSave(false) else pendingEffects = effects }
+                .onFailure { saveError = SaveFailureWording.message(it, formKept = true) }
+        }
     }
 
     DSDiscardGuard(hasChanges = draft.hasChangesFrom(baseline) && !isSaving)

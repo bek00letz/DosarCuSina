@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -71,7 +72,9 @@ import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.SaveKind
 import com.ar.dosarcusina.ui.shell.ScreenSaves
+import com.ar.dosarcusina.ui.shell.rememberAutoSavedText
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.rememberChosenValue
 import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 import com.ar.dosarcusina.ui.shell.showUndo
 import com.ar.dosarcusina.ui.shell.undoToast
@@ -110,35 +113,36 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot, saves: Scr
     val toasts = LocalToastCenter.current
     val context = LocalContext.current
 
-    var notes by remember(provider.id) { mutableStateOf(provider.notes.orEmpty()) }
     // Comes back with the page when Android closes the app in the background: a contact being picked arrives.
     var isEditing by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    fun saveNotesIfChanged() {
-        val currentStored = provider.notes.orEmpty()
-        val trimmed = notes.trim()
-        if (trimmed != currentStored.trim()) {
-            val start = ProviderDetails.of(provider)
-            runCatching {
-                binder.providers.update(provider, start.copy(notes = notes), startedFrom = start)
-            }
+    val typed = rememberAutoSavedText(provider.id, provider.notes.orEmpty())
+    val current by rememberUpdatedState(provider)
+    // Only the notes are laid over what is stored now; the rest of the card stays as stored.
+    val sendNotes = { text: String ->
+        typed.send(text, saves, binder) {
+            val start = ProviderDetails.of(current)
+            binder.providers.update(current, start.copy(notes = it), startedFrom = start)
         }
     }
-
-    LaunchedEffect(notes) {
+    LaunchedEffect(typed.text) {
         delay(NOTES_DEBOUNCE_MILLIS)
-        saveNotesIfChanged()
+        sendNotes(typed.text)
     }
     DisposableEffect(provider.id) {
-        onDispose { saveNotesIfChanged() }
+        onDispose { sendNotes(typed.text) }
     }
+    val manualStars = rememberChosenValue(provider.manualRating)
+    val callAgain = rememberChosenValue(provider.wouldCallAgain ?: false)
+    val failed = { error: Throwable -> errorMessage = SaveFailureWording.message(error, formKept = false) }
 
     val jobs = remember(snap, provider) { DosarSnapshotQueries.jobsForProvider(snap, provider) }
     val sections = remember(snap, provider) { DosarSnapshotQueries.sectionsForProvider(snap, provider) }
     val jobRatings = remember(jobs) { jobs.mapNotNull { it.rating } }
-    val rating = remember(snap, provider) { DosarSnapshotQueries.providerRating(snap, provider) }
+    val jobsRating = remember(snap, provider) { DosarSnapshotQueries.providerRating(snap, provider) }
+    val rating = if (jobRatings.isEmpty()) manualStars.shown?.toDouble() else jobsRating
 
     Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {
         DSTopBar(
@@ -171,14 +175,13 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot, saves: Scr
             ProviderOpinionCard(
                 rating = rating,
                 hasJobRatings = jobRatings.isNotEmpty(),
-                wouldCallAgain = provider.wouldCallAgain ?: false,
+                wouldCallAgain = callAgain.shown,
                 onRate = { stars ->
-                    runCatching { binder.providers.setRating(provider, stars) }
-                        .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+                    manualStars.choose(saves, binder, stars, { binder.providers.setRating(current, it) }, failed)
                 },
                 onToggleCallAgain = { value ->
-                    runCatching { binder.providers.setWouldCallAgain(provider, value) }
-                        .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+                    val save = { chosen: Boolean -> binder.providers.setWouldCallAgain(current, chosen) }
+                    callAgain.choose(saves, binder, value, save, failed)
                 },
             )
             Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
@@ -186,8 +189,8 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot, saves: Scr
                 DSCard {
                     DSTextField(
                         title = Word.app("Note").written(),
-                        value = notes,
-                        onValueChange = { notes = it },
+                        value = typed.text,
+                        onValueChange = { typed.text = it },
                         placeholder = Word.app("Program, prețuri, cum ajungi la el").written(),
                         footnote = Word.app("Se salvează pe măsură ce scrii.").written(),
                         singleLine = false,
@@ -218,6 +221,8 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot, saves: Scr
         role = DSButtonRole.DESTRUCTIVE,
         onConfirm = {
             confirmingDelete = false
+            // The words just typed are saved first, in the page's order, so „Anulează” brings them back too.
+            sendNotes(typed.text)
             saves.run(
                 SaveKind.ONCE,
                 binder,

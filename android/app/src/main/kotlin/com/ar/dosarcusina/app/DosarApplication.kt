@@ -3,6 +3,7 @@ package com.ar.dosarcusina.app
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import com.ar.dosarcusina.app.capture.AppCaptureIntegration
 import com.ar.dosarcusina.app.capture.PDFTextLines
 import com.ar.dosarcusina.app.graph.AppGraph
@@ -91,7 +92,10 @@ class DosarApplication : Application() {
             inboxNoticeCenter = AndroidInboxNoticeCenter(this),
             inboxPreviewer = CaptureInboxPreviewer(this),
             midnightAlarm = AndroidMidnightAlarm(this),
-            mainThread = MainThreadSaves.android(log),
+            mainThread = MainThreadSaves.android(
+                log,
+                debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
+            ),
         )
         graph.start(scope)
         TimeChanges.listenWhileRunning(this)
