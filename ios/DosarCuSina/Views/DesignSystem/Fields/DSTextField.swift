@@ -108,6 +108,17 @@ enum DSTextKind: Sendable, CaseIterable {
     }
 }
 
+/// What saving does with a field's text, so the field says only what saving does (the card
+/// number note, `DSValidation.keepingCardNumberOut`).
+enum DSTextKeeping: Sendable {
+    /// The binder keeps it: a whole card number keeps only its last four digits (`FreeText`), and
+    /// the field says so, except for a value its type keeps whole (a microchip, an IBAN).
+    case lastFourOfACard
+    /// The binder doesn't keep it (a trip's destination, which search may forget; the AI
+    /// provider's address and model): the field says nothing about a card.
+    case notKept
+}
+
 /// A text input for any `DSTextKind`.
 ///
 /// Validation appears after the person leaves the field (or after a save attempt, through
@@ -122,6 +133,11 @@ struct DSTextField: View {
     var footnote: LocalizedStringKey?
     var validator: ((String) -> DSValidation)?
     var formatter: ((String) -> String)?
+    /// What saving does with the text (`DSTextKeeping`); the binder's last four by default.
+    var keeping: DSTextKeeping = .lastFourOfACard
+    /// The field type the value is when it isn't the kind's own (`DSTextKind.typeKeptWhole`): a
+    /// review's field read as a microchip (`CaptureCardMask.typeKeptWhole`).
+    var keptWholeAs: FieldType?
     /// Told whenever the field gains or loses the focus (a field that saves as it is typed, whose
     /// notice waits until the person leaves it).
     var onFocusChange: ((Bool) -> Void)?
@@ -139,6 +155,8 @@ struct DSTextField: View {
         footnote: LocalizedStringKey? = nil,
         validator: ((String) -> DSValidation)? = nil,
         formatter: ((String) -> String)? = nil,
+        keeping: DSTextKeeping = .lastFourOfACard,
+        keptWholeAs: FieldType? = nil,
         onFocusChange: ((Bool) -> Void)? = nil
     ) {
         self.title = title
@@ -149,6 +167,8 @@ struct DSTextField: View {
         self.footnote = footnote
         self.validator = validator
         self.formatter = formatter
+        self.keeping = keeping
+        self.keptWholeAs = keptWholeAs
         self.onFocusChange = onFocusChange
     }
 
@@ -157,7 +177,7 @@ struct DSTextField: View {
         if trimmed.isEmpty {
             return isRequired ? .requiredMissing : .valid
         }
-        return (validator?(trimmed) ?? .valid).notingCardNumber(in: trimmed, as: kind.typeKeptWhole)
+        return (validator?(trimmed) ?? .valid).notingCardNumber(in: trimmed, as: keptWholeAs ?? kind.typeKeptWhole, keeping: keeping)
     }
 
     private var shownValidation: DSValidation {

@@ -121,6 +121,21 @@ struct TypedValuesKeptWholeTests {
         #expect(DSValidation.keepingCardNumberOut(of: Self.visa, as: .microchip) != nil, "Sixteen digits aren't a microchip")
     }
 
+    @Test func aFieldTheBinderDoesntKeepSaysNothingAboutACard() {
+        #expect(DSValidation.valid.notingCardNumber(in: Self.visa).isWarning, "The binder's text keeps the last four, and says so")
+        #expect(!DSValidation.valid.notingCardNumber(in: Self.visa, keeping: .notKept).isWarning,
+                "A trip's destination or the AI provider's address isn't kept as the binder's text")
+        #expect(DSValidation.requiredMissing.notingCardNumber(in: Self.visa, keeping: .notKept).isInvalid, "Its own problem still shows")
+    }
+
+    @Test func aReviewsMicrochipFieldIsToldItsType() {
+        let type = CaptureCardMask.typeKeptWhole(.microchip, on: .veterinaryRecord)
+        #expect(type == .microchip)
+        #expect(!DSValidation.valid.notingCardNumber(in: Self.chip, as: type).isWarning, "Kept whole, as the review's save keeps it")
+        #expect(CaptureCardMask.typeKeptWhole(.microchip, on: .bankCard) == nil, "On a bank card nothing is kept whole")
+        #expect(CaptureCardMask.typeKeptWhole(.documentNumber, on: .veterinaryRecord) == nil)
+    }
+
     // MARK: The share inbox
 
     @Test func aSharedFilesNameKeepsNoCardNumberInTheInbox() throws {

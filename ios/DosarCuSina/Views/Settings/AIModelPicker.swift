@@ -75,7 +75,7 @@ struct AIModelPicker: View {
             }
 
             Section {
-                DSTextField("Numele modelului", text: $typed, prompt: "de exemplu gemini-3.8-pro")
+                DSTextField("Numele modelului", text: $typed, prompt: "de exemplu gemini-3.8-pro", keeping: .notKept)
                 Button {
                     choose(typed.trimmingCharacters(in: .whitespacesAndNewlines))
                 } label: {
