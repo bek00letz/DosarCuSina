@@ -1527,6 +1527,9 @@
     "Ai avut o daună" : {
       "comment" : "Situation: an accident or damage to report to the insurer."
     },
+    "Ai început asta pe %@, la %@, și nu ai salvat." : {
+      "comment" : "Top of a form: a draft of it was kept and not saved. The arguments are the day („21 decembrie”) and the time („14:30”) it was started."
+    },
     "Ai mai adăugat poza asta" : {
       "comment" : "Capture review: the same photo was added before."
     },
@@ -3320,6 +3323,9 @@
     },
     "Codul telefonului" : {
 
+    },
+    "Codul trebuie scris din nou: codurile nu se păstrează în ciornă." : {
+      "comment" : "After a draft is put back: a code typed in it wasn't kept and must be typed again."
     },
     "Coduri" : {
 
@@ -5439,6 +5445,9 @@
     "Îngrijire" : {
 
     },
+    "Înlocuiește" : {
+      "comment" : "The kept draft replaces what was typed."
+    },
     "Înlocuiește tot ce e aici" : {
       "comment" : "Import mode: replace."
     },
@@ -5447,6 +5456,9 @@
     },
     "Înlocuiește tot după ce s-a adus tot dosarul, ca să nu rămână nimic pe jumătate. Deschide copia din nou peste câteva minute." : {
       "comment" : "Replacing everything with a backup waits until the binder has arrived from iCloud."
+    },
+    "Înlocuiești ce ai scris acum cu ciorna?" : {
+      "comment" : "Asked when a kept draft would replace what the person typed since the form opened."
     },
     "Instalații sanitare" : {
 
@@ -7071,6 +7083,9 @@
     "Păstrează" : {
       "comment" : "Applies one repair: keep a record whose section was deleted on another device.\nCancel a delete."
     },
+    "Păstrează ce am scris" : {
+      "comment" : "Keeps what was typed; the kept draft goes."
+    },
     "Păstrează ce era" : {
 
     },
@@ -7758,7 +7773,7 @@
 
     },
     "Renunță" : {
-      "comment" : "Button that closes an editing sheet without saving.\nCancel button of the Face ID prompt.\nCancels a choice.\nCloses the backup sheet without making a backup.\nCloses the question without starting fresh.\nCloses the share choices without sending anything."
+      "comment" : "Button that closes an editing sheet without saving.\nCancel button of the Face ID prompt.\nCancels a choice.\nCloses the backup sheet without making a backup.\nCloses the question without starting fresh.\nCloses the share choices without sending anything.\nTakes away a kept draft; the form stays as it opened."
     },
     "Renunță la modificări" : {
       "comment" : "Destructive button that closes the sheet and drops unsaved changes."

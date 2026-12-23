@@ -49,6 +49,43 @@ struct DeadlineForm: View {
     /// Adding to an example asks "Păstrezi … ca al tău?"; yes saves again.
     @State private var exampleQuestion: ExampleSectionQuestion?
     @State private var retryAfterKeeping: (() -> Void)?
+    /// The form as it opened (after its starting choice): what tells a change, for the question
+    /// before closing and for the draft.
+    @State private var opened: DeadlineFormDraft?
+    /// What was typed and not saved, kept on the phone until it is (`FormDraft`).
+    @State private var kept: FormDraft
+
+    init(assetID: UUID, startsWithOwn: Bool = false, startsWithBlueprint: String? = nil,
+         onSaved: @escaping (LocalizedStringResource) -> Void) {
+        self.assetID = assetID
+        self.startsWithOwn = startsWithOwn
+        self.startsWithBlueprint = startsWithBlueprint
+        self.onSaved = onSaved
+        _kept = State(initialValue: FormDraft(FormDrafts.Key(.newDeadline, assetID)))
+    }
+
+    /// The form as a draft keeps it.
+    private var draftValue: DeadlineFormDraft {
+        DeadlineFormDraft(
+            choice: choice.map { switch $0 { case .own: .own; case .blueprint(let key): .blueprint(key) } },
+            ownTitle: ownTitle, importance: importance, repeats: repeats, repeatRule: repeatChoice.rule,
+            reminderMinute: reminderMinute, due: due.map { CalendarDay($0, calendar: calendar) }
+        )
+    }
+
+    private var hasChanges: Bool {
+        opened.map { $0 != draftValue } ?? false
+    }
+
+    private func putBack(_ back: DeadlineFormDraft) {
+        choice = back.choice.map { switch $0 { case .own: .own; case .blueprint(let key): .blueprint(key) } }
+        ownTitle = back.ownTitle
+        importance = back.importance
+        repeats = back.repeats
+        repeatChoice = RepeatChoice(rule: back.repeatRule) ?? .never
+        reminderMinute = back.reminderMinute
+        due = back.due.map { $0.startDate(in: calendar) }
+    }
 
     var body: some View {
         let asset = assets.first { $0.id == assetID }
@@ -56,6 +93,7 @@ struct DeadlineForm: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Space.xl) {
+                FormDraftNotice(kept)
                 VStack(alignment: .leading, spacing: DS.Space.s) {
                     DSSectionHeader(LocalizedStringKey(DeadlineFormWording.which))
                     DSCard {
@@ -123,19 +161,15 @@ struct DeadlineForm: View {
         .navigationBarTitleDisplayMode(.inline)
         .reminderPermissionGate($saveRequest)
         .examplePrompt($exampleQuestion) { retryAfterKeeping?() }
-        .dsDiscardGuard(hasChanges: !ownTitle.isEmpty || due != nil || (choice != nil && choice != initialChoice)
-                            || repeatChoice != .never || reminderMinute != nil)
+        .dsDiscardGuard(hasChanges: hasChanges)
+        .formDraft(kept, value: draftValue, hasChanges: hasChanges, kept: { $0.kept() }, apply: putBack)
         .onAppear {
             if choice == nil, startsWithOwn { choice = .own }
             if choice == nil, let key = startsWithBlueprint, let blueprint = blueprints.first(where: { $0.key == key }) {
                 select(.blueprint(key), blueprint: blueprint, asset: asset)
             }
+            if opened == nil { opened = draftValue }
         }
-    }
-
-    private var initialChoice: Choice? {
-        if startsWithOwn { return .own }
-        return startsWithBlueprint.map(Choice.blueprint)
     }
 
     private var canSave: Bool {
@@ -213,6 +247,7 @@ struct DeadlineForm: View {
                 )
             }
             errorMessage = nil
+            kept.finish()
             onSaved(DeadlineFormWording.added(obligation.title, reminders: ReminderWording.sentence(obligation.cycleReminders)))
         } catch let question as ExampleSectionQuestion {
             retryAfterKeeping = { save(asset: asset, blueprints: blueprints) }
