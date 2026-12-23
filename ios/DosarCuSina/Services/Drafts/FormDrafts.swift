@@ -197,8 +197,9 @@ struct FormDrafts: Sendable {
 
 /// What a form keeps in a draft: its own value, compared to tell a change and written as JSON.
 /// What of it is kept (never a code, card numbers masked) is the form's to say, with no default
-/// (`formDraft(_:value:hasChanges:kept:apply:)`).
-typealias FormDraftValue = Codable & Equatable
+/// (`formDraft(_:value:hasChanges:kept:apply:)`). Sendable, because a value read from the file is
+/// handed to the form's own closure on the main actor (`FormDraft.putBack`).
+typealias FormDraftValue = Codable & Equatable & Sendable
 
 /// A value as a draft keeps it, and whether a code was left out of it.
 struct DraftKept<Value> {
