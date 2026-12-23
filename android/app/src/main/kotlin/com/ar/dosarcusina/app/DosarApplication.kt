@@ -7,6 +7,7 @@ import android.content.pm.ApplicationInfo
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import androidx.compose.runtime.snapshotFlow
 import com.ar.dosarcusina.app.capture.AppCaptureIntegration
 import com.ar.dosarcusina.app.capture.PDFTextLines
 import com.ar.dosarcusina.app.graph.AppGraph
@@ -40,6 +41,7 @@ import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -126,6 +128,9 @@ class DosarApplication : Application() {
         scope.launch(Dispatchers.IO) {
             val binder = graph.binder.filterIsInstance<BinderState.Ready>().first().binder
             codes.prepare(binderHoldsSealedToAPair = BinderCodes.holdsSealedToAPair(binder.snapshot.value))
+            // A screen lock set while the app runs moves the pair as soon as the session reads it (the app
+            // back in front), not at the next start.
+            snapshotFlow { unlockSession.locksApply }.filter { it }.collect { codes.screenLockMayHaveChanged() }
         }
         TimeChanges.listenWhileRunning(this)
     }

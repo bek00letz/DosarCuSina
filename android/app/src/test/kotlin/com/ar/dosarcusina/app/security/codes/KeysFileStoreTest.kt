@@ -4,10 +4,12 @@ import com.ar.dosarcusina.core.values.MachineText
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.io.IOException
 import java.security.SecureRandom
 
 /**
@@ -61,6 +63,48 @@ class KeysFileStoreTest {
         assertEquals(KeysFileStore.Read.Unreadable, store.read())
         assertEquals(KeysFileStore.Read.Unreadable, store.read())
         assertEquals(1, unread().size)
+    }
+
+    @Test
+    fun `keys the phone doesn't give just now stay where they are and aren't written over`() {
+        store.write(keys("first"))
+        val main = File(folder, "keys.json")
+        val before = main.readText()
+        assertTrue(main.setReadable(false))
+        try {
+            assertEquals(KeysFileStore.Read.NotNow, store.read())
+            assertThrows(IOException::class.java) { store.write(keys("second")) }
+            assertNull(store.namedAliases())
+        } finally {
+            main.setReadable(true)
+        }
+        assertEquals(before, main.readText())
+        assertTrue(unread().isEmpty())
+        assertEquals("first", (store.read() as KeysFileStore.Read.Found).keys.phoneKey.alias)
+    }
+
+    @Test
+    fun `keys a later build wrote stay as they are and aren't written over`() {
+        folder.mkdirs()
+        File(folder, "keys.json").writeText("""{"format":2,"what":"later"}""")
+        assertEquals(KeysFileStore.Read.Newer, store.read())
+        assertThrows(IOException::class.java) { store.write(keys("first")) }
+        assertNull(store.namedAliases())
+        assertEquals("""{"format":2,"what":"later"}""", File(folder, "keys.json").readText())
+        assertTrue(unread().isEmpty())
+    }
+
+    @Test
+    fun `a file that isn't keys and can't be set aside isn't written over`() {
+        folder.mkdirs()
+        File(folder, "keys.json").writeText("not keys")
+        assertTrue(folder.setWritable(false))
+        try {
+            assertThrows(IOException::class.java) { store.write(keys("first")) }
+        } finally {
+            folder.setWritable(true)
+        }
+        assertEquals("not keys", File(folder, "keys.json").readText())
     }
 
     @Test

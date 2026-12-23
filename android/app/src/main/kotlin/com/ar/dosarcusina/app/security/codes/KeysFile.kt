@@ -70,6 +70,12 @@ class CodeKeys(val phoneKey: PhoneKeyInfo, val pairs: List<KeptPair>) {
     companion object {
         const val FORMAT = 1
 
+        /** Whether [element] is `keys.json` as a later build writes it, which this build leaves as it is. */
+        fun isNewer(element: JsonElement): Boolean {
+            val format = ((element as? JsonObject)?.get("format") as? JsonPrimitive)?.intOrNull
+            return format != null && format > FORMAT
+        }
+
         /** The keys [element] holds, when it is a `keys.json` this build reads; none otherwise. */
         fun read(element: JsonElement): CodeKeys? = runCatching {
             val root = element.jsonObject
@@ -149,8 +155,9 @@ class CodeKeys(val phoneKey: PhoneKeyInfo, val pairs: List<KeptPair>) {
  * Where the codes' keys are kept: `keys.json` in [folder] (the app's `files/secrets/`), beside the binder
  * and never in it. A write goes to `keys.json.new` first, made durable, then the file before it becomes
  * `keys.json.previous` and the new one takes its place, so a write stopped half way leaves one that reads.
- * `.previous` is read only when `keys.json` is missing or can't be read. A file that can't be read is
- * never written over: it is set aside as `keys.json.unread-<id>` and kept.
+ * `.previous` is read only when `keys.json` is missing or isn't keys. Only a file that was read and isn't
+ * keys is set aside, as `keys.json.unread-<id>`, and kept; one that couldn't be read just now, or that a
+ * later build wrote, stays where it is, and nothing is written over it.
  */
 class KeysFileStore(
     private val folder: File,
@@ -166,30 +173,39 @@ class KeysFileStore(
         /** No keys were ever kept here. */
         data object None : Read
 
-        /** The keys, from `keys.json` or, when it couldn't be read or is missing, from `.previous`. */
+        /** The keys, from `keys.json` or, when it is missing or isn't keys, from `.previous`. */
         class Found(val keys: CodeKeys) : Read
 
-        /** Keys were kept here and none of them read: nothing is made in their place. */
+        /** Keys were kept here and none of them are keys this build reads: nothing is made in their place. */
         data object Unreadable : Read
+
+        /** The keys couldn't be read just now (the phone refused the file); reading later may find them. */
+        data object NotNow : Read
+
+        /** A later build of the app wrote the keys: they stay as they are, and closed on this build. */
+        data object Newer : Read
     }
 
     fun read(): Read {
-        val fromMain = readable(main)
-        if (fromMain != null) return Read.Found(fromMain)
-        val fromPrevious = readable(previous)
-        return when {
-            fromPrevious != null -> Read.Found(fromPrevious)
-            setAside().isNotEmpty() -> Read.Unreadable
-            else -> Read.None
+        val current = settled(main)
+        val chosen = if (current == Look.Missing || current == Look.NotKeys) settled(previous) else current
+        return when (chosen) {
+            is Look.Kept -> Read.Found(chosen.keys)
+            Look.NotNow -> Read.NotNow
+            Look.Newer -> Read.Newer
+            Look.Missing, Look.NotKeys -> if (setAside().isEmpty()) Read.None else Read.Unreadable
         }
     }
 
-    /** Keeps [keys] as `keys.json`, the one before it as `.previous`. */
+    /**
+     * Keeps [keys] as `keys.json`, the one before it as `.previous`. Refused, with nothing changed, while
+     * a file of keys here can't be read just now or was written by a later build, or a file that isn't
+     * keys couldn't be set aside: none of them is ever written over.
+     */
     fun write(keys: CodeKeys) {
         folder.mkdirs()
-        // Reading sets aside a file that can't be read, so none is written over: not one turned into
-        // `.previous`, nor a `.previous` the current one replaces.
-        listOf(main, previous).filter(File::exists).forEach { readable(it) }
+        val kept = listOf(main, previous).map { settled(it) }
+        if (kept.any { it == Look.NotNow || it == Look.Newer }) throw IOException("The keys kept here stay as they are")
         FileOutputStream(next).use { output ->
             output.write(MachineText.json(keys.toJson()).toByteArray(Charsets.UTF_8))
             output.fd.sync()
@@ -201,30 +217,58 @@ class KeysFileStore(
 
     /**
      * Every phone key alias `keys.json` and `.previous` name, so a key neither names can go; none while
-     * any file of keys here can't be read, set aside or not, since it may name a key still needed.
+     * any file of keys here isn't keys this build reads, set aside or not, since it may name a key still
+     * needed.
      */
     fun namedAliases(): Set<String>? {
         if (setAside().isNotEmpty()) return null
-        val files = listOf(main, previous).filter(File::exists)
-        val keys = files.map { readable(it) }
-        return if (keys.any { it == null }) null else keys.mapNotNull { it?.phoneKey?.alias }.toSet()
+        val looks = listOf(main, previous).map { look(it) }.filterNot { it == Look.Missing }
+        val kept = looks.filterIsInstance<Look.Kept>()
+        return if (kept.size == looks.size) kept.map { it.keys.phoneKey.alias }.toSet() else null
+    }
+
+    /** What a file of keys holds, as reading it found. */
+    private sealed interface Look {
+        data object Missing : Look
+
+        class Kept(val keys: CodeKeys) : Look
+
+        /** The phone didn't give the file just now. */
+        data object NotNow : Look
+
+        /** Keys a later build wrote. */
+        data object Newer : Look
+
+        /** Read, and not keys at all. */
+        data object NotKeys : Look
+    }
+
+    private fun look(file: File): Look {
+        if (!file.exists()) return Look.Missing
+        val text = try {
+            file.readText(Charsets.UTF_8)
+        } catch (_: IOException) {
+            null
+        }
+        val element = text?.let { MachineText.parseOrNull(it) }
+        val keys = element?.let { CodeKeys.read(it) }
+        return when {
+            text == null -> Look.NotNow
+            keys != null -> Look.Kept(keys)
+            element != null && CodeKeys.isNewer(element) -> Look.Newer
+            else -> Look.NotKeys
+        }
+    }
+
+    /** [file] as [look] finds it, set aside when it isn't keys; still there after that, it can't be read now. */
+    private fun settled(file: File): Look {
+        val found = look(file)
+        val handled = found != Look.NotKeys || file.renameTo(File(folder, "$NAME.unread-${UUID.randomUUID()}"))
+        return if (handled) found else Look.NotNow
     }
 
     private fun setAside(): List<File> =
         folder.listFiles { file -> file.name.startsWith("$NAME.unread-") }?.toList().orEmpty()
-
-    /** The keys [file] holds; a file there that can't be read is set aside, and none is returned. */
-    private fun readable(file: File): CodeKeys? {
-        if (!file.exists()) return null
-        val keys = runCatching { MachineText.parseOrNull(file.readText(Charsets.UTF_8)) }.getOrNull()
-            ?.let { CodeKeys.read(it) }
-        if (keys == null) setAsideUnread(file)
-        return keys
-    }
-
-    private fun setAsideUnread(file: File) {
-        file.renameTo(File(folder, "$NAME.unread-${UUID.randomUUID()}"))
-    }
 
     companion object {
         const val NAME = "keys.json"

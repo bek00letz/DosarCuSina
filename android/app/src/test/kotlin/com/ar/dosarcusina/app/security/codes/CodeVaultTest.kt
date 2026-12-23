@@ -3,6 +3,7 @@ package com.ar.dosarcusina.app.security.codes
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.core.text.SealedText
 import com.ar.dosarcusina.store.PersistenceLog
+import com.ar.dosarcusina.store.security.SecretFieldError
 import com.ar.dosarcusina.ui.ds.SecretRevealOutcome
 import com.ar.dosarcusina.ui.locks.KeyAnswer
 import com.ar.dosarcusina.ui.locks.KeyPrompt
@@ -15,10 +16,12 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.security.ProviderException
 import java.security.SecureRandom
 import javax.crypto.Cipher
 
@@ -52,9 +55,9 @@ class CodeVaultTest {
         },
     )
 
-    private fun vault(): CodeVault = CodeVault(
+    private fun vault(keys: PhoneKeys = phoneKeys): CodeVault = CodeVault(
         legacy = legacy,
-        phoneKeys = phoneKeys,
+        phoneKeys = keys,
         file = KeysFileStore(File(folder, "secrets")) {},
         hasScreenLock = { screenLock },
         log = PersistenceLog { failures += it.step },
@@ -121,7 +124,7 @@ class CodeVaultTest {
         assertFalse(again.isReady)
         assertFalse(keysFile().exists())
         assertEquals(aliases, phoneKeys.ours())
-        assertTrue(again.seal("0000").startsWith(SealedText.PREFIX))
+        assertThrows(SecretFieldError.KeyUnavailable::class.java) { again.seal("0000") }
     }
 
     @Test
@@ -132,6 +135,27 @@ class CodeVaultTest {
         assertFalse(codes.isReady)
         assertTrue(phoneKeys.ours().isEmpty())
         assertTrue(File(folder, "secrets").list().orEmpty().any { it.startsWith("keys.json.unread-") })
+        assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
+    }
+
+    @Test
+    fun `keys a later build wrote stay as they are, and nothing is sealed or made in their place`() {
+        File(folder, "secrets").mkdirs()
+        keysFile().writeText("""{"format":2}""")
+        val codes = vault().also { it.prepare(binderHoldsSealedToAPair = false) }
+        assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
+        assertEquals("""{"format":2}""", keysFile().readText())
+        assertTrue(phoneKeys.ours().isEmpty())
+    }
+
+    @Test
+    fun `keys a phone doesn't open as it sealed them are never kept, and codes are sealed as before`() {
+        val codes = vault(OtherPadding(phoneKeys)).also { it.prepare(binderHoldsSealedToAPair = false) }
+        assertFalse(codes.isReady)
+        assertFalse(keysFile().exists())
+        assertTrue(phoneKeys.ours().isEmpty())
+        assertTrue(codes.seal("0000").startsWith(SealedText.PREFIX))
+        assertEquals(listOf("codes.makeFirstPair"), failures)
     }
 
     @Test
@@ -149,6 +173,35 @@ class CodeVaultTest {
         val opening = codes.reveal(sealed, "PIN", session)
         assertEquals(CodeNotOpened.KEY_LOST, (opening as CodeOpening.NotOpened).why)
         assertEquals(0, keyQuestions)
+        assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
+        val next = vault().also { it.prepare(binderHoldsSealedToAPair = true) }
+        assertFalse(next.isReady)
+        assertThrows(SecretFieldError.KeyUnavailable::class.java) { next.seal("0000") }
+    }
+
+    @Test
+    fun `a refusal of the phone's key store is something passing, not a lost key`() = runBlocking {
+        val refusing = Refusing(phoneKeys)
+        val codes = vault(refusing).also { it.prepare(binderHoldsSealedToAPair = false) }
+        val sealed = codes.seal("0000")
+        refusing.refuses = true
+        val opening = codes.reveal(sealed, "PIN", session)
+        assertEquals(CodeNotOpened.TRY_AGAIN, (opening as CodeOpening.NotOpened).why)
+        assertTrue(codes.seal("1111").startsWith(SealedText.V2_PREFIX))
+    }
+
+    @Test
+    fun `a screen lock set while the app runs moves the pair to a key the unlock opens at once`() = runBlocking {
+        screenLock = false
+        val codes = vault().also { it.prepare(binderHoldsSealedToAPair = false) }
+        val sealed = codes.seal("0000")
+        val openKey = phoneKeys.ours().single()
+        screenLock = true
+        codes.screenLockMayHaveChanged()
+        assertNotEquals(setOf(openKey), phoneKeys.ours())
+        assertEquals("0000", (codes.reveal(sealed, "PIN", session) as CodeOpening.Opened).code)
+        assertEquals(1, keyQuestions)
+        assertEquals(0, lockQuestions)
     }
 
     @Test
@@ -190,11 +243,11 @@ class CodeVaultTest {
     fun `phone keys nothing names go, unless a file of keys can't be read`() {
         vault().prepare(binderHoldsSealedToAPair = false)
         val named = phoneKeys.ours().single()
-        val stray = phoneKeys.make(PhoneKeys.newAlias(), PhoneKeyKind.UNLOCK).alias
+        val stray = phoneKeys.make(phoneKeys.newAlias(), PhoneKeyKind.UNLOCK).alias
         vault().prepare(binderHoldsSealedToAPair = true)
         assertEquals(setOf(named), phoneKeys.ours())
 
-        val strayAgain = phoneKeys.make(PhoneKeys.newAlias(), PhoneKeyKind.UNLOCK).alias
+        val strayAgain = phoneKeys.make(phoneKeys.newAlias(), PhoneKeyKind.UNLOCK).alias
         File(folder, "secrets/keys.json.unread-earlier").writeText("not keys")
         vault().prepare(binderHoldsSealedToAPair = true)
         assertEquals(setOf(named, strayAgain), phoneKeys.ours())
@@ -226,6 +279,20 @@ class CodeVaultTest {
         val recovery = RecoveryBox.seal(pair.scalar, code, pair.id, random, FEW_ROUNDS)
         val half = WrappedHalf(byteArrayOf(1), byteArrayOf(2), byteArrayOf(3)).takeIf { wrapped }
         return KeptPair(pair.id, pair.point, recovery, half, codeSeen = false)
+    }
+
+    /** A phone that opens with another padding than the one its keys are sealed with. */
+    private class OtherPadding(private val inner: PhoneKeys) : PhoneKeys by inner {
+        override fun wrapKey(alias: String, secret: ByteArray): ByteArray =
+            inner.wrapKey(alias, secret).also { it[0] = (it[0].toInt() xor 1).toByte() }
+    }
+
+    /** A phone whose key store refuses, for a moment, as it does with a runtime error. */
+    private class Refusing(private val inner: PhoneKeys) : PhoneKeys by inner {
+        var refuses = false
+
+        override fun opener(alias: String): Cipher =
+            if (refuses) throw ProviderException("Key store busy") else inner.opener(alias)
     }
 
     private companion object {

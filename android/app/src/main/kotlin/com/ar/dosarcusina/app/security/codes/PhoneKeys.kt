@@ -36,8 +36,8 @@ class PhoneKeyLost(cause: Throwable? = null) : Exception("The phone's key is gon
  * only the phone opens it again ([opener]), through its unlock for a key of [PhoneKeyKind.UNLOCK].
  */
 interface PhoneKeys {
-    /** A new key under [alias], of [kind]. */
-    fun make(alias: String, kind: PhoneKeyKind): PhoneKeyInfo
+    /** A new key under [alias], of [kind]: of [size] bits, or, with none, the largest this phone makes. */
+    fun make(alias: String, kind: PhoneKeyKind, size: Int? = null): PhoneKeyInfo
 
     /** [secret] sealed to the key under [alias]; [PhoneKeyLost] when it isn't there. */
     fun wrapKey(alias: String, secret: ByteArray): ByteArray
@@ -54,12 +54,12 @@ interface PhoneKeys {
     /** The aliases of every key of these kept here, so leftovers can go. */
     fun ours(): Set<String>
 
+    /** An alias no key has had: each phone key has one of its own. */
+    fun newAlias(): String = ALIAS_PREFIX + UUID.randomUUID()
+
     companion object {
         /** How every alias of a phone key for the codes starts; each key's own id follows. */
         const val ALIAS_PREFIX = "com.ar.dosarcusina.app.secrets.v2.phone."
-
-        /** An alias no key has had: each phone key has one of its own. */
-        fun newAlias(): String = ALIAS_PREFIX + UUID.randomUUID()
 
         /** OAEP with SHA-256 and MGF1 with SHA-1, said in full on both sides so every phone agrees. */
         val OAEP: OAEPParameterSpec =
@@ -83,9 +83,10 @@ interface PhoneKeys {
 class SoftwarePhoneKeys(private val size: Int = TEST_SIZE) : PhoneKeys {
     private val keys = mutableMapOf<String, KeyPair>()
 
-    override fun make(alias: String, kind: PhoneKeyKind): PhoneKeyInfo = synchronized(keys) {
-        keys[alias] = KeyPairGenerator.getInstance("RSA").apply { initialize(size) }.generateKeyPair()
-        PhoneKeyInfo(alias, kind, size)
+    override fun make(alias: String, kind: PhoneKeyKind, size: Int?): PhoneKeyInfo = synchronized(keys) {
+        val bits = size ?: this.size
+        keys[alias] = KeyPairGenerator.getInstance("RSA").apply { initialize(bits) }.generateKeyPair()
+        PhoneKeyInfo(alias, kind, bits)
     }
 
     override fun wrapKey(alias: String, secret: ByteArray): ByteArray =

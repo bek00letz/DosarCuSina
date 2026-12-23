@@ -3,13 +3,16 @@ package com.ar.dosarcusina.app.security.codes
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
+import java.security.GeneralSecurityException
 import java.security.InvalidAlgorithmParameterException
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.ProviderException
+import java.security.UnrecoverableKeyException
 import java.security.spec.X509EncodedKeySpec
+import java.util.UUID
 import javax.crypto.Cipher
 
 /**
@@ -18,9 +21,18 @@ import javax.crypto.Cipher
  * (a strong fingerprint or face, or the phone's code); a key of [PhoneKeyKind.OPEN] opens without, for a
  * phone with no screen lock. 3072 bits, or 2048 on a phone whose Keystore refuses that size.
  */
-class KeystorePhoneKeys : PhoneKeys {
-    override fun make(alias: String, kind: PhoneKeyKind): PhoneKeyInfo {
-        val size = try {
+class KeystorePhoneKeys(
+    /** How this set's aliases start: the app's own ([PhoneKeys.ALIAS_PREFIX]), or a test's beside it. */
+    private val prefix: String = PhoneKeys.ALIAS_PREFIX,
+) : PhoneKeys {
+    override fun newAlias(): String = prefix + UUID.randomUUID()
+
+    override fun make(alias: String, kind: PhoneKeyKind, size: Int?): PhoneKeyInfo {
+        if (size != null) {
+            generate(alias, kind, size)
+            return PhoneKeyInfo(alias, kind, size)
+        }
+        val made = try {
             generate(alias, kind, PREFERRED_SIZE)
             PREFERRED_SIZE
         } catch (error: InvalidAlgorithmParameterException) {
@@ -28,7 +40,7 @@ class KeystorePhoneKeys : PhoneKeys {
         } catch (error: ProviderException) {
             fallBack(alias, kind, error)
         }
-        return PhoneKeyInfo(alias, kind, size)
+        return PhoneKeyInfo(alias, kind, made)
     }
 
     override fun wrapKey(alias: String, secret: ByteArray): ByteArray {
@@ -39,13 +51,10 @@ class KeystorePhoneKeys : PhoneKeys {
         return PhoneKeys.seal(publicKey, secret)
     }
 
-    override fun opener(alias: String): Cipher {
-        val privateKey = keyStore().getKey(alias, null) as? PrivateKey ?: throw PhoneKeyLost()
-        return try {
-            PhoneKeys.opener(privateKey)
-        } catch (error: KeyPermanentlyInvalidatedException) {
-            throw PhoneKeyLost(error)
-        }
+    override fun opener(alias: String): Cipher = try {
+        PhoneKeys.opener(keyStore().getKey(alias, null) as? PrivateKey ?: throw PhoneKeyLost())
+    } catch (error: GeneralSecurityException) {
+        throw lostOr(error)
     }
 
     override fun delete(alias: String) {
@@ -54,7 +63,19 @@ class KeystorePhoneKeys : PhoneKeys {
     }
 
     override fun ours(): Set<String> =
-        keyStore().aliases().toList().filter { it.startsWith(PhoneKeys.ALIAS_PREFIX) }.toSet()
+        keyStore().aliases().toList().filter { it.startsWith(prefix) }.toSet()
+
+    /**
+     * A key the phone took back (its screen lock was taken away, or a new fingerprint or face was added
+     * where that counts) is [PhoneKeyLost], whether the phone refuses it as it loads the key or as the
+     * cipher takes it; any other refusal is passed on as it is.
+     */
+    private fun lostOr(error: GeneralSecurityException): Exception =
+        if (error is UnrecoverableKeyException || error is KeyPermanentlyInvalidatedException) {
+            PhoneKeyLost(error)
+        } else {
+            error
+        }
 
     /**
      * The smaller size, only when the Keystore refused the larger one's size ([refusesSize]); any other

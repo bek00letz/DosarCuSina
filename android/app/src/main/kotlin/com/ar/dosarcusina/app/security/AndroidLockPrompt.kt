@@ -108,7 +108,11 @@ private object PhonePrompt {
         val manager = activity?.takeUnless { it.isFinishing || it.isDestroyed }
             ?.getSystemService(BiometricManager::class.java)
         val allowed = manager?.let(authenticators)
-        if (activity == null || allowed == null) Answer(UnlockResult.FAILED) else show(activity, reason, crypto, allowed)
+        if (activity == null || allowed == null) {
+            Answer(UnlockResult.FAILED)
+        } else {
+            show(activity, reason, crypto, allowed)
+        }
     }
 
     private suspend fun show(
