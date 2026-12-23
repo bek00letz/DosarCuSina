@@ -31,6 +31,9 @@ enum class ShareFailure(val stored: String) {
     /** A file, or the whole share, is bigger than the inbox accepts ([ShareInbox.MAX_FILE_BYTES]). */
     TOO_LARGE("tooLarge"),
 
+    /** Text longer than text may be ([ShareInbox.MAX_TEXT_BYTES]): text is read whole. */
+    TEXT_TOO_LONG("textTooLong"),
+
     /** The app it came from handed over nothing: no file, no text. */
     NOT_HANDED_OVER("notHandedOver"),
 
@@ -122,7 +125,8 @@ enum class ShareFailure(val stored: String) {
          * useful one: a known cause before an unnamed one. The reasons for a file left untried come last.
          */
         val MOST_TELLING_FIRST: List<ShareFailure> = listOf(
-            NO_ROOM, TOO_LARGE, OFFLINE, STILL_IN_CLOUD, NO_ACCESS, INBOX_UNAVAILABLE, NOT_HANDED_OVER, COULD_NOT_COPY,
+            NO_ROOM, TOO_LARGE, TEXT_TOO_LONG, OFFLINE, STILL_IN_CLOUD, NO_ACCESS, INBOX_UNAVAILABLE,
+            NOT_HANDED_OVER, COULD_NOT_COPY,
         ) + LEFT_UNTRIED
 
         /** The reason a log keeps under [stored], or none for a kind this build doesn't know. */
@@ -141,6 +145,7 @@ enum class ShareFailure(val stored: String) {
          */
         fun of(error: Throwable): ShareFailure = when (error) {
             is ShareInbox.TooLarge -> TOO_LARGE
+            is ShareInbox.TextTooLong -> TEXT_TOO_LONG
             is ShareInbox.NothingToSave -> NOT_HANDED_OVER
             else -> layers(error).firstNotNullOfOrNull(::known) ?: COULD_NOT_COPY
         }
@@ -158,6 +163,7 @@ enum class ShareFailure(val stored: String) {
 
         private fun known(error: Throwable): ShareFailure? = when (error) {
             is ShareInbox.TooLarge -> TOO_LARGE
+            is ShareInbox.TextTooLong -> TEXT_TOO_LONG
             is SecurityException -> NO_ACCESS
             is UnknownHostException, is ConnectException, is NoRouteToHostException, is SocketTimeoutException ->
                 OFFLINE
