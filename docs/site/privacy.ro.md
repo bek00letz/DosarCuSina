@@ -3,7 +3,7 @@ title: "Politica de confidențialitate – Dosar cu Șină"
 heading: "Politica de confidențialitate"
 description: "Ce face Dosar cu Șină cu datele tale, pe iPhone și pe Android: totul stă pe telefonul tău, fără cont, fără reclame și fără urmărire."
 lead: "Dosar cu Șină îți ține actele, termenele și facturile casei, pe iPhone și pe Android. Tot ce pui în el stă la tine: pe telefonul tău și, pe iPhone, dacă vrei, în iCloud-ul tău."
-updated: 2026-12-22
+updated: 2026-12-21
 ---
 
 <div class="summary">
@@ -63,9 +63,9 @@ Dintr-un card bancar aplicația păstrează doar ultimele patru cifre. Un număr
 
 ## Copiile de siguranță
 
-O copie de siguranță e un fișier pe care îl faci tu, când vrei, și îl pui unde alegi: în Fișiere, într-un e-mail, într-un dosar al tău. Poți pune o parolă pe ea; atunci tot fișierul e criptat, iar o parolă uitată nu poate fi recuperată. Pe iPhone, codurile secrete intră într-o copie doar când are parolă, criptate cu tot fișierul, și doar după Face ID sau codul telefonului; o copie fără parolă le lasă pe dinafară, iar aplicația îți spune asta. Pe Android nu intră încă într-o copie. Cheile AI nu intră niciodată într-o copie. O copie făcută pe un telefon se deschide și pe celălalt fel de telefon.
+O copie de siguranță e un fișier pe care îl faci tu, când vrei, și îl pui unde alegi: în Fișiere, într-un e-mail, într-un dosar al tău. Poți pune o parolă pe ea; atunci tot fișierul e criptat, iar o parolă uitată nu poate fi recuperată. Codurile secrete și cheile AI nu intră niciodată într-o copie. O copie făcută pe un telefon se deschide și pe celălalt fel de telefon.
 
-Înainte ca „Înlocuiește tot” să pună o copie în locul dosarului, aplicația păstrează dosarul așa cum era, în spațiul ei de pe telefon, ca să te poți întoarce. Pe iPhone, copia aceasta păstrează și codurile secrete, criptate cum sunt pe telefon.
+Înainte ca „Înlocuiește tot” să pună o copie în locul dosarului, aplicația păstrează dosarul așa cum era, în spațiul ei de pe telefon, ca să te poți întoarce.
 
 ## Când trimiți un act
 
