@@ -186,20 +186,26 @@ class ShareInbox(val directory: File) {
         return if (received.renameTo(renamed)) renamed to kind else received to kind
     }
 
-    /** Makes a staged folder visible as an inbox item, in one rename. */
+    /**
+     * Makes a staged folder visible as an inbox item, in one rename, as [id], and marks it delivered
+     * ([wasDelivered]). A share run again after Android closed the app under its confirmation gives each
+     * item the id it gave the first time ([ShareDelivery.itemId]) and delivers only those never delivered,
+     * so it lands once.
+     */
     fun commit(
         staging: File,
         payload: InboxItem.Payload,
         files: List<String>,
         originalName: String?,
         receivedAt: Instant = Instant.now(),
+        id: UUID = UUID.randomUUID(),
     ): InboxItem {
         if (files.isEmpty()) {
             staging.deleteRecursively()
             throw NothingToSave()
         }
         val item = InboxItem(
-            id = UUID.randomUUID(),
+            id = id,
             receivedAt = receivedAt,
             payload = payload,
             files = files,
@@ -207,8 +213,30 @@ class ShareInbox(val directory: File) {
         )
         writeAtomically(File(staging, MANIFEST_NAME), MachineText.json(encode(item)))
         move(staging, folder(item.id))
+        markDelivered(item.id)
         return item
     }
+
+    /**
+     * Whether an item was delivered as [id]: it waits, or its mark is kept ([DELIVERED_KEPT]), so one the
+     * person already filed or dismissed counts too.
+     */
+    fun wasDelivered(id: UUID): Boolean = folder(id).exists() || deliveredMark(id).exists()
+
+    /**
+     * Marks [id] delivered, beside the inbox, so a share run again doesn't bring back what the person
+     * already filed. A mark that can't be written only leaves that rerun as it was: never an error.
+     */
+    private fun markDelivered(id: UUID) {
+        runCatching {
+            deliveredFolder.mkdirs()
+            deliveredMark(id).createNewFile()
+        }
+    }
+
+    private val deliveredFolder: File get() = File(directory, DELIVERED_FOLDER_NAME)
+
+    private fun deliveredMark(id: UUID): File = File(deliveredFolder, id.toString().lowercase())
 
     /** Removes a staging folder that was never committed. */
     fun discard(staging: File) {
@@ -284,6 +312,9 @@ class ShareInbox(val directory: File) {
             .filter { it.name.startsWith(STAGING_PREFIX) }
             .filter { folder -> touched(folder)?.let { Duration.between(it, now) > LONGEST_SHARE } == true }
             .forEach { it.deleteRecursively() }
+        deliveredFolder.listFiles().orEmpty()
+            .filter { mark -> touched(mark)?.let { Duration.between(it, now) > DELIVERED_KEPT } == true }
+            .forEach { it.delete() }
     }
 
     // Previews (the app)
@@ -436,9 +467,16 @@ class ShareInbox(val directory: File) {
          */
         val LONGEST_SHARE: Duration = Duration.ofHours(1)
 
+        /**
+         * How long an item's delivered mark is kept: a share's screen Android closed can come back
+         * from the recent apps for as long as its task lives, which a week covers with room to spare.
+         */
+        val DELIVERED_KEPT: Duration = Duration.ofDays(7)
+
         internal const val STAGING_PREFIX = ".staging-"
         internal const val MANIFEST_NAME = "manifest.json"
         internal const val ASIDE_FOLDER_NAME = ".unreadable"
+        internal const val DELIVERED_FOLDER_NAME = ".delivered"
         internal const val FAILURE_LOG_NAME = ".share-failures.json"
         private const val LOCK_NAME = ".lock"
         private const val PREVIEW_NAME = "preview.json"

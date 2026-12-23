@@ -291,6 +291,48 @@ class ShareReceivingTest {
     }
 
     @Test
+    fun `a share run again under its own name lands once, even after the person filed it`() {
+        val photo = { name: String -> Shared("image/jpeg", name) { Pieces(2048) } }
+        val items = { listOf(photo("IMG_1.jpg"), pdf("Factura.pdf")) }
+        val share = UUID.fromString("66666666-6666-6666-6666-666666666666")
+        val center = RecordingCenter(allowed = true)
+
+        val first = deliver(items(), inbox, center, share = share) as ShareConfirmation.Phase.Saved
+        val waiting = inbox.waitingItems().orEmpty()
+        assertEquals(2, waiting.size)
+        // Android closed the app under the confirmation and opened the screen again.
+        val again = deliver(items(), inbox, center, share = share) as ShareConfirmation.Phase.Saved
+        assertEquals(first.count, again.count)
+        assertEquals(waiting.map { it.id }.toSet(), inbox.waitingItems().orEmpty().map { it.id }.toSet())
+
+        // The person filed the PDF meanwhile: it doesn't come back, and the photo still waits once.
+        inbox.remove(waiting.single { it.payload == InboxItem.Payload.PDF }.id)
+        val afterFiling = deliver(items(), inbox, center, share = share) as ShareConfirmation.Phase.Saved
+        assertEquals(first.count, afterFiling.count)
+        assertEquals(listOf(InboxItem.Payload.IMAGES), inbox.waitingItems().orEmpty().map { it.payload })
+        assertTrue(inbox.directory.listFiles().orEmpty().none { it.name.startsWith(ShareInbox.STAGING_PREFIX) })
+    }
+
+    @Test
+    fun `the same files shared twice on purpose land twice`() {
+        val center = RecordingCenter(allowed = true)
+        deliver(listOf(pdf()), inbox, center)
+        deliver(listOf(pdf()), inbox, center)
+        assertEquals(2, inbox.waitingItems().orEmpty().size)
+    }
+
+    @Test
+    fun `a delivered mark goes once a share's screen can no longer come back`() {
+        val share = UUID.fromString("77777777-7777-7777-7777-777777777777")
+        deliver(listOf(pdf()), inbox, RecordingCenter(allowed = true), share = share)
+        val id = ShareDelivery.itemId(share, 0)
+        inbox.remove(id)
+        assertTrue(inbox.wasDelivered(id))
+        inbox.removeAbandonedStaging(Instant.now().plus(ShareInbox.DELIVERED_KEPT).plusSeconds(60))
+        assertFalse(inbox.wasDelivered(id))
+    }
+
+    @Test
     fun `no notice without the person's leave, and the confirmation says to open the app`() {
         val center = RecordingCenter(allowed = false)
         val phase = deliver(listOf(pdf()), inbox, center)
@@ -352,7 +394,8 @@ class ShareReceivingTest {
         center: InboxNoticeCenter,
         notificationsOn: Boolean = true,
         stop: ShareCancellation = ShareCancellation(),
-    ) = ShareDelivery.deliver(items, inbox, center, notificationsOn, stop) { now }
+        share: UUID = UUID.randomUUID(),
+    ) = ShareDelivery.deliver(items, inbox, center, notificationsOn, stop, share) { now }
 
     /** A notice center that keeps what it was asked to post. */
     private open class RecordingCenter(private val allowed: Boolean = true) : InboxNoticeCenter {
