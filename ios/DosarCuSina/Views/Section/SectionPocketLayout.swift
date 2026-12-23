@@ -216,8 +216,16 @@ struct PocketContents {
         case .listed(.money):
             return MoneyPocket.Facts.make(asset: asset, definition: definition).isEmpty ? .empty : .filled
         case .listed(.keyFacts):
+            // A notice that the section's note holds a code counts as something it holds: the
+            // code would land here (`KeyFactsPocket`).
+            if keyFactsHoldsNoteNotice { return .filled }
             return DocumentPageFacts.keyFactRows(of: asset, definition: definition).isEmpty ? .empty : .filled
         }
+    }
+
+    /// Date importante says that the section's own note holds a code (`CodeNotice.sectionNoteInKeyFacts`).
+    var keyFactsHoldsNoteNotice: Bool {
+        CodeNotice.sectionNoteInKeyFacts && CodeNoticeDismissals.standard.offer(at: .sectionNote(asset)) != nil
     }
 
     /// What the pocket's own button adds, which is also what the page's menu offers for it.

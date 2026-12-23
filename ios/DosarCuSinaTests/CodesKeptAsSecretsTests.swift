@@ -232,6 +232,28 @@ struct CodesKeptAsSecretsTests {
         #expect(CodeKeepingWording.suggestion(section: "Casa din exemplu", count: 2) == "„Casa din exemplu”: 2 coduri în note")
     }
 
+    @Test func aNoteHoldingACodeKeepsDateImportanteOnThePageUntilItIsPutAway() throws {
+        let context = try makeContext()
+        let actions = AssetActions(context: context, calendar: .bucharest, now: { noon("2026-12-23") }, sealer: .ephemeral())
+        let house = try home(actions, in: context)
+        let templates = try context.fetch(FetchDescriptor<CategoryTemplate>())
+        let definition = try #require(templates.first { $0.key == house.templateKey }).definition
+        try #require(definition.pockets.contains(.keyFacts))
+        func layout() -> SectionPageLayout {
+            PocketContents(asset: house, definition: definition, templates: templates, providers: [])
+                .layout(pockets: definition.pockets, folds: true)
+        }
+        #expect(!layout().shown.contains(.listed(.keyFacts)), "Nothing in it, folded into „Adaugă…”")
+
+        house.notes = "Parola Wi-Fi: Soare2024"
+        try context.save()
+        #expect(layout().shown.contains(.listed(.keyFacts)), "The notice alone keeps the card, where the code would land")
+
+        CodeNoticeDismissals.standard.dismiss(.sectionNote(house))
+        #expect(!layout().shown.contains(.listed(.keyFacts)), "„Nu e un cod” folds it away again")
+        #expect(layout().additions.contains(.keyFact))
+    }
+
     @Test func examplesAreLeftOut() throws {
         let context = try makeContext()
         let actions = AssetActions(context: context, calendar: .bucharest, now: { noon("2026-12-23") }, sealer: .ephemeral())

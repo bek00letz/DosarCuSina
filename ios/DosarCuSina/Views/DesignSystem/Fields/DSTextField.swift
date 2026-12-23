@@ -122,6 +122,9 @@ struct DSTextField: View {
     var footnote: LocalizedStringKey?
     var validator: ((String) -> DSValidation)?
     var formatter: ((String) -> String)?
+    /// Told whenever the field gains or loses the focus (a field that saves as it is typed, whose
+    /// notice waits until the person leaves it).
+    var onFocusChange: ((Bool) -> Void)?
 
     @FocusState private var isFocused: Bool
     @State private var visibility = DSValidationVisibility()
@@ -135,7 +138,8 @@ struct DSTextField: View {
         isRequired: Bool = false,
         footnote: LocalizedStringKey? = nil,
         validator: ((String) -> DSValidation)? = nil,
-        formatter: ((String) -> String)? = nil
+        formatter: ((String) -> String)? = nil,
+        onFocusChange: ((Bool) -> Void)? = nil
     ) {
         self.title = title
         self._text = text
@@ -145,6 +149,7 @@ struct DSTextField: View {
         self.footnote = footnote
         self.validator = validator
         self.formatter = formatter
+        self.onFocusChange = onFocusChange
     }
 
     private var validation: DSValidation {
@@ -180,6 +185,7 @@ struct DSTextField: View {
         }
         .onChange(of: isFocused) { _, focused in
             if !focused { commit() }
+            onFocusChange?(focused)
         }
         .dsValidationFeedback(shownValidation)
     }

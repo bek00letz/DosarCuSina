@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// The notices about a code in a note that the person put away („Nu e un cod”), kept on this
 /// phone only, never in the binder or a backup: each as the record's id with its change time
@@ -13,9 +14,18 @@ struct CodeNoticeDismissals {
 
     static var standard: CodeNoticeDismissals { CodeNoticeDismissals(defaults: .standard) }
 
+    /// Moves at every dismissal, so whatever read whether a notice shows (the notice itself, and
+    /// the page's Date importante, which a notice alone keeps on the page) reads it again.
+    @MainActor @Observable
+    final class Changes {
+        static let shared = Changes()
+        fileprivate(set) var count = 0
+    }
+
     @MainActor
     func isDismissed(_ place: CodePlace) -> Bool {
-        kept.contains(Self.mark(place))
+        _ = Changes.shared.count
+        return kept.contains(Self.mark(place))
     }
 
     @MainActor
@@ -24,6 +34,16 @@ struct CodeNoticeDismissals {
         var marks = kept.filter { $0 != mark }
         marks.append(mark)
         defaults.set(Array(marks.suffix(Self.mostKept)), forKey: Self.key)
+        Changes.shared.count += 1
+    }
+
+    /// What a notice would say of the place, or nil where it says nothing: on an example, or put
+    /// away. The one answer for the notice and for the pocket it keeps on the page. A lock is the
+    /// screen's to read (`CodeNotice`).
+    @MainActor
+    func offer(at place: CodePlace) -> CodePlace.Offer? {
+        guard !place.isExample, !isDismissed(place) else { return nil }
+        return place.offer
     }
 
     private var kept: [String] { defaults.stringArray(forKey: Self.key) ?? [] }

@@ -16,11 +16,15 @@ struct CodeNotice: View {
 
     @Environment(\.modelContext) private var context
     @Environment(BiometricVaultManager.self) private var vault
-    /// Moves when the notice is put away, so it is read again.
-    @State private var putAway = 0
+
+    /// Where a section's (or a document's) own note says it holds a code. On: in Date importante,
+    /// where the code lands, the card kept on the page by the notice alone while it holds nothing
+    /// else (`PocketContents.fill`). Off: at the top of the page's pockets. Which one is the
+    /// owner's choice, so it is one switch.
+    static let sectionNoteInKeyFacts = true
 
     var body: some View {
-        let offer = isShown ? place.offer : nil
+        let offer = isShown ? CodeNoticeDismissals.standard.offer(at: place) : nil
         Group {
             if let offer {
                 notice(offer, shown: place.reading)
@@ -30,10 +34,8 @@ struct CodeNotice: View {
         .dsAnimation(value: offer)
     }
 
-    /// Whether it may show at all: not on an example, not put away, not behind a lock.
+    /// Whether its section is open (the example and the dismissal are `CodeNoticeDismissals.offer`'s).
     private var isShown: Bool {
-        _ = putAway
-        guard !place.isExample, !CodeNoticeDismissals.standard.isDismissed(place) else { return false }
         guard let section = place.section else { return true }
         let template = (try? TemplateStore(context: context).template(forKey: section.templateKey)) ?? nil
         return !vault.isLocked(section, template: template)
@@ -74,7 +76,6 @@ struct CodeNotice: View {
 
     private func putItAway() {
         CodeNoticeDismissals.standard.dismiss(place)
-        putAway += 1
     }
 }
 
@@ -83,15 +84,5 @@ extension CodePlace {
     var isRow: Bool {
         if case .row = self { return true }
         return false
-    }
-
-    /// Whether it is on an example, where nothing of the person's is kept.
-    var isExample: Bool {
-        switch self {
-        case .sectionNote(let asset), .row(let asset, _): asset.isExample
-        case .deadlineNote(let obligation): obligation.isExample
-        case .recordNote(let entry): entry.isExample
-        case .firmNote(let provider): provider.isExample
-        }
     }
 }

@@ -43,8 +43,9 @@ struct KeyFactsPocket: View {
 
     var body: some View {
         let rows = DocumentPageFacts.keyFactRows(of: asset, definition: definition)
+        let notesNotice = CodeNotice.sectionNoteInKeyFacts && CodeNoticeDismissals.standard.offer(at: .sectionNote(asset)) != nil
         DSPocketCard(SectionPocket.keyFacts.title) {
-            if rows.isEmpty && editing == nil {
+            if rows.isEmpty && editing == nil && !notesNotice {
                 PocketEmptyLine(text: empty)
             }
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
@@ -55,8 +56,15 @@ struct KeyFactsPocket: View {
                     factRow(row)
                 }
             }
-            if let editing, !asset.customFacts.contains(where: { $0.id == editing.id }) {
+            // Under the rows, where the codes it finds in the section's own note land as rows.
+            if notesNotice {
                 if !rows.isEmpty { DSRowSeparator() }
+                CodeNotice(place: .sectionNote(asset), toast: $toast)
+                    .padding(.vertical, DS.Space.s)
+                    .transition(.opacity)
+            }
+            if let editing, !asset.customFacts.contains(where: { $0.id == editing.id }) {
+                if !rows.isEmpty || notesNotice { DSRowSeparator() }
                 CustomFactEditor(fact: editing, onSave: save, onDelete: { self.editing = nil }, onCancel: { self.editing = nil })
             }
         } footer: {
@@ -67,6 +75,8 @@ struct KeyFactsPocket: View {
             }
         }
         .sensoryFeedback(.success, trigger: copiedCount)
+        // The codes kept from the note take the notice's place with the page's spring.
+        .dsAnimation(value: notesNotice)
         .onAppear {
             if addsRow, editing == nil { editing = CustomFact(label: "", value: "") }
         }

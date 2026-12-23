@@ -22,6 +22,16 @@ public enum CodePlace {
         case wholeRow(label: String)
     }
 
+    /// Whether it is on an example, where nothing of the person's is kept.
+    var isExample: Bool {
+        switch self {
+        case .sectionNote(let asset), .row(let asset, _): asset.isExample
+        case .deadlineNote(let obligation): obligation.isExample
+        case .recordNote(let entry): entry.isExample
+        case .firmNote(let provider): provider.isExample
+        }
+    }
+
     /// The section a code found here is kept in; nil where there is none (a deadline of the whole
     /// household, a firm), where nothing can be kept and the screen only says so.
     public var section: Asset? {
