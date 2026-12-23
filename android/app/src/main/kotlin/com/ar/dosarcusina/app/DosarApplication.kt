@@ -10,6 +10,7 @@ import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.PhoneDatabases
 import com.ar.dosarcusina.app.graph.PhoneLog
 import com.ar.dosarcusina.app.locale.AppLocale
+import com.ar.dosarcusina.app.saving.MainThreadSaves
 import com.ar.dosarcusina.app.security.AndroidDeviceSecurity
 import com.ar.dosarcusina.app.security.AndroidLockPrompt
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
@@ -22,11 +23,11 @@ import com.ar.dosarcusina.app.sideeffects.TimeChanges
 import com.ar.dosarcusina.app.sideeffects.WidgetUpdater
 import com.ar.dosarcusina.app.widgets.UpcomingWidgetProvider
 import com.ar.dosarcusina.ui.locks.UnlockSession
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import java.lang.ref.WeakReference
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * The app as it starts: in Romanian ([AppLocale]), with its one [graph], which opens the binder away
@@ -90,6 +91,7 @@ class DosarApplication : Application() {
             inboxNoticeCenter = AndroidInboxNoticeCenter(this),
             inboxPreviewer = CaptureInboxPreviewer(this),
             midnightAlarm = AndroidMidnightAlarm(this),
+            mainThread = MainThreadSaves.android(log),
         )
         graph.start(scope)
         TimeChanges.listenWhileRunning(this)

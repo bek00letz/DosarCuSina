@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.deadlines.CompletionShape
 import com.ar.dosarcusina.core.urgency.DuePrecision
@@ -53,19 +54,16 @@ import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSToast
 import com.ar.dosarcusina.ui.ds.DSToastCenter
-import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.LocalToday
+import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
-import com.ar.dosarcusina.ui.shell.ShellRouter
-import com.ar.dosarcusina.ui.shell.showUndo
+import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.ScreenSaves
+import com.ar.dosarcusina.ui.shell.undoToast
 import java.util.UUID
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private val SNOOZE_PRESET_DAYS = listOf(1, 3, 7, 14)
 
@@ -261,7 +259,7 @@ internal fun ObligationModalsHost(
     obligations: ObligationActions,
     onDismissModal: () -> Unit,
     onDismissDelete: () -> Unit,
-    onAction: (String, Boolean, suspend () -> UndoReceipt) -> Unit,
+    onAction: (String, Boolean, () -> UndoReceipt) -> Unit,
 ) {
     // The cycle the page showed as „Am rezolvat” was tapped, kept while its sheet is up: one closed
     // meanwhile from a reminder or another device files nothing against the next.
@@ -331,21 +329,22 @@ internal fun MissingObligationContent(onBack: () -> Unit) {
     }
 }
 
+/**
+ * Runs a deadline's action on the page's saves, with „Anulează”; one that takes the deadline off the
+ * list (archive, delete) ends its page wherever it is ([ends]); a failure is said as a toast.
+ */
+@Suppress("LongParameterList")
 internal fun launchUndoableAction(
-    scope: CoroutineScope,
+    saves: ScreenSaves,
+    binder: OpenBinder,
     toastCenter: DSToastCenter?,
-    router: ShellRouter,
     message: String,
-    popAfter: Boolean,
-    block: suspend () -> UndoReceipt,
+    block: () -> UndoReceipt,
+    ends: AppRoute?,
 ) {
-    scope.launch {
-        val res = withContext(Dispatchers.IO) { runCatching { block() } }
-        res.onSuccess { receipt ->
-            toastCenter?.showUndo(message, receipt, DSToastTone.DONE)
-            if (popAfter) router.pop()
-        }.onFailure { err ->
-            toastCenter?.show(DSToast(SaveFailureWording.message(err, formKept = false)))
+    saves.run(SaveKind.ONCE, binder, block, ends, toast = { receipt -> undoToast(message, receipt) }) { result ->
+        result.onFailure { err ->
+            toastCenter?.show(DSToast.failure(SaveFailureWording.message(err, formKept = false)))
         }
     }
 }
