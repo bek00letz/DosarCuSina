@@ -1,4 +1,4 @@
-package com.ar.dosarcusina.app.security.codes
+package com.ar.dosarcusina.store.security
 
 import com.ar.dosarcusina.core.text.SealedText
 import com.ar.dosarcusina.core.values.MachineText
