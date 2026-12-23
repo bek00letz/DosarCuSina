@@ -73,6 +73,13 @@ class ArchiveWriterTest {
         assertEquals(ArchiveError.WrongPassword, assertThrows<ArchiveError> {
             service.inspect(MemoryByteSource(bytes), "altă-parolă")
         })
+        // A download that didn't finish says so, with the right password; a wrong one is still wrong.
+        val cut = MemoryByteSource(bytes.copyOf(bytes.size / 2))
+        assertEquals(
+            ArchiveError.Incomplete,
+            assertThrows<ArchiveError> { service.inspect(cut, "parola-de-test-dosar") },
+        )
+        assertEquals(ArchiveError.WrongPassword, assertThrows<ArchiveError> { service.inspect(cut, "altă-parolă") })
 
         val target = testBinder()
         DossierArchiveService(target, Catalog.builtIn, clock = clock, zone = { bucharest })

@@ -32,7 +32,6 @@ import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.catalog.SectionPocket
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.readings.LowerReadingQuestion
-import com.ar.dosarcusina.core.text.PaymentCardNumbers
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.wording.Word
@@ -586,21 +585,17 @@ fun KeyFactEditorSheet(asset: Asset, editingFactId: UUID?, onDismiss: () -> Unit
     val existing = remember(asset, editingFactId) {
         editingFactId?.let { id -> asset.keptFacts.items.firstOrNull { it.id == id } }
     }
-    var label by remember(existing) { mutableStateOf(existing?.label.orEmpty()) }
-    var value by remember(existing) { mutableStateOf(existing?.value.orEmpty()) }
-    var isSecret by remember(existing) { mutableStateOf(existing?.isSecret ?: false) }
-    var isSensitive by remember(existing) { mutableStateOf(existing?.isSensitive ?: false) }
+    val draft = remember(existing) { KeyFactDraft(existing) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     DSPinnedActionScaffold(
         action = {
             DSPrimaryButton(
                 title = Word.app("Salvează").written(),
-                enabled = label.isNotBlank() && value.isNotBlank(),
+                enabled = draft.canSave,
                 onClick = {
                     val current = asset.keptFacts.items
-                    val clean = PaymentCardNumbers.redact(value.trim())
-                    val made = CustomFact(existing?.id ?: UUID.randomUUID(), label.trim(), clean, isSecret || isSensitive, isSecret)
+                    val made = draft.made()
                     val updated = if (existing == null) current + made else current.map { if (it.id == existing.id) made else it }
                     runCatching { binder.assets.setCustomFacts(asset, updated, current) }
                         .onSuccess { receipt ->
@@ -614,16 +609,16 @@ fun KeyFactEditorSheet(asset: Asset, editingFactId: UUID?, onDismiss: () -> Unit
     ) { clearOfBar ->
         KeyFactEditorBody(
             clearOfBar = clearOfBar,
-            label = label,
-            value = value,
-            isSecret = isSecret,
-            isSensitive = isSensitive,
+            label = draft.label,
+            value = draft.value,
+            isSecret = draft.isSecret,
+            isSensitive = draft.isSensitive,
             canDelete = existing != null,
             errorMessage = errorMessage,
-            onLabelChange = { label = it },
-            onValueChange = { value = it },
-            onSecretToggle = { isSecret = it },
-            onSensitiveToggle = { isSensitive = it },
+            onLabelChange = draft::rename,
+            onValueChange = { draft.value = it },
+            onSecretToggle = draft::chooseSecret,
+            onSensitiveToggle = { draft.isSensitive = it },
             onDelete = {
                 val current = asset.keptFacts.items
                 val updated = current.filterNot { it.id == existing?.id }

@@ -17,6 +17,11 @@ import Foundation
 /// header plus one byte, 1 for the last chunk and 0 for the others, so chunks
 /// can't be reordered, dropped or cut off without the archive refusing to open.
 ///
+/// A reader tells its failures apart by one rule, the same in the Android app
+/// (`shared/test-vectors/archive/password-refusals.tsv`): the password first, by the
+/// archive's first four bytes, which are always a ZIP's local header (`passwordOpens`);
+/// then whether the file is whole, by its last chunk; then each chunk as it is read.
+///
 /// Both sides stream: `EncryptingSink` seals a chunk as soon as the next byte shows it
 /// isn't the last, and `DecryptingSource` opens only the chunks a read needs, so neither
 /// holds more than a chunk or two, whatever the archive's size.
@@ -44,11 +49,21 @@ public enum ArchiveEncryption {
     public static let minimumPasswordLength = 8
 
     public enum Failure: Error, Equatable {
-        /// The password doesn't open this archive (or the archive was changed after it was made).
+        /// The password doesn't open this archive (or its very first bytes were changed, which
+        /// can't be told from it).
         case wrongPassword
-        /// The file says it is protected but can't be read as such.
+        /// The password is right, or nothing was there to check it on, but the file stops before
+        /// its end (or was changed at its end, which reads the same): it didn't arrive whole.
+        case incomplete
+        /// The password is right and the file is whole, but a chunk was changed after it was made.
+        case changed
+        /// The file says it is protected but its header can't be read as such.
         case damaged
     }
+
+    /// The bytes every plain archive starts with: a ZIP's local file header, which both apps'
+    /// writers put first.
+    static let plainStart = Data([0x50, 0x4B, 0x03, 0x04])
 
     /// Whether the source is a password-protected archive.
     public static func isEncrypted(_ source: ArchiveByteSource) -> Bool {
@@ -121,8 +136,9 @@ public enum ArchiveEncryption {
     // MARK: Reading
 
     /// The plain archive inside a protected one, opened a chunk at a time where it is read.
-    /// Opening checks the password on the last chunk, so a wrong one fails at once; every
-    /// chunk read afterwards is checked too, and its place: one changed, moved or cut off fails.
+    /// Opening checks the password on the archive's first bytes and then that the file is whole
+    /// by its last chunk, so either fails at once; every chunk read afterwards is checked too,
+    /// and its place: one changed or moved fails.
     public final class DecryptingSource: ArchiveByteSource {
         private let inner: ArchiveByteSource
         private let key: SymmetricKey
@@ -138,9 +154,10 @@ public enum ArchiveEncryption {
 
         public init(_ inner: ArchiveByteSource, password: String) throws {
             self.inner = inner
-            guard inner.size >= headerSize + tagSize else { throw Failure.damaged }
+            guard inner.size >= magic.count, try inner.read(at: 0, count: magic.count) == magic else { throw Failure.damaged }
+            // Protected, by its first bytes, but cut before its header ends.
+            guard inner.size >= headerSize else { throw Failure.incomplete }
             let header = try inner.read(at: 0, count: headerSize)
-            guard header.prefix(magic.count) == magic else { throw Failure.damaged }
             var cursor = header.startIndex + magic.count
             guard header[cursor] == version, header[cursor + 1] == pbkdf2SHA256 else { throw Failure.damaged }
             cursor += 2
@@ -158,12 +175,26 @@ public enum ArchiveEncryption {
             body = inner.size - headerSize
             let sealedChunk = chunkSize + tagSize
             chunkCount = (body + sealedChunk - 1) / sealedChunk
-            guard body - (chunkCount - 1) * sealedChunk >= tagSize else { throw Failure.damaged }
             // More chunks than a nonce can count: larger than any protected archive can be.
             guard chunkCount <= maxChunks else { throw DosarZipEngine.ZipError.sizeLimitExceeded }
-            size = body - chunkCount * tagSize
+            // The archive's first bytes that its first chunk holds: all four but in the tiniest chunks.
+            let checked = min(plainStart.count, chunkSize)
+            // Cut before anything of the archive inside it.
+            guard body >= checked else { throw Failure.incomplete }
             key = try deriveKey(password: password, salt: salt, iterations: iterations)
-            _ = try chunk(chunkCount - 1)
+            // The password first, whatever else is wrong with the file.
+            guard try passwordOpens(start: inner.read(at: headerSize, count: checked), key: key, prefix: prefix) else {
+                throw Failure.wrongPassword
+            }
+            // A last chunk shorter than its tag is a chunk cut off.
+            guard body - (chunkCount - 1) * sealedChunk >= tagSize else { throw Failure.incomplete }
+            size = body - chunkCount * tagSize
+            // Whole only if its last chunk says it is the last.
+            do {
+                _ = try chunk(chunkCount - 1)
+            } catch Failure.changed {
+                throw Failure.incomplete
+            }
         }
 
         public func read(at offset: Int, count: Int) throws -> Data {
@@ -197,7 +228,8 @@ public enum ArchiveEncryption {
                 )
                 plain = try AES.GCM.open(box, using: key, authenticating: header + [index == chunkCount - 1 ? 1 : 0])
             } catch {
-                throw Failure.wrongPassword
+                // The password opened the archive's first bytes: this chunk was changed or moved.
+                throw Failure.changed
             }
             opened.append((index, plain))
             if opened.count > 2 { opened.removeFirst() }
@@ -221,6 +253,30 @@ public enum ArchiveEncryption {
         }
         guard status == kCCSuccess else { throw Failure.damaged }
         return SymmetricKey(data: derived)
+    }
+
+    /// Whether the key opens the archive: the first bytes of its first chunk, decrypted with the
+    /// keystream AES-GCM encrypts them with (AES in counter mode, from the counter block
+    /// `prefix ‖ 0 ‖ 2` of a 12-byte nonce), are a ZIP's local header. Checked before any tag, so a
+    /// file cut short, whose last chunk can't be checked, still tells a wrong password apart.
+    static func passwordOpens(start: Data, key: SymmetricKey, prefix: Data) throws -> Bool {
+        var counter = prefix
+        counter.appendUInt32BE(0)
+        counter.appendUInt32BE(2)
+        var block = [UInt8](repeating: 0, count: 16)
+        var written = 0
+        let status = key.withUnsafeBytes { keyBuffer in
+            counter.withUnsafeBytes { counterBuffer in
+                CCCrypt(
+                    CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionECBMode),
+                    keyBuffer.baseAddress, keyBuffer.count, nil,
+                    counterBuffer.baseAddress, counterBuffer.count,
+                    &block, block.count, &written
+                )
+            }
+        }
+        guard status == kCCSuccess, written == block.count else { throw Failure.damaged }
+        return zip(start, block).map { $0 ^ $1 }.elementsEqual(plainStart.prefix(start.count))
     }
 
     private static func nonce(prefix: Data, index: Int) throws -> AES.GCM.Nonce {

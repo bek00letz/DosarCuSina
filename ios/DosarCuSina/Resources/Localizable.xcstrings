@@ -3563,6 +3563,9 @@
     "Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete intră doar într-o copie cu parolă." : {
       "comment" : "Footer of the backup section."
     },
+    "Copia nu a ajuns întreagă: fișierul se oprește înainte de capăt. Ia-l din nou de unde l-ai păstrat și încearcă iar." : {
+      "comment" : "Backup: a protected backup's file stops before its end, as a download that didn't finish leaves it."
+    },
     "Copia nu s-a făcut" : {
       "comment" : "Title of an export error."
     },
@@ -4898,6 +4901,9 @@
     },
     "Fiscal" : {
 
+    },
+    "Fișierul e prea mare. Un document poate avea cel mult %@, cât încape într-o copie de siguranță. Alege o variantă mai mică a lui, de exemplu scanată la o rezoluție mai mică." : {
+      "comment" : "A picked file is larger than one document may be. The argument is the limit, such as 128 MB."
     },
     "Fișierul nu e o copie de siguranță Dosar cu Șină. Alege fișierul .dosar făcut din Setări." : {
       "comment" : "Backup: the chosen file isn't a backup."
@@ -8790,6 +8796,9 @@
     "Textul citit din document" : {
       "comment" : "Disclosure with the OCR text of a document."
     },
+    "Textul e prea lung: pot citi cel mult %@ de text. Păstrează doar partea cu documentul și încearcă din nou." : {
+      "comment" : "Picked or shared text is longer than the app reads. The argument is the limit, such as 1 MB."
+    },
     "Ții kilometrajul la zi: o rulotă, o motocicletă." : {
       "comment" : "Service choice explained: by kilometres."
     },
@@ -9375,6 +9384,9 @@
     },
     "Vezi ce-ți trebuie" : {
 
+    },
+    "Vezi documentul" : {
+      "comment" : "Opens the document a backup stopped on because it is too large."
     },
     "Vezi documentul mare" : {
       "comment" : "VoiceOver label of the document thumbnail in the review."

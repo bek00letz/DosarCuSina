@@ -507,11 +507,28 @@ normalization form C) with the salt and the iterations. Chunk `i` (from 0)
 uses the 12-byte nonce `prefix ‖ i` (4 bytes) and authenticates, as
 additional data, the whole 42-byte header followed by one byte: `1` for the
 last chunk and `0` for the others. A reader that fails to open any chunk
-stops: the password is wrong or the file was changed, cut or reordered.
-Chunks can be sealed as they are written (a chunk is known not to be the last
-once a byte after it arrives) and opened where they are read, the last one
-first to check the password, so neither side needs the whole archive at once.
-The password is never stored in the archive or on the device.
+stops. Chunks can be sealed as they are written (a chunk is known not to be
+the last once a byte after it arrives) and opened where they are read, so
+neither side needs the whole archive at once. The password is never stored in
+the archive or on the device.
+
+A reader tells its failures apart in this order, so a person hears what to do
+(both apps alike; [`password-refusals.tsv`](../test-vectors/archive/password-refusals.tsv)
+pins each case):
+
+1. **Not protected after all:** the file is shorter than 8 bytes or doesn't start with `DOSARENC`.
+2. **Incomplete:** it starts with `DOSARENC` but stops before the 42-byte header ends.
+3. **Damaged:** a header value is out of range (version, key derivation, iterations, chunk size).
+4. **Incomplete:** nothing of the archive inside is there (fewer body bytes than `min(4, chunk size)`).
+5. **Wrong password**, checked before any tag, so a file cut short still tells it apart: the
+   archive inside is a ZIP, which always starts with a local header, `50 4B 03 04`. The body's
+   first `min(4, chunk size)` bytes, XORed with AES-256 of the counter block `prefix ‖ 00000000 ‖
+   00000002` (the keystream AES-GCM encrypts chunk 0's first block with), must be those bytes.
+   A wrong key passes by chance once in 2³². A change to those very bytes reads as a wrong password.
+6. **Incomplete:** the last chunk present is shorter than its tag, or doesn't open as the last
+   chunk. A file cut short and one changed at its very end read the same, and the advice is too:
+   take the file again.
+7. **Changed:** a chunk read later doesn't open (the password is known to be right and the file whole).
 
 ## Changes from version 2
 

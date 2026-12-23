@@ -21,8 +21,8 @@ import com.ar.dosarcusina.store.FreeText
 import com.ar.dosarcusina.store.RecordRef
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.locks.BinderLocks
-import com.ar.dosarcusina.store.locks.DocumentLock
 import com.ar.dosarcusina.store.locks.DocumentSections
+import com.ar.dosarcusina.store.locks.RecordLock
 import com.ar.dosarcusina.store.locks.isLocked
 import com.ar.dosarcusina.store.locks.lock
 import com.ar.dosarcusina.store.obligations.DeadlineCategory
@@ -121,38 +121,64 @@ class BinderSearch(
      * The records whose documents show something of a deleted record, beside its own documents, which
      * go with it. Null when the deletion can reach any record (a category), so everything is read
      * again. A section gone may have been the one whose category hadn't arrived, the last thing of the
-     * binder that read as locked: the documents that name no section read again.
+     * binder that read as locked, or the one its deadlines, records and documents were in: the records
+     * that name no section read again.
      */
     fun recordsShowingDeleted(deleted: RecordRef): Set<RecordRef>? = when (deleted.type) {
         Tables.templates.type -> null
-        Tables.assets.type -> documentsNamingNoSection()
+        Tables.assets.type -> recordsNamingNoSection()
         else -> emptySet()
     }
 
     /**
-     * The documents that name no section that can be found ([DocumentLock.UnknownSection]), whose lock
-     * is the whole binder's ([BinderLocks.isLocked]).
+     * The deadlines, records and documents that name no section that can be found
+     * ([RecordLock.UnknownSection]), whose lock is the whole binder's ([BinderLocks.isLocked]).
      */
-    private fun documentsNamingNoSection(): Set<RecordRef> = view.all(Tables.attachments)
-        .filter { locks.lock(it, documentSections) == DocumentLock.UnknownSection }
-        .mapTo(LinkedHashSet(), ::ref)
+    private fun recordsNamingNoSection(): Set<RecordRef> {
+        // Which section a record names never depends on the categories, only on its links.
+        val deadlines = view.all(Tables.obligations)
+            .filter { it.asset == null && lockOf(it) == RecordLock.UnknownSection }
+        val records = view.all(Tables.history)
+            .filter { it.asset == null && lockOf(it) == RecordLock.UnknownSection }
+        val documents = view.all(Tables.attachments)
+            .filter { it.asset == null && locks.lock(it, documentSections) == RecordLock.UnknownSection }
+        return (deadlines.map(::ref) + records.map(::ref) + documents.map(::ref)).toCollection(LinkedHashSet())
+    }
 
     /**
      * A section whose category hasn't arrived is locked ([BinderLocks]), so it can change whether
-     * anything of the binder is: what the documents that name no section read.
+     * anything of the binder is: what the records that name no section read.
      */
     private fun unfiledIfCategoryMissing(row: Long): Set<RecordRef> {
         val section = view.row(Tables.assets, row) ?: return emptySet()
-        return if (template(section.templateKey) == null) documentsNamingNoSection() else emptySet()
+        return if (template(section.templateKey) == null) recordsNamingNoSection() else emptySet()
     }
 
     // Reading the records
 
     private fun template(key: String): CategoryTemplate? = links.templates[key]
 
-    /** Whether what names the section [pk] (none for the whole household's) is locked: [BinderLocks.isLocked]. */
-    private fun isLocked(pk: Long?, section: Asset?): Boolean =
-        locks.isLocked(namesSection = pk != null, found = section)
+    private fun sectionOf(row: Long?): Asset? = row?.let { view.row(Tables.assets, it) }
+
+    private fun deadlineOf(row: Long?): Obligation? = row?.let { view.row(Tables.obligations, it) }
+
+    /** The lock a deadline is behind ([lock]): its section's, the household's, or one that can't be found. */
+    private fun lockOf(deadline: Obligation): RecordLock = deadline.lock(sectionOf(deadline.asset))
+
+    /** The lock a record in Istoric is behind ([lock]): its section's, else its deadline's. */
+    private fun lockOf(entry: HistoryEntry): RecordLock {
+        val deadline = deadlineOf(entry.obligation)
+        return entry.lock(sectionOf(entry.asset), deadline, sectionOf(deadline?.asset))
+    }
+
+    /** Whether [deadline] is locked ([BinderLocks.isLocked]). */
+    private fun isLocked(deadline: Obligation): Boolean = locks.isLocked(deadline, sectionOf(deadline.asset))
+
+    /** Whether [entry] is locked ([BinderLocks.isLocked]), by its section, else its deadline's. */
+    private fun isLocked(entry: HistoryEntry): Boolean {
+        val deadline = deadlineOf(entry.obligation)
+        return locks.isLocked(entry, sectionOf(entry.asset), deadline, sectionOf(deadline?.asset))
+    }
 
     private fun isLocked(section: Asset): Boolean = locks.isLocked(section.templateKey)
 
@@ -200,7 +226,7 @@ class BinderSearch(
             id = obligation.id, title = obligation.title,
             reference = obligation.reference, provider = obligation.provider,
             notes = obligation.notes, dueDay = obligation.dueDay ?: DosarCalendar.day(obligation.createdAt, zone),
-            sectionName = section?.name, isLocked = isLocked(obligation.asset, section), keptWhole = kept(section),
+            sectionName = section?.name, isLocked = isLocked(obligation), keptWhole = kept(section),
             duePrecision = DeadlineCategory.duePrecision(view, obligation),
         )
     }
@@ -213,7 +239,7 @@ class BinderSearch(
                 SearchRecord.Item(it.name, it.partBrandOrCode, links.providerName(it.supplier))
             },
             providerNames = links.providerNames(entry.pk), note = entry.note, reference = entry.reference,
-            isLocked = isLocked(entry.asset, section), keptWhole = kept(section),
+            isLocked = isLocked(entry), keptWhole = kept(section),
         )
     }
 

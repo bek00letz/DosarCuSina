@@ -32,6 +32,7 @@ import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.shell.LockGate
 import com.ar.dosarcusina.ui.shell.RouteLock
+import com.ar.dosarcusina.ui.shell.UnnamedLock
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -75,7 +76,7 @@ class AppLockGate(
     }
 
     @Composable
-    override fun Locked(lock: RouteLock, inSheet: Boolean, onClose: () -> Unit) {
+    override fun Locked(lock: RouteLock, inSheet: Boolean, onClose: () -> Unit, unnamed: UnnamedLock) {
         DisposableEffect(Unit) {
             visibleLockedGates += 1
             onDispose { visibleLockedGates = maxOf(0, visibleLockedGates - 1) }
@@ -85,15 +86,15 @@ class AppLockGate(
             is RouteLock.Section -> snap.all(Tables.assets).firstOrNull { it.id == lock.assetId }?.name
             else -> null
         }
-        val heading = if (sectionTitle != null) {
-            Word.app("„%@” e protejat", Word.text(sectionTitle)).written()
-        } else {
-            LockedWording.document
+        val heading = when {
+            sectionTitle != null -> Word.app("„%@” e protejat", Word.text(sectionTitle)).written()
+            unnamed == UnnamedLock.SECTION -> LockedWording.section
+            else -> LockedWording.document
         }
-        val reason = if (sectionTitle != null) {
-            Word.app("Deschide secțiunea „%@”.", Word.text(sectionTitle)).written()
-        } else {
-            Word.app("Deschide actul protejat.").written()
+        val reason = when {
+            sectionTitle != null -> Word.app("Deschide secțiunea „%@”.", Word.text(sectionTitle)).written()
+            unnamed == UnnamedLock.SECTION -> Word.app("Deschide secțiunea protejată.").written()
+            else -> Word.app("Deschide actul protejat.").written()
         }
         LockedGateView(
             title = heading,
