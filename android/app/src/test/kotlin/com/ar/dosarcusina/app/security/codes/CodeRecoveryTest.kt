@@ -255,4 +255,23 @@ class CodeRecoveryTest {
     private companion object {
         const val FEW_ROUNDS = 1000
     }
+
+    @Test
+    fun `the note in Urmează waits while a code is sealed to the current pair and its code isn't noted`() =
+        runBlocking {
+            val codes = ready()
+            val current = codes.seal("0000")
+            assertFalse(codes.recovery.waitsToBeNoted(emptySequence()), "No code sealed to it")
+            assertFalse(codes.recovery.waitsToBeNoted(sequenceOf(SealedText.PREFIX + "AAAA")), "Only the form before")
+            assertTrue(codes.recovery.waitsToBeNoted(sequenceOf(current)))
+            assertTrue(codes.recovery.markSeen())
+            assertFalse(codes.recovery.waitsToBeNoted(sequenceOf(current)), "Noted")
+
+            keyGone(codes)
+            assertFalse(codes.recovery.waitsToBeNoted(sequenceOf(current)), "Opens only with the code now")
+            checkNotNull(codes.recovery.newCode())
+            assertFalse(codes.recovery.waitsToBeNoted(sequenceOf(current)), "Sealed to the pair before the new code")
+            assertTrue(codes.recovery.waitsToBeNoted(sequenceOf(current, codes.seal("0000"))))
+        }
+
 }

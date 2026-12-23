@@ -304,6 +304,16 @@ class CodeVault(
      * thread, and neither a code nor a private half is ever logged.
      */
     inner class Recovery internal constructor() {
+        /**
+         * Whether Urmează's note stands: among [codes] (the binder's, [com.ar.dosarcusina.store.security.BinderCodes])
+         * one is sealed to the current pair, whose recovery code isn't noted yet.
+         */
+        fun waitsToBeNoted(codes: Sequence<String>): Boolean {
+            val keys = (state as? State.Ready)?.keys
+            return keys != null && status.value == RecoveryStatus.Kept(codeSeen = false) &&
+                codes.any { CodeStanding.of(it, keys) == CodeStanding.CURRENT_PAIR }
+        }
+
         /** Where the recovery stands now, followed by the screens. */
         val status: StateFlow<RecoveryStatus> = recoveryNow.asStateFlow()
 

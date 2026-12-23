@@ -46,6 +46,7 @@ import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.schema.snoozedUntil
 import com.ar.dosarcusina.store.templates.keys
+import com.ar.dosarcusina.ui.codes.RecoveryWording
 import com.ar.dosarcusina.ui.locks.LockedWording
 import java.time.ZoneId
 import java.util.UUID
@@ -124,13 +125,17 @@ object UpcomingSnapshotBuilder {
         return raw?.let(ReminderClock::clamped) ?: ReminderClock.DEFAULT_MINUTE_OF_DAY
     }
 
-    /** Produces the complete Urmează state for [today] in [zone]. */
+    /**
+     * Produces the complete Urmează state for [today] in [zone]; [recoveryCodeToNote]: the codes' recovery
+     * code waits to be noted, a calm note.
+     */
     fun build(
         view: BinderView,
         locks: BinderLocks,
         repairs: DataRepairCenter.State,
         today: CalendarDay = DosarCalendar.today(),
         zone: ZoneId = DosarCalendar.zone(),
+        recoveryCodeToNote: Boolean = false,
     ): UpcomingState {
         val templates = view.all(Tables.templates)
         val assetsByPk = view.all(Tables.assets).associateBy { it.pk }
@@ -142,7 +147,7 @@ object UpcomingSnapshotBuilder {
         val snapshots = metas.map { it.snapshot }
         val householdName = Word.app("Pentru toată casa").written()
         val digest = AttentionModel.digest(snapshots, today, householdName)
-        val calmNotes = buildCalmNotes(view, templates, locks, repairs, today, zone)
+        val calmNotes = buildCalmNotes(view, templates, locks, repairs, today, zone, recoveryCodeToNote)
         val paused = metas.filter { it.obligation.status == ObligationStatus.PAUSED }
             .map { AttentionModel.entry(it.snapshot, today) }
         val snoozed = metas.filter {
@@ -215,6 +220,7 @@ object UpcomingSnapshotBuilder {
         repairs: DataRepairCenter.State,
         today: CalendarDay,
         zone: ZoneId,
+        recoveryCodeToNote: Boolean,
     ): List<CalmNote> {
         val subKeys = templates.keys(Role.SUBSCRIPTION)
         val watches = view.all(Tables.assets)
@@ -223,7 +229,7 @@ object UpcomingSnapshotBuilder {
         val missingBills = MissingBills.find(watches, today)
         val topics = repairs.suggestions.map { topicTitle(it.step) }.distinct()
         val suggestionNote = AttentionModel.suggestionNote(repairs.suggestions.size, topics)
-        return AttentionModel.calmNotes(missingBills, suggestionNote)
+        return AttentionModel.calmNotes(missingBills, suggestionNote, recoveryCodeToNote)
     }
 
     private fun billWatchOf(
@@ -271,14 +277,16 @@ object UpcomingWording {
     fun calmTitle(note: CalmNote, sectionNames: Map<UUID, String>, isUnlocked: Boolean = false): String = when (note) {
         is CalmNote.MissingBill -> missingBillTitle(note, sectionNames[note.sectionId].orEmpty(), isUnlocked)
         is CalmNote.Suggestions -> Word.app("%lld sugestii pentru dosar", Word.count(note.count)).written()
+        CalmNote.RecoveryCode -> RecoveryWording.upcomingNote
     }
 
     /** Subtitle of a [CalmNote] inside „Din timp”. */
-    fun calmSubtitle(note: CalmNote): String = when (note) {
+    fun calmSubtitle(note: CalmNote): String? = when (note) {
         is CalmNote.MissingBill ->
             Word.app("De plătit până pe %@.", Word.text(DosarFormat.longDay(note.expectedDay))).written()
         is CalmNote.Suggestions ->
             Word.app("Deschide sugestiile. Alegi tu ce se schimbă.").written()
+        CalmNote.RecoveryCode -> null
     }
 
     /** Header summary for „Mai târziu”. */
