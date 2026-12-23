@@ -34,7 +34,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.catalog.BinderBoxID
-import com.ar.dosarcusina.catalog.BinderLayout
 import com.ar.dosarcusina.catalog.BoxGrouping
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
@@ -263,15 +262,7 @@ private fun DosarGridContent(
                 canMoveBox = { id, offset -> BinderBoxOrderOps.canMove(grid.order, id, offset) },
                 onRegroup = { box, offer ->
                     val template = box.categoryKey?.let(grid.templateByKey::get) ?: return@BoxGridRows
-                    val snap = binder.snapshot.value
-                    val members = BinderLayout.sectionBoxes(
-                        template.key,
-                        snap.all(Tables.assets).map(DosarSnapshotQueries::toSectionInfo),
-                    )
-                    runCatching {
-                        binder.templates.setGrouping(template, offer, graph.boxOrder)
-                        graph.boxOrder.keepAround(template.key, members, offer == BoxGrouping.GROUPED)
-                    }.onFailure { onError(SaveFailureWording.message(it, formKept = false)) }
+                    regroup(saves, binder, template, offer, graph.boxOrder, onError)
                 },
                 onAdd = onOpenAdd,
             )

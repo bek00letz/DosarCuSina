@@ -87,7 +87,6 @@ import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.SaveKind
 import com.ar.dosarcusina.ui.shell.ScreenSaves
-import com.ar.dosarcusina.ui.shell.showUndo
 import com.ar.dosarcusina.ui.shell.undoToast
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -194,6 +193,7 @@ fun PersonalDocumentPage(
                     DocumentPictureSection(
                         attachment = picture,
                         snap = snap,
+                        saves = saves,
                         canAddBackSide = keepsBackSide,
                         onAddBackSide = {
                             captureTargetId = document.id
@@ -320,6 +320,7 @@ private fun DocumentReplacementCard(
 private fun DocumentPictureSection(
     attachment: Attachment,
     snap: BinderSnapshot,
+    saves: ScreenSaves,
     canAddBackSide: Boolean,
     onAddBackSide: () -> Unit,
     onError: (String) -> Unit,
@@ -427,13 +428,7 @@ private fun DocumentPictureSection(
                     if (!isPdf && pages.isNotEmpty()) {
                         DSSecondaryButton(
                             title = Word.app("Rotește").written(),
-                            onClick = {
-                                runCatching { binder.attachments.turnPage(attachment, selectedPage) }
-                                    .onSuccess { receipt ->
-                                        toasts?.showUndo(Word.app("Rotește").written(), receipt)
-                                    }
-                                    .onFailure { onError(SaveFailureWording.message(it, formKept = false)) }
-                            },
+                            onClick = { turnPage(saves, binder, attachment, selectedPage, onError) },
                             symbol = DSSymbol.ROTATE,
                             modifier = Modifier.weight(1f),
                         )

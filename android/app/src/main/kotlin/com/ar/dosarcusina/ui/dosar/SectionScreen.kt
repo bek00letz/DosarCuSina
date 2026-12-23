@@ -231,7 +231,7 @@ private fun StandardSectionPage(
                 .padding(DSSpace.m),
             verticalArrangement = Arrangement.spacedBy(DSSpace.xl),
         ) {
-            SectionHero(asset, template, snap, locks)
+            SectionHero(asset, template, snap, locks, saves)
             SecretFieldsCard(asset, fields) { isEditing = true }
             SectionPocketList(
                 asset = asset,

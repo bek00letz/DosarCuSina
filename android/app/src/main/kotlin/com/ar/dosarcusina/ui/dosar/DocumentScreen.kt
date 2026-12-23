@@ -67,7 +67,6 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
-import com.ar.dosarcusina.ui.ds.DSToastCenter
 import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.DSValueAction
@@ -85,7 +84,6 @@ import com.ar.dosarcusina.ui.shell.SaveKind
 import com.ar.dosarcusina.ui.shell.ScreenSaves
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.shell.rememberScreenSaves
-import com.ar.dosarcusina.ui.shell.showUndo
 import com.ar.dosarcusina.ui.shell.undoToast
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -198,13 +196,12 @@ private fun DocumentViewerScaffold(
     saves: ScreenSaves,
 ) {
     val binder = LocalOpenBinder.current
-    val toasts = LocalToastCenter.current
     var isRenaming by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
     var confirmingCareShare by remember { mutableStateOf(false) }
     val actions = remember(attachment.id, attachment.isArchived, canRotate, pageIndex) {
         buildDocumentActions(
-            attachment, canRotate, binder, saves, pageIndex, toasts,
+            attachment, canRotate, binder, saves, pageIndex,
             { isRenaming = true }, { confirmingDelete = true }, { onError(it) },
         )
     }
@@ -369,6 +366,27 @@ private fun DocumentViewerOverlays(
     }
 }
 
+/**
+ * „Rotește”: page [pageIndex] of [attachment] turns a quarter from how it is stored when its turn
+ * comes ([SaveKind.IN_ORDER]), so quick taps all count; its „Anulează” takes back that one turn.
+ * One way for the document page and a personal document's page alike.
+ */
+internal fun turnPage(
+    saves: ScreenSaves,
+    binder: OpenBinder,
+    attachment: Attachment,
+    pageIndex: Int,
+    onError: (String) -> Unit,
+) {
+    saves.run(
+        SaveKind.IN_ORDER,
+        binder,
+        save = { binder.attachments.turnPage(attachment, pageIndex) },
+        toast = { receipt -> undoToast(Word.app("Rotește").written(), receipt) },
+    ) { result -> result.onFailure { onError(SaveFailureWording.message(it, formKept = false)) } }
+}
+
+
 @Suppress("LongParameterList")
 private fun buildDocumentActions(
     attachment: Attachment,
@@ -376,7 +394,6 @@ private fun buildDocumentActions(
     binder: OpenBinder,
     saves: ScreenSaves,
     pageIndex: Int,
-    toasts: DSToastCenter?,
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onError: (String) -> Unit,
@@ -388,11 +405,7 @@ private fun buildDocumentActions(
                 id = ACTION_ROTATE,
                 title = Word.app("Rotește").written(),
                 symbol = DSSymbol.ROTATE,
-                onClick = {
-                    runCatching { binder.attachments.turnPage(attachment, pageIndex) }
-                        .onSuccess { toasts?.showUndo(Word.app("Rotește").written(), it) }
-                        .onFailure { onError(SaveFailureWording.message(it, formKept = false)) }
-                },
+                onClick = { turnPage(saves, binder, attachment, pageIndex, onError) },
             ),
         )
     }

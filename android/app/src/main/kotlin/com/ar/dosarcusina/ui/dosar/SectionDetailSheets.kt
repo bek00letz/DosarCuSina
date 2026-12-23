@@ -19,16 +19,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.v3.CustomFact
 import com.ar.dosarcusina.archive.v3.FieldDefinition
 import com.ar.dosarcusina.archive.v3.FieldSection
 import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.archive.v3.FieldValues
+import com.ar.dosarcusina.archive.v3.StoredFile
 import com.ar.dosarcusina.catalog.SectionPocket
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.readings.LowerReadingQuestion
@@ -92,9 +93,9 @@ import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.ScreenSaves
 import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 import com.ar.dosarcusina.ui.shell.undoToast
-import kotlinx.coroutines.launch
 import java.util.UUID
 
 private const val TYPE_TOGGLE = "toggle"
@@ -184,7 +185,6 @@ fun AssetEditSheet(
     val binder = LocalOpenBinder.current
     val saves = rememberScreenSaves()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val start = remember(asset) { SectionEditStart.of(asset) }
     val sections = remember(template, snap, asset) { template?.keptSections?.items ?: emptyList() }
     var name by remember(asset) { mutableStateOf(asset.name) }
@@ -199,10 +199,8 @@ fun AssetEditSheet(
 
     val photoPicker = rememberOtherAppLauncher(OtherAppTask.PHOTOS, ActivityResultContracts.PickVisualMedia()) { uri ->
         uri ?: return@rememberOtherAppLauncher
-        scope.launch {
-            runCatching { binder.assets.setPhoto(asset, DocumentMedia.readPickedPhoto(context, uri)) }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
-        }
+        // The picked photo is read away from the main thread too, as the step's first part.
+        setPhoto(saves, binder, asset, { DocumentMedia.readPickedPhoto(context, uri) }) { errorMessage = it }
     }
 
     val currentValues = FieldValues(valueMap.toMap())
@@ -254,7 +252,7 @@ fun AssetEditSheet(
                 name, notes, asset.photoData != null, sections, valueMap, currentValues, errorMessage,
                 { name = it }, { notes = it },
                 { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                { binder.assets.setPhoto(asset, null) },
+                { setPhoto(saves, binder, asset, { null }) { errorMessage = it } },
             )
         }
     }
@@ -827,5 +825,22 @@ private fun PocketChildrenFullCard(pocket: PagePocket, asset: Asset, snap: Binde
                 ChildAssetRow(child, fields) { onDismiss(); router.push(AppRoute.Asset(child.id)) }
             }
         }
+    }
+}
+
+/**
+ * A section's photo set from what [photo] gives (the photo the person picked, read as the step
+ * starts), or taken away with none: [SaveKind.IN_ORDER] through the sheet's saves, so it never waits
+ * on the main thread and the sheet's „Salvează” after it waits for it.
+ */
+private fun setPhoto(
+    saves: ScreenSaves,
+    binder: OpenBinder,
+    asset: Asset,
+    photo: () -> StoredFile?,
+    onError: (String) -> Unit,
+) {
+    saves.run(SaveKind.IN_ORDER, binder, save = { binder.assets.setPhoto(asset, photo()) }) { result ->
+        result.onFailure { onError(SaveFailureWording.message(it, formKept = true)) }
     }
 }
