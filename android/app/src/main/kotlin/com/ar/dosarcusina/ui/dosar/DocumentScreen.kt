@@ -93,7 +93,7 @@ private const val ACTION_ARCHIVE = "archive"
 private const val ACTION_DELETE = "delete"
 
 /**
- * Document viewer for PDFs (`PdfRenderer`) and scanned image pages (`BitmapFactory` + framing),
+ * Document viewer for PDFs (`PdfRenderer`) and scanned image pages (`PictureDecoding`, upright, then framing),
  * behind [RouteLockGate] for the sections the document belongs to.
  */
 @Composable
