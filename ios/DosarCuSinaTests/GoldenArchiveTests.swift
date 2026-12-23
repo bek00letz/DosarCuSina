@@ -589,8 +589,8 @@ struct GoldenContents: Equatable {
     /// file and the vault as it is, no codes, and the manifest the same but for the codes.
     static func isPlainTwin(_ plain: GoldenContents, of protected: GoldenContents) throws -> Bool {
         let sameFiles = DossierV3.Path.dataFiles.allSatisfy { plain.files[$0] == protected.files[$0] }
-        return sameFiles && plain.vault == protected.vault && plain.files[DossierV3.Path.secrets] == nil
-            && (try canonical(plain, leavingOutCodes: true)) == (try canonical(protected, leavingOutCodes: true))
+        return try sameFiles && plain.vault == protected.vault && plain.files[DossierV3.Path.secrets] == nil
+            && canonical(plain, leavingOutCodes: true) == canonical(protected, leavingOutCodes: true)
     }
 
     static func manifest(_ contents: GoldenContents) throws -> DossierV3.Manifest {
