@@ -103,7 +103,7 @@ fun AppRoot(
     // other half: the lock is read again as soon as the person comes back to the app's window.
     val windowFocused = LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(windowFocused, unlockSession) {
-        if (windowFocused) unlockSession.followScreenLock()
+        if (windowFocused) unlockSession.onForegrounded()
     }
 
     val appLockOn = AppLockChoice.isOn(preferences)

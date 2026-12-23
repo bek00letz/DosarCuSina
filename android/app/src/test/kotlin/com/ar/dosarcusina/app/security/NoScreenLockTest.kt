@@ -72,17 +72,17 @@ class NoScreenLockTest {
         val session = session(phone, CountingPrompt(UnlockResult.SUCCESS))
         assertTrue(session.isUnlocked)
         phone.hasScreenLock = true
-        session.followScreenLock()
+        session.onForegrounded()
         assertTrue(session.locksApply)
         assertFalse(session.isUnlocked)
 
         assertEquals(UnlockResult.SUCCESS, session.unlock("Deschide"))
         phone.hasScreenLock = false
-        session.followScreenLock()
+        session.onForegrounded()
         assertFalse(session.locksApply)
-        // Following the lock changes nothing else: set again, the session opened with it is still open.
+        // The window getting the focus back was never time away: set again, the session opened with it is still open.
         phone.hasScreenLock = true
-        session.followScreenLock()
+        session.onForegrounded()
         assertTrue(session.isUnlocked)
     }
 
