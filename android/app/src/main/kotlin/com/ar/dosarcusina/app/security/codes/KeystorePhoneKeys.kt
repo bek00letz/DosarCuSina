@@ -54,10 +54,15 @@ class KeystorePhoneKeys(
         return PhoneKeys.seal(publicKey, secret)
     }
 
-    override fun opener(key: PhoneKeyInfo): Cipher = try {
-        PhoneKeys.opener(keyStore().getKey(key.alias, null) as? PrivateKey ?: throw PhoneKeyLost())
-    } catch (error: GeneralSecurityException) {
-        throw if (isLost(error, key.kind, hasScreenLock())) PhoneKeyLost(error) else error
+    override fun opener(key: PhoneKeyInfo): Cipher {
+        // Android takes a key the unlock opens away with the screen lock, on every version, whatever
+        // it answers for it until a new lock is set: gone without asking the Keystore.
+        if (key.kind == PhoneKeyKind.UNLOCK && !hasScreenLock()) throw PhoneKeyLost()
+        return try {
+            PhoneKeys.opener(privateHalf(key.alias))
+        } catch (error: GeneralSecurityException) {
+            throw if (isLost(error)) PhoneKeyLost(error) else error
+        }
     }
 
     override fun delete(alias: String) {
@@ -106,6 +111,10 @@ class KeystorePhoneKeys(
             .generateKeyPair()
     }
 
+    /** The private half under [alias]; [PhoneKeyLost] when nothing is there. */
+    private fun privateHalf(alias: String): PrivateKey =
+        keyStore().getKey(alias, null) as? PrivateKey ?: throw PhoneKeyLost()
+
     private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
     internal companion object {
@@ -122,15 +131,6 @@ class KeystorePhoneKeys(
          */
         fun isLost(error: Throwable): Boolean =
             error is KeyPermanentlyInvalidatedException || (error is UnrecoverableKeyException && error.cause == null)
-
-        /**
-         * Whether [error], refusing a key of [kind], says it is gone: [isLost], or any refusal of a key the
-         * unlock opens on a phone with no screen lock now ([hasScreenLock]), which Android takes away for
-         * good with the lock on every version, whatever it answers until a new lock is set. A key that
-         * opens without asking is never lost for that.
-         */
-        fun isLost(error: Throwable, kind: PhoneKeyKind, hasScreenLock: Boolean): Boolean =
-            isLost(error) || (kind == PhoneKeyKind.UNLOCK && !hasScreenLock)
 
         /**
          * Whether [error] is the Keystore refusing the key's size: a reason, anywhere in its chain, that
