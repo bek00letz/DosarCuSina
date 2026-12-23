@@ -113,7 +113,6 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot, saves: Scr
     val toasts = LocalToastCenter.current
     val context = LocalContext.current
 
-    var notes by remember(provider.id) { mutableStateOf(provider.notes.orEmpty()) }
     // Comes back with the page when Android closes the app in the background: a contact being picked arrives.
     var isEditing by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
@@ -128,12 +127,12 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot, saves: Scr
             binder.providers.update(current, start.copy(notes = it), startedFrom = start)
         }
     }
-    LaunchedEffect(notes) {
+    LaunchedEffect(typed.text) {
         delay(NOTES_DEBOUNCE_MILLIS)
-        sendNotes(notes)
+        sendNotes(typed.text)
     }
     DisposableEffect(provider.id) {
-        onDispose { sendNotes(notes) }
+        onDispose { sendNotes(typed.text) }
     }
     val manualStars = rememberChosenValue(provider.manualRating)
     val callAgain = rememberChosenValue(provider.wouldCallAgain ?: false)
@@ -190,8 +189,8 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot, saves: Scr
                 DSCard {
                     DSTextField(
                         title = Word.app("Note").written(),
-                        value = notes,
-                        onValueChange = { notes = it },
+                        value = typed.text,
+                        onValueChange = { typed.text = it },
                         placeholder = Word.app("Program, prețuri, cum ajungi la el").written(),
                         footnote = Word.app("Se salvează pe măsură ce scrii.").written(),
                         singleLine = false,
@@ -222,6 +221,8 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot, saves: Scr
         role = DSButtonRole.DESTRUCTIVE,
         onConfirm = {
             confirmingDelete = false
+            // The words just typed are saved first, in the page's order, so „Anulează” brings them back too.
+            sendNotes(typed.text)
             saves.run(
                 SaveKind.ONCE,
                 binder,

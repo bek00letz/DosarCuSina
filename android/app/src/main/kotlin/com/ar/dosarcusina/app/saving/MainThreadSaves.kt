@@ -8,8 +8,10 @@ import com.ar.dosarcusina.store.PersistenceLog
  * `beforeStep`). A step on the main thread is a save a screen made around [BinderSaves] (its
  * [com.ar.dosarcusina.ui.shell.ScreenSaves]), which would stop the screen answering while the binder
  * is busy. It is logged by its kind. A build the phone can debug ([stops]: the development build,
- * and the one the launch checks open) stops there, so such a save is found the first time it runs;
- * the build people get only logs it, so their save still happens.
+ * and the one the launch checks open) refuses the step there: where nothing catches it the app stops,
+ * and where a screen catches it (`runCatching`) the save fails and the screen says so, with the
+ * fault in the log. Either way such a save is found the first time somebody, or a phone test, runs
+ * it in that build. The build people get only logs it, so their save still happens.
  */
 class MainThreadSaves(
     private val log: PersistenceLog,
