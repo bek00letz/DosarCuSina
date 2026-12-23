@@ -55,7 +55,7 @@ struct AppLockUnreadTests {
         #expect(throws: LockLowering.Needed.self) { try preferences.setAppLock(false) }
         #expect(preferences.appLockEnabled, "The switch waits")
 
-        preferences.personOpenedTheApp(syncedBefore: false)
+        preferences.personOpenedTheApp()
         #expect(!preferences.isUnread)
         #expect(preferences.appLockEnabled, "The lock stays on")
         #expect(!preferences.syncsWithICloud, "A phone that never synced doesn't start now")
@@ -63,8 +63,9 @@ struct AppLockUnreadTests {
         #expect(defaults.object(forKey: "preferences.appLockEnabled") as? Bool == true, "Settled, so kept")
         #expect(!AppPreferences(defaults: defaults, canRead: { false }, mark: MemoryChoicesMark(exists: true)).isUnread)
 
-        let synced = AppPreferences(defaults: try suite(), canRead: { true }, mark: MemoryChoicesMark(exists: true))
-        synced.personOpenedTheApp(syncedBefore: true)
+        let synced = AppPreferences(defaults: try suite(), canRead: { true }, mark: MemoryChoicesMark(exists: true),
+                                    syncMemory: InMemorySyncMemory(syncedAccount: "a"))
+        synced.personOpenedTheApp()
         #expect(synced.syncsWithICloud, "A phone that synced before goes on syncing")
     }
 
@@ -72,9 +73,10 @@ struct AppLockUnreadTests {
     func lockedRunDecidesNothing() throws {
         let defaults = try suite()
         let unlocked = Flag(false)
-        let preferences = AppPreferences(defaults: defaults, canRead: { unlocked.value }, mark: MemoryChoicesMark(exists: true))
+        let preferences = AppPreferences(defaults: defaults, canRead: { unlocked.value }, mark: MemoryChoicesMark(exists: true),
+                                         syncMemory: InMemorySyncMemory(syncedAccount: "a"))
         unlocked.value = true
-        preferences.personOpenedTheApp(syncedBefore: true)
+        preferences.personOpenedTheApp()
         #expect(preferences.isUnread, "Its settings may only be stuck: the next launch decides")
         #expect(defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("preferences.") }.isEmpty, "Nothing written")
     }
@@ -171,5 +173,105 @@ struct AppLockUnreadTests {
         #expect(!askedWhileUnread.value)
         #expect(!preferences.isUnread)
         #expect(!preferences.syncsWithICloud, "The person's „off”, read in the step that opens the store")
+    }
+
+    // MARK: What can still be read
+
+    private func folder() throws -> URL {
+        let folder = URL.temporaryDirectory.appending(path: "AppLockUnreadTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    @Test("The app's own choices started readable in this run, asked without an app object")
+    func theAppsOwnChoicesStartedReadable() {
+        #expect(AppPreferences.shared.startedReadable, "Made before the app object exists, it still knows its files can be read")
+        #expect(!AppPreferences.shared.isUnread)
+        #expect(AppPreferences.choicesCanBeRead())
+    }
+
+    @Test("The probe reads, or is written, as the settings' own files are")
+    func probeReadsOrWrites() throws {
+        let probe = ProtectionProbe(url: try folder().appending(path: "Preferences.readable"))
+        #expect(probe.canRead(), "Written the first time")
+        #expect(probe.canRead(), "Read after")
+        try Data().write(to: probe.url)
+        #expect(!probe.canRead(), "A file that reads as nothing doesn't count as read")
+    }
+
+    @Test("Sync's memory, beside the store, outlives settings that are lost, and the person's „off” with it")
+    func syncMemoryOutlivesLostSettings() throws {
+        let file = DeviceSyncMemory.file(forStoreAt: try folder().appending(path: "Dosar.store"))
+        let settings = try suite()
+        settings.set("a", forKey: "sync.syncedAccount")
+        settings.set("a", forKey: "sync.firstDownloadFinishedFor")
+        keptChoices(in: settings, sync: true)
+        let memory = DeviceSyncMemory(file: file, takingOverFrom: settings)
+        let first = AppPreferences(defaults: settings, canRead: { true }, mark: MemoryChoicesMark(), syncMemory: memory)
+        #expect(!first.isUnread)
+        #expect(FileManager.default.fileExists(atPath: file.path(percentEncoded: false)), "Taken over from the settings into its own file")
+
+        // The settings are lost under it: the file still says which account, and that it synced.
+        for key in settings.dictionaryRepresentation().keys { settings.removeObject(forKey: key) }
+        let again = DeviceSyncMemory(file: file, takingOverFrom: settings)
+        #expect(again.syncedAccount == "a", "Another account never looks like the first one")
+        #expect(again.firstDownloadFinishedFor == "a")
+        let lost = AppPreferences(defaults: settings, canRead: { true }, mark: MemoryChoicesMark(exists: true), syncMemory: again)
+        #expect(lost.isUnread)
+        lost.personOpenedTheApp()
+        #expect(lost.syncsWithICloud, "Someone who was syncing goes on syncing")
+
+        // Turned off since: settings lost again, and it stays off.
+        lost.syncsWithICloud = false
+        for key in settings.dictionaryRepresentation().keys { settings.removeObject(forKey: key) }
+        let offAgain = AppPreferences(defaults: settings, canRead: { true }, mark: MemoryChoicesMark(exists: true),
+                                      syncMemory: DeviceSyncMemory(file: file, takingOverFrom: settings))
+        offAgain.personOpenedTheApp()
+        #expect(!offAgain.syncsWithICloud, "Synced once, then turned off: never on again by itself")
+    }
+
+    @Test("Sync's memory that can't be read is never written over")
+    func unreadableSyncMemoryIsKept() throws {
+        let file = DeviceSyncMemory.file(forStoreAt: try folder().appending(path: "Dosar.store"))
+        try Data("not json".utf8).write(to: file)
+        let memory = DeviceSyncMemory(file: file)
+        #expect(memory.syncedAccount == nil)
+        memory.syncedAccount = "b"
+        #expect(try Data(contentsOf: file) == Data("not json".utf8))
+    }
+
+    @Test("Settling keeps „Notificări” off where the App Group's settings still say so")
+    func settlingKeepsWhatCanBeRead() throws {
+        let group = try suite()
+        NotificationSwitch.set(false, in: group)
+        let lost = AppPreferences(defaults: try suite(), groupDefaults: group, canRead: { true }, mark: MemoryChoicesMark(exists: true))
+        #expect(lost.isUnread)
+        lost.personOpenedTheApp()
+        #expect(!lost.isUnread)
+        #expect(!lost.notificationsOn, "The person's „off” is still there to read")
+        #expect(!NotificationSwitch.isOn(in: group), "and nothing writes over it")
+        #expect(lost.appLockEnabled)
+    }
+
+    @Test("The first run after the update, started before the first unlock, decides nothing on empty settings")
+    func firstRunBeforeUnlockWaitsForTheNextLaunch() throws {
+        let defaults = try suite()
+        let unlocked = Flag(false)
+        let mark = MemoryChoicesMark()
+        let preferences = AppPreferences(defaults: defaults, canRead: { unlocked.value }, mark: mark, storeExists: { true })
+        #expect(preferences.isUnread)
+        unlocked.value = true
+        preferences.readAgainIfUnread()
+        preferences.personOpenedTheApp()
+        #expect(preferences.isUnread, "Empty settings beside a binder may only not be read yet")
+        #expect(preferences.appLockEnabled)
+        #expect(!mark.exists && defaults.object(forKey: "preferences.wereRead") == nil, "Nothing kept: the next launch reads them")
+
+        let stillLocked = Flag(false)
+        let newInstall = AppPreferences(defaults: try suite(), canRead: { stillLocked.value }, mark: MemoryChoicesMark(), storeExists: { false })
+        #expect(newInstall.isUnread)
+        stillLocked.value = true
+        newInstall.readAgainIfUnread()
+        #expect(!newInstall.isUnread, "With no binder, empty settings are a new install's, read once they can be")
     }
 }

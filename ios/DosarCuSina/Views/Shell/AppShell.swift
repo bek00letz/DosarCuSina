@@ -112,7 +112,7 @@ struct AppShell: View {
         .onChange(of: vault.isAppLocked) { _, _ in consumeRoute() }
         // Open: settings found lost are settled now, the app lock kept on (`AppPreferences`).
         .onChange(of: vault.isAppLocked, initial: true) { _, locked in
-            if !locked { preferences.personOpenedTheApp(syncedBefore: DeviceSyncMemory.shared.syncedAccount != nil) }
+            if !locked { preferences.personOpenedTheApp() }
         }
         // Opening the app with something new from another app lands on De verificat, once.
         .task(id: scenePhase) {

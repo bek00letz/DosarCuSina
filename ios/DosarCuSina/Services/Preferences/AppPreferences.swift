@@ -15,7 +15,8 @@ import UIKit
 /// (`SideEffectsCoordinator`), Settings' switches wait, and nothing is written over them. They
 /// are read again once they can be (`readAgainIfUnread`); settings found lost in a run that
 /// started with the phone's files readable are settled once the person opens the app
-/// (`personOpenedTheApp`).
+/// (`personOpenedTheApp`), from what can still be read: „Notificări” in the App Group's settings,
+/// and whether the binder synced in what sync remembers beside the store (`SyncMemory`).
 @MainActor
 @Observable
 public final class AppPreferences {
@@ -38,20 +39,28 @@ public final class AppPreferences {
         static let syncsWithICloud = "preferences.syncsWithICloud"
         /// Written beside the choices whenever they are read: present, the settings were read.
         static let wereRead = "preferences.wereRead"
+
+        static let all = [reminderMinuteOfDay, appLockEnabled, hasCompletedOnboarding, showsInSpotlight, syncsWithICloud, wereRead]
     }
 
     @ObservationIgnored private let defaults: UserDefaults
     /// Where what the app's extensions read too is kept (`NotificationSwitch`).
     @ObservationIgnored private let groupDefaults: UserDefaults
-    /// Whether the phone's protected files can be read now (`UIApplication.isProtectedDataAvailable`).
+    /// Whether files kept as the settings are kept can be read now (`choicesCanBeRead`).
     @ObservationIgnored private let canRead: @MainActor () -> Bool
+    /// What sync remembers, beside the store: whether the person chose to sync is kept there too,
+    /// so settings that are lost don't lose it.
+    @ObservationIgnored private let syncMemory: any SyncMemory
+    /// Whether a binder is on this phone: a first run after an update, started before the first
+    /// unlock, can't tell lost settings from a new install without it.
+    @ObservationIgnored private let storeExists: @MainActor () -> Bool
     /// That this device's choices were kept once, outside the settings (`ChoicesMark`).
     @ObservationIgnored private let mark: any ChoicesMark
     /// True while this device's choices couldn't be read (`unread(…)`).
     public private(set) var isUnread = false
     /// Whether the phone's files could be read when this run began: only then may settings
     /// that read as empty be taken as lost, never as merely locked away.
-    @ObservationIgnored private let startedReadable: Bool
+    let startedReadable: Bool
     /// Set while the choices are taken in, so taking them writes nothing back.
     @ObservationIgnored private var isReading = false
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
@@ -104,24 +113,36 @@ public final class AppPreferences {
     /// Default on; off while unread. Off stops syncing and keeps everything on the phone. Read
     /// when the store opens, after the choices are read again (`PersistenceController`).
     public var syncsWithICloud: Bool {
-        didSet { store(syncsWithICloud, Key.syncsWithICloud) }
+        didSet {
+            guard !isReading, !isUnread else { return }
+            syncMemory.syncChosen = syncsWithICloud
+            store(syncsWithICloud, Key.syncsWithICloud)
+        }
     }
 
     /// - Parameters:
     ///   - groupDefaults: where the switch for notifications is kept; `defaults` when nil (a
     ///     test's own suite).
-    ///   - canRead: whether the phone's protected files can be read now; a test's own answer.
+    ///   - canRead: whether files kept as the settings are can be read now; a test's own answer.
     ///   - mark: that the choices were kept once; the file beside the app's settings for the
     ///     standard defaults, else one in memory (a test's own suite).
+    ///   - syncMemory: what sync remembers; the phone's, beside the store, for the standard
+    ///     defaults, else one in memory.
+    ///   - storeExists: whether a binder is on this phone.
     public init(defaults: UserDefaults = .standard, groupDefaults: UserDefaults? = nil,
-                canRead: @escaping @MainActor () -> Bool = AppPreferences.protectedDataIsAvailable,
-                mark: (any ChoicesMark)? = nil) {
+                canRead: @escaping @MainActor () -> Bool = AppPreferences.choicesCanBeRead,
+                mark: (any ChoicesMark)? = nil,
+                syncMemory: (any SyncMemory)? = nil,
+                storeExists: @escaping @MainActor () -> Bool = AppPreferences.binderIsOnThePhone) {
         self.defaults = defaults
         self.groupDefaults = groupDefaults ?? defaults
         self.canRead = canRead
         self.startedReadable = canRead()
-        let mark: any ChoicesMark = mark ?? (defaults === UserDefaults.standard ? FileChoicesMark.standard as any ChoicesMark : MemoryChoicesMark())
+        let standard = defaults === UserDefaults.standard
+        let mark: any ChoicesMark = mark ?? (standard ? FileChoicesMark.standard as any ChoicesMark : MemoryChoicesMark())
         self.mark = mark
+        self.syncMemory = syncMemory ?? (standard ? DeviceSyncMemory.shared as any SyncMemory : InMemorySyncMemory())
+        self.storeExists = storeExists
         let unread = Self.unread(defaults, mark: mark, canRead: canRead)
         let read = unread ? Stored.whileUnread : Stored(defaults, groupDefaults ?? defaults)
         self.notificationsOn = read.notificationsOn
@@ -151,24 +172,35 @@ public final class AppPreferences {
     /// the phone's files can be read or the app comes back.
     public func readAgainIfUnread() {
         guard isUnread, !Self.unread(defaults, mark: mark, canRead: canRead) else { return }
+        // The first run after the update that keeps the mark, started before the first unlock:
+        // its settings may still read as empty now, so with none of them there while a binder is,
+        // nothing is decided; the next launch reads them.
+        if !startedReadable, !mark.exists, !holdsAnyChoice, storeExists() { return }
         take(Stored(defaults, groupDefaults))
         markRead()
     }
 
+    /// Whether the settings hold any of this device's choices.
+    private var holdsAnyChoice: Bool {
+        Key.all.contains { defaults.object(forKey: $0) != nil }
+    }
+
     /// The person opened the app (with Face ID, or on a phone with no passcode). Settings found
     /// lost (the mark says they were kept, the phone's files were readable when this run began
-    /// and still are, and they read as empty) are settled: the app lock stays on, sync is on only
-    /// on a phone that synced before (`syncedBefore`), every other choice takes its default, and
-    /// all are kept. A run that began before the first unlock decides nothing: its settings may
-    /// only be locked away, and choosing would write over them; the next launch decides.
-    public func personOpenedTheApp(syncedBefore: Bool) {
+    /// and still are, and they read as empty) are settled from what can still be read: the app
+    /// lock stays on, onboarding stays done, sync as the person last chose it where sync
+    /// remembers it (`SyncMemory.syncChosen`; else on only on a phone that synced before),
+    /// „Notificări” as the App Group's settings keep it, every other choice its default, and the
+    /// lost ones are kept. A run that began before the first unlock decides nothing: its settings
+    /// may only be locked away, and choosing would write over them; the next launch decides.
+    public func personOpenedTheApp() {
         readAgainIfUnread()
         guard isUnread, startedReadable, mark.exists, canRead(), defaults.object(forKey: Key.wereRead) == nil else { return }
-        var chosen = Stored.defaults
+        var chosen = Stored(defaults, groupDefaults)
         chosen.appLockEnabled = true
-        chosen.syncsWithICloud = syncedBefore
+        chosen.hasCompletedOnboarding = true
+        chosen.syncsWithICloud = syncMemory.syncChosen ?? (syncMemory.syncedAccount != nil)
         take(chosen)
-        NotificationSwitch.set(chosen.notificationsOn, in: groupDefaults)
         defaults.set(chosen.reminderMinuteOfDay, forKey: Key.reminderMinuteOfDay)
         defaults.set(chosen.appLockEnabled, forKey: Key.appLockEnabled)
         defaults.set(chosen.hasCompletedOnboarding, forKey: Key.hasCompletedOnboarding)
@@ -193,6 +225,9 @@ public final class AppPreferences {
         isUnread = false
         defaults.set(true, forKey: Key.wereRead)
         mark.keep()
+        // Whether the person syncs is kept beside the store too (and what sync remembered in the
+        // settings moves there, the first time): writing what it holds already writes nothing.
+        syncMemory.syncChosen = syncsWithICloud
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         guard wasUnread else { return }
@@ -231,10 +266,6 @@ public final class AppPreferences {
             )
         }
 
-        /// A new device's choices, what lost settings start again from.
-        static let defaults = Stored(notificationsOn: true, reminderMinuteOfDay: AppPreferences.defaultReminderMinuteOfDay,
-                                     appLockEnabled: false, hasCompletedOnboarding: true, showsInSpotlight: true, syncsWithICloud: true)
-
         /// While unread, the cautious answer to each: locked, nothing syncs, nothing reminds,
         /// nothing listed outside, onboarding not shown over choices that may have been made.
         static let whileUnread = Stored(notificationsOn: false, reminderMinuteOfDay: AppPreferences.defaultReminderMinuteOfDay,
@@ -252,12 +283,17 @@ public final class AppPreferences {
         #endif
     }
 
-    public static func protectedDataIsAvailable() -> Bool {
-        #if canImport(UIKit)
-        UIApplication.shared.isProtectedDataAvailable
-        #else
-        true
-        #endif
+    /// Whether files kept as the settings are (readable from the phone's first unlock on) can be
+    /// read now: a small file kept with that protection is read, or written when it isn't there
+    /// yet. It asks exactly that, needs no app object (this is made before there is one), and
+    /// stays true while the phone is locked again after its first unlock.
+    public nonisolated static func choicesCanBeRead() -> Bool {
+        ProtectionProbe(url: URL.applicationSupportDirectory.appending(path: "Preferences.readable")).canRead()
+    }
+
+    /// Whether the binder's store is on this phone.
+    public nonisolated static func binderIsOnThePhone() -> Bool {
+        FileManager.default.fileExists(atPath: PersistenceController.defaultStoreURL.path(percentEncoded: false))
     }
 
     /// Keeps a choice, unless the choices are unread: then it would write over them.
@@ -299,6 +335,26 @@ public final class FileChoicesMark: ChoicesMark {
         try? fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         fileManager.createFile(atPath: url.path(percentEncoded: false), contents: Data(),
                                attributes: [.protectionKey: FileProtectionType.none])
+    }
+}
+
+/// A small file kept as the settings are (`completeUntilFirstUserAuthentication`): it reads, or
+/// can be written, exactly when they can.
+struct ProtectionProbe {
+    let url: URL
+
+    func canRead() -> Bool {
+        let path = url.path(percentEncoded: false)
+        if FileManager.default.fileExists(atPath: path) {
+            return (try? Data(contentsOf: url))?.isEmpty == false
+        }
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("1".utf8).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            return true
+        } catch {
+            return false
+        }
     }
 }
 

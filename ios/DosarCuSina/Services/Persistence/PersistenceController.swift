@@ -751,18 +751,18 @@ public final class PersistenceController {
     }
 
     /// Moves the store's files aside, with any carry of an upgrade under way (`MigrationCarry`),
-    /// which belongs to that store. This device's section locks stay where they are: they are the
-    /// device's choices, not the binder's, and the binder that comes back (from iCloud, or a
-    /// backup) keeps them (`SectionLocks`).
+    /// which belongs to that store. This device's section locks and what sync remembers stay where
+    /// they are: they are the device's, not the binder's, and the binder that comes back (from
+    /// iCloud, or a backup) keeps them (`SectionLocks`, `DeviceSyncMemory`).
     static func moveStoreAside(at url: URL) {
         let fileManager = FileManager.default
         let stamp = Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false))
             .replacingOccurrences(of: ":", with: "")
         let directory = url.deletingLastPathComponent()
         let baseName = url.lastPathComponent
-        let locks = SectionLocks.file(forStoreAt: url).lastPathComponent
+        let kept = [SectionLocks.file(forStoreAt: url), DeviceSyncMemory.file(forStoreAt: url)].map(\.lastPathComponent)
         let siblings = (try? fileManager.contentsOfDirectory(atPath: directory.path(percentEncoded: false))) ?? []
-        for name in siblings where name.hasPrefix(baseName) && !name.hasPrefix(locks) {
+        for name in siblings where name.hasPrefix(baseName) && !kept.contains(where: { name.hasPrefix($0) }) {
             let source = directory.appending(path: name)
             let target = directory.appending(path: "unreadable-\(stamp)-\(name)")
             try? fileManager.moveItem(at: source, to: target)
