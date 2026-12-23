@@ -171,9 +171,12 @@ class FormsComeBackTest {
         }
     }
 
-    /** Writes [words] as a row of the visit's own work: a car's service asks what was done, not a note. */
+    /**
+     * Writes [words] as a row of the visit's own work: a car's service asks what was done, not a note.
+     * Its „Adaugă un rând” is the form's, the last one: the car's page under it has one of its own.
+     */
     private fun FormOnScreen.writeWork(words: String) {
-        tap("Adaugă un rând")
+        tapLast("Adaugă un rând")
         type("Ce s-a lucrat", words)
     }
 
