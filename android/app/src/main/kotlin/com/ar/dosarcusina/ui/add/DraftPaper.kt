@@ -14,8 +14,9 @@ import com.ar.dosarcusina.ui.shell.LocalOpenBinder
  * temporary folder ([PickedFileStorage.prepare]), kept as the form's draft is, through the activity
  * being made again, and taken away once nothing needs it.
  *
- * A save takes it ([savingWith]): saved, the file goes; asked something (a lower counter, an example)
- * or failed, the paper is the form's again, so the next try keeps it. A paper picked in its place,
+ * A save holds it ([hold]) until it ends, run or not (a binder closing runs none): saved, the file
+ * goes; asked something (a lower counter, an example), failed or never run, the paper is the form's
+ * again, so the next try keeps it. A paper picked in its place,
  * taken off, or left when the form goes for good is deleted then, unless a save still holds it; that
  * save deletes it when it ends.
  */
@@ -37,20 +38,23 @@ class DraftPaper internal constructor() : RetainObserver {
     }
 
     /**
-     * The save [work], handed the paper the form shows now (call it as the save is tapped, only when
-     * the form's save will run): saved, the paper's temporary copy goes; asked something or failed, the
-     * paper is the form's again while the form still shows it, else (taken off meanwhile, or the form
-     * gone) it goes.
+     * The paper the form shows now, handed to a save (call it as the save is tapped, only when the
+     * form's save will run), held until the save tells how it [ended][Held.ended].
      */
-    fun <R> savingWith(work: (PickedDocument?) -> R): () -> R {
-        val paper = synchronized(this) { picked.also { withSave = it } }
-        return {
-            val result = runCatching { work(paper) }
-            synchronized(this) {
+    fun hold(): Held = Held(synchronized(this) { picked.also { withSave = it } })
+
+    /** The paper one save holds, [paper], none when the form has none. */
+    inner class Held internal constructor(val paper: PickedDocument?) {
+        /**
+         * The save ended, every way it can, run or not: [saved], the paper's temporary copy goes;
+         * else the paper is the form's again while the form still shows it, and goes when it was
+         * taken off meanwhile or the form has gone.
+         */
+        fun ended(saved: Boolean) {
+            synchronized(this@DraftPaper) {
                 if (withSave === paper) withSave = null
-                if (paper != null && (result.isSuccess || gone || paper !== picked)) paper.deleteTemp()
+                if (paper != null && (saved || gone || paper !== picked)) paper.deleteTemp()
             }
-            result.getOrThrow()
         }
     }
 

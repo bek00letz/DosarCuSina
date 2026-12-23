@@ -31,11 +31,11 @@ class DraftPaperTest {
         val form = DraftPaper()
         val picked = paper()
         form.put(picked)
-        assertThrows<IllegalStateException> { form.savingWith { error("the counter is lower") }() }
+        assertThrows<IllegalStateException> { form.saving { error("the counter is lower") } }
         assertTrue(picked.tempFile.isFile)
         assertSame(picked, form.picked)
 
-        val read = form.savingWith { it?.tempFile?.readText() }()
+        val read = form.saving { it?.tempFile?.readText() }
         assertEquals("factura 1", read)
         assertFalse(picked.tempFile.exists())
     }
@@ -49,11 +49,11 @@ class DraftPaperTest {
         form.put(second)
         assertFalse(first.tempFile.exists(), "replaced, the first goes")
 
-        val save = form.savingWith { it }
+        val held = form.hold()
         form.put(null)
         assertTrue(second.tempFile.isFile, "the save that runs still holds it")
         assertNull(form.picked)
-        save()
+        held.ended(saved = false)
         assertFalse(second.tempFile.exists(), "and it goes once that save ends")
     }
 
@@ -62,11 +62,23 @@ class DraftPaperTest {
         val form = DraftPaper()
         val picked = paper()
         form.put(picked)
-        val save = form.savingWith<Unit> { error("the counter is lower") }
+        val held = form.hold()
         form.onRetired()
         assertTrue(picked.tempFile.isFile, "not while the save runs")
-        assertThrows<IllegalStateException> { save() }
+        held.ended(saved = false)
         assertFalse(picked.tempFile.exists())
+    }
+
+    @Test
+    fun `a save that never ran, its binder closing, gives the paper back`() {
+        val form = DraftPaper()
+        val picked = paper()
+        form.put(picked)
+        form.hold().ended(saved = false)
+        assertTrue(picked.tempFile.isFile)
+        assertSame(picked, form.picked)
+        form.onRetired()
+        assertFalse(picked.tempFile.exists(), "and the form going for good takes it")
     }
 
     @Test
@@ -76,6 +88,14 @@ class DraftPaperTest {
         form.put(picked)
         form.onRetired()
         assertFalse(picked.tempFile.exists())
+    }
+
+    /** A save of [work] as a form runs one: holding the paper, then telling how it ended. */
+    private fun <R> DraftPaper.saving(work: (PickedDocument?) -> R): R {
+        val held = hold()
+        val result = runCatching { work(held.paper) }
+        held.ended(result.isSuccess)
+        return result.getOrThrow()
     }
 
     private companion object {

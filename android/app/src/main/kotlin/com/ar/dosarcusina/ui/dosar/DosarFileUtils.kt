@@ -16,6 +16,7 @@ import androidx.core.graphics.createBitmap
 import com.ar.dosarcusina.app.capture.CaptureInput
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.media.PictureDecoding
+import com.ar.dosarcusina.app.phone.PageCopies
 import com.ar.dosarcusina.app.phone.ShareFileProvider
 import com.ar.dosarcusina.archive.v3.Digests
 import com.ar.dosarcusina.archive.v3.PageFraming
@@ -110,7 +111,7 @@ object DocumentMedia {
 
     private inline fun <T> withPdfRenderer(file: StoredFile, cacheDir: File, block: (PdfRenderer) -> T): T? {
         cacheDir.mkdirs()
-        val temp = File.createTempFile("pdf-view-", ".pdf", cacheDir)
+        val temp = PageCopies.create(cacheDir, PageCopies.Kind.PDF_VIEW, ".pdf")
         return try {
             file.open().use { input -> temp.outputStream().use { out -> input.copyTo(out) } }
             ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->

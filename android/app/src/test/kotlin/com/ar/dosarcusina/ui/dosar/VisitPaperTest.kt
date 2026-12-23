@@ -83,15 +83,18 @@ class VisitPaperTest {
             val picked = invoice()
             paper.put(picked)
 
+            val asked = paper.hold()
             assertThrows<LowerReadingAsked> {
-                paper.savingWith { persistVisit(binder, car, form, draft, it, true, VisitProviderTyped(), null) }()
+                persistVisit(binder, car, form, draft, asked.paper, true, VisitProviderTyped(), null)
             }
+            asked.ended(saved = false)
             assertTrue(picked.tempFile.isFile, "the question leaves the invoice with the form")
             assertSame(picked, paper.picked)
 
-            paper.savingWith {
-                persistVisit(binder, car, form, draft, it, true, VisitProviderTyped(), LowerReadingAnswer.CORRECT_OLD)
-            }()
+            val answered = paper.hold()
+            val answer = LowerReadingAnswer.CORRECT_OLD
+            persistVisit(binder, car, form, draft, answered.paper, true, VisitProviderTyped(), answer)
+            answered.ended(saved = true)
             assertFalse(picked.tempFile.exists(), "saved, its temporary copy goes")
             binder.refreshSnapshot()
             val snap = binder.snapshot.value

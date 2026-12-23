@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -55,7 +56,7 @@ class FormSavesTest {
 
     /** Taps the form's save on the main thread, as its button does. */
     private fun FormSaves<String>.tap(save: () -> Int, toast: (Int) -> DSToast? = { null }) =
-        onMain { through(open, save, toast) { "saved $it" } }
+        onMain { through(open, save, toast, keep = { "saved $it" }) }
 
     private fun FormSaves<String>.waiting(): FormOutcome<String>? = onMain { outcome }
 
@@ -152,6 +153,25 @@ class FormSavesTest {
         waitFor { onMain { !saving.isSaving } }
         assertNull(onMain { toasts.toast }, "a save with no toast of its own says nothing")
         assertNull(saving.waiting())
+    }
+
+    @Test
+    fun `a save its closing binder never runs still ends, unsaved, and the form is told`() {
+        val form = FormSaves<String>(saves)
+        val ended = CopyOnWriteArrayList<Boolean>()
+        val closing: (() -> Int) -> Int? = { null }
+        val ran = AtomicInteger()
+        onMain { form.through(closing, { ran.incrementAndGet() }, { null }, { "saved $it" }, ended::add) }
+        waitFor { form.waiting() != null }
+        assertEquals(listOf(false), ended.toList(), "its paper goes back to the form")
+        assertEquals(0, ran.get())
+        assertTrue(form.waiting() is FormOutcome.Refused)
+
+        val saving = FormSaves<String>(saves)
+        val done = CopyOnWriteArrayList<Boolean>()
+        onMain { saving.through(open, { 1 }, { null }, { "saved $it" }, done::add) }
+        waitFor { saving.waiting() != null }
+        assertEquals(listOf(true), done.toList())
     }
 
     private fun waitFor(condition: () -> Boolean) {

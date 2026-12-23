@@ -261,13 +261,13 @@ private fun submitVisit(
 ) {
     // A second tap while it runs files nothing twice, and leaves its paper with the save that runs.
     if (saves.isSaving) return
+    val held = paper.hold()
     saves.run(
         binder,
-        save = paper.savingWith { picked ->
-            persistVisit(binder, asset, form, draft, picked, keepAttachedPhoto, provider, lowerAnswer)
-        },
+        save = { persistVisit(binder, asset, form, draft, held.paper, keepAttachedPhoto, provider, lowerAnswer) },
         toast = { receipt -> undoToast(VisitFormWording.savedToast(form.kind), receipt) },
         keep = {},
+        ended = held::ended,
     )
 }
 

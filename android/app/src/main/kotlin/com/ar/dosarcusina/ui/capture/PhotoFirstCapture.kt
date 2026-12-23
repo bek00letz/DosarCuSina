@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.ar.dosarcusina.app.phone.PageCopies
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.v3.Digests
 import com.ar.dosarcusina.core.capture.CaptureFieldKeys
@@ -52,7 +53,6 @@ import com.ar.dosarcusina.ui.ds.OtherAppTask
 import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.upcoming.CompletionDraft
-import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -284,7 +284,7 @@ object CaptureInlineReading {
         displayName: String = "document.jpg",
         contentType: String = "public.jpeg",
     ): PickedDocument {
-        val temp = File.createTempFile("capture-", ".jpg", context.cacheDir)
+        val temp = PageCopies.create(context.cacheDir, PageCopies.Kind.CAPTURED_PHOTO, ".jpg")
         var ok = false
         try {
             temp.writeBytes(bytes)

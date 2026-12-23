@@ -58,7 +58,8 @@ class FormSaves<T : Any> internal constructor(private val saves: BinderSaves) : 
         save: () -> R,
         toast: (R) -> DSToast? = { null },
         keep: (R) -> T,
-    ) = through({ work -> binder.whileOpen(work) }, save, toast, keep)
+        ended: (saved: Boolean) -> Unit = {},
+    ) = through({ work -> binder.whileOpen(work) }, save, toast, keep, ended)
 
     /** [run], through [door] in place of a binder's: the tests' way in. */
     internal fun <R : Any> through(
@@ -66,11 +67,13 @@ class FormSaves<T : Any> internal constructor(private val saves: BinderSaves) : 
         save: () -> R,
         toast: (R) -> DSToast?,
         keep: (R) -> T,
+        ended: (saved: Boolean) -> Unit = {},
     ) {
         if (isSaving) return
         running = true
         saves.launch(door, order, save) { result ->
             running = false
+            ended(result.isSuccess)
             val outcome = result.fold(
                 onSuccess = { done ->
                     toast(done)?.let(saves.toasts::show)

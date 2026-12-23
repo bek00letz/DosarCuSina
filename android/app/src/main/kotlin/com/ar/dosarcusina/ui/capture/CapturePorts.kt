@@ -21,6 +21,7 @@ import androidx.core.graphics.createBitmap
 import com.ar.dosarcusina.app.ai.CloudCaptureExtractor
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.media.PictureDecoding
+import com.ar.dosarcusina.app.phone.PageCopies
 import com.ar.dosarcusina.archive.v3.FieldDefinition
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.catalog.Behavior
@@ -73,7 +74,6 @@ import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.time.Instant
 import java.util.UUID
 
@@ -344,7 +344,7 @@ class StandaloneCaptureProcessingPort(
 
     private fun renderPdfPages(context: Context, pdfBytes: ByteArray, maxPages: Int): List<ByteArray> {
         if (pdfBytes.isEmpty()) return emptyList()
-        val temp = File.createTempFile("capture-pdf-", ".pdf", context.cacheDir)
+        val temp = PageCopies.create(context.cacheDir, PageCopies.Kind.CAPTURED_PDF, ".pdf")
         return try {
             temp.writeBytes(pdfBytes)
             ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
@@ -629,7 +629,7 @@ class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilin
             }
             is CapturePayload.Text, is CapturePayload.ContentUri -> return null
         }
-        val temp = File.createTempFile("capture-save-", ".part", context.cacheDir)
+        val temp = PageCopies.create(context.cacheDir, PageCopies.Kind.CAPTURE_SAVE, ".part")
         temp.writeBytes(bytes)
         val hasher = com.ar.dosarcusina.archive.v3.Digests.hasher()
         hasher.update(bytes)

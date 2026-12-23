@@ -425,9 +425,11 @@ private fun startCompletion(
     // A second tap while it runs files nothing twice, and leaves its paper with the save that runs.
     if (saves.isSaving) return
     val nextDue = draft.previewNextDue()
+    val held = paper.hold()
+    val picked = held.paper
     saves.run(
         binder,
-        save = paper.savingWith { picked ->
+        save = {
             val cost = draft.costAmount?.takeIf { it.signum() > 0 }?.let { Money(it, draft.costCurrency) }
             // The paper is kept in the completion's own step: both are saved or neither, one „Anulează”.
             binder.obligations.complete(
@@ -446,6 +448,7 @@ private fun startCompletion(
             undoToast(CompletionWording.doneToast(obligation.title, nextDue, draft.precision), undone.receipt)
         },
         keep = { CompletionSaved(nextDue) },
+        ended = held::ended,
     )
 }
 

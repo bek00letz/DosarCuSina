@@ -204,12 +204,12 @@ internal fun AddPersonalDocumentContent(
             val confirmed = mayCloseReplacedRenewal(replacing, shown, lockGate, unlockSession)
             confirming = false
             if (!confirmed || saves.isSaving) return@launch
+            val held = paper.hold()
             saves.run(
                 binder,
-                save = paper.savingWith { picked ->
-                    persistPersonalDocument(binder, snap, template, shown, picked, holder, replacing)
-                },
+                save = { persistPersonalDocument(binder, snap, template, shown, held.paper, holder, replacing) },
                 keep = { it },
+                ended = held::ended,
             )
         }
     }
