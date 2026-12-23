@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.app.graph
 
+import com.ar.dosarcusina.app.saving.BinderSaves
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.app.sideeffects.WidgetUpdater
 import com.ar.dosarcusina.archive.v3.FieldValues
@@ -7,14 +8,20 @@ import com.ar.dosarcusina.catalog.BuiltInTemplates
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.ObligationKind
+import com.ar.dosarcusina.store.BinderClosed
 import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.templates.byKey
+import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.ScreenSaves
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
@@ -31,6 +38,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -144,6 +152,50 @@ class BinderClosingTest {
         graph.ready()?.close()
         appScope.cancel()
     }
+
+    @Test
+    fun `a save tapped as the binder is replaced ends first, and one after it is told the binder has gone`() =
+        runBlocking {
+            val graph = graph()
+            val appScope = CoroutineScope(SupervisorJob())
+            graph.start(appScope).join()
+            val old = checkNotNull(graph.ready())
+            val vehicle = old.snapshot.value.all(Tables.templates).byKey().getValue(BuiltInTemplates.Key.VEHICLE)
+            val main = Executors.newSingleThreadExecutor()
+            val saves = BinderSaves(appScope, main.asCoroutineDispatcher())
+            val screen = ScreenSaves(saves)
+            val inSave = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val first = CompletableDeferred<Result<Asset>>()
+            main.submit {
+                screen.run(SaveKind.ONCE, old, save = {
+                    inSave.countDown()
+                    release.await()
+                    old.assets.create("VW Golf 2018", vehicle, FieldValues())
+                }) { first.complete(it) }
+            }.get()
+            assertTrue(inSave.await(WAIT_SECONDS, TimeUnit.SECONDS), "The save is under way")
+            val reset = async(Dispatchers.IO) { graph.resetBinder() }
+
+            // The save holds the binder: it stays open until the save ends, and the save is kept.
+            assertNull(withTimeoutOrNull(SHORT_MILLIS) { reset.await() })
+            release.countDown()
+            assertTrue(first.await().isSuccess)
+            assertInstanceOf(BinderState.Ready::class.java, reset.await())
+            assertTrue(old.store.isClosed)
+
+            val second = CompletableDeferred<Result<Asset>>()
+            main.submit {
+                val save = { old.assets.create("Dacia Logan 2020", vehicle, FieldValues()) }
+                screen.run(SaveKind.ONCE, old, save) { second.complete(it) }
+            }.get()
+            assertInstanceOf(BinderClosed::class.java, second.await().exceptionOrNull())
+
+            main.shutdownNow()
+            graph.ready()?.close()
+            appScope.cancel()
+            assertTrue(lines.isEmpty(), "Nothing failed: $lines")
+        }
 
     private companion object {
         val NOW: Instant = Instant.parse("2026-11-26T09:00:00Z")

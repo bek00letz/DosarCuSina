@@ -69,8 +69,11 @@ import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
+import com.ar.dosarcusina.ui.shell.SaveKind
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 import com.ar.dosarcusina.ui.shell.showUndo
+import com.ar.dosarcusina.ui.shell.undoToast
 import kotlinx.coroutines.delay
 import java.util.UUID
 
@@ -103,6 +106,7 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot) {
     val binder = LocalOpenBinder.current
     val router = LocalShellRouter.current
     val toasts = LocalToastCenter.current
+    val saves = rememberScreenSaves()
     val context = LocalContext.current
 
     var notes by remember(provider.id) { mutableStateOf(provider.notes.orEmpty()) }
@@ -213,16 +217,17 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot) {
         role = DSButtonRole.DESTRUCTIVE,
         onConfirm = {
             confirmingDelete = false
-            runCatching { binder.providers.delete(provider) }
-                .onSuccess { receipt ->
-                    router.pop()
-                    toasts?.showUndo(
-                        Word.app("Șterge din agendă").written(),
-                        receipt,
-                        tone = DSToastTone.DELETED,
-                    )
-                }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+            saves.run(
+                SaveKind.ONCE,
+                binder,
+                save = { binder.providers.delete(provider) },
+                toast = { receipt ->
+                    undoToast(Word.app("Șterge din agendă").written(), receipt, tone = DSToastTone.DELETED)
+                },
+            ) { result ->
+                result.onSuccess { router.pop() }
+                    .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+            }
         },
         onDismissRequest = { confirmingDelete = false },
     )

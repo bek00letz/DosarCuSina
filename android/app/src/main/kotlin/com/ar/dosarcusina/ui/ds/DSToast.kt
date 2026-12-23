@@ -86,7 +86,10 @@ data class DSToast(
  * but its „Anulează” stays. Screens reach it with [LocalToastCenter]. Only the newest toast shows.
  */
 @Stable
-class DSToastCenter {
+class DSToastCenter(
+    /** Where „Anulează” runs: the app's saves, off the main thread ([UndoRunner]); else at once (the gallery). */
+    private val runsUndo: UndoRunner? = null,
+) {
     var toast: DSToast? by mutableStateOf(null)
         private set
 
@@ -103,15 +106,22 @@ class DSToastCenter {
         toast = null
     }
 
-    /** Its „Anulează”: the receipt takes the step back, or a failure says why in its place. */
+    /**
+     * Its „Anulează”: the toast closes at once and the receipt takes the step back, once however often
+     * it is tapped; a failure says why in a toast of its own.
+     */
     fun takeBack(shown: DSToast) {
         val receipt = shown.undo ?: return
-        runCatching { receipt.undo() }
-            .onSuccess {
-                dismiss(shown.id, used = true)
-                shown.afterUndo?.invoke()
-            }
-            .onFailure { show(DSToast.failure(DSToast.undoFailed)) }
+        if (toast?.id != shown.id) return
+        dismiss(shown.id, used = true)
+        val undone = { shown.afterUndo?.invoke() ?: Unit }
+        val failed = DSToast.failure(DSToast.undoFailed)
+        val runner = runsUndo
+        if (runner != null) {
+            runner.run(receipt::undo, undone, failed)
+        } else {
+            runCatching { receipt.undo() }.onSuccess { undone() }.onFailure { show(failed) }
+        }
     }
 
     /** Its offered next step: the toast closes and the step runs. */
@@ -120,6 +130,14 @@ class DSToastCenter {
         dismiss(shown.id, used = true)
         offer.onClick()
     }
+}
+
+/**
+ * Runs a toast's „Anulează” ([step]) away from the main thread, in the order tapped: then [undone] on the
+ * main thread, or [failed] shown on the shell shown when it ends. The app's is its saves'.
+ */
+fun interface UndoRunner {
+    fun run(step: () -> Unit, undone: () -> Unit, failed: DSToast)
 }
 
 /** The shell's toast center; null outside the shell (the gallery shows its own). */

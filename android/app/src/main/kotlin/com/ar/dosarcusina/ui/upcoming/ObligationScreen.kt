@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -76,6 +75,7 @@ import com.ar.dosarcusina.ui.shell.ScreenLock
 import com.ar.dosarcusina.ui.shell.ShellSheet
 import com.ar.dosarcusina.ui.shell.UnnamedLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 import java.util.UUID
 
 /**
@@ -127,9 +127,9 @@ private fun ObligationDetailContent(snap: BinderSnapshot, obligation: Obligation
     }
     var activeModal by remember { mutableStateOf<ObligationModal?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val runAction: (String, Boolean, suspend () -> UndoReceipt) -> Unit = { msg, popAfter, block ->
-        launchUndoableAction(scope, toastCenter, router, msg, popAfter, block)
+    val saves = rememberScreenSaves()
+    val runAction: (String, Boolean, () -> UndoReceipt) -> Unit = { msg, popAfter, block ->
+        launchUndoableAction(saves, binder, toastCenter, router, msg, popAfter, block)
     }
     val actions = buildDetailActions(
         obligation = obligation, asset = asset, context = context, toastCenter = toastCenter,

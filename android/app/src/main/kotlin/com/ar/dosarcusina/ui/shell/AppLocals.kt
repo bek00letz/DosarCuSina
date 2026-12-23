@@ -48,28 +48,37 @@ fun UndoReceipt.asDSUndo(): DSUndo = object : DSUndo {
     override fun undo() = this@asDSUndo.undo()
 }
 
-/** Shows an undoable toast via [DSToastCenter] and discards [receipt] when the toast leaves unused. */
+/** Shows an undoable toast via [DSToastCenter] ([undoToast]). */
 fun DSToastCenter.showUndo(
     title: String,
     receipt: UndoReceipt,
     tone: DSToastTone = DSToastTone.DONE,
     offer: DSToast.Offer? = null,
     afterUndo: (() -> Unit)? = null,
-    durationMillis: Long = if (tone == DSToastTone.DELETED || offer != null) {
+) {
+    show(undoToast(title, receipt, tone, offer, afterUndo))
+}
+
+/**
+ * An undoable toast for [receipt], which it discards when the toast leaves unused: what a save hands
+ * [ScreenSaves.run] to show on the shell, whether or not its screen is still there.
+ */
+fun undoToast(
+    title: String,
+    receipt: UndoReceipt,
+    tone: DSToastTone = DSToastTone.DONE,
+    offer: DSToast.Offer? = null,
+    afterUndo: (() -> Unit)? = null,
+): DSToast = DSToast(
+    title = title,
+    tone = tone,
+    undo = receipt.asDSUndo(),
+    afterUndo = afterUndo,
+    offer = offer,
+    whenGone = { receipt.discard() },
+    durationMillis = if (tone == DSToastTone.DELETED || offer != null) {
         DSToast.LONGER_MILLIS
     } else {
         DSToast.STANDARD_MILLIS
     },
-) {
-    show(
-        DSToast(
-            title = title,
-            tone = tone,
-            undo = receipt.asDSUndo(),
-            afterUndo = afterUndo,
-            offer = offer,
-            whenGone = { receipt.discard() },
-            durationMillis = durationMillis,
-        ),
-    )
-}
+)

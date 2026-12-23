@@ -44,7 +44,6 @@ import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSTopBar
-import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.readiness.SituationsCard
 import com.ar.dosarcusina.ui.shell.AddSectionRequest
@@ -52,10 +51,12 @@ import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
+import com.ar.dosarcusina.ui.shell.SaveKind
 import com.ar.dosarcusina.ui.shell.ShellRouter
 import com.ar.dosarcusina.ui.shell.ShellSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import com.ar.dosarcusina.ui.shell.showUndo
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
+import com.ar.dosarcusina.ui.shell.undoToast
 import com.ar.dosarcusina.ui.upcoming.HistoryNoteSheet
 import java.util.UUID
 
@@ -158,7 +159,7 @@ private fun StandardSectionPage(
 ) {
     val binder = LocalOpenBinder.current
     val router = LocalShellRouter.current
-    val toasts = LocalToastCenter.current
+    val saves = rememberScreenSaves()
     val fields = remember(snap, asset) { DosarSnapshotQueries.categoryFields(snap, asset) }
     val hasChildren = remember(snap, asset) { DosarSnapshotQueries.childrenOf(snap, asset).isNotEmpty() }
     val canMove = remember(snap, asset) { SectionPlaces.canMove(snap, asset) }
@@ -201,16 +202,15 @@ private fun StandardSectionPage(
     fun performDelete(childrenMode: ChildrenOnDelete) {
         confirmingDelete = false
         deleteChildrenChoice = false
-        runCatching { binder.assets.delete(asset, childrenMode) }
-            .onSuccess { receipt ->
-                router.pop()
-                toasts?.showUndo(
-                    Word.app("Șterge").written(),
-                    receipt,
-                    tone = DSToastTone.DELETED,
-                )
-            }
-            .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+        saves.run(
+            SaveKind.ONCE,
+            binder,
+            save = { binder.assets.delete(asset, childrenMode) },
+            toast = { receipt -> undoToast(Word.app("Șterge").written(), receipt, tone = DSToastTone.DELETED) },
+        ) { result ->
+            result.onSuccess { router.pop() }
+                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {

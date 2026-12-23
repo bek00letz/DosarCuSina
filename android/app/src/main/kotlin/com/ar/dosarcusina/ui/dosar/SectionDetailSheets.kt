@@ -80,7 +80,6 @@ import com.ar.dosarcusina.ui.ds.DSToggleField
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.DSValueAction
-import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.OtherAppTask
 import com.ar.dosarcusina.ui.ds.SecretRevealOutcome
@@ -92,9 +91,11 @@ import com.ar.dosarcusina.ui.locks.SectionRowGate
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
-import com.ar.dosarcusina.ui.shell.showUndo
-import java.util.UUID
+import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
+import com.ar.dosarcusina.ui.shell.undoToast
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 private const val TYPE_TOGGLE = "toggle"
 private const val TYPE_DATE = "date"
@@ -181,6 +182,7 @@ fun AssetEditSheet(
     onDismiss: () -> Unit,
 ) {
     val binder = LocalOpenBinder.current
+    val saves = rememberScreenSaves()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val start = remember(asset) { SectionEditStart.of(asset) }
@@ -209,21 +211,28 @@ fun AssetEditSheet(
             notes.trim() != start.notes.orEmpty() ||
             currentValues != start.values,
     )
-    fun save(lowerAnswer: LowerReadingAnswer? = null) {
+    /** Saves the edit; [adopting] makes the example the person's own first, when they said so. */
+    fun save(lowerAnswer: LowerReadingAnswer? = null, adopting: UUID? = null) {
         if (name.isBlank()) {
             reveal = reveal.revealed()
             return
         }
-        runCatching {
+        val trimmedName = name.trim()
+        val trimmedNotes = notes.trim().takeIf { it.isNotEmpty() }
+        val values = currentValues
+        saves.run(SaveKind.ONCE, binder, save = {
+            adopting?.let(binder.examples::adopt)
             binder.assets.update(
-                asset = asset, name = name.trim(), values = currentValues,
-                notes = notes.trim().takeIf { it.isNotEmpty() }, startedFrom = start, lowerReading = lowerAnswer,
+                asset = asset, name = trimmedName, values = values,
+                notes = trimmedNotes, startedFrom = start, lowerReading = lowerAnswer,
             )
-        }.onSuccess { onDismiss() }.onFailure { err ->
-            when (err) {
-                is LowerReadingAsked -> readingPrompt = err.question
-                is ExampleSectionQuestion -> examplePrompt = err
-                else -> errorMessage = SaveFailureWording.message(err, formKept = true)
+        }) { result ->
+            result.onSuccess { onDismiss() }.onFailure { err ->
+                when (err) {
+                    is LowerReadingAsked -> readingPrompt = err.question
+                    is ExampleSectionQuestion -> examplePrompt = err
+                    else -> errorMessage = SaveFailureWording.message(err, formKept = true)
+                }
             }
         }
     }
@@ -244,9 +253,9 @@ fun AssetEditSheet(
     }
     DSReadingPrompt(readingPrompt, onDismiss = { readingPrompt = null }) { ans -> readingPrompt = null; save(ans) }
     DSExamplePrompt(examplePrompt, onDismiss = { examplePrompt = null }) {
-        examplePrompt?.let { binder.examples.adopt(it.sectionId) }
+        val adopting = examplePrompt?.sectionId
         examplePrompt = null
-        save()
+        save(adopting = adopting)
     }
 }
 
@@ -433,7 +442,7 @@ private fun DynamicChoiceInput(field: FieldDefinition, value: FieldValue?, onCha
 @Composable
 fun MoveAssetSheet(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
     val binder = LocalOpenBinder.current
-    val toasts = LocalToastCenter.current
+    val saves = rememberScreenSaves()
     val destinations = remember(snap, asset) { SectionPlaces.moveDestinations(snap, asset) }
     val offersNewMember = remember(snap, asset) { SectionPlaces.offersNewMember(snap, asset) }
     val offersStandalone = remember(snap, asset) { SectionPlaces.offersStandalone(snap, asset) }
@@ -456,13 +465,17 @@ fun MoveAssetSheet(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
                         newMemberName = newMemberName,
                         renameDoc = renameDoc,
                         destinations = destinations,
-                        onRun = { target, renamed -> binder.assets.move(asset, target, renamed) },
-                        onSuccess = { receipt ->
-                            toasts?.showUndo(Word.app("Acte mutate").written(), receipt)
-                            onDismiss()
-                        },
-                        onError = { errorMessage = SaveFailureWording.message(it, formKept = true) },
-                    )
+                    ) { target, renamed ->
+                        saves.run(
+                            SaveKind.ONCE,
+                            binder,
+                            save = { binder.assets.move(asset, target, renamed) },
+                            toast = { receipt -> undoToast(Word.app("Acte mutate").written(), receipt) },
+                        ) { result ->
+                            result.onSuccess { onDismiss() }
+                                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
+                        }
+                    }
                 },
             )
         },
@@ -491,9 +504,7 @@ private fun executeMove(
     newMemberName: String,
     renameDoc: Boolean,
     destinations: List<Asset>,
-    onRun: (MoveTarget, String?) -> com.ar.dosarcusina.store.UndoReceipt,
-    onSuccess: (com.ar.dosarcusina.store.UndoReceipt) -> Unit,
-    onError: (Throwable) -> Unit,
+    onRun: (MoveTarget, String?) -> Unit,
 ) {
     chosen ?: return
     val finalTarget = if (chosen is MoveTarget.NewMember) MoveTarget.NewMember(newMemberName.trim()) else chosen
@@ -503,7 +514,7 @@ private fun executeMove(
         MoveTarget.Standalone -> null
     }
     val renamed = if (renameDoc && targetName != null) SectionPlaces.renamedForHolder(snap, asset, targetName) else null
-    runCatching { onRun(finalTarget, renamed) }.onSuccess(onSuccess).onFailure(onError)
+    onRun(finalTarget, renamed)
 }
 
 @Suppress("LongParameterList")
@@ -580,12 +591,25 @@ private fun MoveAssetBody(
 @Composable
 fun KeyFactEditorSheet(asset: Asset, editingFactId: UUID?, onDismiss: () -> Unit) {
     val binder = LocalOpenBinder.current
-    val toasts = LocalToastCenter.current
+    val saves = rememberScreenSaves()
     val existing = remember(asset, editingFactId) {
         editingFactId?.let { id -> asset.keptFacts.items.firstOrNull { it.id == id } }
     }
     val draft = remember(existing) { KeyFactDraft(existing) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    /** Keeps [updated] as the section's rows, said as [title] with „Anulează”. */
+    fun keep(updated: List<CustomFact>, current: List<CustomFact>, title: String) {
+        saves.run(
+            SaveKind.ONCE,
+            binder,
+            save = { binder.assets.setCustomFacts(asset, updated, current) },
+            toast = { receipt -> undoToast(title, receipt) },
+        ) { result ->
+            result.onSuccess { onDismiss() }
+                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
+        }
+    }
 
     DSPinnedActionScaffold(
         action = {
@@ -596,12 +620,7 @@ fun KeyFactEditorSheet(asset: Asset, editingFactId: UUID?, onDismiss: () -> Unit
                     val current = asset.keptFacts.items
                     val made = draft.made()
                     val updated = if (existing == null) current + made else current.map { if (it.id == existing.id) made else it }
-                    runCatching { binder.assets.setCustomFacts(asset, updated, current) }
-                        .onSuccess { receipt ->
-                            toasts?.showUndo(Word.app("Date importante").written(), receipt)
-                            onDismiss()
-                        }
-                        .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
+                    keep(updated, current, Word.app("Date importante").written())
                 },
             )
         },
@@ -621,12 +640,7 @@ fun KeyFactEditorSheet(asset: Asset, editingFactId: UUID?, onDismiss: () -> Unit
             onDelete = {
                 val current = asset.keptFacts.items
                 val updated = current.filterNot { it.id == existing?.id }
-                runCatching { binder.assets.setCustomFacts(asset, updated, current) }
-                    .onSuccess { receipt ->
-                        toasts?.showUndo(Word.app("Șterge rândul").written(), receipt)
-                        onDismiss()
-                    }
-                    .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
+                keep(updated, current, Word.app("Șterge rândul").written())
             },
         )
     }

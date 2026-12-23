@@ -67,8 +67,10 @@ import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.RouteLockGate
+import com.ar.dosarcusina.ui.shell.SaveKind
 import com.ar.dosarcusina.ui.shell.UnnamedLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 import com.ar.dosarcusina.ui.upcoming.HistoryNoteSheet
 import java.util.UUID
 
@@ -108,6 +110,7 @@ private fun HistoryEntryContent(
     locks: BinderLocks,
 ) {
     val binder = LocalOpenBinder.current
+    val saves = rememberScreenSaves()
     val router = LocalShellRouter.current
     val templates = remember(snap) { DosarSnapshotQueries.templatesByKey(snap) }
     val shape = remember(snap, entry, templates) { pageShape(snap, entry, asset?.let { templates[it.templateKey] }) }
@@ -154,9 +157,10 @@ private fun HistoryEntryContent(
         onDismissNote = { editingNote = false },
         onConfirmDelete = {
             confirmingDelete = false
-            runCatching { binder.history.delete(entry) }
-                .onSuccess { router.pop() }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+            saves.run(SaveKind.ONCE, binder, save = { binder.history.delete(entry) }) { result ->
+                result.onSuccess { router.pop() }
+                    .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+            }
         },
         onDismissDelete = { confirmingDelete = false },
         onDismissError = { errorMessage = null },

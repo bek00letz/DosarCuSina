@@ -38,6 +38,8 @@ import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 
 @Suppress("LongMethod")
 @Composable
@@ -47,6 +49,7 @@ fun ProviderEditSheet(
     onDismiss: () -> Unit,
 ) {
     val binder = LocalOpenBinder.current
+    val saves = rememberScreenSaves()
     val initial = remember(provider) { provider?.let(ProviderDetails::of) }
     var name by remember(provider) { mutableStateOf(provider?.name.orEmpty()) }
     var selectedTrades by remember(provider) {
@@ -77,7 +80,7 @@ fun ProviderEditSheet(
             reveal = reveal.revealed()
             return
         }
-        runCatching {
+        val work = {
             if (provider != null) {
                 binder.providers.update(provider, draft, startedFrom = initial)
             } else {
@@ -93,8 +96,10 @@ fun ProviderEditSheet(
                 )
             }
         }
-            .onSuccess { onDismiss() }
-            .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
+        saves.run(SaveKind.ONCE, binder, work) { result ->
+            result.onSuccess { onDismiss() }
+                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
+        }
     }
 
     DSRevealsValidation(reveal) {

@@ -4,6 +4,8 @@ import com.ar.dosarcusina.app.phone.PhoneBoxOrder
 import com.ar.dosarcusina.app.phone.PhonePreferences
 import com.ar.dosarcusina.app.phone.PhoneRecentSearches
 import com.ar.dosarcusina.app.phone.PhoneTrips
+import com.ar.dosarcusina.app.saving.BinderSaves
+import com.ar.dosarcusina.app.saving.MainThreadSaves
 import com.ar.dosarcusina.app.share.InboxNoticeCenter
 import com.ar.dosarcusina.app.share.ShareInbox
 import com.ar.dosarcusina.app.sideeffects.InMemoryNotificationClient
@@ -36,6 +38,11 @@ import com.ar.dosarcusina.ui.capture.IntakeInbox
 import com.ar.dosarcusina.ui.locks.AppLockChoice
 import com.ar.dosarcusina.ui.settings.BackupLeftovers
 import com.ar.dosarcusina.ui.shell.InboxLanding
+import java.io.File
+import java.io.IOException
+import java.time.Instant
+import java.util.concurrent.Executor
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,11 +54,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import java.time.Instant
-import java.util.concurrent.Executor
-import kotlin.coroutines.CoroutineContext
 
 /** Where the binder stands as the app starts: what a screen shows before it can read anything. */
 sealed interface BinderState {
@@ -101,7 +103,12 @@ class AppGraph(
     midnightAlarm: MidnightAlarm = MidnightAlarm.NONE,
     /** The moment a step saves when it has no clock of its own. */
     private val clock: () -> Instant = Instant::now,
+    /** What says a step runs on the main thread ([MainThreadSaves.android] in [DosarApplication]); none in tests. */
+    private val mainThread: MainThreadSaves = MainThreadSaves.NONE,
 ) {
+    /** Where the person's saves run, off the main thread ([BinderSaves]). */
+    val saves = BinderSaves()
+
     /** This phone's own small things, in one file. */
     val preferences = PhonePreferences(
         places.preferences,
@@ -261,7 +268,7 @@ class AppGraph(
 
     private fun assemble(store: BinderStore): OpenBinder {
         val locks = CategoryLocks(store.locks, Catalog.builtIn)
-        val unit = UnitOfWork(store, locks, log, clock, places.undo)
+        val unit = UnitOfWork(store, locks, log, clock, places.undo, mainThread::check)
         val repairs = DataRepairCenter(DataRepairs(unit, DataRepairLedger.forStore(places.database)))
         val initial = runBlocking { store.reading(BinderSnapshot::read) }
         return OpenBinder(store, unit, locks, repairs, wording, initial, log, clock, sealer)
