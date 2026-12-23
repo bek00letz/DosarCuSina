@@ -218,14 +218,15 @@ struct PocketContents {
         case .listed(.keyFacts):
             // A notice that the section's note holds a code counts as something it holds: the
             // code would land here (`KeyFactsPocket`).
-            if keyFactsHoldsNoteNotice { return .filled }
+            if Self.holdsNoteNotice(asset) { return .filled }
             return DocumentPageFacts.keyFactRows(of: asset, definition: definition).isEmpty ? .empty : .filled
         }
     }
 
-    /// Date importante says that the section's own note holds a code (`CodeNotice.sectionNoteInKeyFacts`).
-    var keyFactsHoldsNoteNotice: Bool {
-        CodeNotice.sectionNoteInKeyFacts && CodeNoticeDismissals.standard.offer(at: .sectionNote(asset)) != nil
+    /// Date importante says that the section's (or the document's) own note holds a code: the
+    /// note isn't drawn on its page, and the code would land here as a row (`KeyFactsPocket`).
+    static func holdsNoteNotice(_ asset: Asset) -> Bool {
+        CodeNoticeDismissals.standard.offer(at: .sectionNote(asset)) != nil
     }
 
     /// What the pocket's own button adds, which is also what the page's menu offers for it.

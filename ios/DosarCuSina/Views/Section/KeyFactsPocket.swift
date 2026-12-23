@@ -43,7 +43,7 @@ struct KeyFactsPocket: View {
 
     var body: some View {
         let rows = DocumentPageFacts.keyFactRows(of: asset, definition: definition)
-        let notesNotice = CodeNotice.sectionNoteInKeyFacts && CodeNoticeDismissals.standard.offer(at: .sectionNote(asset)) != nil
+        let notesNotice = PocketContents.holdsNoteNotice(asset)
         DSPocketCard(SectionPocket.keyFacts.title) {
             if rows.isEmpty && editing == nil && !notesNotice {
                 PocketEmptyLine(text: empty)

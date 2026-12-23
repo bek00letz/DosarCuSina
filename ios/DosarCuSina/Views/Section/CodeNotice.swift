@@ -17,12 +17,6 @@ struct CodeNotice: View {
     @Environment(\.modelContext) private var context
     @Environment(BiometricVaultManager.self) private var vault
 
-    /// Where a section's (or a document's) own note says it holds a code. On: in Date importante,
-    /// where the code lands, the card kept on the page by the notice alone while it holds nothing
-    /// else (`PocketContents.fill`). Off: at the top of the page's pockets. Which one is the
-    /// owner's choice, so it is one switch.
-    static let sectionNoteInKeyFacts = true
-
     var body: some View {
         let offer = isShown ? CodeNoticeDismissals.standard.offer(at: place) : nil
         Group {
