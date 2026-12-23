@@ -12,8 +12,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -36,25 +34,37 @@ class BinderSaves(
     val toasts = ShellToasts()
 
     /** „Anulează”s, one after the other, in the order tapped. */
-    private val undoing = Mutex()
+    private val undoing = SaveTurns()
 
     /**
-     * Runs [save] through [door] in [order]'s turn, then [ended] on the main thread with how it went.
-     * The door is the binder's [OpenBinder.whileOpen]: none once the binder is closing, which fails
-     * the save with [BinderClosed].
+     * Runs [save] through [door] in its turn of [order], taken now, at the tap; then [ended] on the main
+     * thread with how it went. The door is the binder's [OpenBinder.whileOpen]: none once the binder is
+     * closing, which fails the save with [BinderClosed].
      */
     internal fun <T : Any> launch(
         door: (() -> T) -> T?,
-        order: Mutex,
+        order: SaveTurns,
         save: () -> T,
         ended: suspend (Result<T>) -> Unit,
     ) {
+        inTurn(order.take(), { runCatching { door(save) ?: throw BinderClosed() } }, ended)
+    }
+
+    /**
+     * Runs [step] away from the main thread once [turn] comes, passes the turn on, then hands [ended]
+     * how it went on the main thread. The turn is passed on whatever happens, a step never started
+     * included (its scope cancelled first).
+     */
+    private fun <R> inTurn(turn: SaveTurns.Turn, step: () -> R, ended: suspend (R) -> Unit) {
         scope.launch {
-            val result = order.withLock {
-                runCatching { door(save) ?: throw BinderClosed() }
+            val result = try {
+                turn.await()
+                step()
+            } finally {
+                turn.pass()
             }
             withContext(main) { ended(result) }
-        }
+        }.invokeOnCompletion { turn.pass() }
     }
 
     /**
@@ -62,11 +72,8 @@ class BinderSaves(
      * thread, or [failed] on the shell shown when it ends.
      */
     val undo = UndoRunner { step, undone, failed ->
-        scope.launch {
-            val result = undoing.withLock { runCatching(step) }
-            withContext(main) {
-                result.onSuccess { undone() }.onFailure { error -> say(failed, error) }
-            }
+        inTurn(undoing.take(), { runCatching(step) }) { result ->
+            result.onSuccess { undone() }.onFailure { error -> say(failed, error) }
         }
     }
 
