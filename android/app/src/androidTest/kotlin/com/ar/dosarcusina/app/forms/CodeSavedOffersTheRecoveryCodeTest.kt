@@ -77,8 +77,8 @@ class CodeSavedOffersTheRecoveryCodeTest {
     }
 
     /**
-     * A secret row under Date importante, written and saved as a person does: a name that names a code
-     * („Cod …”) turns „Cod secret” on by itself.
+     * A secret row under Date importante, written and saved as a person does: a name that names what a
+     * code opens (a gate, an alarm) turns „Cod secret” on by itself; „cod” alone doesn't.
      */
     private fun saveACode(car: Asset, label: String) {
         screen.tap(ADD_ROW)
