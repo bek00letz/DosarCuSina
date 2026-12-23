@@ -37,9 +37,9 @@ internal class KeysProbe(private val phoneKeys: PhoneKeys, private val random: S
     private fun phonePadsAsSealed(size: Int): Boolean {
         val alias = phoneKeys.newAlias()
         return try {
-            phoneKeys.make(alias, PhoneKeyKind.OPEN, size)
+            val made = phoneKeys.make(alias, PhoneKeyKind.OPEN, size)
             val sample = ByteArray(SAMPLE_BYTES).also { random.nextBytes(it) }
-            phoneKeys.opener(alias).doFinal(phoneKeys.wrapKey(alias, sample)).contentEquals(sample)
+            phoneKeys.opener(made).doFinal(phoneKeys.wrapKey(alias, sample)).contentEquals(sample)
         } finally {
             phoneKeys.delete(alias)
         }
@@ -95,7 +95,7 @@ internal class KeysUpkeep(
     fun lockedWithTheScreenLock(kept: CodeKeys): CodeKeys {
         val wrapped = kept.current.wrapped
         if (kept.phoneKey.kind != PhoneKeyKind.OPEN || !hasScreenLock() || wrapped == null) return kept
-        val rekeyed = halves.unwrap(phoneKeys.opener(kept.phoneKey.alias), wrapped, kept.current).use { opened ->
+        val rekeyed = halves.unwrap(phoneKeys.opener(kept.phoneKey), wrapped, kept.current).use { opened ->
             val phoneKey = phoneKeys.make(phoneKeys.newAlias(), PhoneKeyKind.UNLOCK)
             var written = false
             try {
@@ -133,7 +133,7 @@ internal class KeysUpkeep(
      * passing refusal says it is still there.
      */
     fun phoneKeyThere(kept: CodeKeys): Boolean = try {
-        phoneKeys.opener(kept.phoneKey.alias)
+        phoneKeys.opener(kept.phoneKey)
         true
     } catch (_: PhoneKeyLost) {
         false

@@ -169,6 +169,15 @@ class CodeVaultTest {
     }
 
     @Test
+    fun `a code asked for after readying the keys stopped short says to try again`() = runBlocking {
+        val sealed = vault().also { it.prepare(binderHoldsSealedToAPair = false) }.seal("0000")
+        val stopped = vault(Stops(phoneKeys))
+        assertThrows(IllegalStateException::class.java) { stopped.prepare(binderHoldsSealedToAPair = true) }
+        val opening = stopped.reveal(sealed, "PIN", session)
+        assertEquals(CodeNotOpened.TRY_AGAIN, (opening as CodeOpening.NotOpened).why)
+    }
+
+    @Test
     fun `a code asked for while the keys are being read waits for them`() = runBlocking {
         val sealed = vault().also { it.prepare(binderHoldsSealedToAPair = false) }.seal("0000")
         val codes = vault()
@@ -347,11 +356,11 @@ class CodeVaultTest {
     private class MovesWhileOpening(private val inner: PhoneKeys) : PhoneKeys by inner {
         var during: (() -> Unit)? = null
 
-        override fun opener(alias: String): Cipher {
+        override fun opener(key: PhoneKeyInfo): Cipher {
             val step = during
             during = null
             step?.invoke()
-            return inner.opener(alias)
+            return inner.opener(key)
         }
     }
 
@@ -359,8 +368,13 @@ class CodeVaultTest {
     private class Refusing(private val inner: PhoneKeys) : PhoneKeys by inner {
         var refuses = false
 
-        override fun opener(alias: String): Cipher =
-            if (refuses) throw ProviderException("Key store busy") else inner.opener(alias)
+        override fun opener(key: PhoneKeyInfo): Cipher =
+            if (refuses) throw ProviderException("Key store busy") else inner.opener(key)
+    }
+
+    /** A phone whose key store stops with a runtime error the vault doesn't expect. */
+    private class Stops(private val inner: PhoneKeys) : PhoneKeys by inner {
+        override fun opener(key: PhoneKeyInfo): Cipher = error("The key store stopped")
     }
 
     private companion object {

@@ -198,7 +198,9 @@ class CodeVault(
             is State.Ready -> opened(sealed, now, reason, session)
             is State.Closed ->
                 CodeOpening.NotOpened(if (now.justNow) CodeNotOpened.TRY_AGAIN else CodeNotOpened.CLOSED_HERE)
-            State.Preparing, State.NoPairYet -> CodeOpening.NotOpened(CodeNotOpened.UNKNOWN)
+            // Readying the keys stopped short this time: they are read again at the next start.
+            State.Preparing -> CodeOpening.NotOpened(CodeNotOpened.TRY_AGAIN)
+            State.NoPairYet -> CodeOpening.NotOpened(CodeNotOpened.UNKNOWN)
         }
     }
 
@@ -275,7 +277,7 @@ internal class CodeOpener(
         reason: String,
         session: UnlockSession,
     ): CodeOpening = try {
-        val cipher = withContext(work) { phoneKeys.opener(kept.phoneKey.alias) }
+        val cipher = withContext(work) { phoneKeys.opener(kept.phoneKey) }
         when (val authorised = authorised(cipher, kept.phoneKey.kind, reason, session)) {
             null -> CodeOpening.NotAuthenticated
             else -> withContext(work) {

@@ -43,10 +43,10 @@ interface PhoneKeys {
     fun wrapKey(alias: String, secret: ByteArray): ByteArray
 
     /**
-     * A cipher ready to open what was sealed to the key under [alias], still to be let through the
-     * phone's unlock for a key that asks; [PhoneKeyLost] when the key isn't there or the phone took it back.
+     * A cipher ready to open what was sealed to [key], still to be let through the phone's unlock for a
+     * key that asks; [PhoneKeyLost] when the key isn't there or the phone took it back.
      */
-    fun opener(alias: String): Cipher
+    fun opener(key: PhoneKeyInfo): Cipher
 
     /** Takes the key under [alias] away; nothing when it isn't there. */
     fun delete(alias: String)
@@ -92,7 +92,7 @@ class SoftwarePhoneKeys(private val size: Int = TEST_SIZE) : PhoneKeys {
     override fun wrapKey(alias: String, secret: ByteArray): ByteArray =
         PhoneKeys.seal(pair(alias).public, secret)
 
-    override fun opener(alias: String): Cipher = PhoneKeys.opener(pair(alias).private)
+    override fun opener(key: PhoneKeyInfo): Cipher = PhoneKeys.opener(pair(key.alias).private)
 
     override fun delete(alias: String) {
         synchronized(keys) { keys.remove(alias) }

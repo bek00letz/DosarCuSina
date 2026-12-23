@@ -100,7 +100,7 @@ class DosarApplication : Application() {
         val deviceSecurity = AndroidDeviceSecurity(this)
         val codes = CodeVault(
             legacy = KeystoreSecretSealer.android(),
-            phoneKeys = KeystorePhoneKeys(),
+            phoneKeys = KeystorePhoneKeys(hasScreenLock = deviceSecurity::hasScreenLock),
             file = KeysFileStore(places.secrets, ::syncFolder),
             hasScreenLock = deviceSecurity::hasScreenLock,
             log = log,

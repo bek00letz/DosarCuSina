@@ -23,6 +23,8 @@ import javax.crypto.Cipher
  * phone with no screen lock. 3072 bits, or 2048 on a phone whose Keystore refuses that size.
  */
 class KeystorePhoneKeys(
+    /** Whether the phone has a screen lock now: without one, a key the unlock opens is gone for good. */
+    private val hasScreenLock: () -> Boolean,
     /** How this set's aliases start: the app's own ([PhoneKeys.ALIAS_PREFIX]), or a test's beside it. */
     private val prefix: String = PhoneKeys.ALIAS_PREFIX,
 ) : PhoneKeys {
@@ -52,10 +54,10 @@ class KeystorePhoneKeys(
         return PhoneKeys.seal(publicKey, secret)
     }
 
-    override fun opener(alias: String): Cipher = try {
-        PhoneKeys.opener(keyStore().getKey(alias, null) as? PrivateKey ?: throw PhoneKeyLost())
+    override fun opener(key: PhoneKeyInfo): Cipher = try {
+        PhoneKeys.opener(keyStore().getKey(key.alias, null) as? PrivateKey ?: throw PhoneKeyLost())
     } catch (error: GeneralSecurityException) {
-        throw lostOr(error)
+        throw if (isLost(error, key.kind, hasScreenLock())) PhoneKeyLost(error) else error
     }
 
     override fun delete(alias: String) {
@@ -64,24 +66,14 @@ class KeystorePhoneKeys(
         try {
             store.deleteEntry(alias)
         } catch (error: KeyStoreException) {
-            // A key the phone took back with its screen lock can leave an entry it refuses to delete
-            // (Android 11): the key is gone all the same. Any other refusal is passed on.
-            if (!takenBack(store, alias)) throw error
+            // Android 11 deletes the key's files first and then reports why it couldn't read them (a key
+            // the phone took back with its screen lock): done once the entry is gone. Else passed on.
+            if (store.containsAlias(alias)) throw error
         }
     }
 
     override fun ours(): Set<String> =
         keyStore().aliases().toList().filter { it.startsWith(prefix) }.toSet()
-
-    /** Whether the key under [alias] is one the phone took back: nothing left to load, or refused as lost. */
-    private fun takenBack(store: KeyStore, alias: String): Boolean = try {
-        store.getKey(alias, null) == null
-    } catch (error: GeneralSecurityException) {
-        isLost(error)
-    }
-
-    /** [error] as [PhoneKeyLost] when it says the phone took the key back ([isLost]); as it is otherwise. */
-    private fun lostOr(error: GeneralSecurityException): Exception = if (isLost(error)) PhoneKeyLost(error) else error
 
     /**
      * The smaller size, only when the Keystore refused the larger one's size ([refusesSize]); any other
@@ -130,6 +122,15 @@ class KeystorePhoneKeys(
          */
         fun isLost(error: Throwable): Boolean =
             error is KeyPermanentlyInvalidatedException || (error is UnrecoverableKeyException && error.cause == null)
+
+        /**
+         * Whether [error], refusing a key of [kind], says it is gone: [isLost], or any refusal of a key the
+         * unlock opens on a phone with no screen lock now ([hasScreenLock]), which Android takes away for
+         * good with the lock on every version, whatever it answers until a new lock is set. A key that
+         * opens without asking is never lost for that.
+         */
+        fun isLost(error: Throwable, kind: PhoneKeyKind, hasScreenLock: Boolean): Boolean =
+            isLost(error) || (kind == PhoneKeyKind.UNLOCK && !hasScreenLock)
 
         /**
          * Whether [error] is the Keystore refusing the key's size: a reason, anywhere in its chain, that

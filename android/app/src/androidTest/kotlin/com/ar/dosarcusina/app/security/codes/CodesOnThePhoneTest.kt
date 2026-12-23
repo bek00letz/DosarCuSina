@@ -34,7 +34,7 @@ class CodesOnThePhoneTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context: Context get() = instrumentation.targetContext
     private val keyguard get() = context.getSystemService(KeyguardManager::class.java)
-    private val keys = KeystorePhoneKeys(PREFIX)
+    private val keys = KeystorePhoneKeys(hasScreenLock = { keyguard.isDeviceSecure }, prefix = PREFIX)
     private val random = SecureRandom()
     private val folder = File(context.cacheDir, "codes-on-the-phone-${UUID.randomUUID()}")
 
@@ -50,7 +50,7 @@ class CodesOnThePhoneTest {
         val made = keys.make(keys.newAlias(), PhoneKeyKind.OPEN)
         assertTrue("Size ${made.size}", made.size == LARGER || made.size == SMALLER)
         val secret = ByteArray(SECRET_BYTES).also { random.nextBytes(it) }
-        assertArrayEquals(secret, keys.opener(made.alias).doFinal(keys.wrapKey(made.alias, secret)))
+        assertArrayEquals(secret, keys.opener(made).doFinal(keys.wrapKey(made.alias, secret)))
     }
 
     @Test
@@ -79,25 +79,37 @@ class CodesOnThePhoneTest {
     @Test
     fun withAScreenLockAKeyTheUnlockOpensIsMadeWithoutAskingOpensOnlyThroughItAndGoesWithTheLock() {
         assertFalse("The phone starts without a screen lock", keyguard.isDeviceSecure)
-        val alias = keys.newAlias()
         val secret = ByteArray(SECRET_BYTES).also { random.nextBytes(it) }
         setPin()
-        try {
-            val made = keys.make(alias, PhoneKeyKind.UNLOCK)
-            val wrapped = keys.wrapKey(made.alias, secret)
-            val cipher = keys.opener(made.alias)
-            val unasked = runCatching { cipher.doFinal(wrapped) }
-            assertTrue("Opened without the unlock: ${unasked.getOrNull()?.size} bytes", unasked.isFailure)
+        val made = try {
+            keys.make(keys.newAlias(), PhoneKeyKind.UNLOCK).also { key ->
+                val wrapped = keys.wrapKey(key.alias, secret)
+                val cipher = keys.opener(key)
+                val unasked = runCatching { cipher.doFinal(wrapped) }
+                assertTrue("Opened without the unlock: ${unasked.getOrNull()?.size} bytes", unasked.isFailure)
+            }
         } finally {
             clearPin()
         }
-        val afterTheLock = runCatching { keys.opener(alias) }.exceptionOrNull()
+        val afterTheLock = runCatching { keys.opener(made) }.exceptionOrNull()
         assertTrue(
             "Without its lock the key gave $afterTheLock, caused by ${afterTheLock?.cause}",
             afterTheLock is PhoneKeyLost,
         )
-        // What the phone leaves of a key it took back goes without a refusal.
-        keys.delete(alias)
+        // A new lock never brings it back.
+        setPin()
+        try {
+            val withANewLock = runCatching { keys.opener(made) }.exceptionOrNull()
+            assertTrue(
+                "With a new lock the key gave $withANewLock, caused by ${withANewLock?.cause}",
+                withANewLock is PhoneKeyLost,
+            )
+        } finally {
+            clearPin()
+        }
+        // What the phone leaves of a key it took back goes, refused or not.
+        keys.delete(made.alias)
+        assertFalse("The key's entry is still there", made.alias in keys.ours())
     }
 
     private fun setPin() {
