@@ -96,6 +96,18 @@ class CaptureSendingPlaceTest {
             binder.snapshot.value,
         )
 
+    /** What the place rule read, for a failed check: the locked categories and the place the save files to. */
+    private fun StoreCaptureFilingPort.whyProtected(
+        binder: OpenBinder,
+        kind: CaptureDocumentKind,
+        place: CaptureDestination,
+    ): String {
+        val snap = binder.snapshot.value
+        val review = toStoreReview(CaptureReviewState.fromResult(reading(kind), this, snap).choosingPlace(place), snap)
+        return "locked ${binder.binderLocks(snap).lockedKeys}, filed to ${review.destination}, " +
+            "holder ${review.selectedHolder?.templateKey}, new holder ${review.newHolderName}"
+    }
+
     @Test
     fun `no place chosen is protected when a category the reading suggests is locked, and open otherwise`() =
         withBinder { binder, port ->
@@ -111,7 +123,9 @@ class CaptureSendingPlaceTest {
             binder.open(BuiltInTemplates.Key.DOCUMENTS)
             val person = binder.section("Ana", BuiltInTemplates.Key.MEMBER)
             val underPerson = CaptureDestination.ExistingAsset(person.id)
-            assertFalse(port.heads(binder, CaptureDocumentKind.IDENTITY_CARD, underPerson))
+            assertFalse(port.heads(binder, CaptureDocumentKind.IDENTITY_CARD, underPerson)) {
+                port.whyProtected(binder, CaptureDocumentKind.IDENTITY_CARD, underPerson)
+            }
             binder.lock(BuiltInTemplates.Key.DOCUMENTS)
             assertTrue(port.heads(binder, CaptureDocumentKind.IDENTITY_CARD, underPerson))
             val newPerson = CaptureDestination.NewAsset(BuiltInTemplates.Key.MEMBER)
