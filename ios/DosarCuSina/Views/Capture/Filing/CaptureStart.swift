@@ -36,10 +36,11 @@ struct CaptureStart: Hashable, Sendable {
     }
 
     /// What `result` may do about the AI provider, from the binder and its locks as they are now.
-    /// A binder that can't be read counts as a protected place (locks fail closed).
+    /// A binder that isn't open (`context` nil) or can't be read counts as a protected place
+    /// (locks fail closed).
     @MainActor
-    func sending(_ result: CaptureResult, in context: ModelContext) -> CaptureSession.Destination {
-        guard let templates = try? TemplateStore(context: context).templatesByKey(),
+    func sending(_ result: CaptureResult, in context: ModelContext?) -> CaptureSession.Destination {
+        guard let context, let templates = try? TemplateStore(context: context).templatesByKey(),
               let assets = try? context.fetch(FetchDescriptor<Asset>(sortBy: [SortDescriptor(\.name)])) else {
             return CaptureSession.Destination(isProtected: true)
         }

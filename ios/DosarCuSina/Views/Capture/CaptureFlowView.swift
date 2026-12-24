@@ -21,7 +21,7 @@ struct CaptureFlowInput: Identifiable {
         let start = CaptureStart(sectionID: preferredAssetID, personsDocuments: fromPersonsDocuments)
         self.start = start
         self.session = CaptureSession(payload: payload, ownerID: preferredAssetID,
-                                      sending: { start.sending($0, in: PersistenceController.shared.container.mainContext) })
+                                      sending: { start.sending($0, in: PersistenceController.shared.container?.mainContext) })
     }
 }
 
