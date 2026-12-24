@@ -243,7 +243,7 @@ private struct CustomFactEditor: View {
             } else {
                 DSTextField("Valoarea", text: $value)
             }
-            DSToggleField("Cod secret", isOn: Binding(get: { isSecret }, set: setSecret), footnote: "Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.")
+            DSToggleField("Cod secret", isOn: Binding(get: { isSecret }, set: setSecret), footnote: "Ascuns ca un PIN. Nu intră în căutare, iar într-o copie de siguranță intră doar dacă are parolă.")
             if !isSecret {
                 DSToggleField("Nu arăta în căutare", isOn: $isSensitive)
             }

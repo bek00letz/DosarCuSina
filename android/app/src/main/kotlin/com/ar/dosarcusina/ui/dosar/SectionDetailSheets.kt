@@ -672,7 +672,7 @@ private fun KeyFactEditorBody(
                     title = Word.app("Cod secret").written(),
                     isOn = isSecret,
                     onToggle = onSecretToggle,
-                    footnote = Word.app("Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.").written(),
+                    footnote = Word.app("Ascuns ca un PIN. Nu intră în căutare, iar într-o copie de siguranță intră doar dacă are parolă.").written(),
                 )
                 if (!isSecret) {
                     DSToggleField(title = Word.app("Nu arăta în căutare").written(), isOn = isSensitive, onToggle = onSensitiveToggle)

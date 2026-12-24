@@ -27,10 +27,10 @@
     "updatedAt" : "2026-11-01T09:00:00Z"
   },
   {
-    "assetId" : "756897ae-0bad-4329-81f0-a72d814f97c9",
+    "assetId" : "6533efce-0ca9-4f04-9582-0f5b5c917f38",
     "byteCount" : 5046,
     "contentType" : "public.heic",
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "documentDate" : "2024-12-20",
     "extractedText" : "Carte de identitate, exemplu. Card de test •••• 1111.",
     "fileName" : "carte-de-identitate.heic",
@@ -65,94 +65,94 @@
       ],
       "version" : 1
     },
-    "id" : "a5f478dd-cf37-4946-a921-9c7930fbafbb",
+    "id" : "79610e96-adf0-4dba-8bc5-cb9d313b8af4",
     "isArchived" : false,
     "isExample" : false,
     "kind" : "identity",
     "pagePaths" : [
-      "vault/a5f478dd-cf37-4946-a921-9c7930fbafbb/page-1.heic",
-      "vault/a5f478dd-cf37-4946-a921-9c7930fbafbb/page-2.jpg"
+      "vault/79610e96-adf0-4dba-8bc5-cb9d313b8af4/page-1.heic",
+      "vault/79610e96-adf0-4dba-8bc5-cb9d313b8af4/page-2.jpg"
     ],
     "sha256" : "2a1578795425771049e04b917c3e9b1e5f913041531346fb83a98db9fa8bebaf",
-    "thumbnailPath" : "vault/a5f478dd-cf37-4946-a921-9c7930fbafbb/thumbnail.heic",
+    "thumbnailPath" : "vault/79610e96-adf0-4dba-8bc5-cb9d313b8af4/thumbnail.heic",
     "title" : "Carte de identitate",
     "updatedAt" : "2026-11-20T08:05:00Z"
   },
   {
-    "assetId" : "5b7d59db-3741-4459-bf66-a2541e8961fc",
+    "assetId" : "c945293d-7a40-40e6-8241-d1d49f90752b",
     "byteCount" : 702,
     "contentType" : "com.adobe.pdf",
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "documentDate" : "2026-08-17",
     "fileName" : "factura-revizie.pdf",
-    "historyEntryId" : "8478c3eb-06f3-45f1-aa18-edf1c7244c06",
-    "id" : "14cd0802-c778-4cbf-a940-f449c55a4c89",
+    "historyEntryId" : "135ba37c-c26a-492d-a7a6-42ba952ea497",
+    "id" : "b8427092-a6c6-4007-b2a7-5cf9e836d73c",
     "isArchived" : false,
     "isExample" : false,
     "kind" : "invoice",
     "pagePaths" : [
 
     ],
-    "path" : "vault/14cd0802-c778-4cbf-a940-f449c55a4c89.pdf",
-    "providerId" : "27a7832a-a71c-4b93-aa0e-d5931baa803c",
+    "path" : "vault/b8427092-a6c6-4007-b2a7-5cf9e836d73c.pdf",
+    "providerId" : "2049d572-5d63-42c6-bc3a-5fea1c6cd2e4",
     "sha256" : "8095699a4ee91ce1dee5204b43c9d845242ef860909deca223193379922c2ed0",
     "title" : "Factură revizie",
     "updatedAt" : "2026-11-20T08:12:00Z"
   },
   {
-    "assetId" : "5b7d59db-3741-4459-bf66-a2541e8961fc",
+    "assetId" : "c945293d-7a40-40e6-8241-d1d49f90752b",
     "byteCount" : 4013,
     "contentType" : "public.jpeg",
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "fileName" : "raport-itp.jpg",
-    "historyEntryId" : "3d6fb02d-680a-4d04-ad62-16458b24b103",
-    "id" : "46a7b989-5ad7-4163-95f8-892747cc0b77",
+    "historyEntryId" : "d1ce4488-0d05-4362-b731-9a7ec737ac00",
+    "id" : "4ed20e43-d9ec-4859-9193-8b452fcf4e44",
     "isArchived" : false,
     "isExample" : false,
     "kind" : "report",
     "pagePaths" : [
-      "vault/46a7b989-5ad7-4163-95f8-892747cc0b77/page-1.jpg"
+      "vault/4ed20e43-d9ec-4859-9193-8b452fcf4e44/page-1.jpg"
     ],
     "sha256" : "ef3aa2acee38b7f20b24b9a715d8f542b3fe6ee975835dae0f319078daa71ccb",
-    "thumbnailPath" : "vault/46a7b989-5ad7-4163-95f8-892747cc0b77/thumbnail.jpg",
+    "thumbnailPath" : "vault/4ed20e43-d9ec-4859-9193-8b452fcf4e44/thumbnail.jpg",
     "title" : "Raport ITP",
     "updatedAt" : "2026-11-20T08:14:00Z"
   },
   {
-    "assetId" : "5b7d59db-3741-4459-bf66-a2541e8961fc",
+    "assetId" : "c945293d-7a40-40e6-8241-d1d49f90752b",
     "byteCount" : 1904,
     "contentType" : "public.jpeg",
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "fileName" : "polita-2025.jpg",
-    "id" : "03ee672a-c57a-4af2-bbc4-a2b1f2e7434f",
+    "id" : "4f6601a9-1f88-47b0-b3f7-dfb7f9dadb01",
     "isArchived" : true,
     "isExample" : false,
     "kind" : "policy",
-    "obligationId" : "c041a9c6-ce37-43ab-b4e3-8e83bf24e3a6",
+    "obligationId" : "8874a05a-1394-453e-8bca-1b3dd72c8a76",
     "pagePaths" : [
-      "vault/03ee672a-c57a-4af2-bbc4-a2b1f2e7434f/page-1.jpg"
+      "vault/4f6601a9-1f88-47b0-b3f7-dfb7f9dadb01/page-1.jpg"
     ],
     "sha256" : "64740da1346376d1df1d51d687b14beb010f9bdbc9a2abbc51c4567d6424bf93",
-    "supersededById" : "56d31a20-34b1-4357-aeeb-76648974559b",
+    "supersededById" : "37e73920-0362-4327-903d-1d8aebcd0e9b",
     "title" : "Poliță RCA 2025",
     "updatedAt" : "2026-11-20T08:19:00Z"
   },
   {
-    "assetId" : "5b7d59db-3741-4459-bf66-a2541e8961fc",
+    "assetId" : "c945293d-7a40-40e6-8241-d1d49f90752b",
     "byteCount" : 715,
     "contentType" : "com.adobe.pdf",
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "documentDate" : "2026-11-17",
     "fileName" : "polita-2026.pdf",
-    "id" : "56d31a20-34b1-4357-aeeb-76648974559b",
+    "id" : "37e73920-0362-4327-903d-1d8aebcd0e9b",
     "isArchived" : false,
     "isExample" : false,
     "kind" : "policy",
-    "obligationId" : "c041a9c6-ce37-43ab-b4e3-8e83bf24e3a6",
+    "obligationId" : "8874a05a-1394-453e-8bca-1b3dd72c8a76",
     "pagePaths" : [
 
     ],
-    "path" : "vault/56d31a20-34b1-4357-aeeb-76648974559b.pdf",
+    "path" : "vault/37e73920-0362-4327-903d-1d8aebcd0e9b.pdf",
     "sha256" : "9d4534ff3da6ed3c86a44bccb2f6adf8fa5b1902fbd716bfd6116de7c43d8ceb",
     "title" : "Poliță RCA 2026",
     "updatedAt" : "2026-11-20T08:18:00Z"

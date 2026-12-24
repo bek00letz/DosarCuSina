@@ -17,6 +17,8 @@
 # run in a folder of its own, but a phone's reminders would still be planned for the made-up
 # household. The status bar reads 9:41 with a full battery and full Wi-Fi (the system's demo mode).
 set -euo pipefail
+# shellcheck source=scripts/android-emulator.sh
+source "$(dirname "${BASH_SOURCE[0]}")/android-emulator.sh"
 
 APP_ID="com.ar.dosarcusina.app"
 ACTIVITY="$APP_ID/.MainActivity"
@@ -53,14 +55,8 @@ if [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != "1" && "$(adb shell 
   exit 2
 fi
 
-# No system message covers the app: none is shown from now on, and the home app, which can stop
-# responding while the phone starts and leave its message up, is stopped, which takes its message
-# away. Which app is the home app is the phone's to say. Whether our own app stops responding is
-# read from the log (app_responds), never from a message.
-adb shell settings put global hide_error_dialogs 1
-home=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME |
-  tr -d '\r' | grep / | tail -1 | cut -d/ -f1 || true)
-[[ -n $home ]] && adb shell am force-stop "$home"
+# No system message covers the app; whether it stops responding is read from the log (app_responds).
+hide_system_messages
 
 adb uninstall "$APP_ID" >/dev/null 2>&1 || true
 adb install "$APK" >/dev/null
@@ -112,17 +108,11 @@ shows() {
   return 1
 }
 
-# What is in front of everything on the screen, as the phone names its window.
-front_window() {
-  adb shell dumpsys window 2>/dev/null | tr -d '\r' | grep -m1 'mCurrentFocus=' | sed -E 's/.*mCurrentFocus=//' || true
-}
-
 # Whether the app has kept responding, read from the log before it is cleared; said once when it hasn't.
 app_stopped=0
 app_responds() {
   ((app_stopped)) && return 1
-  # grep reads the whole log (no -q), so the log's writer is never cut short and the pipe's status is grep's.
-  if adb logcat -d -b events -b system 2>/dev/null | grep -E "am_anr: \[[0-9]+,[0-9]+,$APP_ID,|ANR in $APP_ID( |\(|$)" >/dev/null; then
+  if stopped_responding "$APP_ID"; then
     echo "The app stopped responding; the log is in $LOGS/logcat.txt." >&2
     adb logcat -d > "$LOGS/logcat.txt" || true
     app_stopped=1
@@ -204,7 +194,7 @@ fi
 
 app_responds || missing=1
 demo exit
-adb shell settings put global hide_error_dialogs 0
+show_system_messages
 adb shell cmd uimode night no >/dev/null
 adb shell am force-stop "$APP_ID"
 adb shell run-as "$APP_ID" rm -f files/screenshot-run
