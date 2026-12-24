@@ -1,10 +1,10 @@
 [
   {
     "assetIds" : [
-      "5b7d59db-3741-4459-bf66-a2541e8961fc"
+      "c945293d-7a40-40e6-8241-d1d49f90752b"
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
-    "id" : "27a7832a-a71c-4b93-aa0e-d5931baa803c",
+    "createdAt" : "2026-12-24T05:19:44Z",
+    "id" : "2049d572-5d63-42c6-bc3a-5fea1c6cd2e4",
     "isExample" : false,
     "name" : "Service Auto Exemplu SRL",
     "phone" : "0700000001",
@@ -20,9 +20,9 @@
     "assetIds" : [
 
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "email" : "nume@exemplu.ro",
-    "id" : "94bd64ba-6c36-4f95-95af-29f514cab8e3",
+    "id" : "b2491dd7-ca01-4f1c-abe3-cb79b33f7ed7",
     "isExample" : false,
     "name" : "Magazin Piese Exemplu",
     "trades" : [
@@ -32,10 +32,10 @@
   },
   {
     "assetIds" : [
-      "9d8d92d3-0f6a-442f-91f2-1f2c48044c1a"
+      "fee73cd3-7825-4422-a712-1019731a392d"
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
-    "id" : "289564a5-28a1-4145-ac24-1a5ce4c1335e",
+    "createdAt" : "2026-12-24T05:19:44Z",
+    "id" : "5278dadc-4f32-4f17-882d-d3c581224ebd",
     "isExample" : false,
     "name" : "Chiriaș Exemplu",
     "phone" : "0700000002",

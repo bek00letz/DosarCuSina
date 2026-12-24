@@ -66,7 +66,7 @@ public struct CustomFact: Hashable, Sendable, Codable, Identifiable {
     public var isSensitive: Bool
     /// A code (an alarm, a gate, a Wi-Fi password) kept like a PIN: `value` holds
     /// only sealed text, shown masked and opened after a fresh Face ID
-    /// (`SecretFields`). It never leaves the phone.
+    /// (`SecretFields`). It leaves the phone only in a backup with a password (`BinderCodes`).
     public var isSecret: Bool
 
     public init(id: UUID = UUID(), label: String, value: String, isSensitive: Bool = false, isSecret: Bool = false) {

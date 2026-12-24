@@ -27,8 +27,9 @@ struct AndroidGoldenArchiveTests {
         let again = try GoldenContents.unpack(service.exportData(appVersion: manifest.appVersion, exportedAt: GoldenArchiveTests.exportedAt))
 
         // What it holds, written out by this app, is the iOS household: nothing was lost either way.
-        let fresh = try GoldenContents.canonical(again)
-        let expected = try GoldenContents.canonical(ios)
+        // Written without a password, so without the codes; `GoldenArchiveTests` compares those.
+        let fresh = try GoldenContents.canonical(again, leavingOutCodes: true)
+        let expected = try GoldenContents.canonical(ios, leavingOutCodes: true)
         for path in Set(fresh.keys).union(expected.keys).sorted() where fresh[path] != expected[path] {
             Issue.record(Comment(rawValue: "\(name): \(path) differs from the iOS household after the trip through Android"))
         }
