@@ -35,6 +35,9 @@ class KeptPair(
     val codeSeen: Boolean,
 ) {
     fun sealedFor(wrapped: WrappedHalf?): KeptPair = KeptPair(id, point, recovery, wrapped, codeSeen)
+
+    /** The same pair, its recovery code written down. */
+    fun markedSeen(): KeptPair = KeptPair(id, point, recovery, wrapped, codeSeen = true)
 }
 
 /** What `keys.json` holds: the phone's own key, and every pair, newest (the current one) last. */
@@ -47,6 +50,9 @@ class CodeKeys(val phoneKey: PhoneKeyInfo, val pairs: List<KeptPair>) {
 
     /** The pair a code sealed to [id] was sealed to, when it is one of these. */
     fun pair(id: PairId): KeptPair? = pairs.firstOrNull { it.id == id }
+
+    /** The same pairs, the current one's recovery code written down. */
+    fun withCurrentSeen(): CodeKeys = CodeKeys(phoneKey, pairs.dropLast(1) + current.markedSeen())
 
     /** The same pairs with the current one sealed for [phoneKey], the phone's new key, as [wrapped]. */
     fun rekeyed(phoneKey: PhoneKeyInfo, wrapped: WrappedHalf): CodeKeys =

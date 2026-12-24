@@ -11,11 +11,13 @@ import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.catalog.BuiltInTemplates
 import com.ar.dosarcusina.core.text.SealedText
+import com.ar.dosarcusina.core.values.MachineText
 import com.ar.dosarcusina.store.ChangeOrigin
 import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.PersistenceLog
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.schema.Asset
+import com.ar.dosarcusina.store.schema.keptFacts
 import com.ar.dosarcusina.store.templates.byKey
 import com.ar.dosarcusina.ui.locks.LockPrompt
 import com.ar.dosarcusina.ui.locks.UnlockResult
@@ -29,6 +31,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.security.SecureRandom
 import java.time.Instant
+import java.util.Base64
 import java.util.UUID
 
 /**
@@ -43,11 +46,13 @@ class CodeMoveTest {
     private val random = SecureRandom()
     private val legacy = LegacyCodes(KeystoreSecretSealer.ephemeral(), keyKept = { true }, forgetKey = {})
     private val failures = mutableListOf<String>()
+    private val phoneKeys = SoftwarePhoneKeys()
+
     // Made once JUnit has given the test its folder.
     private val vault by lazy {
         CodeVault(
             legacy = legacy,
-            phoneKeys = SoftwarePhoneKeys(),
+            phoneKeys = phoneKeys,
             file = KeysFileStore(File(folder, "secrets")) {},
             hasScreenLock = { false },
             log = PersistenceLog { failures += it.step },
@@ -55,6 +60,7 @@ class CodeMoveTest {
             recoveryIterations = FEW_ROUNDS,
         )
     }
+
     private val session = UnlockSession(prompt = LockPrompt { UnlockResult.SUCCESS }, monotonicClock = { 0L })
 
     private fun openBinder(): OpenBinder {
@@ -140,6 +146,74 @@ class CodeMoveTest {
             binder.close()
         }
     }
+
+    @Test
+    fun `the old recovery code moves the codes sealed to its pair to the current one, and its pair stays`() =
+        runBlocking {
+            val binder = openBinder()
+            try {
+                vault.prepare(binderHoldsSealedToAPair = false)
+                val card = card(binder)
+                val old = (vault.recovery.code("Arată codul de recuperare", session) as RecoveryReveal.Shown).code
+                phoneKeys.ours().forEach(phoneKeys::lose)
+                vault.checkAgain()
+                val newCode = checkNotNull(vault.recovery.newCode())
+                val before = stored(binder, card)
+                assertTrue(BinderCodes.sealedIn(before).all { CodeStanding.of(it, keys()) == CodeStanding.OLDER_PAIR })
+
+                assertEquals(RecoveryOpening.WRONG_CODE, CodeMove.fromOlderPair(newCode, binder.unit, vault, log))
+                assertEquals(RecoveryOpening.OPENED, CodeMove.fromOlderPair(old, binder.unit, vault, log))
+                binder.refreshSnapshot()
+                val after = stored(binder, card)
+                val codes = BinderCodes.sealedIn(after).toList()
+                assertEquals(2, codes.size)
+                assertTrue(codes.all { CodeStanding.of(it, keys()) == CodeStanding.CURRENT_PAIR })
+                codes.forEach { assertEquals(PIN, (vault.reveal(it, "PIN", session) as CodeOpening.Opened).code) }
+                assertEquals(before.updatedAt, after.updatedAt, "The app's own step")
+                assertEquals(2, keys().pairs.size, "The older pair stays for the codes a backup carries")
+                assertTrue(failures.isEmpty())
+            } finally {
+                binder.close()
+            }
+        }
+
+    @Test
+    fun `a damaged code stays sealed to its pair, and the old recovery code still opens the others`() =
+        runBlocking {
+            val binder = openBinder()
+            try {
+                vault.prepare(binderHoldsSealedToAPair = false)
+                val card = card(binder)
+                val old = (vault.recovery.code("Arată codul de recuperare", session) as RecoveryReveal.Shown).code
+                val alarm = stored(binder, card).keptFacts.items.single()
+                val broken = CustomFact(UUID.randomUUID(), "Cod poartă", damaged(alarm.value), isSecret = true)
+                binder.assets.setCustomFacts(stored(binder, card), listOf(alarm, broken))
+                phoneKeys.ours().forEach(phoneKeys::lose)
+                vault.checkAgain()
+                checkNotNull(vault.recovery.newCode())
+
+                assertEquals(RecoveryOpening.OPENED, CodeMove.fromOlderPair(old, binder.unit, vault, log))
+                binder.refreshSnapshot()
+                val standings = BinderCodes.sealedIn(stored(binder, card)).map { CodeStanding.of(it, keys()) }.toList()
+                assertEquals(2, standings.count { it == CodeStanding.CURRENT_PAIR }, "The others moved")
+                assertEquals(listOf(CodeStanding.OLDER_PAIR), standings.filter { it != CodeStanding.CURRENT_PAIR })
+                assertTrue(failures.isEmpty())
+            } finally {
+                binder.close()
+            }
+        }
+
+    /** [sealed] with its last byte changed: still sealed to its pair, opened by no key. */
+    private fun damaged(sealed: String): String {
+        val bytes = Base64.getDecoder().decode(sealed.removePrefix(SealedText.V2_PREFIX))
+        bytes[bytes.lastIndex] = (bytes.last().toInt() xor 1).toByte()
+        return SealedText.V2_PREFIX + Base64.getEncoder().encodeToString(bytes)
+    }
+
+    private val log = PersistenceLog { failures += it.step }
+
+    private fun keys(): CodeKeys =
+        checkNotNull(CodeKeys.read(MachineText.parse(File(folder, "secrets/keys.json").readText())))
 
     /** An electronic identity card with its PIN and a code under Date importante, sealed as before the keys. */
     private fun card(binder: OpenBinder): Asset {
