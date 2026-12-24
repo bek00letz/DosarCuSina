@@ -19,6 +19,7 @@ import com.ar.dosarcusina.store.templates.byKey
 import com.ar.dosarcusina.ui.capture.CaptureDestination
 import com.ar.dosarcusina.ui.capture.CaptureReviewState
 import com.ar.dosarcusina.ui.capture.sectionLocks
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -50,7 +51,7 @@ class CaptureSendingPlaceTest {
         try {
             test(binder, StoreCaptureFilingPort(binder = binder, stagingDocuments = CaptureDocumentStore()))
         } finally {
-            binder.close()
+            runBlocking { binder.close() }
         }
     }
 
