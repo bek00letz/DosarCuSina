@@ -16,7 +16,7 @@ Pe telefonul tău și în copiile de siguranță pe care le faci tu. Pe iPhone, 
 
 **Pe iPhone,** cu sincronizarea cu iCloud pornită, pe telefonul nou te conectezi la același cont iCloud, deschizi aplicația și dosarul vine singur.
 
-**Pe Android,** transferul de pe telefonul vechi pe cel nou, pe care ți-l oferă telefonul când îl pornești, aduce și dosarul, cu codurile secrete: pe telefonul nou le deschizi cu codul de recuperare, din Setări › Protecție. Cheia AI nu pleacă de pe telefonul vechi: o scrii din nou pe cel nou.
+**Pe Android,** transferul de pe telefonul vechi pe cel nou, pe care ți-l oferă telefonul când îl pornești, aduce și dosarul, cu codurile secrete: pe telefonul nou le deschizi cu codul de recuperare, din <span class="path">Setări › Protecție</span>. Cheia AI nu pleacă de pe telefonul vechi: o scrii din nou pe cel nou.
 
 **Pe orice telefon,** și de pe iPhone pe Android sau invers: pe telefonul vechi, în <span class="path">Setări › iCloud și copii de siguranță</span> pe iPhone sau <span class="path">Setări › Copie de siguranță</span> pe Android, apasă „Fă o copie de siguranță” și trimite-ți fișierul. Pe telefonul nou, în același loc, apasă „Pune înapoi o copie” și alege fișierul. De pe Android pe Android, o copie cu parolă aduce și codurile secrete.
 

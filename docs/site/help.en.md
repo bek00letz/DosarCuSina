@@ -16,7 +16,7 @@ On your phone and in the backups you make. On iPhone, also in your own iCloud wh
 
 **On iPhone,** with iCloud sync on, sign into the same iCloud account on the new phone, open the app and the binder comes by itself.
 
-**On Android,** the transfer from your old phone that the new one offers when you set it up brings the binder too, with its secret codes: on the new phone you open them with the recovery code, from Setări › Protecție. Your AI key doesn’t leave the old phone: you type it again on the new one.
+**On Android,** the transfer from your old phone that the new one offers when you set it up brings the binder too, with its secret codes: on the new phone you open them with the recovery code, from <span class="path">Setări › Protecție</span>. Your AI key doesn’t leave the old phone: you type it again on the new one.
 
 **On any phone,** iPhone to Android or the other way too: on the old phone, in <span class="path">Setări › iCloud și copii de siguranță</span> on iPhone or <span class="path">Setări › Copie de siguranță</span> on Android, tap “Fă o copie de siguranță” (make a backup) and send yourself the file. On the new phone, in the same place, tap “Pune înapoi o copie” (restore a backup) and choose the file. From Android to Android, a backup with a password brings the secret codes too.
 
