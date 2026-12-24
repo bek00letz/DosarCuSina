@@ -29,6 +29,7 @@ import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.BinderView
 import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.capture.CapturePlace
 import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.locks.RecordLock
 import com.ar.dosarcusina.store.view
@@ -323,6 +324,14 @@ class StoreCaptureFilingPort(
             filedBillSummary = duplicateBill?.existingEntry?.title,
             schedulesReminder = storePlan.touchesReminders,
         )
+    }
+
+    override fun headsForProtectedPlace(review: CaptureReviewState, snap: BinderSnapshot): Boolean {
+        // A section the review names that is gone counts as locked: the store's review would only keep the paper.
+        val destination = review.destination
+        val isGone = destination is UiCaptureDestination.ExistingAsset &&
+            snap.all(Tables.assets).none { it.id == destination.assetId }
+        return isGone || CapturePlace.isProtected(toStoreReview(review, snap), snap, binder.binderLocks(snap))
     }
 
     override suspend fun prepare(

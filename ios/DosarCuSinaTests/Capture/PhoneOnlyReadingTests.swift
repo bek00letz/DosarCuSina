@@ -179,11 +179,10 @@ struct PhoneOnlyReadingTests {
     @Test("Adding a bank card: neither the tap nor added pages reach the AI provider")
     func addingACardStaysOnThePhone() async throws {
         let calls = Calls()
-        let session = CaptureSession(payload: .text("Card"), reader: { _, cloud, _ in
+        let session = CaptureSession(payload: .text("Card"), sending: { _ in .init(isProtected: true, staysOnPhone: true) }, reader: { _, cloud, _ in
             calls.read(cloud: cloud)
             return self.reading(.other)
         }, automaticReading: { _, _ in .none })
-        session.destination = CaptureSession.Destination(isProtected: true, staysOnPhone: true)
         session.read()
         try await waitUntil("the reading to end") { session.result != nil }
         #expect(!session.providerMayRead(session.result))
@@ -198,7 +197,7 @@ struct PhoneOnlyReadingTests {
     @Test("A reading that is a bank card is never read again by the AI provider; one that isn't still is")
     func aCardReadingIsNeverSent() async throws {
         let calls = Calls()
-        let card = CaptureSession(payload: .text("Card"), reader: { _, cloud, _ in
+        let card = CaptureSession(payload: .text("Card"), sending: { _ in .init() }, reader: { _, cloud, _ in
             calls.read(cloud: cloud)
             return self.reading(.bankCard)
         }, automaticReading: { _, _ in .none })
@@ -208,7 +207,7 @@ struct PhoneOnlyReadingTests {
         try await Task.sleep(for: .milliseconds(20))
         #expect(calls.cloud == [false])
 
-        let policy = CaptureSession(payload: .text("RCA"), reader: { _, cloud, _ in
+        let policy = CaptureSession(payload: .text("RCA"), sending: { _ in .init() }, reader: { _, cloud, _ in
             calls.read(cloud: cloud)
             return self.reading(.rcaPolicy)
         }, automaticReading: { _, _ in .none })

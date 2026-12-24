@@ -376,7 +376,7 @@ struct CaptureSessionTests {
     func identityAsksOnce() async throws {
         let calls = Calls()
         func session() -> CaptureSession {
-            CaptureSession(payload: .text("CARTE DE IDENTITATE"), reader: { _, cloud, _ in
+            CaptureSession(payload: .text("CARTE DE IDENTITATE"), sending: { _ in .init() }, reader: { _, cloud, _ in
                 calls.read(cloud: cloud)
                 return self.result(.identityCard, document: nil)
             }, automaticReading: { _, _ in .askFirst })
