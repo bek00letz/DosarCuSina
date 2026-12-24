@@ -24,7 +24,6 @@ import com.ar.dosarcusina.archive.DossierArchiveWriter
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
-import com.ar.dosarcusina.store.security.SecretFieldError
 import com.ar.dosarcusina.ui.ds.DSValidation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -245,7 +244,8 @@ object BackupOperations {
      * password carries them opened, the phone's unlock asked once for all of them ([open]), which stands
      * for the backup's own question ([confirm]); one without a password carries none and opens none, and
      * asks only the backup's question. None when the person didn't confirm: no backup is made. Codes a
-     * passing refusal of the phone's key left closed stop the backup ([SecretFieldError.KeyUnavailable]).
+     * passing refusal of the phone's keys left closed stop the backup ([CodesDidNotOpen]): never one made
+     * with codes that should have opened and would open on no other phone.
      */
     suspend fun carrying(
         binder: OpenBinder,
@@ -261,10 +261,13 @@ object BackupOperations {
         if (codes.isEmpty()) return CodeCarrying.LeftOut.takeIf { confirm() }
         return when (val opened = open(codes)) {
             BackupCodes.NotAuthenticated -> null
-            BackupCodes.TryAgain -> throw SecretFieldError.KeyUnavailable()
+            BackupCodes.TryAgain -> throw CodesDidNotOpen()
             is BackupCodes.Opened -> CodeCarrying.Opened(opened.codes).takeIf { opened.asked || confirm() }
         }
     }
+
+    /** The codes didn't open just now, for something passing: no backup is made, trying again may open them. */
+    class CodesDidNotOpen : Exception("The codes didn't open just now")
 
     /**
      * Writes the whole binder for „Trimite” or „Salvează pe telefon”, in a folder of its own in the

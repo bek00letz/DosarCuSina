@@ -37,7 +37,7 @@ import com.ar.dosarcusina.archive.ArchiveImportMode
 import com.ar.dosarcusina.core.wording.DateStyle
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
-import com.ar.dosarcusina.store.security.SecretFieldError
+import com.ar.dosarcusina.ui.codes.RecoveryWording
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSButtonRole
 import com.ar.dosarcusina.ui.ds.DSDelayedProgress
@@ -234,8 +234,8 @@ private class BackupScreenState(
                     },
                     confirm = { confirmWholeBinder(reason) },
                 )
-            } catch (refused: SecretFieldError) {
-                failed(refused, makingACopy = true)
+            } catch (_: BackupOperations.CodesDidNotOpen) {
+                problem = BackupProblem(RecoveryWording.tryAgain, makingACopy = true)
                 null
             }
             if (codes == null) {

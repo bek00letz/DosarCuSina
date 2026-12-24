@@ -4,6 +4,7 @@ import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.core.text.SealedText
 import com.ar.dosarcusina.store.PersistenceLog
 import com.ar.dosarcusina.store.security.SecretFieldError
+import com.ar.dosarcusina.store.security.SecretSealer
 import com.ar.dosarcusina.ui.ds.SecretRevealOutcome
 import com.ar.dosarcusina.ui.locks.KeyAnswer
 import com.ar.dosarcusina.ui.locks.KeyPrompt
@@ -213,6 +214,81 @@ class CodeVaultTest {
     }
 
     @Test
+    fun `a backup's codes the phone's keys don't give just now stop the backup`() = runBlocking {
+        val sealed = vault().also { it.prepare(binderHoldsSealedToAPair = false) }.seal("0000")
+        assertTrue(keysFile().setReadable(false))
+        try {
+            val closed = vault().also { it.prepare(binderHoldsSealedToAPair = true) }
+            assertEquals(BackupCodes.TryAgain, closed.backups.open(listOf(sealed), BACKUP, session))
+            assertEquals(0, keyQuestions)
+        } finally {
+            keysFile().setReadable(true)
+        }
+    }
+
+    @Test
+    fun `a backup's codes whose phone key is gone travel as kept, and the backup asks its own question`() =
+        runBlocking {
+            val codes = vault().also { it.prepare(binderHoldsSealedToAPair = false) }
+            val sealed = codes.seal("0000")
+            phoneKeys.ours().forEach(phoneKeys::lose)
+            val opened = codes.backups.open(listOf(sealed), BACKUP, session) as BackupCodes.Opened
+            assertTrue(opened.codes.isEmpty())
+            assertFalse(opened.asked)
+            assertEquals(0, keyQuestions)
+            assertFalse(codes.isReady, "Only the recovery code opens the pair now")
+        }
+
+    @Test
+    fun `a backup asked for after readying the keys stopped short stops`() = runBlocking {
+        val sealed = vault().also { it.prepare(binderHoldsSealedToAPair = false) }.seal("0000")
+        val stopped = vault(Stops(phoneKeys))
+        assertThrows(IllegalStateException::class.java) { stopped.prepare(binderHoldsSealedToAPair = true) }
+        assertEquals(BackupCodes.TryAgain, stopped.backups.open(listOf(sealed), BACKUP, session))
+    }
+
+    @Test
+    fun `a key replaced while a backup's codes opened stops the backup, never that it is lost`() = runBlocking {
+        screenLock = false
+        val moving = MovesWhileOpening(phoneKeys)
+        val codes = vault(moving).also { it.prepare(binderHoldsSealedToAPair = false) }
+        val sealed = codes.seal("0000")
+        screenLock = true
+        moving.during = { codes.checkAgain() }
+        assertEquals(BackupCodes.TryAgain, codes.backups.open(listOf(sealed), BACKUP, session))
+        assertTrue(codes.isReady)
+        val again = codes.backups.open(listOf(sealed), BACKUP, session) as BackupCodes.Opened
+        assertEquals(mapOf(sealed to "0000"), again.codes)
+    }
+
+    @Test
+    fun `a code of the form before stops the backup while its key isn't given, and stays out once it opens no more`() =
+        runBlocking {
+            val before = legacy.seal("0000")
+            val notNow = object : SecretSealer {
+                override fun seal(plain: String): String = legacy.seal(plain)
+
+                override fun open(sealed: String): String = throw SecretFieldError.KeyUnavailable()
+            }
+            val waiting = CodeVault(
+                legacy = notNow,
+                phoneKeys = phoneKeys,
+                file = KeysFileStore(File(folder, "secrets")) {},
+                hasScreenLock = { screenLock },
+                log = PersistenceLog { failures += it.step },
+                random = random,
+                recoveryIterations = FEW_ROUNDS,
+            ).also { it.prepare(binderHoldsSealedToAPair = false) }
+            assertEquals(BackupCodes.TryAgain, waiting.backups.open(listOf(before), BACKUP, session))
+            val elsewhere = KeystoreSecretSealer.ephemeral().seal("1111")
+            val codes = vault().also { it.prepare(binderHoldsSealedToAPair = false) }
+            val opened = codes.backups.open(listOf(before, elsewhere), BACKUP, session) as BackupCodes.Opened
+            assertEquals(mapOf(before to "0000"), opened.codes)
+            assertFalse(opened.asked)
+            assertEquals(0, keyQuestions)
+        }
+
+    @Test
     fun `keys a phone doesn't open as it sealed them are never kept, and codes are sealed as before`() {
         val codes = vault(OtherPadding(phoneKeys)).also { it.prepare(binderHoldsSealedToAPair = false) }
         assertFalse(codes.isReady)
@@ -378,6 +454,7 @@ class CodeVaultTest {
     }
 
     private companion object {
+        const val BACKUP = "Fă o copie de siguranță a dosarului."
         const val FEW_ROUNDS = 1000
         const val SIZE = 2048
     }
