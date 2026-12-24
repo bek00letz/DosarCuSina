@@ -47,8 +47,11 @@ data class ImportPlan(val changes: BinderChanges, val result: ArchiveImportResul
  * - a built-in category takes the app's own definition ([BuiltIns], the shared catalog), and an
  *   archive brings only its order, whether it shows on the binder, its box and its lock;
  * - a lock is never made weaker: a category or a field locked on this phone stays locked;
- * - secrets (PIN codes, secret rows) never come from an archive, and the ones this phone keeps
- *   for the same records stay, in both modes ([SecretRules]);
+ * - codes (PIN codes, secret rows) come only from the archive's own list of them
+ *   (`data/secrets.json`), with the section they belong to ([IncomingCodes]): the archive's code
+ *   where the archive's copy of the section is written, sealed with this phone's key; an archive
+ *   never clears a code, so the phone's own stay wherever the archive carries none ([SecretRules]),
+ *   and one the phone can't take is left out and counted;
  * - parents follow the one rule of "Mută la…", so nothing is filed under itself;
  * - no record's last change is later than now;
  * - a record both here and in the archive is merged by one rule, whatever its type ([ArchiveMerge]);
@@ -75,6 +78,8 @@ class DossierImporter(
     private val builtIns: BuiltIns,
     /** False for a binder that syncs: a backup's examples stay out. Android's binder doesn't sync yet. */
     private val keepsExamples: Boolean = true,
+    /** Seals the codes the archive carries as the code itself, and knows those it carries sealed. */
+    codes: PhoneCodes = PhoneCodes.NONE,
 ) {
     private var inserted = 0
     private var updated = 0
@@ -82,6 +87,7 @@ class DossierImporter(
     private var movedToTop = 0
     private val locks = LinkedHashMap<String, Boolean>()
     private val phone = PhoneKeeps.capture(binder)
+    private val incoming = IncomingCodes(pack, codes)
 
     private val templates = Table(binder.templates, BinderTemplate::key, BinderTemplate::updatedAt)
     private val assets = Table(binder.assets, BinderAsset::id, BinderAsset::updatedAt)
@@ -121,7 +127,7 @@ class DossierImporter(
         val out = removed.copy(issuerLessons = removed.issuerLessons + contradicted.filter { it in lessons.onThePhone })
         return ImportPlan(
             BinderChanges(Links.without(written, out), out, locks),
-            ArchiveImportResult(inserted, updated, skipped, movedToTop),
+            ArchiveImportResult(inserted, updated, skipped, movedToTop, incoming.notBack),
         )
     }
 
@@ -292,7 +298,11 @@ class DossierImporter(
         for (dto in pack.assets.filter { keeps(it.isExample) }) {
             val id = id(dto.id, DossierV3.Path.ASSETS)
             val here = when (val placement = place(id, dto.updatedAt, assets)) {
-                Placement.Keep -> continue
+                Placement.Keep -> {
+                    // The phone's copy stays; only a code of it that no longer opens may take the backup's.
+                    keepCodesOf(id, dto.updatedAt)
+                    continue
+                }
                 is Placement.Write -> placement.here
             }
             // Choice values written as display text (v2 backups, older builds) become option keys.
@@ -302,7 +312,7 @@ class DossierImporter(
             val asset = BinderAsset(
                 id = id, templateKey = dto.templateKey, name = dto.name, parentId = here?.parentId,
                 symbolOverride = dto.symbolOverride, tintOverride = dto.tintOverride, notes = dto.notes,
-                // Secrets this phone keeps for the record stay; an archive never brings any.
+                // The codes this phone keeps for the record stay; the archive's own are laid over them below.
                 values = SecretRules.keepingLocalSecrets(values, phone.secrets[id] ?: FieldValues(), fields),
                 customFacts = SecretRules.keepingLocalSecretFacts(
                     dto.customFacts ?: emptyFacts(),
@@ -311,10 +321,24 @@ class DossierImporter(
                 photo = dto.photoPath?.let(pack.files::file),
                 isExample = dto.isExample, createdAt = clamped(dto.createdAt), updatedAt = changeTime(dto.updatedAt),
             )
-            assets.write(asset)
-            written += asset to dto.parentId
+            // The archive's codes over the phone's, for this copy of the section.
+            val laid = incoming.laid(asset, fields)
+            assets.write(laid)
+            written += laid to dto.parentId
         }
         linkParents(written)
+    }
+
+    /**
+     * The phone's copy of section [id] stays, with the backup's code only where the phone's own no
+     * longer opens and both copies are the same version: the same change time, as an archive writes
+     * times (to the second).
+     */
+    private fun keepCodesOf(id: UUID, changedAt: Instant?) {
+        val here = assets[id] ?: return
+        val sameVersion = changeTime(changedAt).epochSecond == here.updatedAt.epochSecond
+        val laid = incoming.overDead(here, sameVersion, fieldsByCategory[here.templateKey])
+        if (laid != here) assets.write(laid)
     }
 
     /**

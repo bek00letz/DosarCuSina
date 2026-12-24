@@ -49,16 +49,21 @@ object ArchiveOpening {
      * end as [ArchiveError.Incomplete], a chunk changed after it was made as a damaged part
      * ([ArchiveError.ChecksumMismatch]), a header that isn't one as [ArchiveError.NotADossier].
      */
-    fun <T> opened(source: ArchiveByteSource, password: String?, body: (ArchiveByteSource) -> T): T {
+    fun <T> opened(source: ArchiveByteSource, password: String?, body: (ArchiveByteSource) -> T): T =
+        openedTelling(source, password) { plain, _ -> body(plain) }
+
+    /** The same, telling [body] whether the archive had a password: only one with a password carries a code itself. */
+    fun <T> openedTelling(source: ArchiveByteSource, password: String?, body: (ArchiveByteSource, Boolean) -> T): T {
         var plain = source
-        if (ArchiveEncryption.isEncrypted(source)) {
+        val isProtected = ArchiveEncryption.isEncrypted(source)
+        if (isProtected) {
             ensure(password != null) { ArchiveError.NeedsPassword }
             // No archive is protected with an empty password (`MINIMUM_PASSWORD_LENGTH`): nothing
             // was typed, which says nothing about the file.
             ensure(!password.isNullOrEmpty()) { ArchiveError.NoPasswordTyped }
             plain = inArchiveWords { ArchiveEncryption.DecryptingSource(source, password.orEmpty()) }
         }
-        return inArchiveWords { body(plain) }
+        return inArchiveWords { body(plain, isProtected) }
     }
 
     /** A protected archive's failures, anywhere in it, as the archive's own. */
