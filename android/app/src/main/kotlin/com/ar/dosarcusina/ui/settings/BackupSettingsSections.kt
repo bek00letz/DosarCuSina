@@ -102,6 +102,9 @@ private class BackupScreenState(
     /** The binder's codes closed on this phone, read as the password sheet opens ([choosePassword]). */
     var codesClosedHere by mutableIntStateOf(0)
         private set
+
+    /** The count is being read for the sheet: a second tap waits for it. */
+    private var readingCodes = false
     var lockedFile by mutableStateOf<BackupOperations.LockedFile?>(null)
     var pendingImport by mutableStateOf<BackupOperations.PendingImport?>(null)
     var resultText by mutableStateOf<String?>(null)
@@ -120,10 +123,16 @@ private class BackupScreenState(
      * there from the first frame and nothing moves under the person's eyes.
      */
     fun choosePassword() {
-        if (work != null) return
+        // A second tap while the count is read, or while the sheet is up, starts nothing.
+        if (work != null || readingCodes || isChoosingPassword) return
+        readingCodes = true
         scope.launch {
-            codesClosedHere = BackupOperations.codesClosedHere(binder)
-            isChoosingPassword = true
+            try {
+                codesClosedHere = BackupOperations.codesClosedHere(binder)
+                isChoosingPassword = true
+            } finally {
+                readingCodes = false
+            }
         }
     }
 

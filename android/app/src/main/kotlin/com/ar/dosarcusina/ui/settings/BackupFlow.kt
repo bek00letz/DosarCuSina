@@ -26,6 +26,7 @@ import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.ds.DSValidation
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -278,10 +279,15 @@ object BackupOperations {
         }
     }
 
-    /** How many of the binder's codes are closed on this phone ([CodeVault.Backups.closedHere]). */
-    suspend fun codesClosedHere(binder: OpenBinder): Int = withContext(Dispatchers.IO) {
-        (binder.sealer as? CodeVault)?.backups?.closedHere(binder.archiveService.codesKept()) ?: 0
-    }
+    /**
+     * How many of the binder's codes are closed on this phone ([CodeVault.Backups.closedHere]). The
+     * note it gives is only extra: a count that can't be read is none, and the sheet opens without it.
+     */
+    suspend fun codesClosedHere(binder: OpenBinder): Int = runCatching {
+        withContext(Dispatchers.IO) {
+            (binder.sealer as? CodeVault)?.backups?.closedHere(binder.archiveService.codesKept()) ?: 0
+        }
+    }.getOrElse { failure -> if (failure is CancellationException) throw failure else 0 }
 
     /** The codes didn't open just now, for something passing: no backup is made, trying again may open them. */
     class CodesDidNotOpen : Exception("The codes didn't open just now")
