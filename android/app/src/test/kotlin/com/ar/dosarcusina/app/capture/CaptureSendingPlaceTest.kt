@@ -19,6 +19,8 @@ import com.ar.dosarcusina.store.templates.byKey
 import com.ar.dosarcusina.ui.capture.CaptureDestination
 import com.ar.dosarcusina.ui.capture.CaptureReviewState
 import com.ar.dosarcusina.ui.capture.sectionLocks
+import com.ar.dosarcusina.ui.locks.LockPrompt
+import com.ar.dosarcusina.ui.locks.UnlockSession
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -73,6 +75,13 @@ class CaptureSendingPlaceTest {
         refreshSnapshot()
     }
 
+    /** Opens a category that starts locked (a person's documents), as Setări does after the phone's unlock. */
+    private fun OpenBinder.open(key: String) {
+        val lowering = runBlocking { UnlockSession(LockPrompt.Direct).confirmLowering("Confirmă că ești tu.") }
+        templates.setSensitive(snapshot.value.all(Tables.templates).byKey().getValue(key), false, lowering)
+        refreshSnapshot()
+    }
+
     private fun OpenBinder.section(name: String, key: String) =
         assets.create(name, snapshot.value.all(Tables.templates).byKey().getValue(key), FieldValues()).also {
             refreshSnapshot()
@@ -98,6 +107,8 @@ class CaptureSendingPlaceTest {
     @Test
     fun `a personal document under an open person is protected when the documents' category is locked`() =
         withBinder { binder, port ->
+            // A person's documents start locked: opened here, so the lock below is the one that decides.
+            binder.open(BuiltInTemplates.Key.DOCUMENTS)
             val person = binder.section("Ana", BuiltInTemplates.Key.MEMBER)
             val underPerson = CaptureDestination.ExistingAsset(person.id)
             assertFalse(port.heads(binder, CaptureDocumentKind.IDENTITY_CARD, underPerson))

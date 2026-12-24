@@ -7,10 +7,12 @@ import com.ar.dosarcusina.core.capture.CaptureSuggestion
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.TestBinderStore
 import com.ar.dosarcusina.store.locks.BinderLocks
+import com.ar.dosarcusina.store.locks.LockLowering
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.Attachment
 import com.ar.dosarcusina.store.sections.AssetActions
 import com.ar.dosarcusina.store.templates.byKey
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -30,6 +32,16 @@ class CapturePlaceTest {
     private fun lock(key: String) {
         val locked = binder.locks.setLock(template(key), locked = true, lowering = null, now = binder.now)
         binder.unit.perform { step -> step.update(locked) }
+    }
+
+    /** Opens a category that starts locked (a person's documents), as the person does after the phone's unlock. */
+    private fun open(key: String) {
+        val confirmation = object : LockLowering.Confirmation() {
+            override suspend fun confirmed(reason: String): Boolean = true
+        }
+        val lowering = runBlocking { confirmation.confirmLowering("Confirmă că ești tu.") }
+        val opened = binder.locks.setLock(template(key), locked = false, lowering = lowering, now = binder.now)
+        binder.unit.perform { step -> step.update(opened) }
     }
 
     private fun locks(): BinderLocks = binder.snapshot().let { snap ->
@@ -83,22 +95,27 @@ class CapturePlaceTest {
 
     @Test
     fun `a personal document is protected by the category it is filed in under an open person`() {
+        // A person's documents start locked: opened here, so the lock below is the one that decides.
+        open(BuiltInTemplates.Key.DOCUMENTS)
         val person = section("Ana", BuiltInTemplates.Key.MEMBER)
-        lock(BuiltInTemplates.Key.DOCUMENTS)
         val underPerson = review(
             CaptureDocumentKind.IDENTITY_CARD,
             CaptureReview.Destination.NewSection(BuiltInTemplates.Key.DOCUMENTS, "Carte de identitate"),
         ).also { it.selectedHolder = person }
+        assertFalse(isProtected(underPerson))
+        lock(BuiltInTemplates.Key.DOCUMENTS)
         assertTrue(isProtected(underPerson))
     }
 
     @Test
     fun `a personal document for a new person is protected by the person's category`() {
-        lock(BuiltInTemplates.Key.MEMBER)
+        open(BuiltInTemplates.Key.DOCUMENTS)
         val forNewPerson = review(
             CaptureDocumentKind.IDENTITY_CARD,
             CaptureReview.Destination.NewSection(BuiltInTemplates.Key.DOCUMENTS, "Carte de identitate"),
         ).also { it.newHolderName = "Ana" }
+        assertFalse(isProtected(forNewPerson))
+        lock(BuiltInTemplates.Key.MEMBER)
         assertTrue(isProtected(forNewPerson))
     }
 
