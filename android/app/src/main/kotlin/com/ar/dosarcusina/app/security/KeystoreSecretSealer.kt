@@ -53,6 +53,15 @@ object KeystoreSecretSealer {
     /** Hardware-backed Android Keystore AES-256-GCM sealer for this phone's PIN and secret codes. */
     fun android(): SecretSealer = CipherSecretSealer(AndroidKeystoreCipher(alias = SECRET_KEY_ALIAS))
 
+    /**
+     * Takes the key of [android]'s sealer off the phone, once no code needs it (`LegacyCodes`): codes are
+     * sealed to the binder's pair since, and the codes it sealed before have moved to it (`CodeMove`).
+     */
+    fun forgetAndroidKey() = AndroidKeystoreCipher(alias = SECRET_KEY_ALIAS).forget()
+
+    /** Whether the key of [android]'s sealer is on the phone: once it went, nothing is asked about it again. */
+    fun androidKeyKept(): Boolean = AndroidKeystoreCipher(alias = SECRET_KEY_ALIAS).isKept()
+
     /** Ephemeral pure-JVM AES-256-GCM sealer for unit tests and in-memory graphs. */
     fun ephemeral(): SecretSealer = CipherSecretSealer(JvmAesGcmCipher())
 }

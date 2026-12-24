@@ -22,9 +22,11 @@ import com.ar.dosarcusina.app.security.AndroidKeyPrompt
 import com.ar.dosarcusina.app.security.AndroidLockPrompt
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.app.security.codes.BinderCodes
+import com.ar.dosarcusina.app.security.codes.CodeMove
 import com.ar.dosarcusina.app.security.codes.CodeVault
 import com.ar.dosarcusina.app.security.codes.KeysFileStore
 import com.ar.dosarcusina.app.security.codes.KeystorePhoneKeys
+import com.ar.dosarcusina.app.security.codes.LegacyCodes
 import com.ar.dosarcusina.app.share.AndroidInboxNoticeCenter
 import com.ar.dosarcusina.app.share.CaptureInboxPreviewer
 import com.ar.dosarcusina.app.sideeffects.AndroidMidnightAlarm
@@ -98,8 +100,13 @@ class DosarApplication : Application() {
         ReminderChannels.ensure(this)
         val notificationClient = AndroidNotificationClient(this, places.reminders, log)
         val deviceSecurity = AndroidDeviceSecurity(this)
+        val legacy = LegacyCodes(
+            KeystoreSecretSealer.android(),
+            keyKept = { KeystoreSecretSealer.androidKeyKept() },
+            forgetKey = { KeystoreSecretSealer.forgetAndroidKey() },
+        )
         val codes = CodeVault(
-            legacy = KeystoreSecretSealer.android(),
+            legacy = legacy,
             phoneKeys = KeystorePhoneKeys(hasScreenLock = deviceSecurity::hasScreenLock),
             file = KeysFileStore(places.secrets, ::syncFolder),
             hasScreenLock = deviceSecurity::hasScreenLock,
@@ -120,6 +127,15 @@ class DosarApplication : Application() {
                 log,
                 debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
             ),
+            // At the first start with no code of the first form left, its key goes.
+            binderStarts = { binder ->
+                log.attempt(FORGETTING_FIRST_FORM) {
+                    legacy.forgetUnlessNeeded(
+                        stillNeeded = { BinderCodes.holdsFormBefore(binder.snapshot.value) },
+                        writtenThrough = { binder.store.writtenThrough() },
+                    )
+                }
+            },
         )
         graph.start(scope)
         // The codes' keys are readied once the binder is open, away from it: until then codes are sealed and
@@ -128,8 +144,14 @@ class DosarApplication : Application() {
             val binder = graph.binder.filterIsInstance<BinderState.Ready>().first().binder
             codes.prepare(binderHoldsSealedToAPair = BinderCodes.holdsSealedToAPair(binder.snapshot.value))
             // The phone's screen lock, set or taken away while the app runs, and keys that couldn't be read
-            // just now, are followed each time the app is back in front, not only at the next start.
-            snapshotFlow { unlockSession.locksApply to unlockSession.timesInFront }.collect { codes.checkAgain() }
+            // just now, are followed each time the app is back in front, not only at the next start. Codes
+            // of the first form move to the pair once it is ready; one that didn't is tried again then.
+            snapshotFlow { unlockSession.locksApply to unlockSession.timesInFront }.collect {
+                codes.checkAgain()
+                (graph.binder.value as? BinderState.Ready)?.binder?.let { open ->
+                    CodeMove.follow(open.snapshot.value, open.unit, codes, legacy, log)
+                }
+            }
         }
         TimeChanges.listenWhileRunning(this)
     }
@@ -153,3 +175,5 @@ class DosarApplication : Application() {
 
 /** The app's one graph, from any of its contexts: an activity's, a screen's (`LocalContext.current`). */
 val Context.appGraph: AppGraph get() = (applicationContext as DosarApplication).graph
+
+private const val FORGETTING_FIRST_FORM = "codes.forgetFirstFormKey"

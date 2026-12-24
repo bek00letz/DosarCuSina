@@ -105,6 +105,11 @@ class AppGraph(
     midnightAlarm: MidnightAlarm = MidnightAlarm.NONE,
     /** What says a step runs on the main thread ([MainThreadSaves.android] in [DosarApplication]); none in tests. */
     private val mainThread: MainThreadSaves = MainThreadSaves.NONE,
+    /**
+     * What happens as each binder starts, before anything of this run can hold one of its records (a
+     * form, an undo): in [DosarApplication], the codes' key of before let go of once no code needs it.
+     */
+    private val binderStarts: (OpenBinder) -> Unit = {},
     /** The moment a step saves when it has no clock of its own; last, so a test can pass it as a trailing lambda. */
     private val clock: () -> Instant = Instant::now,
 ) {
@@ -269,6 +274,7 @@ class AppGraph(
         binder.unit.perform(ChangeOrigin.APP) { it.all(Tables.templates).size }
         binder.launch.prepare(clock())
         binder.refreshSnapshot()
+        binderStarts(binder)
     }
 
     private fun assemble(store: BinderStore): OpenBinder {
