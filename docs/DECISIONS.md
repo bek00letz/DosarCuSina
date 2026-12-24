@@ -6,6 +6,13 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ---
 
+## 2026-12-24
+
+### The automatic reading goes by the place the review proposes
+- **Decided:** with "Citește automat când nu sunt sigur" on, whether a page is headed for a protected place is read off the review its reading makes, the one the person sees, just before anything is sent: the section it proposes and what that is under, a new section's category, the category it is filed in under a person or a home, the section that already keeps the same paper, and the suggested categories while no place is chosen. A protected place asks once ("Trimit poza la Gemini?"), as before; an open one is read by itself. *Why:* the place is only known once the document is read, and one answer for the review and the question can't drift apart.
+- **Decided:** a paper read where no review shows (the visit form, "Am rezolvat") is read on the phone: those screens have no place to ask, or to show a second reading.
+- **Extends:** "with "Citește automat când nu sunt sigur" on, a page is sent by itself only when the phone is sure it is not an identity document", whose rule stays.
+
 ## 2026-12-22
 
 ### Codes go into a backup with a password (owner)

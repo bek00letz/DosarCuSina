@@ -178,19 +178,16 @@ struct PersonalDocumentTests {
         let templates = try TemplateStore(context: context).templatesByKey()
         // „Adaugă un document” on their page: capture decides, nothing is forced.
         let input = CaptureFlowInput(payload: .text("Diplomă"), preferredAssetID: corina.id, fromPersonsDocuments: .captureDecides)
-        #expect(!input.filesAsPersonalDocument)
-        #expect(CaptureFlowInput(payload: .text("Pașaport"), preferredAssetID: corina.id, fromPersonsDocuments: .personalDocument).filesAsPersonalDocument)
+        let asOneOfTheirs = CaptureFlowInput(payload: .text("Pașaport"), preferredAssetID: corina.id, fromPersonsDocuments: .personalDocument)
 
-        func review(_ kind: CaptureDocumentKind) -> CaptureReview {
-            var review = CaptureReview(
-                result: CaptureResult(kind: kind, kindConfidence: 0.9, fields: [], suggestions: [], reminder: nil,
-                                      recognizedText: "", barcodes: [], document: nil, notices: []),
-                assets: [corina], context: context
-            )
-            review.destination = .asset(corina.id)
-            review.filesAsPersonalDocument = input.filesAsPersonalDocument
-            return review
+        func review(_ kind: CaptureDocumentKind, from other: CaptureFlowInput? = nil) -> CaptureReview {
+            (other ?? input).start.review(of: CaptureResult(kind: kind, kindConfidence: 0.9, fields: [], suggestions: [], reminder: nil,
+                                                 recognizedText: "", barcodes: [], document: nil, notices: []),
+                               assets: [corina], context: context)
         }
+        #expect(review(.other).destination == .asset(corina.id))
+        #expect(!review(.other).filesAsPersonalDocument)
+        #expect(review(.other, from: asOneOfTheirs).filesAsPersonalDocument)
         // One of their own documents becomes its own section, with reminders.
         #expect(CaptureDocumentKind.passport.isPersonalDocument)
         #expect(CaptureFiler.filedTemplateKey(for: review(.passport), destinationTemplateKey: BuiltInTemplates.Key.member, templates: templates) == BuiltInTemplates.Key.documents)
