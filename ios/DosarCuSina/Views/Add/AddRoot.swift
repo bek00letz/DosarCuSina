@@ -38,6 +38,7 @@ struct AddRoot: View {
             .padding(DS.Space.m)
             .dsReadableWidth()
         }
+        .dsSwipeActionsContainer()
         .background(DS.Palette.background)
         .navigationTitle("Adaugă")
         .dsAnimation(value: pending.map(\.id))
@@ -189,6 +190,7 @@ struct AddRoot: View {
 
     private func inboxRow(_ item: InboxItem) -> some View {
         let row = row(item)
+        let removal = InboxWording.removal(of: item)
         let picture = row.showsThumbnail ? inbox.thumbnails[item.id].map { Image(uiImage: $0) } : nil
         return Button { open(item) } label: {
             DSListRow(
@@ -204,9 +206,12 @@ struct AddRoot: View {
         .buttonStyle(.plain)
         .contextMenu {
             Button("Verifică", systemImage: "doc.text.magnifyingglass") { open(item) }
-            Button("Șterge", systemImage: "trash", role: .destructive) { dismiss(item) }
+            Button(removal, systemImage: "trash", role: .destructive) { dismiss(item) }
         }
-        .accessibilityAction(named: Text("Șterge")) { dismiss(item) }
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button(removal, systemImage: "trash", role: .destructive) { dismiss(item) }
+        }
+        .accessibilityAction(named: Text(verbatim: removal)) { dismiss(item) }
         .accessibilityHint(row.isProtected ? Text("Deschide după deblocare, ca să verifici și să salvezi.") : Text("Deschide ca să verifici și să salvezi."))
     }
 
@@ -261,7 +266,7 @@ struct AddRoot: View {
 
     /// Hides the item at once and removes it for good once its toast is gone.
     private func dismiss(_ item: InboxItem) {
-        toast = inbox.dismissal(of: item, title: row(item).title)
+        toast = inbox.dismissal(of: item, title: row(item).name)
     }
 
     private func show(_ result: CaptureFlowResult) {

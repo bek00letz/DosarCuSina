@@ -10,8 +10,9 @@ import Foundation
 ///   is made of ("Un PDF", "O poză", "Poze", "Un text").
 /// - **Line under it:** the file's name when the title is the reading, the pages ("3
 ///   pagini") and when it arrived.
-/// - **A document captured in the app and not saved** (`InboxItem.capture`) says when it was
-///   started instead of when it arrived.
+/// - **A document captured in the app and not saved** (`InboxItem.capture`) starts with
+///   „Nesalvat” („Nesalvat · Factură ENGIE Romania S.A.”), says when it was started instead of
+///   when it arrived, and is given up with „Renunță”, where a shared one has „Șterge”.
 /// - **Nothing that may not be shown:** every name goes through `SearchPrivacy.outsideText`
 ///   (no CNP, no card number, no sealed value). While a section lock is closed, an item
 ///   read as belonging to a locked category is only "Document protejat", with no name, no
@@ -19,13 +20,23 @@ import Foundation
 enum InboxWording {
     /// What one row shows.
     struct Row: Equatable {
-        var title: String
+        /// What it is, as the toast names it once it is taken out („Am scos „…” din De verificat.”).
+        var name: String
+        /// Captured in the app and not saved, and not hidden by a lock: the title says so.
+        var saysUnsaved = false
         var detail: String
         var symbol: String
         /// The first page's picture may be drawn.
         var showsThumbnail: Bool
         /// It belongs to a locked category: opening it asks to unlock first.
         var isProtected: Bool
+
+        /// „Factură ENGIE Romania S.A.”, or „Nesalvat · Factură ENGIE Romania S.A.”.
+        var title: String {
+            saysUnsaved
+                ? String(localized: "Nesalvat · \(name)", comment: "De verificat: the title of a document captured in the app and not saved; what it is follows.")
+                : name
+        }
     }
 
     /// The row for an item.
@@ -40,21 +51,22 @@ enum InboxWording {
         now: Date = Date(),
         calendar: Calendar = .dosar
     ) -> Row {
-        let received = item.capture == nil ? received(item.receivedAt, now: now, calendar: calendar) : started(item.receivedAt, now: now, calendar: calendar)
+        let isUnsaved = item.capture != nil
+        let received = !isUnsaved ? received(item.receivedAt, now: now, calendar: calendar) : started(item.receivedAt, now: now, calendar: calendar)
         let pageCount = preview?.pageCount ?? (item.payload == .images ? item.files.count : 1)
         let pages = pageCount > 1 ? String(localized: "\(pageCount) pagini", locale: .dosarDefault, comment: "How many pages a document shared from another app has: „3 pagini”. Only shown for two or more.") : nil
         let isClosed = !isSessionUnlocked && !lockedCategories.isEmpty
 
         if isClosed, belongsToLocked(item, preview: preview, lockedCategories: lockedCategories) {
-            return Row(title: LockedWording.document,
+            return Row(name: LockedWording.document,
                        detail: joined([pages, received]), symbol: "lock.fill", showsThumbnail: false, isProtected: true)
         }
         if item.isPractice {
-            return Row(title: String(localized: "Factură de probă"), detail: joined([pages, received]), symbol: symbol(item), showsThumbnail: preview?.hasThumbnail == true, isProtected: false)
+            return Row(name: String(localized: "Factură de probă"), detail: joined([pages, received]), symbol: symbol(item), showsThumbnail: preview?.hasThumbnail == true, isProtected: false)
         }
         // Not read yet while a lock is closed: it might be a locked category's, so it names nothing.
         if isClosed, preview == nil {
-            return Row(title: madeOf(item, sender: nil), detail: joined([pages, received]), symbol: symbol(item), showsThumbnail: false, isProtected: false)
+            return Row(name: madeOf(item, sender: nil), saysUnsaved: isUnsaved, detail: joined([pages, received]), symbol: symbol(item), showsThumbnail: false, isProtected: false)
         }
 
         let name = cleanedName(item.originalName)
@@ -62,9 +74,9 @@ enum InboxWording {
         if let reading = preview?.title {
             let origin = name ?? sender.map { String(localized: "Din \($0)", comment: "De verificat: the app a file came from, e.g. „Din WhatsApp”.") }
             let shownOrigin = origin.flatMap { RomanianText.fold($0) == RomanianText.fold(reading) ? nil : $0 }
-            return Row(title: reading, detail: joined([shownOrigin, pages, received]), symbol: symbol(item), showsThumbnail: preview?.hasThumbnail == true, isProtected: false)
+            return Row(name: reading, saysUnsaved: isUnsaved, detail: joined([shownOrigin, pages, received]), symbol: symbol(item), showsThumbnail: preview?.hasThumbnail == true, isProtected: false)
         }
-        return Row(title: name ?? madeOf(item, sender: sender), detail: joined([pages, received]), symbol: symbol(item),
+        return Row(name: name ?? madeOf(item, sender: sender), saysUnsaved: isUnsaved, detail: joined([pages, received]), symbol: symbol(item),
                    showsThumbnail: preview?.hasThumbnail == true, isProtected: false)
     }
 
@@ -90,9 +102,12 @@ enum InboxWording {
             : String(localized: "Deschide ce ai început", comment: "Face ID reason: open a document captured in the app and not saved, which belongs to a locked section.")
     }
 
-    /// The short title used in the toast after a dismissal ("Am scos „…” din De verificat.").
-    static func title(_ item: InboxItem, preview: InboxPreview?, lockedCategories: Set<String>, isSessionUnlocked: Bool) -> String {
-        row(for: item, preview: preview, lockedCategories: lockedCategories, isSessionUnlocked: isSessionUnlocked).title
+    /// What takes an item out of De verificat, in its menu, its swipe and VoiceOver's actions:
+    /// „Renunță” gives up what was started here, „Șterge” removes what another app sent.
+    static func removal(of item: InboxItem) -> String {
+        item.capture == nil
+            ? String(localized: "Șterge")
+            : String(localized: "Renunță", comment: "Takes a document captured in the app and not saved out of De verificat.")
     }
 
     // MARK: Names

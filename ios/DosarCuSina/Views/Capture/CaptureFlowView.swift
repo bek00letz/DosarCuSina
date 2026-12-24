@@ -199,8 +199,8 @@ struct CaptureFlowView: View {
     private func inboxDismissal(of item: InboxItem) -> DSToast {
         let inbox = IntakeInbox.shared
         // The person opened it, so it is unlocked here whatever its category.
-        let title = inbox.row(for: item, lockedCategories: [], isSessionUnlocked: true).title
-        return inbox.dismissal(of: item, title: title)
+        let name = inbox.row(for: item, lockedCategories: [], isSessionUnlocked: true).name
+        return inbox.dismissal(of: item, title: name)
     }
 
     private func finish(_ result: CaptureFlowResult) {

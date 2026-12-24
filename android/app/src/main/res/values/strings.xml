@@ -2013,6 +2013,8 @@
     <string name="app_mutat_in_arhiva_a23bdb">Mutat în arhivă</string>
     <!-- iOS: Mutat la „%@” -->
     <string name="app_mutat_la_x_1e9f71">Mutat la „%1$s”</string>
+    <!-- iOS: Nesalvat · %@ -->
+    <string name="app_nesalvat_x_40bb4e">Nesalvat · %1$s</string>
     <string name="app_nescris_15aab4">Nescris</string>
     <string name="app_nicio_asigurare_in_dosar_99c9e7">Nicio asigurare în dosar</string>
     <string name="app_nicio_garantie_inca_96ce61">Nicio garanție încă</string>

@@ -239,7 +239,26 @@ struct UnsavedCaptureTests {
         #expect(CaptureStart(nil, in: context) == CaptureStart())
     }
 
-    @Test("Its row says when it was started, and names nothing when it is headed for a locked category")
+    @Test("It comes first, above what other apps sent later")
+    func comesFirst() async throws {
+        let unsaved = capture(self.intake(), inFront: false)
+        unsaved.keep(.text("Poliță"), at: try place(review(reading())))
+        await unsaved.work?.value
+        let started = try #require(inbox.items().first)
+        func share(_ seconds: TimeInterval) throws -> UUID {
+            let staging = try inbox.makeStagingFolder()
+            let name = try inbox.stage(data: Data("Factură".utf8), fileExtension: "txt", into: staging, index: 0)
+            return try inbox.commit(staging: staging, payload: .text, files: [name], originalName: nil,
+                                    receivedAt: started.receivedAt.addingTimeInterval(seconds)).id
+        }
+        let older = try share(60), newer = try share(120)
+
+        let order = [started.id, newer, older]
+        #expect(intake().waiting.map(\.id) == order)
+        #expect(inbox.waitingItems()?.map(\.id) == order, "One order, whoever reads")
+    }
+
+    @Test("Its row says it isn't saved and when it was started, and names nothing when it is headed for a locked category")
     func itsRow() {
         func row(headedFor: [String]?, unlocked: Bool = false) -> InboxWording.Row {
             let item = InboxItem(receivedAt: day, payload: .images, files: ["file-1.heic"], originalName: nil, isPractice: false,
@@ -248,10 +267,25 @@ struct UnsavedCaptureTests {
             return InboxWording.row(for: item, preview: preview, lockedCategories: [Key.health], isSessionUnlocked: unlocked, now: day, calendar: .bucharest)
         }
         let open = row(headedFor: [Key.vehicle])
-        #expect(open.title == "Poliță RCA" && open.detail.contains("Început azi") && !open.isProtected)
-        #expect(row(headedFor: [Key.health]).title == LockedWording.document)
+        #expect(open.title == "Nesalvat · Poliță RCA" && open.detail.contains("Început azi") && !open.isProtected)
+        #expect(open.name == "Poliță RCA", "The toast names the document alone")
+        let locked = row(headedFor: [Key.health])
+        #expect(locked.title == LockedWording.document && locked.name == LockedWording.document)
         #expect(row(headedFor: nil).isProtected, "A place that isn't known counts as locked")
         #expect(!row(headedFor: [Key.health], unlocked: true).isProtected)
+    }
+
+    @Test("Before it is read it says what it is made of, and „Renunță” takes it out where a shared one has „Șterge”")
+    func notReadYet() {
+        func item(_ capture: InboxItem.Capture?) -> InboxItem {
+            InboxItem(receivedAt: day, payload: .images, files: ["file-1.heic"], originalName: nil, isPractice: false, capture: capture)
+        }
+        func title(_ item: InboxItem) -> String {
+            InboxWording.row(for: item, preview: nil, lockedCategories: [], isSessionUnlocked: true, now: day, calendar: .bucharest).title
+        }
+        let started = item(InboxItem.Capture(headedFor: [Key.vehicle])), shared = item(nil)
+        #expect(title(started) == "Nesalvat · O poză" && title(shared) == "O poză")
+        #expect(InboxWording.removal(of: started) == "Renunță" && InboxWording.removal(of: shared) == "Șterge")
     }
 
     @Test("A review's changes go once their item is gone, and stay while it waits")

@@ -1511,6 +1511,7 @@
    "Mutat în „%@”": {"name": "app_mutat_in_x_89ede7", "args": ["text"], "text": "Mutat în „%1$s”"},
    "Mutat în arhivă": {"name": "app_mutat_in_arhiva_a23bdb", "args": [], "text": "Mutat în arhivă"},
    "Mutat la „%@”": {"name": "app_mutat_la_x_1e9f71", "args": ["text"], "text": "Mutat la „%1$s”"},
+   "Nesalvat · %@": {"name": "app_nesalvat_x_40bb4e", "args": ["text"], "text": "Nesalvat · %1$s"},
    "Nescris": {"name": "app_nescris_15aab4", "args": [], "text": "Nescris"},
    "Nicio asigurare în dosar": {"name": "app_nicio_asigurare_in_dosar_99c9e7", "args": [], "text": "Nicio asigurare în dosar"},
    "Nicio garanție încă": {"name": "app_nicio_garantie_inca_96ce61", "args": [], "text": "Nicio garanție încă"},

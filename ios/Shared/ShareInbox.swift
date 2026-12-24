@@ -40,6 +40,13 @@ public struct InboxItem: Codable, Hashable, Sendable, Identifiable {
     /// Captured in the app and not saved yet: where it was started. Nil for what another app sent.
     public var capture: Capture?
 
+    /// The order De verificat lists items in: what was started in the app and not saved first,
+    /// then what other apps sent, each newest first.
+    public static func comesFirst(_ first: InboxItem, _ second: InboxItem) -> Bool {
+        if (first.capture == nil) != (second.capture == nil) { return first.capture != nil }
+        return first.receivedAt > second.receivedAt
+    }
+
     /// What the app keeps of a capture of its own, so it goes on from De verificat as it was started.
     public struct Capture: Codable, Hashable, Sendable {
         /// The section it was started from.
@@ -573,13 +580,13 @@ public struct ShareInbox: Sendable {
 
     /// What the inbox holds.
     public struct Contents: Sendable, Equatable {
-        /// Items waiting for review, newest first.
+        /// Items waiting for review, in De verificat's order (`InboxItem.comesFirst`).
         public var items: [InboxItem] = []
         /// Items that couldn't be opened, newest first.
         public var unreadable: [UnreadableInboxItem] = []
     }
 
-    /// Every committed item, newest first. A folder that can't be read (a damaged
+    /// Every committed item, in De verificat's order (`InboxItem.comesFirst`). A folder that can't be read (a damaged
     /// manifest, a missing file, a newer format) is moved aside the first time it
     /// is seen and listed under `unreadable`, so it is never skipped silently. One that can't
     /// be read just now (the phone is locked) is left as it is, for a later read.
@@ -602,15 +609,15 @@ public struct ShareInbox: Sendable {
                 continue
             }
         }
-        return Contents(items: items.sorted { $0.receivedAt > $1.receivedAt }, unreadable: unreadable())
+        return Contents(items: items.sorted(by: InboxItem.comesFirst), unreadable: unreadable())
     }
 
-    /// Every committed item, newest first (`contents()`).
+    /// Every committed item, in De verificat's order (`contents()`).
     public func items() -> [InboxItem] {
         contents().items
     }
 
-    /// The items waiting now, newest first, read without changing anything: an item that
+    /// The items waiting now, in the same order, read without changing anything: an item that
     /// can't be opened is left where it is for the app to set aside. For the share
     /// extension's notice and the app's coordinator, which only look. Nil when what waits
     /// can't be told just now (the phone is locked, and its files with it): never read as
@@ -625,7 +632,7 @@ public struct ShareInbox: Sendable {
             case .notNow: return nil
             }
         }
-        return items.sorted { $0.receivedAt > $1.receivedAt }
+        return items.sorted(by: InboxItem.comesFirst)
     }
 
     /// Posted in the app's own process whenever what waits in the inbox changes (an item
