@@ -79,6 +79,9 @@ enum class SettingsSection(val raw: String) {
     /** Protecție: the phone's lock for the app and for categories. */
     PRIVACY("privacy"),
 
+    /** Protecție › Cod de recuperare: where the codes' recovery code stands on this phone. */
+    RECOVERY_CODE("recovery-code"),
+
     /** Ecranul Dosar: which categories show, their boxes, the person's own categories. */
     CATEGORIES("categories"),
 

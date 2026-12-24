@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.ui.codes.RecoveryWording
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSControl
@@ -42,6 +43,9 @@ const val PREF_REMINDER_MINUTE: String = "notifications.reminderMinute"
 enum class SettingsPage(val section: SettingsSection?) {
     NOTIFICATIONS(SettingsSection.NOTIFICATIONS),
     PROTECTION(SettingsSection.PRIVACY),
+
+    /** Protecție's „Cod de recuperare”: opened from Protecție, never listed on the hub. */
+    RECOVERY_CODE(SettingsSection.RECOVERY_CODE),
     DOSAR_SCREEN(SettingsSection.CATEGORIES),
     BACKUP(SettingsSection.BACKUP),
     AI(SettingsSection.AI),
@@ -58,6 +62,7 @@ enum class SettingsPage(val section: SettingsSection?) {
         get() = when (this) {
             NOTIFICATIONS -> Word.app("Notificări").written()
             PROTECTION -> Word.app("Protecție").written()
+            RECOVERY_CODE -> RecoveryWording.pageTitle
             DOSAR_SCREEN -> Word.app("Ecranul Dosar").written()
             BACKUP -> Word.app("Copie de siguranță").written()
             AI -> Word.app("Citire cu AI").written()
@@ -68,10 +73,14 @@ enum class SettingsPage(val section: SettingsSection?) {
             SHARE_PROBLEMS -> Word.app("Probleme la primire").written()
         }
 
+    /** Whether the hub lists it: the pages opened from another page aren't. */
+    private val isListed: Boolean get() = this != SHARE_PROBLEMS && this != RECOVERY_CODE
+
     val symbol: DSSymbol
         get() = when (this) {
             NOTIFICATIONS -> DSSymbol.SOON
             PROTECTION -> DSSymbol.LOCK
+            RECOVERY_CODE -> DSSymbol.KEY
             DOSAR_SCREEN -> DSSymbol.BINDER
             BACKUP -> DSSymbol.FOLDER
             AI -> DSSymbol.DOCUMENT
@@ -94,11 +103,18 @@ enum class SettingsPage(val section: SettingsSection?) {
 
         private fun named(name: String): SettingsPage? = entries.firstOrNull { it.name == name }
 
+        /** The pages a link to [section] opens, the page it is reached from first. */
+        fun opening(section: SettingsSection?): List<SettingsPage> = when (val page = of(section)) {
+            null -> emptyList()
+            RECOVERY_CODE -> listOf(PROTECTION, RECOVERY_CODE)
+            else -> listOf(page)
+        }
+
         fun of(section: SettingsSection?): SettingsPage? =
             section?.let { target -> entries.firstOrNull { it.section == target } }
 
         fun groups(hasExamples: Boolean): List<List<SettingsPage>> {
-            val active = entries.filter { (it != EXAMPLES || hasExamples) && it != SHARE_PROBLEMS }.toSet()
+            val active = entries.filter { (it != EXAMPLES || hasExamples) && it.isListed }.toSet()
             return listOf(
                 listOf(NOTIFICATIONS, PROTECTION),
                 listOf(DOSAR_SCREEN, BACKUP),

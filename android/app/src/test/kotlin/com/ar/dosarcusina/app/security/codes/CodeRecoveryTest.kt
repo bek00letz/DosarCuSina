@@ -189,7 +189,7 @@ class CodeRecoveryTest {
             val codes = vault().also { it.prepare(binderHoldsSealedToAPair = true) }
             assertEquals(RecoveryStatus.NeedsTheCode, codes.recovery.status.value)
             assertFalse(codes.isReady, "Nothing moves to it")
-            assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
+            assertThrows(SecretFieldError.ClosedHere::class.java) { codes.seal("0000") }
         }
 
     @Test
@@ -248,13 +248,31 @@ class CodeRecoveryTest {
             assertEquals(RecoveryStatus.NeedsTheCode, codes.recovery.status.value)
             assertArrayEquals(before, keysFile().readBytes())
             assertTrue(phoneKeys.ours().isEmpty(), "The keys made for them went with them")
-            assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
+            assertThrows(SecretFieldError.ClosedHere::class.java) { codes.seal("0000") }
             assertEquals(listOf("codes.openWithRecoveryCode", "codes.makeNewPair"), failures)
         }
 
     private companion object {
         const val FEW_ROUNDS = 1000
     }
+
+    @Test
+    fun `the note in Urmează waits while a code is sealed to the current pair and its code isn't noted`() =
+        runBlocking {
+            val codes = ready()
+            val current = codes.seal("0000")
+            assertFalse(codes.recovery.waitsToBeNoted(emptySequence()), "No code sealed to it")
+            assertFalse(codes.recovery.waitsToBeNoted(sequenceOf(SealedText.PREFIX + "AAAA")), "Only the form before")
+            assertTrue(codes.recovery.waitsToBeNoted(sequenceOf(current)))
+            assertTrue(codes.recovery.markSeen())
+            assertFalse(codes.recovery.waitsToBeNoted(sequenceOf(current)), "Noted")
+
+            keyGone(codes)
+            assertFalse(codes.recovery.waitsToBeNoted(sequenceOf(current)), "Opens only with the code now")
+            checkNotNull(codes.recovery.newCode())
+            assertFalse(codes.recovery.waitsToBeNoted(sequenceOf(current)), "Sealed to the pair before the new code")
+            assertTrue(codes.recovery.waitsToBeNoted(sequenceOf(current, codes.seal("0000"))))
+        }
 
     @Test
     fun `while the phone's key is gone the current recovery code comes first, an older one after it`() =

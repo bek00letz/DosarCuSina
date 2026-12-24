@@ -124,7 +124,7 @@ class CodeVaultTest {
         assertFalse(again.isReady)
         assertFalse(keysFile().exists())
         assertEquals(aliases, phoneKeys.ours())
-        assertThrows(SecretFieldError.KeyUnavailable::class.java) { again.seal("0000") }
+        assertThrows(SecretFieldError.ClosedHere::class.java) { again.seal("0000") }
     }
 
     @Test
@@ -135,7 +135,7 @@ class CodeVaultTest {
         assertFalse(codes.isReady)
         assertTrue(phoneKeys.ours().isEmpty())
         assertTrue(File(folder, "secrets").list().orEmpty().any { it.startsWith("keys.json.unread-") })
-        assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
+        assertThrows(SecretFieldError.ClosedHere::class.java) { codes.seal("0000") }
     }
 
     @Test
@@ -143,7 +143,7 @@ class CodeVaultTest {
         File(folder, "secrets").mkdirs()
         keysFile().writeText("""{"format":2}""")
         val codes = vault().also { it.prepare(binderHoldsSealedToAPair = false) }
-        assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
+        assertThrows(SecretFieldError.Newer::class.java) { codes.seal("0000") }
         assertEquals("""{"format":2}""", keysFile().readText())
         assertTrue(phoneKeys.ours().isEmpty())
         val elsewhere = CodeSealing.newPair(random).use { CodeSealing.seal("0000", it.point, random) }
@@ -195,7 +195,7 @@ class CodeVaultTest {
         phoneKeys.ours().forEach(phoneKeys::lose)
         codes.checkAgain()
         assertFalse(codes.isReady)
-        assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
+        assertThrows(SecretFieldError.ClosedHere::class.java) { codes.seal("0000") }
     }
 
     @Test
@@ -237,10 +237,10 @@ class CodeVaultTest {
         val opening = codes.reveal(sealed, "PIN", session)
         assertEquals(CodeNotOpened.KEY_LOST, (opening as CodeOpening.NotOpened).why)
         assertEquals(0, keyQuestions)
-        assertThrows(SecretFieldError.KeyUnavailable::class.java) { codes.seal("0000") }
+        assertThrows(SecretFieldError.ClosedHere::class.java) { codes.seal("0000") }
         val next = vault().also { it.prepare(binderHoldsSealedToAPair = true) }
         assertFalse(next.isReady)
-        assertThrows(SecretFieldError.KeyUnavailable::class.java) { next.seal("0000") }
+        assertThrows(SecretFieldError.ClosedHere::class.java) { next.seal("0000") }
     }
 
     @Test

@@ -132,12 +132,18 @@ fun DSActionValueRow(
 sealed interface SecretRevealOutcome {
     data class Revealed(val code: String) : SecretRevealOutcome
     data object NotAuthenticated : SecretRevealOutcome
-    data class Failed(val message: String) : SecretRevealOutcome
+    /** It didn't open: [message] says why, and [action], when there is one, what opens it. */
+    data class Failed(val message: String, val action: SecretRowAction? = null) : SecretRevealOutcome
 }
+
+/** What a secret row offers under a code that didn't open („Deschide”). */
+class SecretRowAction(val title: String, val onClick: () -> Unit)
 
 /**
  * A secret code (PIN, alarm code) shown masked (`SealedText.MASK`), revealed or copied only via
- * [onOpen], hiding after 30 s or when the app leaves the foreground.
+ * [onOpen], hiding after 30 s or when the app leaves the foreground. [onShown] is told once the code was
+ * shown or copied; [startsShown] is a code shown at once (one just made, or on a phone with no screen
+ * lock), which hides as any other.
  */
 @Composable
 fun DSSecretValueRow(
@@ -146,12 +152,14 @@ fun DSSecretValueRow(
     onOpen: suspend () -> SecretRevealOutcome,
     modifier: Modifier = Modifier,
     footnote: String? = null,
+    onShown: () -> Unit = {},
+    startsShown: String? = null,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    var shown by remember { mutableStateOf<String?>(null) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var shown by remember(startsShown) { mutableStateOf(startsShown) }
+    var failure by remember { mutableStateOf<SecretRevealOutcome.Failed?>(null) }
     var isOpening by remember { mutableStateOf(false) }
     var copiedNote by remember { mutableStateOf(false) }
 
@@ -167,11 +175,12 @@ fun DSSecretValueRow(
             isOpening = true
             when (val outcome = onOpen()) {
                 is SecretRevealOutcome.Revealed -> {
-                    message = null
+                    failure = null
                     onRevealed(outcome.code)
+                    onShown()
                 }
                 SecretRevealOutcome.NotAuthenticated -> Unit
-                is SecretRevealOutcome.Failed -> message = outcome.message
+                is SecretRevealOutcome.Failed -> failure = outcome
             }
             isOpening = false
         }
@@ -196,7 +205,7 @@ fun DSSecretValueRow(
                 )
             }
         },
-        below = { SecretValueBelow(footnote, copiedNote, message) },
+        below = { SecretValueBelow(footnote, copiedNote, failure) },
     )
 }
 
@@ -262,7 +271,7 @@ private fun SecretValueActions(
 }
 
 @Composable
-private fun SecretValueBelow(footnote: String?, copiedNote: Boolean, message: String?) {
+private fun SecretValueBelow(footnote: String?, copiedNote: Boolean, failure: SecretRevealOutcome.Failed?) {
     val colors = DS.colors
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xxs)) {
         footnote?.let { DSText(it, DSTextStyle.FOOTNOTE) }
@@ -278,7 +287,8 @@ private fun SecretValueBelow(footnote: String?, copiedNote: Boolean, message: St
                 )
             }
         }
-        message?.let { DSText(it, DSTextStyle.FOOTNOTE, color = colors.statusText.overdue) }
+        failure?.let { DSText(it.message, DSTextStyle.FOOTNOTE, color = colors.statusText.overdue) }
+        failure?.action?.let { DSLinkButton(it.title, it.onClick) }
     }
 }
 

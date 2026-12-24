@@ -95,7 +95,9 @@ sealed interface CodeOpening {
  * phone's own key ([PhoneKeys], an alias of its own each) and every pair's for its recovery code. Until
  * [prepare] has ended (after the binder opens), and when the first pair couldn't be made, codes are sealed
  * and opened as before ([legacy], [SealedText.PREFIX]). Once keys were kept, a code is never sealed the
- * way before: while they can't be used here, saving one is refused ([SecretFieldError.KeyUnavailable]).
+ * way before: while they can't be used here, saving one is refused: [SecretFieldError.ClosedHere] while only
+ * the recovery code opens them, [SecretFieldError.Newer] while a later build wrote them,
+ * [SecretFieldError.KeyUnavailable] while the phone doesn't give them just now.
  */
 class CodeVault(
     private val legacy: SecretSealer,
@@ -172,10 +174,14 @@ class CodeVault(
     override fun seal(plain: String): String = when (val now = state) {
         State.Preparing, State.NoPairYet -> legacy.seal(plain)
         is State.Ready -> {
-            if (now.needsTheCode) throw SecretFieldError.KeyUnavailable()
+            if (now.needsTheCode) throw SecretFieldError.ClosedHere()
             CodeSealing.seal(plain, now.keys.current.point, random)
         }
-        is State.Closed -> throw SecretFieldError.KeyUnavailable()
+        is State.Closed -> throw when (now.why) {
+            ClosedWhy.LOST -> SecretFieldError.ClosedHere()
+            ClosedWhy.NEWER -> SecretFieldError.Newer()
+            ClosedWhy.NOT_NOW -> SecretFieldError.KeyUnavailable()
+        }
     }
 
     /**
@@ -302,6 +308,16 @@ class CodeVault(
      * thread, and neither a code nor a private half is ever logged.
      */
     inner class Recovery internal constructor() {
+        /**
+         * Whether Urmează's note stands: among [codes] (the binder's, [com.ar.dosarcusina.store.security.BinderCodes])
+         * one is sealed to the current pair, whose recovery code isn't noted yet.
+         */
+        fun waitsToBeNoted(codes: Sequence<String>): Boolean {
+            val keys = (state as? State.Ready)?.keys
+            return keys != null && status.value == RecoveryStatus.Kept(codeSeen = false) &&
+                codes.any { CodeStanding.of(it, keys) == CodeStanding.CURRENT_PAIR }
+        }
+
         /** Where the recovery stands now, followed by the screens. */
         val status: StateFlow<RecoveryStatus> = recoveryNow.asStateFlow()
 

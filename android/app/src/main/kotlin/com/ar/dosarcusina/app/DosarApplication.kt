@@ -21,7 +21,6 @@ import com.ar.dosarcusina.app.security.AndroidDeviceSecurity
 import com.ar.dosarcusina.app.security.AndroidKeyPrompt
 import com.ar.dosarcusina.app.security.AndroidLockPrompt
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
-import com.ar.dosarcusina.app.security.codes.BinderCodes
 import com.ar.dosarcusina.app.security.codes.CodeMove
 import com.ar.dosarcusina.app.security.codes.CodeVault
 import com.ar.dosarcusina.app.security.codes.KeysFileStore
@@ -35,6 +34,7 @@ import com.ar.dosarcusina.app.sideeffects.ReminderChannels
 import com.ar.dosarcusina.app.sideeffects.TimeChanges
 import com.ar.dosarcusina.app.sideeffects.WidgetUpdater
 import com.ar.dosarcusina.app.widgets.UpcomingWidgetProvider
+import com.ar.dosarcusina.store.security.BinderCodes
 import com.ar.dosarcusina.ui.locks.UnlockSession
 import java.io.File
 import java.lang.ref.WeakReference

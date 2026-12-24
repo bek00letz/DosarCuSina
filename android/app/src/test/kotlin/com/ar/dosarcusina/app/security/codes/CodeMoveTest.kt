@@ -18,6 +18,7 @@ import com.ar.dosarcusina.store.PersistenceLog
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.keptFacts
+import com.ar.dosarcusina.store.security.BinderCodes
 import com.ar.dosarcusina.store.templates.byKey
 import com.ar.dosarcusina.ui.locks.LockPrompt
 import com.ar.dosarcusina.ui.locks.UnlockResult

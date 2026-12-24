@@ -3159,14 +3159,60 @@
     <string name="app_android_opreste_notificarile_0163be">Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă două lucruri în setările aplicației:</string>
     <!-- Android's own, said on no iPhone screen: The same sentence on Android 11, which has only the battery switch: an unused app there loses its permissions, which stops no reminder. -->
     <string name="app_android_opreste_notificarile_87022b">Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă un lucru în setările aplicației:</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Why the phone's unlock is asked before the recovery code shows (the owner's words, December 2026). -->
+    <string name="app_arata_codul_de_recuperare_4b88ff">Arată codul de recuperare</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. What the screen to type the code says (the owner's words, December 2026). -->
+    <string name="app_blocarea_ecranului_a_fost_scoasa_ae2ed4">Blocarea ecranului a fost scoasă sau ai trecut pe alt telefon. Codul de recuperare deschide din nou codurile secrete.</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The recovery code's page, its row in Protecție and its field (the owner's words, December 2026). -->
+    <string name="app_cod_de_recuperare_b44b0f">Cod de recuperare</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The title once a new code was made (the owner's words, December 2026). -->
+    <string name="app_codul_de_recuperare_nou_7378ba">Codul de recuperare nou</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. A code that couldn't be opened just now (the owner's words, December 2026). -->
+    <string name="app_codul_nu_s_a_deschis_incearca_57a863">Codul nu s-a deschis. Încearcă din nou.</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. A recovery code typed wrong (the owner's words, December 2026). -->
+    <string name="app_codul_nu_se_potriveste_verifica_e7d510">Codul nu se potrivește. Verifică literele și cifrele, apoi încearcă din nou.</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Urmează's quiet note until the code is noted (the owner's words, December 2026). -->
+    <string name="app_codurile_secrete_au_acum_un_cod_12de3f">Codurile secrete au acum un cod de recuperare</string>
+    <!-- Android's own, said on no iPhone screen: The codes' keys on this phone were written by a newer version of the Android app; said on the recovery page, when a code is shown or copied and when a save is refused. The iPhone keeps its keys in its own Keychain and has no such state. -->
+    <string name="app_codurile_secrete_au_fost_salvate_a6bb40">Codurile secrete au fost salvate de o versiune mai nouă a aplicației. Actualizează aplicația ca să le deschizi.</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. What going on without the code means (the owner's words, December 2026). -->
+    <string name="app_codurile_secrete_de_pana_acum_352a2d">Codurile secrete de până acum rămân închise. Le poți scrie din nou sau aduce dintr-o copie de siguranță cu parolă.</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. What a new code opens (the owner's words, December 2026). -->
+    <string name="app_codurile_secrete_pe_care_le_015b5e">Codurile secrete pe care le scrii de acum se deschid cu acest cod. Dacă îl găsești pe cel vechi, păstrează-l: deschide codurile de dinainte.</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The codes opened again with the recovery code (the owner's words, December 2026). -->
+    <string name="app_codurile_secrete_se_deschid_din_3f4e0c">Codurile secrete se deschid din nou.</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. What the recovery code is for (the owner's words, December 2026). -->
+    <string name="app_codurile_secrete_se_deschid_doar_1c7829">Codurile secrete se deschid doar pe acest telefon, după deblocarea lui. Dacă schimbi telefonul sau scoți blocarea ecranului, le deschizi din nou cu acest cod.</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Codes this phone can't open (the owner's words, December 2026). -->
+    <string name="app_codurile_secrete_sunt_inchise_pe_2daac9">Codurile secrete sunt închise pe acest telefon</string>
+    <!-- Android's own, said on no iPhone screen: A save refused while the codes are closed on this phone, until the recovery code opens them again. The iPhone's codes open through iCloud Keychain and have no recovery code (the owner's words, December 2026). -->
+    <string name="app_codurile_secrete_sunt_inchise_pe_7b160e">Codurile secrete sunt închise pe acest telefon. Deschide-le din Setări › Protecție, apoi salvează.</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Asked before making a new code (the owner's words, December 2026). -->
+    <string name="app_continui_fara_codul_de_1dddca">Continui fără codul de recuperare?</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The button that opens the codes with the code typed (the owner's words, December 2026). -->
+    <string name="app_deschide_codurile_16526b">Deschide codurile</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The recovery code row's line while the codes open here (the owner's words, December 2026). -->
+    <string name="app_deschide_codurile_secrete_pe_alt_9fcf2d">Deschide codurile secrete pe alt telefon</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. What the older recovery code opens (the owner's words, December 2026). -->
+    <string name="app_deschide_codurile_secrete_scrise_f2151e">Deschide codurile secrete scrise înainte de codul nou.</string>
     <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
     <string name="app_deschide_setarile_aplicatiei_b6f82d">Deschide setările aplicației</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Making a new recovery code when the old one is lost (the owner's words, December 2026). -->
+    <string name="app_fa_un_cod_nou_926568">Fă un cod nou</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The screen to type the code (the owner's words, December 2026). -->
+    <string name="app_introdu_codul_de_recuperare_422b3d">Introdu codul de recuperare</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The screen to type the older code (the owner's words, December 2026). -->
+    <string name="app_introdu_codul_de_recuperare_b42dc4">Introdu codul de recuperare vechi</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Saying the recovery code was written down (the owner's words, December 2026). -->
+    <string name="app_l_am_notat_5975db">L-am notat</string>
     <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
     <string name="app_la_baterie_alege_fara_restrictii_a71779">La baterie, alege «Fără restricții».</string>
     <!-- Android's own, said on no iPhone screen: The same line on Android 11, whose battery setting for an app is the optimization list, where leaving it out reads „Neoptimizată” (the owner's choice, 21 December 2026). -->
     <string name="app_la_baterie_alege_neoptimizata_a2abc7">La baterie, alege «Neoptimizată».</string>
     <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
     <string name="app_lasa_aplicatia_activa_02c3e2">Lasă aplicația activă</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. Where to keep the recovery code and find it again (the owner's words, December 2026). -->
+    <string name="app_noteaza_l_pe_hartie_sau_intr_un_9b2711">Notează-l pe hârtie sau într-un manager de parole. Îl găsești oricând în Setări › Protecție.</string>
     <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
     <string name="app_notificarile_se_pot_opri_daca_e0e818">Notificările se pot opri dacă Android pune aplicația în repaus.</string>
     <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
@@ -3185,14 +3231,24 @@
     <string name="app_nu_am_putut_deschide_aplicatia_58123c">Nu am putut deschide aplicația Fișiere. Verifică în setările telefonului că e pornită.</string>
     <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
     <string name="app_nu_am_putut_deschide_setarile_012c28">Nu am putut deschide setările telefonului. Deschide-le din lista de aplicații.</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. For someone who lost the recovery code (the owner's words, December 2026). -->
+    <string name="app_nu_mai_am_codul_b6764e">Nu mai am codul</string>
     <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
     <string name="app_opreste_intreruperea_aplicatiei_c09658">Oprește întreruperea aplicației când nu e folosită.</string>
     <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
     <string name="app_pe_acest_dispozitiv_nu_am_gasit_5ad820">Pe acest dispozitiv nu am găsit o aplicație pentru apeluri. Copiază numărul și sună de pe telefon.</string>
     <!-- Android's own, said on no iPhone screen: An Android device can be without an app for a call, a message, a web page, sharing, a calendar or a settings page (a tablet has no phone app), and the app says so with what to do next. The iPhone always has these apps, so no iPhone screen says it. -->
     <string name="app_pe_acest_dispozitiv_nu_am_gasit_2ba1c6">Pe acest dispozitiv nu am găsit o aplicație pentru mesaje. Copiază numărul și scrie de pe telefon.</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The sheet shown after the first code is saved (the owner's words, December 2026). -->
+    <string name="app_pastreaza_codul_de_recuperare_090cfe">Păstrează codul de recuperare</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. A code that opens only with the recovery code (the owner's words, December 2026). -->
+    <string name="app_se_deschide_cu_codul_de_0d85e5">Se deschide cu codul de recuperare</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. A code sealed before a new recovery code (the owner's words, December 2026). -->
+    <string name="app_se_deschide_doar_cu_codul_de_4c5ca7">Se deschide doar cu codul de recuperare vechi</string>
     <!-- Android's own, said on no iPhone screen: On Android a permission is asked through a system screen that a phone's maker can change or turn off, and the app says so with where to give it instead. On the iPhone the system always asks, so no iPhone screen says it. -->
     <string name="app_telefonul_nu_a_putut_cere_8ad025">Telefonul nu a putut cere permisiunea. Dă-o din setările telefonului, la Dosar cu Șină.</string>
+    <!-- Android's own, said on no iPhone screen: Android's codes open on another phone with a recovery code; the iPhone's travel with iCloud Keychain and have none. The recovery code's page on a phone with no screen lock (the owner's words, December 2026). -->
+    <string name="app_telefonul_nu_are_blocarea_19e445">Telefonul nu are blocarea ecranului, așa că oricine îl ține în mână poate deschide codurile. O pornești din setările telefonului.</string>
     <!-- shared -->
     <!-- iOS: %@ și %@ -->
     <string name="shared_x_si_x_495641">%1$s și %2$s</string>

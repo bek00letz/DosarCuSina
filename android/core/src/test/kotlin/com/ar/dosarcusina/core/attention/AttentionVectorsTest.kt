@@ -181,6 +181,8 @@ class AttentionVectorsTest {
                         assertEquals(want.int("monthsApart"), note.monthsApart)
                         assertEquals(note.sectionId in locked, note.isLocked)
                     }
+                    // Android's own note: the iPhone's codes have no recovery code, so no vector asks for one.
+                    CalmNote.RecoveryCode -> error("A recovery code's note where the iPhone gives none")
                 }
             }
             val afterBills = notes.dropWhile { it is CalmNote.MissingBill }

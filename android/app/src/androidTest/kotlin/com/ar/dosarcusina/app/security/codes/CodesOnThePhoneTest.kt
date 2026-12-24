@@ -92,7 +92,7 @@ class CodesOnThePhoneTest {
         vault.checkAgain()
         assertEquals(RecoveryStatus.NeedsTheCode, vault.recovery.status.value)
         val refused = runCatching { vault.seal(CODE) }.exceptionOrNull()
-        assertTrue("Sealing gave $refused", refused is SecretFieldError.KeyUnavailable)
+        assertTrue("Sealing gave $refused", refused is SecretFieldError.ClosedHere)
 
         assertEquals(RecoveryOpening.OPENED, vault.recovery.openWith(code))
         assertEquals(RecoveryStatus.Kept(codeSeen = true), vault.recovery.status.value)
