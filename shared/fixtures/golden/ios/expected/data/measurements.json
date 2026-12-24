@@ -1,8 +1,8 @@
 [
   {
-    "assetId" : "5b7d59db-3741-4459-bf66-a2541e8961fc",
+    "assetId" : "c945293d-7a40-40e6-8241-d1d49f90752b",
     "basis" : "read",
-    "id" : "d1b7a785-8e9f-47a6-b1cc-af95b9804fa8",
+    "id" : "21e0a01e-0042-4979-a7f7-47061abaf844",
     "isExample" : false,
     "isSelfRead" : true,
     "kind" : "odometer",
@@ -13,9 +13,9 @@
     "value" : 138900
   },
   {
-    "assetId" : "9eac1bf9-4982-4aca-bec1-be79f19004d6",
+    "assetId" : "c229aa46-6996-4cf2-b9b2-b88fb6dc2615",
     "basis" : "estimated",
-    "id" : "ffeea8f0-824e-44fd-ada0-7c940f245b57",
+    "id" : "82a016ab-14af-4e05-ba9e-0e60544f9c25",
     "isExample" : false,
     "isSelfRead" : true,
     "kind" : "electricity",
@@ -26,9 +26,9 @@
     "value" : 812
   },
   {
-    "assetId" : "9eac1bf9-4982-4aca-bec1-be79f19004d6",
+    "assetId" : "c229aa46-6996-4cf2-b9b2-b88fb6dc2615",
     "basis" : "read",
-    "id" : "6874ddb3-f00a-477c-9ec0-3e405041b5bf",
+    "id" : "ba7da9ea-32d5-4d92-b732-ee83c9f9dc9e",
     "isExample" : false,
     "isSelfRead" : true,
     "kind" : "electricity",
@@ -39,9 +39,9 @@
     "value" : 845
   },
   {
-    "assetId" : "58904b8f-2eaf-4472-96a6-fbf80b42bb10",
+    "assetId" : "d898e084-1b7a-4b37-af4c-5153938078eb",
     "basis" : "read",
-    "id" : "8335ed96-b96a-4022-9755-361ba20d0357",
+    "id" : "0dfd1cf2-bdda-43dc-9784-eb8dbc6d918e",
     "isExample" : false,
     "isSelfRead" : true,
     "kind" : "bodyWeight",
@@ -52,9 +52,9 @@
     "value" : 62.5
   },
   {
-    "assetId" : "5b7d59db-3741-4459-bf66-a2541e8961fc",
+    "assetId" : "c945293d-7a40-40e6-8241-d1d49f90752b",
     "basis" : "read",
-    "id" : "bc9719a2-134e-490a-b0f5-4eb5412166da",
+    "id" : "67d73713-405a-4d2f-8c6c-6fa566b5d209",
     "isExample" : false,
     "isSelfRead" : true,
     "kind" : "odometer",
@@ -65,9 +65,9 @@
     "value" : 142500
   },
   {
-    "assetId" : "1b77c47e-5b8c-4656-889f-961fca2e3e3b",
+    "assetId" : "bb0e173e-0bdd-46d6-910c-51c9b4f122f4",
     "basis" : "read",
-    "id" : "d4c624b2-3ce8-4530-a67a-662b9a1b6d8c",
+    "id" : "1b823613-ef4c-4fd0-b435-b949bfc5e5e6",
     "isExample" : false,
     "isSelfRead" : true,
     "kind" : "engineHours",
@@ -78,9 +78,9 @@
     "value" : 210
   },
   {
-    "assetId" : "1b77c47e-5b8c-4656-889f-961fca2e3e3b",
+    "assetId" : "bb0e173e-0bdd-46d6-910c-51c9b4f122f4",
     "basis" : "read",
-    "id" : "d7162b3b-9cf9-4a8b-8918-fd7375179b19",
+    "id" : "e52d19ad-d361-4ff2-b14e-cc2f1f897f5f",
     "isExample" : false,
     "isSelfRead" : true,
     "kind" : "engineHours",

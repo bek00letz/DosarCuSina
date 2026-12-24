@@ -232,11 +232,12 @@ public final class BiometricVaultManager {
     }
 
     /// Asks for Face ID or the passcode before the whole binder leaves the app
-    /// or is replaced (a backup, "Înlocuiește tot"), whenever any lock is on.
-    /// It asks every time, even with the session open, and never opens or
-    /// closes the session. With no lock on, nothing is asked.
-    public func confirmWholeBinder(anySectionLocked: Bool, reason: String) async -> UnlockResult {
-        guard appLockEnabled() || anySectionLocked else { return .success }
+    /// or is replaced (a backup, "Înlocuiește tot"), whenever any lock is on, and before
+    /// a backup carries the codes (`carriesCodes`), lock or not: a code is shown only after
+    /// Face ID, so it leaves only after it too. It asks every time, even with the session
+    /// open, and never opens or closes the session. Otherwise nothing is asked.
+    public func confirmWholeBinder(anySectionLocked: Bool, carriesCodes: Bool = false, reason: String) async -> UnlockResult {
+        guard appLockEnabled() || anySectionLocked || carriesCodes else { return .success }
         return await authenticateForReveal(reason: reason)
     }
 

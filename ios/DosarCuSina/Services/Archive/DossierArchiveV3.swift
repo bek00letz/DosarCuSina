@@ -21,11 +21,16 @@ public enum DossierV3 {
         public static let attachments = "data/attachments.json"
         /// What capture learned of each issuer's papers; missing in archives from before database version 16.
         public static let issuerLessons = "data/issuer_lessons.json"
+        /// The codes (`Secret`): only in a backup with a password and in a copy kept on the phone.
+        /// A reader that doesn't know it checks it and leaves it out, so the rest still comes in.
+        public static let secrets = "data/secrets.json"
         public static let vaultPrefix = "vault/"
         public static let photosPrefix = "vault/photos/"
         public static let opis = "opis.pdf"
 
         public static let dataFiles = [templates, assets, obligations, history, serviceItems, providers, measurements, attachments, issuerLessons]
+        /// Every data file a reader decodes: the nine always written, and the codes when there are any.
+        public static let readDataFiles = dataFiles + [secrets]
 
         /// The extension a scanned page or a thumbnail is written under, by what its bytes are
         /// (`ShareInbox.type(sniffing:)`, the one way the app knows a file by its first bytes):
@@ -58,6 +63,8 @@ public enum DossierV3 {
             public var attachments: Int
             /// Missing in archives from before database version 16.
             public var issuerLessons: Int? = nil
+            /// The codes in `data/secrets.json`; missing when the archive holds none.
+            public var secrets: Int? = nil
         }
     }
 
@@ -201,6 +208,38 @@ public enum DossierV3 {
         public var taxID: String?
     }
 
+    /// One code of a section, in `data/secrets.json`: a secret field's value (`field`), or a secret
+    /// row under Date importante (`fact`, the whole row but its value, which `assets.json` leaves
+    /// out). Its value is in exactly one of two forms:
+    /// - `value`, the code itself: only inside a backup with a password, which seals the whole
+    ///   archive; a reader takes it only from one, and seals it with its own key on the way in;
+    /// - `sealed`, the code as the phone keeps it (`sealed:v1:…`): only in a copy kept on the phone
+    ///   (`KeptCopies`), which never leaves it; a reader drops one it can't open, and the phone's
+    ///   own code stays.
+    public struct Secret: Codable, Hashable, Sendable {
+        public var asset: String
+        public var field: String?
+        public var fact: CustomFact?
+        public var value: String?
+        public var sealed: String?
+
+        public init(asset: String, field: String? = nil, fact: CustomFact? = nil, value: String? = nil, sealed: String? = nil) {
+            self.asset = asset
+            self.field = field
+            self.fact = fact
+            self.value = value
+            self.sealed = sealed
+        }
+    }
+
+    /// An entry read on its own: one this build can't read is nil, and the rest still come in.
+    public struct Readable<Value: Decodable>: Decodable {
+        public let value: Value?
+        public init(from decoder: Decoder) throws {
+            value = try? decoder.singleValueContainer().decode(Value.self)
+        }
+    }
+
     /// One thing capture learned of an issuer's papers (`IssuerLesson`): an issuer's words and
     /// layout, never the person's.
     public struct IssuerLesson: Codable, Hashable, Sendable {
@@ -299,6 +338,11 @@ public enum DossierV3 {
         public var attachments: [Attachment]
         /// None in archives from before database version 16.
         public var issuerLessons: [IssuerLesson] = []
+        /// The codes, as the reader takes them (`Secret`): none from a backup without a password.
+        public var secrets: [Secret] = []
+        /// Entries of `data/secrets.json` the reader left out: one this build can't read, or the
+        /// code itself in a backup without a password.
+        public var secretsNotRead = 0
         /// The documents' and photos' files by archive path (`vault/…`), each read only when
         /// it is written into the database.
         public var files: ArchiveFiles

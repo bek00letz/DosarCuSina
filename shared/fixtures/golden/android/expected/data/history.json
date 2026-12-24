@@ -1,14 +1,14 @@
 [
   {
-    "assetId" : "5b7d59db-3741-4459-bf66-a2541e8961fc",
-    "id" : "8478c3eb-06f3-45f1-aa18-edf1c7244c06",
+    "assetId" : "c945293d-7a40-40e6-8241-d1d49f90752b",
+    "id" : "135ba37c-c26a-492d-a7a6-42ba952ea497",
     "isExample" : false,
     "kind" : "maintenance",
     "metricReading" : 138900,
     "note" : "Totul în regulă.",
     "occurredAt" : "2026-08-17T08:00:00Z",
     "providerIds" : [
-      "27a7832a-a71c-4b93-aa0e-d5931baa803c"
+      "2049d572-5d63-42c6-bc3a-5fea1c6cd2e4"
     ],
     "rating" : 5,
     "reference" : "FCT-0001",
@@ -20,13 +20,13 @@
     "updatedAt" : "2026-11-20T08:11:00Z"
   },
   {
-    "assetId" : "5b7d59db-3741-4459-bf66-a2541e8961fc",
+    "assetId" : "c945293d-7a40-40e6-8241-d1d49f90752b",
     "cycleDueDate" : "2026-12-13",
-    "id" : "3d6fb02d-680a-4d04-ad62-16458b24b103",
+    "id" : "d1ce4488-0d05-4362-b731-9a7ec737ac00",
     "isExample" : false,
     "kind" : "inspection",
     "nextDueDate" : "2028-11-18",
-    "obligationId" : "fce56969-6114-4d35-90c8-c665457944d4",
+    "obligationId" : "dc028f87-a8f9-45c1-b09e-70a23a9d386b",
     "occurredAt" : "2026-11-18T08:00:00Z",
     "previousStatus" : "active",
     "providerIds" : [

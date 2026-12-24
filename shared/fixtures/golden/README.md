@@ -10,7 +10,7 @@ The hand-written fixtures beside this folder ([`../dosar-v3/household`](../dosar
 | :--- | :--- |
 | [`ios/household.dosar`](ios/household.dosar) | A backup the iOS app wrote, without a password. |
 | [`ios/household-password.dosar`](ios/household-password.dosar) | The same backup protected with a password, the placeholder in [`ios/README.md`](ios/README.md). Opened, it is the same archive. |
-| [`ios/expected/`](ios/expected) | What both archives hold, unpacked: `manifest.json` and the nine `data/*.json` files exactly as written, and `vault.json`, every other file (pages, thumbnails, documents' files, photos) by its path and the SHA-256 of its bytes. |
+| [`ios/expected/`](ios/expected) | What both archives hold, unpacked: `manifest.json` and the nine `data/*.json` files exactly as written, and `vault.json`, every other file (pages, thumbnails, documents' files, photos) by its path and the SHA-256 of its bytes; and `data/secrets.json`, the codes only the password-protected one carries (its manifest is the plain one's with `counts.secrets`). |
 | [`inputs/`](inputs) | The pictures and PDFs the iOS household files: a page kept as HEIC and one kept as JPEG, a thumbnail of each, a section's photo, two PDFs. Committed so the archives' bytes never depend on the encoder of the Mac that makes them. All of them are drawn shapes and placeholder text. |
 | [`android/household.dosar`](android/household.dosar), [`android/household-password.dosar`](android/household-password.dosar), [`android/expected/`](android/expected) | The same for a backup the Android app wrote, laid out as `ios/` is, with the same placeholder password ([`android/README.md`](android/README.md)). |
 
