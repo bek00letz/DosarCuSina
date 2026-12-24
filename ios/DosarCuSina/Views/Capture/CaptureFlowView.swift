@@ -7,14 +7,8 @@ struct CaptureFlowInput: Identifiable {
     let id = UUID()
     var payload: CaptureRequest.Payload
     var inboxItem: InboxItem?
-    /// The section the person started from (its page's "Adaugă un document", a person's documents).
-    var preferredAssetID: UUID?
-    /// The person started from a household member's documents (`AddPersonalDocumentFlow`), and
-    /// how what is read is filed there; nil when they started anywhere else.
-    var fromPersonsDocuments: HolderDocumentFiling?
-    /// Whatever is read becomes one of that member's documents, even when it isn't an
-    /// identity card. From their page's „Adaugă un document”, capture decides instead.
-    var filesAsPersonalDocument: Bool { fromPersonsDocuments == .personalDocument }
+    /// Where the person started, which every reading's review and the question before sending follow.
+    let start: CaptureStart
     /// The reading and its pages. It lives as long as this input: when the screen that
     /// presents the capture lets go of it (the sheet closed or swiped down), any reading
     /// still running stops and the pages are let go.
@@ -24,9 +18,10 @@ struct CaptureFlowInput: Identifiable {
     init(payload: CaptureRequest.Payload, inboxItem: InboxItem? = nil, preferredAssetID: UUID? = nil, fromPersonsDocuments: HolderDocumentFiling? = nil) {
         self.payload = payload
         self.inboxItem = inboxItem
-        self.preferredAssetID = preferredAssetID
-        self.fromPersonsDocuments = fromPersonsDocuments
-        self.session = CaptureSession(payload: payload, ownerID: preferredAssetID)
+        let start = CaptureStart(sectionID: preferredAssetID, personsDocuments: fromPersonsDocuments)
+        self.start = start
+        self.session = CaptureSession(payload: payload, ownerID: preferredAssetID,
+                                      sending: { start.sending($0, in: PersistenceController.shared.container.mainContext) })
     }
 }
 
@@ -132,56 +127,19 @@ struct CaptureFlowView: View {
         // Starts once; a sheet SwiftUI rebuilds finds the reading already running.
         .task {
             guard session.phase == .idle else { return }
-            session.destination = CaptureSession.Destination(isProtected: headsForProtectedPlace, staysOnPhone: startsOnPhoneOnlyDocument)
             session.read()
         }
     }
 
-    /// The capture started from a document read only on the phone (a bank card's own page,
-    /// "Adaugă poza actului"): the AI provider never reads it (`PhoneOnlyReading`).
-    private var startsOnPhoneOnlyDocument: Bool {
-        guard let id = input.preferredAssetID, let asset = assets.first(where: { $0.id == id }) else { return false }
-        return PhoneOnlyReading.holdsOne(asset.values)
-    }
-
-    /// The capture started from a person's documents or a locked section.
-    private var headsForProtectedPlace: Bool {
-        guard input.fromPersonsDocuments == nil else { return true }
-        guard let id = input.preferredAssetID, let asset = assets.first(where: { $0.id == id }) else { return false }
-        let templates = (try? TemplateStore(context: context).templatesByKey()) ?? [:]
-        var current: Asset? = asset
-        while let node = current {
-            if node.isSensitive(among: templates) { return true }
-            current = node.parent
-        }
-        return false
-    }
-
     @ViewBuilder private func content(for result: CaptureResult) -> some View {
-        let review = review(for: result)
-        if review.duplicateAttachmentID == nil, case .asset(let id) = review.destination,
-           result.kind.profile.opensVisit(into: visitKind(of: id)) {
+        let review = input.start.review(of: result, assets: assets, context: context)
+        if let id = CaptureStart.visitSection(for: review, assets: assets) {
             AddVisitFlow(assetID: id, prefill: result) { toast in
                 finish(toast.map { .visitSaved(toast: $0) } ?? .dismissed)
             }
         } else {
             reviewView(review)
         }
-    }
-
-    /// What visits the section's category logs (`CategoryBehavior.visit`).
-    private func visitKind(of assetID: UUID) -> VisitKind {
-        guard let asset = assets.first(where: { $0.id == assetID }),
-              let template = try? TemplateStore(context: context).template(forKey: asset.templateKey) else { return .none }
-        return template.behavior.visit
-    }
-
-    private func review(for result: CaptureResult) -> CaptureReview {
-        var review = CaptureReview(result: result, assets: assets, context: context)
-        if let preferred = input.preferredAssetID { review.destination = .asset(preferred) }
-        review.filesAsPersonalDocument = input.filesAsPersonalDocument
-        review.staysOnPhone = session.destination.staysOnPhone
-        return review
     }
 
     private func reviewView(_ review: CaptureReview) -> some View {

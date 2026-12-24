@@ -24,7 +24,8 @@ struct ObligationCompleteSheet: View {
     @State private var draft = CompletionDraft()
     @State private var source: CaptureSource?
     @State private var isChoosingSource = false
-    /// Reading the paper. It ends with the sheet: a reading still running stops.
+    /// Reading the paper, on the phone alone (`CaptureSession.Destination.onThePhone`). It ends
+    /// with the sheet: a reading still running stops.
     @State private var session = CaptureSession()
     @State private var errorMessage: String?
     @State private var isSaving = false
@@ -256,8 +257,6 @@ struct ObligationCompleteSheet: View {
     }
 
     private func read(_ payload: CaptureRequest.Payload) {
-        // A bank card's new card is read only on the phone, like any bank card (`PhoneOnlyReading`).
-        session.destination.staysOnPhone = obligation.asset.map { PhoneOnlyReading.holdsOne($0.values) } ?? false
         session.read(payload)
     }
 

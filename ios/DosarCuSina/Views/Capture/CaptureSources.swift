@@ -156,25 +156,32 @@ final class CaptureSession {
     private(set) var rereadResult: CaptureResult?
     /// Why the last reading again didn't work.
     private(set) var readAgainError: String?
-    /// "Citește automat" wants to send an identity document's photo: the review asks first.
+    /// "Citește automat" wants to send the photo of an identity document, or of one headed for a
+    /// protected place: the review asks first.
     private(set) var asksToSendToProvider = false
     /// The pages read, with any the person added (the back of a card).
     private(set) var payload: CaptureRequest.Payload?
 
-    /// Where a capture is headed, as far as reading it with the AI provider goes.
+    /// Where a reading is headed, as far as reading it with the AI provider goes.
     struct Destination: Equatable {
         /// A locked section or a person's documents: "Citește automat" asks first, whatever the page.
         var isProtected = false
-        /// The person is adding a document read only on the phone (a bank card's own page):
-        /// the provider never reads it (`PhoneOnlyReading`).
+        /// The provider never reads it: the person is adding a document read only on the phone (a
+        /// bank card's own page, `PhoneOnlyReading`), or its screen reads on the phone alone.
         var staysOnPhone = false
+        /// The review shows this reading, so it can ask before sending and show what the provider
+        /// read. "Citește automat" sends nothing for a reading that goes to the visit form instead.
+        var showsReview = true
+
+        /// A screen with no review, which reads on the phone alone (the visit form, "Am rezolvat").
+        static let onThePhone = Destination(staysOnPhone: true, showsReview: false)
     }
 
     @ObservationIgnored let ownerID: UUID?
     @ObservationIgnored private let reader: Reader
     @ObservationIgnored private let automaticReading: @MainActor (CaptureResult, Destination) -> AIProviderSettings.AutomaticReading
-    /// Where the capture is headed, set by what presents it before the first reading.
-    @ObservationIgnored var destination = Destination()
+    /// Where a reading is headed, asked of what presents the capture each time it matters.
+    @ObservationIgnored private let sending: @MainActor (CaptureResult) -> Destination
     @ObservationIgnored private var usesCloud = false
     /// The provider read, or the person answered, for this document: never asked again.
     @ObservationIgnored private var hasAnsweredSending = false
@@ -185,6 +192,7 @@ final class CaptureSession {
         payload: CaptureRequest.Payload? = nil,
         ownerID: UUID? = nil,
         store: CaptureDocumentStore = .shared(),
+        sending: @escaping @MainActor (CaptureResult) -> Destination = { _ in .onThePhone },
         reader: @escaping Reader = { try await CaptureRunner.run($0, useCloudModel: $1, ownerID: $2) },
         automaticReading: @escaping @MainActor (CaptureResult, Destination) -> AIProviderSettings.AutomaticReading = {
             AIProviderSettings.standard.automaticReading(after: $0, headedForProtectedPlace: $1.isProtected, staysOnPhone: $1.staysOnPhone)
@@ -192,6 +200,7 @@ final class CaptureSession {
     ) {
         self.payload = payload
         self.ownerID = ownerID
+        self.sending = sending
         self.reader = reader
         self.automaticReading = automaticReading
         self.holdings = Holdings(store: store)
@@ -234,8 +243,11 @@ final class CaptureSession {
     }
 
     /// The person chose to have a weak phone reading read by their AI provider too, or
-    /// "Citește automat" asks for it. For an identity document it waits for their yes.
+    /// "Citește automat" asks for it. For an identity document, or one headed for a protected
+    /// place, it waits for their yes.
     private func afterReading(_ result: CaptureResult) {
+        let destination = sending(result)
+        guard destination.showsReview else { return }
         switch automaticReading(result, destination) {
         case .none: break
         case .read:
@@ -254,9 +266,11 @@ final class CaptureSession {
     }
 
     /// Whether the person's AI provider may read this document at all: never one read only
-    /// on the phone (`PhoneOnlyReading`), whether the person is adding one or the phone read one.
+    /// on the phone (`PhoneOnlyReading`), whether the person is adding one or the phone read one,
+    /// and never before the phone has read it.
     func providerMayRead(_ reading: CaptureResult?) -> Bool {
-        !destination.staysOnPhone && !(reading.map { PhoneOnlyReading.mayBeOne($0) } ?? false)
+        guard let reading else { return false }
+        return !sending(reading).staysOnPhone && !PhoneOnlyReading.mayBeOne(reading)
     }
 
     /// The one way to read a document again while its review stays on screen: with added

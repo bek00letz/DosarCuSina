@@ -27,7 +27,8 @@ struct CaptureReviewView: View {
     var rereadResult: CaptureResult?
     /// Why the last reading again didn't work.
     var readAgainError: String?
-    /// "Citește automat" wants to send this identity document's photo: ask first.
+    /// "Citește automat" wants to send this photo, of an identity document or one headed for a
+    /// protected place: ask first.
     var asksToSendToProvider = false
     /// The answer to "Trimit poza la <provider>?".
     var onAnswerSending: ((Bool) -> Void)?
@@ -376,7 +377,8 @@ struct CaptureReviewView: View {
         }
     }
 
-    /// An identity document's photo never leaves the phone by itself: one question, for this document.
+    /// The photo of an identity document, or of one headed for a protected place, never leaves the
+    /// phone by itself: one question, for this document.
     @ViewBuilder private var sendQuestion: some View {
         if let onAnswerSending {
             VStack(alignment: .leading, spacing: DS.Space.s) {

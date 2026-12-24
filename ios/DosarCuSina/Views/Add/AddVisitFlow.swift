@@ -82,7 +82,8 @@ private struct VisitFormView: View {
     @State private var didStart = false
     @State private var source: CaptureSource?
     @State private var isChoosingSource = false
-    /// Reading a paper picked here. It ends with the form: a reading still running stops.
+    /// Reading a paper picked here, on the phone alone (`CaptureSession.Destination.onThePhone`). It
+    /// ends with the form: a reading still running stops.
     @State private var session = CaptureSession()
     @State private var readNote: String?
     @State private var errorMessage: String?
