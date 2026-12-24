@@ -241,6 +241,141 @@ struct PaperDraftsTests {
         #expect(drafts.paper(for: key) == nil)
     }
 
+    @Test("A draft that went and is kept anew has its pages again")
+    func pagesFollowTheDraft() async throws {
+        let drafts = store()
+        defer { drafts.removeAll() }
+        let key = FormDrafts.Key(.visit, UUID())
+        let documents = CaptureDocumentStore()
+        let ref = try await captured(documents)
+        let form = FormDraft(key, store: drafts, documents: documents)
+        var visit = VisitDraft(date: day)
+        visit.document = ref
+        form.keepPaper(ref)
+        await form.paperWork?.value
+        #expect(drafts.paper(for: key) != nil)
+
+        // Nothing differs from the form's start: the draft goes, its pages with it.
+        form.keep(VisitFormDraft(visit), hasChanges: false) { $0.kept() }
+        #expect(drafts.paper(for: key) == nil)
+        visit.note = "Ulei schimbat"
+        form.keep(VisitFormDraft(visit), hasChanges: true) { $0.kept() }
+        await form.paperWork?.value
+        #expect(drafts.paper(for: key)?.document.id == ref.pendingID)
+
+        // Taken away while its pages are being written: they don't stay alone.
+        form.keep(VisitFormDraft(visit), hasChanges: false) { $0.kept() }
+        form.keepPaper(ref)
+        form.keep(VisitFormDraft(visit), hasChanges: false) { $0.kept() }
+        await form.paperWork?.value
+        #expect(drafts.paper(for: key) == nil && drafts.keys().isEmpty)
+    }
+
+    // MARK: A visit whose paper waits in De verificat
+
+    /// The visit form's steps with a paper that waits in De verificat, in the order its screen
+    /// (`AddVisitFlow`) takes them.
+    @MainActor
+    private final class WaitingVisit {
+        let kept: FormDraft
+        var draft: VisitDraft
+        private let reading: CaptureResult
+        private var asRead: VisitFormDraft?
+
+        /// Opens the form: a kept draft is looked for, and the paper read fills it in.
+        init(_ key: FormDrafts.Key, reading: CaptureResult, drafts: FormDrafts, documents: CaptureDocumentStore, day: Date) throws {
+            self.reading = reading
+            kept = FormDraft(key, store: drafts, documents: documents)
+            draft = VisitDraft(date: day)
+            let form = try #require(BuiltInTemplates.definition(for: BuiltInTemplates.Key.vehicle).flatMap(VisitForm.make(for:)))
+            kept.look { [unowned self] in putBack($0) }
+            _ = draft.apply(reading, form: form)
+            asRead = VisitFormDraft(draft)
+        }
+
+        private func putBack(_ back: VisitFormDraft) {
+            draft = back.visitDraft(waiting: reading)
+            kept.putPaperBack(back.document, leftOut: back.lacksPaper(waiting: reading), isInBinder: { _ in false }) { [unowned self] ref in
+                back.puttingPaper(ref, in: &draft)
+            }
+        }
+
+        /// What the screen does as the form changes, then the quiet keep a moment after.
+        func settle() async {
+            let value = VisitFormDraft(draft)
+            kept.hasTyped = draft.hasContent && value != asRead
+            kept.keepPaper(value.keptPages(waitingPaper: reading.document))
+            kept.keep(value, hasChanges: kept.hasTyped) { [reading] in $0.kept(waitingPaper: reading.document) }
+            await kept.paperWork?.value
+        }
+    }
+
+    @Test("A paper waiting in De verificat is in the form again after „Continuă”, and is never kept twice")
+    func waitingPaperComesBack() async throws {
+        let drafts = store()
+        defer { drafts.removeAll() }
+        let key = FormDrafts.Key(.capturedVisit, UUID())
+        let before = CaptureDocumentStore()
+        let first = try WaitingVisit(key, reading: reading(try await captured(before)), drafts: drafts, documents: before, day: day)
+        #expect(first.draft.document != nil)
+        await first.settle()
+        #expect(drafts.keys().isEmpty, "Only what was read: nothing of the person's yet")
+        first.draft.note = "Ulei schimbat"
+        await first.settle()
+        #expect(drafts.keys() == [key] && drafts.paper(for: key) == nil)
+
+        // The app stopped: opened again from De verificat, the page is read into new pages.
+        let after = CaptureDocumentStore()
+        let ref = try await captured(after)
+        let again = try WaitingVisit(key, reading: reading(ref), drafts: drafts, documents: after, day: day)
+        await again.settle()
+        #expect(again.kept.waiting != nil && drafts.keys() == [key], "It waits for its answer")
+        again.kept.continueDraft()
+        #expect(again.draft.document == ref && again.draft.note == "Ulei schimbat")
+        #expect(!again.kept.saysPaperLeftOut && !again.kept.isPuttingPaperBack)
+        await again.settle()
+        let keptAgain = try #require(drafts.read(key, as: VisitFormDraft.self).value)
+        #expect(keptAgain.value.paperWaits, "Kept again, it still says where its paper is")
+
+        // Its page couldn't be read this time: the form says so.
+        let unread = try WaitingVisit(key, reading: reading(nil), drafts: drafts, documents: after, day: day)
+        unread.kept.continueDraft()
+        #expect(unread.draft.document == nil && unread.kept.saysPaperLeftOut)
+    }
+
+    @Test("Another paper picked in the form is the draft's own, and comes back in place of the waiting one")
+    func pickedPaperComesBack() async throws {
+        let drafts = store()
+        defer { drafts.removeAll() }
+        let key = FormDrafts.Key(.capturedVisit, UUID())
+        let before = CaptureDocumentStore()
+        let first = try WaitingVisit(key, reading: reading(try await captured(before, seed: 1)), drafts: drafts, documents: before, day: day)
+        await first.settle()
+        let picked = try await captured(before, seed: 2)
+        first.draft.document = picked
+        await first.settle()
+        #expect(drafts.paper(for: key)?.document.id == picked.pendingID)
+
+        let after = CaptureDocumentStore()
+        let again = try WaitingVisit(key, reading: reading(try await captured(after, seed: 1)), drafts: drafts, documents: after, day: day)
+        again.kept.continueDraft()
+        await again.kept.paperWork?.value
+        #expect(again.draft.document?.pendingID == picked.pendingID && !again.kept.saysPaperLeftOut)
+        await again.settle()
+        #expect(drafts.paper(for: key)?.document.id == picked.pendingID, "Its pages stay with the draft")
+    }
+
+    @Test("The same photo held by another capture is the waiting paper too")
+    func samePaperOtherClaim() {
+        let id = UUID()
+        let waiting = CapturedDocumentRef.pending(id: id, claim: UUID())
+        var visit = VisitDraft(date: day)
+        visit.document = .pending(id: id, claim: UUID())
+        let kept = VisitFormDraft(visit).kept(waitingPaper: waiting).value
+        #expect(kept.paperWaits && kept.document == nil && !kept.photoLeftOut)
+        #expect(!VisitFormDraft(visit).kept().value.paperWaits)
+    }
+
     @Test("A session shows a kept reading again without reading, and stops what it was reading")
     func sessionResumes() async throws {
         let documents = CaptureDocumentStore()

@@ -104,7 +104,7 @@ struct OldDraftsTests {
     func fewerValues() throws {
         let visit = try opened(.visit, #"{"date":"2026-12-20T10:00:00Z","note":"Ulei schimbat","rating":"later form"}"#, as: VisitFormDraft.self).value
         #expect(visit.note == "Ulei schimbat" && visit.rating == nil && visit.ticked.isEmpty)
-        #expect(visit.currency == Money.defaultCurrency && !visit.photoLeftOut)
+        #expect(visit.currency == Money.defaultCurrency && !visit.photoLeftOut && !visit.paperWaits)
 
         let done = try opened(.completion, #"{"currency":"RON","amount":120.5,"paper":{"kind":"later form"}}"#, as: CompletionFormDraft.self).value
         #expect(done.amount == Decimal(string: "120.5") && done.note.isEmpty)

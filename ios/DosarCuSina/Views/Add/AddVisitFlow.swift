@@ -121,6 +121,8 @@ private struct VisitFormView: View {
     private var isReading: Bool { session.phase == .reading }
     /// The person changed something, beyond what the paper filled in as the form opened.
     private var hasTyped: Bool { draft.hasContent && VisitFormDraft(draft) != asRead }
+    /// The paper that waits in De verificat, which the draft doesn't keep a second time.
+    private var waitingPaper: CapturedDocumentRef? { paperWaits ? prefill?.document : nil }
     private var shape: VisitShape { form.shape }
 
     var body: some View {
@@ -171,8 +173,9 @@ private struct VisitFormView: View {
             ToolbarItem(placement: .cancellationAction) { DSCancelButton() }
         }
         .dsDiscardGuard(hasChanges: draft.hasContent && saved == nil && !isDone)
-        .formDraft(kept, value: VisitFormDraft(draft), hasChanges: paperWaits ? hasTyped : draft.hasContent, hasTyped: hasTyped, kept: { $0.kept() }, apply: putBack)
-        .formDraftPaper(kept, draft.keepsPhoto ? draft.document : nil)
+        .formDraft(kept, value: VisitFormDraft(draft), hasChanges: paperWaits ? hasTyped : draft.hasContent, hasTyped: hasTyped,
+                   kept: { [waitingPaper] in $0.kept(waitingPaper: waitingPaper) }, apply: putBack)
+        .formDraftPaper(kept, VisitFormDraft(draft).keptPages(waitingPaper: waitingPaper))
         .confirmationDialog(Text(verbatim: shape.paper?.sourceTitle ?? form.title), isPresented: $isChoosingSource, titleVisibility: .visible) {
             if CaptureSource.isCameraAvailable, let paper = shape.paper { Button(paper.camera) { source = .camera } }
             Button(VisitFormWording.photos) { source = .photos }
@@ -429,13 +432,14 @@ private struct VisitFormView: View {
         let estimate = draft.odometerEstimate
         // A paper still being read was for what the draft replaces.
         session.hold(nil)
-        draft = back.visitDraft()
+        let waiting = paperWaits ? prefill : nil
+        draft = back.visitDraft(waiting: waiting)
         draft.odometerEstimate = estimate
         if case .existing(let id) = draft.provider, !allProviders.contains(where: { $0.id == id }) { draft.provider = .none }
         newProviderName = back.providerName ?? ""
         readNote = nil
         let files = AttachmentActions(context: context)
-        kept.putPaperBack(back.document, leftOut: back.photoLeftOut, isInBinder: { files.attachment(id: $0) != nil }) { ref in
+        kept.putPaperBack(back.document, leftOut: back.lacksPaper(waiting: waiting), isInBinder: { files.attachment(id: $0) != nil }) { ref in
             session.hold(ref)
             back.puttingPaper(ref, in: &draft)
         }
