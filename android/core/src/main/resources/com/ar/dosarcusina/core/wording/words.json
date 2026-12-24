@@ -1920,6 +1920,7 @@
    "Poza e greu de citit": {"name": "app_poza_e_greu_de_citit_94af27", "args": [], "text": "Poza e greu de citit"},
    "Poza întreagă": {"name": "app_poza_intreaga_253dbf", "args": [], "text": "Poza întreagă"},
    "Poza lui „%@”": {"name": "app_poza_lui_x_e9b4d7", "args": ["text"], "text": "Poza lui „%1$s”"},
+   "Poza nu e în ciornă. Dacă vrei să o păstrezi, adaug-o din nou.": {"name": "app_poza_nu_e_in_ciorna_daca_vrei_sa_54d914", "args": [], "text": "Poza nu e în ciornă. Dacă vrei să o păstrezi, adaug-o din nou."},
    "Poza nu s-a putut deschide. Încearcă din nou.": {"name": "app_poza_nu_s_a_putut_deschide_e603e5", "args": [], "text": "Poza nu s-a putut deschide. Încearcă din nou."},
    "Poza secțiunii „%@” e prea mare pentru o copie de siguranță. Pune o poză mai mică, apoi fă copia din nou.": {"name": "app_poza_sectiunii_x_e_prea_mare_b32c68", "args": ["text"], "text": "Poza secțiunii „%1$s” e prea mare pentru o copie de siguranță. Pune o poză mai mică, apoi fă copia din nou."},
    "Poză, PDF sau scanare. Îl citesc și ți-l arăt.": {"name": "app_poza_pdf_sau_scanare_il_citesc_cb96c5", "args": [], "text": "Poză, PDF sau scanare. Îl citesc și ți-l arăt."},

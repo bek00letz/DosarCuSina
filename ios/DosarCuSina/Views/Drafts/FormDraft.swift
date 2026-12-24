@@ -15,6 +15,8 @@ import SwiftUI
 /// - A draft that can't be read as the form opens (the phone locked meanwhile) is left as it
 ///   is, and the form keeps nothing over it.
 /// - After „Continuă”, a draft that left a code out says it must be typed again.
+/// - A paper the form holds is kept with its pages (`.formDraftPaper`), written once, off the
+///   main thread; „Continuă” brings it back (`putPaperBack`), or says it must be added again.
 /// - Kept a moment after each change and whenever the form leaves the screen (the app goes to the
 ///   background, the lock comes back over it); taken away when nothing differs from the start,
 ///   on a save (`finish`) and when the person gives up the changes (`dsDiscardGuard`).
@@ -31,6 +33,8 @@ final class FormDraft {
 
     let key: FormDrafts.Key?
     @ObservationIgnored let store: FormDrafts
+    /// Where captured pages wait while a form holds them.
+    @ObservationIgnored let documents: CaptureDocumentStore
 
     /// A draft found when the form opened, not answered yet.
     fileprivate(set) var waiting: Waiting?
@@ -38,6 +42,14 @@ final class FormDraft {
     var asksToReplace = false
     /// The draft put back left a code out.
     fileprivate(set) var saysCodeLeftOut = false
+    /// The draft put back came without its paper: its photo is kept only on request, or its
+    /// pages are gone.
+    fileprivate(set) var saysPaperLeftOut = false
+    /// The draft's paper is on its way back: saving waits for it, and nothing is kept meanwhile.
+    private(set) var isPuttingPaperBack = false
+    /// The pages kept beside the draft, by their captured document.
+    @ObservationIgnored private var paperID: UUID?
+    @ObservationIgnored private(set) var paperWork: Task<Void, Never>?
     /// Saved or given up: nothing more is kept.
     @ObservationIgnored fileprivate(set) var hasEnded = false
     /// A draft is there that couldn't be read as the form opened: nothing is kept over it.
@@ -47,14 +59,15 @@ final class FormDraft {
     @ObservationIgnored fileprivate(set) var startedAt: Date?
     /// Puts the waiting draft's value back in the form (set by the modifier).
     @ObservationIgnored fileprivate var putBack: (() -> Void)?
-    /// Whether the person typed since the form opened (kept by the modifier).
+    /// Whether the form holds something of the person's now (kept by the modifier).
     @ObservationIgnored var hasTyped = false
     @ObservationIgnored fileprivate var pendingKeep: Task<Void, Never>?
 
     /// - Parameter key: the form and its record; nil keeps nothing (an example's form).
-    init(_ key: FormDrafts.Key?, store: FormDrafts = .standard) {
+    init(_ key: FormDrafts.Key?, store: FormDrafts = .standard, documents: CaptureDocumentStore = .shared()) {
         self.key = key
         self.store = store
+        self.documents = documents
         // Read as the form is made, so its notice is there on the first frame, never popping in.
         switch key.map(store.stamp) {
         case .found(let stamp)?: waiting = Waiting(startedAt: stamp.startedAt, leftOutCode: stamp.leftOutCode)
@@ -109,6 +122,63 @@ final class FormDraft {
         store.remove(key)
     }
 
+    // MARK: Its paper
+
+    /// Keeps the pages of the paper the form holds now, once each, or takes away the ones kept
+    /// when it holds none. Nothing while a found draft waits for its answer: they are its pages.
+    func keepPaper(_ ref: CapturedDocumentRef?) {
+        if ref != nil { saysPaperLeftOut = false }
+        guard let key, waiting == nil, !holdsUnread, !hasEnded, !isPuttingPaperBack, ref?.pendingID != paperID else { return }
+        let id = ref?.pendingID
+        paperID = id
+        let earlier = paperWork
+        paperWork = Task { [store, documents] in
+            // One after another, so the newest paper is the one that stays.
+            await earlier?.value
+            guard !self.hasEnded, self.paperID == id else { return }
+            guard let id, let paper = await documents.processed(id: id) else { return store.removePaper(key) }
+            do {
+                try await Task.detached(priority: .utility) { try store.keepPaper(paper, for: key) }.value
+            } catch {
+                PersistenceLog.failed("Keeping a draft's paper (\(key.form.rawValue))", error)
+            }
+            // Saved or given up while they were written: they go too.
+            if self.hasEnded { store.removePaper(key) }
+        }
+    }
+
+    /// Brings back the paper of a draft just put back, called from the form's `apply`: `take` gets
+    /// it once its pages wait in capture's store again, or the kept document it was, and isn't
+    /// called when there is none to give; the notice then says to add it again.
+    /// - Parameters:
+    ///   - leftOut: the draft had a paper and left it out (its photo is kept only on request).
+    ///   - isInBinder: whether a document the binder kept is still there.
+    func putPaperBack(_ ref: CapturedDocumentRef?, leftOut: Bool, isInBinder: (UUID) -> Bool, take: @escaping @MainActor (CapturedDocumentRef) -> Void) {
+        switch ref {
+        case nil:
+            saysPaperLeftOut = leftOut
+        case .kept(let id)?:
+            if isInBinder(id) { take(.kept(attachmentID: id)) } else { saysPaperLeftOut = true }
+        case .pending?:
+            guard let key else { return }
+            isPuttingPaperBack = true
+            paperWork = Task { [store, documents] in
+                let paper = await Task.detached(priority: .userInitiated) { store.paper(for: key) }.value
+                var back: CapturedDocumentRef?
+                if let paper { back = await documents.restore(paper) }
+                self.isPuttingPaperBack = false
+                guard let back else {
+                    self.saysPaperLeftOut = true
+                    return
+                }
+                // Closed meanwhile: the pages stay with the draft, not in memory.
+                guard !self.hasEnded else { return await documents.release(back) }
+                self.paperID = back.pendingID
+                take(back)
+            }
+        }
+    }
+
     private func putDraftBack() {
         guard let found = waiting else { return }
         putBack?()
@@ -133,6 +203,20 @@ extension View {
     }
 }
 
+extension View {
+    /// Keeps the pages of the paper a form holds beside its draft (`FormDraft.keepPaper`). Pass nil
+    /// for a paper whose photo isn't kept. Beside `.formDraft`.
+    func formDraftPaper(_ draft: FormDraft, _ paper: CapturedDocumentRef?) -> some View {
+        onChange(of: FormDraftPaperState(paper: paper, waits: draft.waiting != nil), initial: true) { _, now in draft.keepPaper(now.paper) }
+    }
+}
+
+private struct FormDraftPaperState: Equatable {
+    var paper: CapturedDocumentRef?
+    /// A draft waits for its answer: once it has one, the form's own paper is kept.
+    var waits: Bool
+}
+
 private struct FormDraftKeeping<Value: FormDraftValue>: ViewModifier {
     let draft: FormDraft
     let value: Value
@@ -141,25 +225,23 @@ private struct FormDraftKeeping<Value: FormDraftValue>: ViewModifier {
     let apply: (Value) -> Void
 
     @Environment(\.scenePhase) private var scenePhase
-    /// The value the form opened with, to tell whether the person typed since.
-    @State private var opening: Value?
+    /// A kept draft was looked for, once, as the form opened.
+    @State private var hasLooked = false
 
     func body(content: Content) -> some View {
         content
             .environment(\.dsDiscardDraft, DSDiscardDraftAction(draft: draft))
             .task { look() }
-            .onChange(of: value) { _, new in
-                draft.hasTyped = opening.map { $0 != new } ?? false
-                keepSoon()
-            }
+            .onChange(of: hasChanges, initial: true) { _, holds in draft.hasTyped = holds }
+            .onChange(of: value) { keepSoon() }
             .onChange(of: scenePhase) { _, phase in if phase != .active { keepNow() } }
             .onDisappear { keepNow() }
     }
 
     /// Finds a draft kept for this form, once, as it opens.
     private func look() {
-        guard opening == nil else { return }
-        opening = value
+        guard !hasLooked else { return }
+        hasLooked = true
         guard draft.waiting != nil, let key = draft.key else { return }
         switch draft.store.read(key, as: Value.self) {
         case .found(let saved):
@@ -193,7 +275,7 @@ private struct FormDraftKeeping<Value: FormDraftValue>: ViewModifier {
     /// Keeps the form as it is now, or takes the draft away when nothing differs from its start.
     /// Never while a found draft waits for its answer, and never once the form ended.
     private func keep() {
-        guard let key = draft.key, draft.waiting == nil, !draft.holdsUnread, !draft.hasEnded else { return }
+        guard let key = draft.key, draft.waiting == nil, !draft.holdsUnread, !draft.hasEnded, !draft.isPuttingPaperBack else { return }
         guard hasChanges else {
             draft.store.remove(key)
             draft.startedAt = nil

@@ -2486,6 +2486,7 @@
     <string name="app_poza_intreaga_253dbf">Poza întreagă</string>
     <!-- iOS: Poza lui „%@” -->
     <string name="app_poza_lui_x_e9b4d7">Poza lui „%1$s”</string>
+    <string name="app_poza_nu_e_in_ciorna_daca_vrei_sa_54d914">Poza nu e în ciornă. Dacă vrei să o păstrezi, adaug-o din nou.</string>
     <string name="app_poza_nu_s_a_putut_deschide_e603e5">Poza nu s-a putut deschide. Încearcă din nou.</string>
     <!-- iOS: Poza secțiunii „%@” e prea mare pentru o copie de siguranță. Pune o poză mai mică, apoi fă copia din nou. -->
     <string name="app_poza_sectiunii_x_e_prea_mare_b32c68">Poza secțiunii „%1$s” e prea mare pentru o copie de siguranță. Pune o poză mai mică, apoi fă copia din nou.</string>

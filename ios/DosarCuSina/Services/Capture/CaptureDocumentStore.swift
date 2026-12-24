@@ -84,7 +84,8 @@ public enum CapturedDocumentRef: Hashable, Codable, Sendable {
 ///
 /// It keeps nothing on disk. A processed document waits here, in memory, until
 /// the person confirms the capture and `CaptureFiler` stores it as an `Attachment`;
-/// a discarded capture leaves no trace.
+/// a discarded capture leaves no trace. A form's draft keeps its own copy of the pages it
+/// holds (`FormDrafts.keepPaper`) and gives them back with `restore(_:)`.
 ///
 /// Every capture that reads a document holds its own claim on the pages, even when
 /// two captures read the same photo (shared twice, from two apps). The pages go
@@ -206,6 +207,15 @@ public actor CaptureDocumentStore {
             claims: [claim]
         )
         return Stored(ref: .pending(id: document.id, claim: claim), document: document, isDuplicate: false)
+    }
+
+    /// Pages a form's draft kept, waiting here again under a new claim: the same content still
+    /// waiting, or filed in the binder since, is that one, as for any capture (`store`).
+    public func restore(_ processed: ProcessedDocument) async -> CapturedDocumentRef {
+        if let known = await existing(processed.document.contentHash) { return known.ref }
+        let claim = UUID()
+        pending[processed.document.id] = Waiting(processed: processed, claims: [claim])
+        return .pending(id: processed.document.id, claim: claim)
     }
 
     // MARK: Pending documents

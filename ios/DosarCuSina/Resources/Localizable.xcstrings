@@ -7597,6 +7597,9 @@
     "Poza lui „%@”" : {
       "comment" : "VoiceOver label of a section photo."
     },
+    "Poza nu e în ciornă. Dacă vrei să o păstrezi, adaug-o din nou." : {
+      "comment" : "After a draft is put back: the photo of its paper wasn't kept and must be added again."
+    },
     "Poza nu s-a putut deschide. Încearcă din nou." : {
 
     },

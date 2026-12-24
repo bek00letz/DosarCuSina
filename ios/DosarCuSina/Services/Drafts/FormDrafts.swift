@@ -12,7 +12,12 @@ import SwiftData
 ///   never a code typed into a secret field, card numbers masked as on any save.
 /// - **How long:** seven days from its last change (`sweep`), or until it is saved, given up, or
 ///   its record goes (`forgetMissing`); „Pornește cu un dosar gol” takes them all (`removeAll`).
-/// - **A draft this build can't read** (an older or newer form) is dropped without a word.
+/// - **A paper** the form holds (a visit's invoice, „Am rezolvat”'s new document) waits beside its
+///   draft in a folder of its own (`keepPaper`), protected alike, and goes with it.
+/// - **After an update:** a value a form gains later is read with a default (`KeyedDecodingContainer.kept`),
+///   so a draft kept before it still opens; the version is raised only when an older draft can't
+///   be read at all. `OldDraftsTests` reads one of each form as the first version wrote it.
+/// - **A draft this build can't read** (another form's, a newer version's) is dropped without a word.
 struct FormDrafts: Sendable {
     /// The app's own.
     static let standard = FormDrafts(directory: URL.applicationSupportDirectory.appending(path: "Drafts", directoryHint: .isDirectory))
@@ -66,7 +71,10 @@ struct FormDrafts: Sendable {
             UUID(uuidString: String(id.prefix(36)))
         }
 
-        fileprivate var fileName: String { "\(form.rawValue)-\(id).json" }
+        fileprivate var fileName: String { "\(baseName).json" }
+        /// The folder its paper waits in.
+        fileprivate var paperName: String { "\(baseName)\(FormDrafts.paperSuffix)" }
+        private var baseName: String { "\(form.rawValue)-\(id)" }
 
         fileprivate init?(fileName: String) {
             guard fileName.hasSuffix(".json") else { return nil }
@@ -147,6 +155,69 @@ struct FormDrafts: Sendable {
 
     func remove(_ key: Key) {
         try? FileManager.default.removeItem(at: file(key))
+        removePaper(key)
+    }
+
+    // MARK: Its paper
+
+    fileprivate static let paperSuffix = ".paper"
+    private static let paperManifest = "paper.json"
+    /// How long pages wait for their draft, which is written a moment after them.
+    static let paperAloneFor: TimeInterval = 60 * 60
+
+    /// What a kept paper's folder says of its pages.
+    private struct Paper: Codable {
+        var document: StoredDocument
+        var framing: DocumentFraming
+    }
+
+    /// Keeps the pages of the paper the form holds, in place of any kept before: whole, or not at
+    /// all (they are written beside and moved in).
+    func keepPaper(_ paper: ProcessedDocument, for key: Key) throws {
+        try prepareDirectory()
+        let staging = directory.appending(path: "\(UUID().uuidString.lowercased())\(Self.paperSuffix)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: staging) }
+        func write(_ data: Data, _ name: String) throws {
+            try data.write(to: staging.appending(path: name), options: .completeFileProtectionUnlessOpen)
+        }
+        for (page, data) in zip(paper.document.pages, paper.pageData) { try write(data, page.name) }
+        if let thumbnail = paper.document.thumbnail, let data = paper.thumbnailData { try write(data, thumbnail.name) }
+        if let original = paper.document.original, let data = paper.originalPDF { try write(data, original.name) }
+        try write(try MachineText.jsonEncoder().encode(Paper(document: paper.document, framing: paper.framing)), Self.paperManifest)
+        removePaper(key)
+        try FileManager.default.moveItem(at: staging, to: paperFolder(key))
+    }
+
+    /// The pages kept for `key`, or nil when there are none or one of them can't be read.
+    func paper(for key: Key) -> ProcessedDocument? {
+        let folder = paperFolder(key)
+        func read(_ name: String) -> Data? { try? Data(contentsOf: folder.appending(path: name)) }
+        guard let manifest = read(Self.paperManifest), let paper = try? MachineText.jsonDecoder().decode(Paper.self, from: manifest) else { return nil }
+        let pages = paper.document.pages.compactMap { read($0.name) }
+        let original = paper.document.original.flatMap { read($0.name) }
+        guard pages.count == paper.document.pages.count, (original == nil) == (paper.document.original == nil) else { return nil }
+        return ProcessedDocument(document: paper.document, pageData: pages, thumbnailData: paper.document.thumbnail.flatMap { read($0.name) },
+                                 originalPDF: original, framing: paper.framing)
+    }
+
+    func removePaper(_ key: Key) {
+        try? FileManager.default.removeItem(at: paperFolder(key))
+    }
+
+    private func paperFolder(_ key: Key) -> URL {
+        directory.appending(path: key.paperName, directoryHint: .isDirectory)
+    }
+
+    /// Takes away pages whose draft was never written, or that were never whole.
+    private func sweepPapers(now: Date) {
+        let kept = Set(keys().map(\.paperName))
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false))) ?? []
+        for name in names where name.hasSuffix(Self.paperSuffix) && !kept.contains(name) {
+            let folder = directory.appending(path: name, directoryHint: .isDirectory)
+            let made = (try? folder.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast
+            if now.timeIntervalSince(made) > Self.paperAloneFor { try? FileManager.default.removeItem(at: folder) }
+        }
     }
 
     /// Every draft, by its key.
@@ -164,6 +235,7 @@ struct FormDrafts: Sendable {
             case .none, .notNow, .found: continue
             }
         }
+        sweepPapers(now: now)
     }
 
     /// Takes away every draft whose record is gone (`exists` says which still are).
@@ -200,6 +272,19 @@ struct FormDrafts: Sendable {
 /// (`formDraft(_:value:hasChanges:kept:apply:)`). Sendable, because a value read from the file is
 /// handed to the form's own closure on the main actor (`FormDraft.putBack`).
 typealias FormDraftValue = Codable & Equatable & Sendable
+
+extension KeyedDecodingContainer {
+    /// A draft's value, or `fallback` when the draft was kept before the form had it, or holds
+    /// something this build can't read there: the rest of the draft still opens.
+    func kept<Value: Decodable>(_ key: Key, else fallback: Value) -> Value {
+        (try? decodeIfPresent(Value.self, forKey: key)) ?? fallback
+    }
+
+    /// The same, for a value that may be empty.
+    func kept<Value: Decodable>(_ key: Key) -> Value? {
+        try? decodeIfPresent(Value.self, forKey: key)
+    }
+}
 
 /// A value as a draft keeps it, and whether a code was left out of it.
 struct DraftKept<Value> {

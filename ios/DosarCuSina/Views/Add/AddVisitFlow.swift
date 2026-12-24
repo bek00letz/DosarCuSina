@@ -79,6 +79,8 @@ private struct VisitFormView: View {
     @Query(sort: \Provider.name) private var allProviders: [Provider]
 
     @State private var draft = VisitDraft(date: Date())
+    /// What was filled in and not saved, with its paper, kept on the phone until it is (`FormDraft`).
+    @State private var kept: FormDraft
     @State private var didStart = false
     @State private var source: CaptureSource?
     @State private var isChoosingSource = false
@@ -97,6 +99,14 @@ private struct VisitFormView: View {
     @State private var toast: DSToast?
     @State private var exampleQuestion: ExampleSectionQuestion?
     @State private var readingQuestion: LowerReadingQuestion?
+
+    init(asset: Asset, form: VisitForm, prefill: CaptureResult?, onFinish: ((DSToast?) -> Void)?) {
+        self.asset = asset
+        self.form = form
+        self.prefill = prefill
+        self.onFinish = onFinish
+        _kept = State(initialValue: FormDraft(FormDrafts.Key(.visit, asset.id)))
+    }
 
     private var isReading: Bool { session.phase == .reading }
     private var shape: VisitShape { form.shape }
@@ -118,6 +128,7 @@ private struct VisitFormView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Space.xl) {
+                FormDraftNotice(kept)
                 Text(verbatim: asset.name)
                     .dsFont(.title)
                 if let paper = shape.paper { paperCard(paper) }
@@ -134,7 +145,7 @@ private struct VisitFormView: View {
         .scrollDismissesKeyboard(.interactively)
         .dsPinnedAction {
             DSPrimaryButton(verbatim: shape.save, systemImage: "checkmark") { save() }
-                .disabled(isSaving || !draft.satisfies(form))
+                .disabled(isSaving || kept.isPuttingPaperBack || !draft.satisfies(form))
         } note: {
             if let errorMessage {
                 DSNotice(.error, title: Text(verbatim: VisitFormWording.notSaved), message: Text(verbatim: errorMessage))
@@ -148,6 +159,8 @@ private struct VisitFormView: View {
             ToolbarItem(placement: .cancellationAction) { DSCancelButton() }
         }
         .dsDiscardGuard(hasChanges: draft.hasContent && saved == nil && !isDone)
+        .formDraft(kept, value: VisitFormDraft(draft), hasChanges: draft.hasContent, kept: { $0.kept() }, apply: putBack)
+        .formDraftPaper(kept, draft.keepsPhoto ? draft.document : nil)
         .confirmationDialog(Text(verbatim: shape.paper?.sourceTitle ?? form.title), isPresented: $isChoosingSource, titleVisibility: .visible) {
             if CaptureSource.isCameraAvailable, let paper = shape.paper { Button(paper.camera) { source = .camera } }
             Button(VisitFormWording.photos) { source = .photos }
@@ -396,6 +409,23 @@ private struct VisitFormView: View {
         if let prefill { apply(prefill) }
     }
 
+    /// „Continuă”: the draft as it was, with who did it if they are still in Oameni, and its paper.
+    private func putBack(_ back: VisitFormDraft) {
+        let estimate = draft.odometerEstimate
+        // A paper still being read was for what the draft replaces.
+        session.hold(nil)
+        draft = back.visitDraft()
+        draft.odometerEstimate = estimate
+        if case .existing(let id) = draft.provider, !allProviders.contains(where: { $0.id == id }) { draft.provider = .none }
+        newProviderName = back.providerName ?? ""
+        readNote = nil
+        let files = AttachmentActions(context: context)
+        kept.putPaperBack(back.document, leftOut: back.photoLeftOut, isInBinder: { files.attachment(id: $0) != nil }) { ref in
+            session.hold(ref)
+            back.puttingPaper(ref, in: &draft)
+        }
+    }
+
     private func read(_ payload: CaptureRequest.Payload) {
         readNote = nil
         session.read(payload)
@@ -433,6 +463,7 @@ private struct VisitFormView: View {
                 filer.lowerReading = lowerReading
                 let outcome = try await filer.file(.visit(visit))
                 receipt = outcome.receipt
+                kept.finish()
                 if VisitEnding.showsWhatChanged {
                     withAnimation(DS.Motion.animation(DS.Motion.standard, reduceMotion: reduceMotion)) { saved = outcome.visit }
                 } else {

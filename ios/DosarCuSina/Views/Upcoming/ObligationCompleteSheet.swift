@@ -22,6 +22,10 @@ struct ObligationCompleteSheet: View {
 
     @Environment(\.modelContext) private var context
     @State private var draft = CompletionDraft()
+    /// What was filled in and not saved, with its paper, kept on the phone until it is (`FormDraft`).
+    @State private var kept: FormDraft
+    /// The reading a draft gave back: what it filled in is in the draft already.
+    @State private var readingPutBack: UUID?
     @State private var source: CaptureSource?
     @State private var isChoosingSource = false
     /// Reading the paper, on the phone alone (`CaptureSession.Destination.onThePhone`). It ends
@@ -31,6 +35,13 @@ struct ObligationCompleteSheet: View {
     @State private var isSaving = false
     @State private var exampleQuestion: ExampleSectionQuestion?
     @State private var readingQuestion: LowerReadingQuestion?
+
+    init(obligation: Obligation, cycle: CalendarDay, onClose: @escaping (DSToast?) -> Void) {
+        self.obligation = obligation
+        self.cycle = cycle
+        self.onClose = onClose
+        _kept = State(initialValue: FormDraft(FormDrafts.Key(.completion, obligation.id, cycle: cycle)))
+    }
 
     private var shape: CompletionShape { obligation.completion(template: template?.definition) }
     /// How exactly its day is known: a month-only one's new end is picked as a month.
@@ -71,9 +82,11 @@ struct ObligationCompleteSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.Space.xl) {
+                    FormDraftNotice(kept)
                     detailsCard
                     if shape.paper != nil { paperSection }
-                    if let document, document.photoIsOnRequest {
+                    // A reading whose photo isn't here (a draft left it out) has none to keep.
+                    if let document, document.document != nil, document.photoIsOnRequest {
                         KeepPhotoChoice(keepsPhoto: $draft.keepsPhotoOnRequest, kind: document.kind)
                     }
                 }
@@ -83,7 +96,7 @@ struct ObligationCompleteSheet: View {
             .background(DS.Palette.background)
             .dsPinnedAction {
                 DSPrimaryButton(verbatim: CompletionWording.save, systemImage: "checkmark") { save() }
-                    .disabled(isSaving || isReading || (shape.asksDate && draft.date == nil) || newDayProblem != nil || lacksNewDay || isClosedMeanwhile)
+                    .disabled(isSaving || isReading || kept.isPuttingPaperBack || (shape.asksDate && draft.date == nil) || newDayProblem != nil || lacksNewDay || isClosedMeanwhile)
             } note: {
                 if isClosedMeanwhile {
                     DSNotice(.warning, title: LocalizedStringKey(CompletionWording.notSaved), message: LocalizedStringKey(CompletionWording.closedMeanwhile))
@@ -102,6 +115,8 @@ struct ObligationCompleteSheet: View {
                 ToolbarItem(placement: .cancellationAction) { DSCancelButton() }
             }
             .dsDiscardGuard(hasChanges: filled.hasChanges)
+            .formDraft(kept, value: CompletionFormDraft(filled), hasChanges: filled.hasChanges, kept: { $0.kept() }, apply: putBack)
+            .formDraftPaper(kept, CompletionFormDraft(filled).keptPages)
             .examplePrompt($exampleQuestion) { save() }
             .readingPrompt($readingQuestion) { save(lowerReading: $0) }
             .onChange(of: document?.id) { _, _ in took(document) }
@@ -244,6 +259,7 @@ struct ObligationCompleteSheet: View {
     /// A paper just read: a new photo asks again whether it is another bill, and what it says
     /// fills what the person hasn't typed (its total, a renewed document's expiry).
     private func took(_ document: CaptureResult?) {
+        if let document, document.id == readingPutBack { return }
         draft.isAnotherBill = false
         guard let document else { return }
         if shape.cost != nil, draft.amount == nil, let total = document.field(.total)?.value.money {
@@ -253,6 +269,19 @@ struct ObligationCompleteSheet: View {
         if shape.asksNewExpiry, draft.newExpiry == nil, let next = CaptureFiler.nextDay(in: document) {
             // A month-only deadline's end is its month's last day, whatever day the paper prints.
             draft.newExpiry = precision.stored(next).startDate()
+        }
+    }
+
+    /// „Continuă”: what was filled in, and what was read off its paper, with its pages when the
+    /// draft kept them.
+    private func putBack(_ back: CompletionFormDraft) {
+        draft = back.completionDraft()
+        readingPutBack = back.paper?.id
+        // A paper read, or still being read, was for what the draft replaces.
+        session.resume(back.paper?.keptInDraft(document: nil))
+        let files = AttachmentActions(context: context)
+        kept.putPaperBack(back.paper?.document, leftOut: back.photoLeftOut, isInBinder: { files.attachment(id: $0) != nil }) { ref in
+            session.resume(back.paper?.keptInDraft(document: ref))
         }
     }
 
@@ -289,6 +318,7 @@ struct ObligationCompleteSheet: View {
                     }
                     toast.duration = DSToast.offerDuration
                 }
+                kept.finish()
                 session.close()
                 onClose(toast)
             } catch let question as ExampleSectionQuestion {
