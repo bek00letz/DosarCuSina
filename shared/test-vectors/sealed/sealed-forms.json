@@ -1,0 +1,22 @@
+{
+  "about" : "Whether a text is a sealed value, whatever its version: sealed:v, one or more ASCII digits, then a colon, at its very start, case-sensitive. Written by hand; ios/DosarCuSinaTests/SealedFormsTests.swift and android/core's SealedFormsTest read it.",
+  "cases" : [
+    { "text" : "sealed:v1:AAAA", "sealed" : true },
+    { "text" : "sealed:v2:AAAA", "sealed" : true },
+    { "text" : "sealed:v12:AAAA", "sealed" : true },
+    { "text" : "sealed:v1:", "sealed" : true },
+    { "text" : "sealed:v:AAAA", "sealed" : false },
+    { "text" : "sealed:vx:AAAA", "sealed" : false },
+    { "text" : "sealed:v1x:AAAA", "sealed" : false },
+    { "text" : "sealed:v1", "sealed" : false },
+    { "text" : "sealed:", "sealed" : false },
+    { "text" : "sealed:v", "sealed" : false },
+    { "text" : "Sealed:v1:AAAA", "sealed" : false },
+    { "text" : "SEALED:V1:AAAA", "sealed" : false },
+    { "text" : " sealed:v1:AAAA", "sealed" : false },
+    { "text" : "cod sealed:v1:AAAA", "sealed" : false },
+    { "text" : "sealed:v١:AAAA", "sealed" : false },
+    { "text" : "Cod alarmă", "sealed" : false },
+    { "text" : "", "sealed" : false }
+  ]
+}

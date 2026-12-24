@@ -6,11 +6,16 @@
 # each APK it is given.
 #
 #   scripts/android-launch-check.sh <app.apk> [<another.apk> …]
+#   scripts/android-launch-check.sh --kept-responding    # after the phone tests: the app never stopped responding
 #
 # Each APK is installed fresh (no binder from before), opened at its launcher activity, and
-# watched while it settles: the check fails if its process is gone or the log shows a fatal
-# exception for it. The log is kept in $LAUNCH_LOGS (default: android-launch-logs/).
+# watched while it settles: the check fails if its process is gone, the log shows a fatal
+# exception for it, or it stopped responding. No system message covers the app from the first check
+# on, through the phone tests that follow (hide_system_messages): a message of the emulator's own
+# home app never stands in front of a test. The log is kept in $LAUNCH_LOGS (default: android-launch-logs/).
 set -euo pipefail
+# shellcheck source=scripts/android-emulator.sh
+source "$(dirname "${BASH_SOURCE[0]}")/android-emulator.sh"
 
 APP_ID="com.ar.dosarcusina.app"
 ACTIVITY="$APP_ID/.MainActivity"
@@ -21,13 +26,23 @@ LOGS="${LAUNCH_LOGS:-android-launch-logs}"
 mkdir -p "$LOGS"
 
 if [ "$#" -eq 0 ]; then
-  echo "usage: $0 <app.apk> [<another.apk> …]" >&2
+  echo "usage: $0 <app.apk> [<another.apk> …] | --kept-responding" >&2
   exit 2
+fi
+
+if [ "$1" = "--kept-responding" ]; then
+  if stopped_responding "$APP_ID"; then
+    echo "::error title=android-launch::The app stopped responding during the phone tests; the log is in the run's android-launch-logs."
+    exit 1
+  fi
+  echo "The app kept responding."
+  exit 0
 fi
 
 adb wait-for-device
 # The emulator says it has booted before its package manager answers.
 until adb shell pm path android >/dev/null 2>&1; do sleep 2; done
+hide_system_messages
 
 status=0
 for apk in "$@"; do
@@ -41,7 +56,10 @@ for apk in "$@"; do
   adb logcat -d >"$LOGS/$name.log"
   pid="$(adb shell pidof "$APP_ID" | tr -d '\r' || true)"
   # A fatal exception is the app's when the line after it names the app's process.
-  if grep -A 1 "FATAL EXCEPTION" "$LOGS/$name.log" | grep -q "Process: $APP_ID" || [ -z "$pid" ]; then
+  if stopped_responding "$APP_ID"; then
+    echo "::error title=android-launch::$name stopped responding as it opened; its log is in the run's android-launch-logs."
+    status=1
+  elif grep -A 1 "FATAL EXCEPTION" "$LOGS/$name.log" | grep -q "Process: $APP_ID" || [ -z "$pid" ]; then
     echo "::error title=android-launch::$name stopped as it opened; its log is in the run's android-launch-logs."
     grep -A 40 "FATAL EXCEPTION" "$LOGS/$name.log" || echo "(its process is gone, with no exception in the log)"
     status=1

@@ -49,11 +49,33 @@ struct DocumentEditSheet: View {
         _name = State(initialValue: document.name)
         _values = State(initialValue: document.values)
         _notes = State(initialValue: document.notes ?? "")
-        start = AssetActions.SectionEditStart(document)
+        _start = State(initialValue: AssetActions.SectionEditStart(document))
+        _draft = State(initialValue: FormDraft(FormDrafts.Key(.documentEdit, document.id)))
     }
 
-    /// What the form started from: saving writes only what changed from it.
-    private let start: AssetActions.SectionEditStart
+    /// What the form started from: saving writes only what changed from it. A draft put back
+    /// brings the start it was typed over.
+    @State private var start: AssetActions.SectionEditStart
+    /// What was typed and not saved, kept on the phone until it is (`FormDraft`).
+    @State private var draft: FormDraft
+
+    /// The form as a draft keeps it: the name, values and note. A back photographed or a
+    /// reading waits only in the form.
+    private var draftValue: SectionEditDraft {
+        SectionEditDraft(name: name, values: values, notes: notes, start: start)
+    }
+
+    private var hasTypedChanges: Bool {
+        name != start.name || values != start.values || notes != (start.notes ?? "")
+    }
+
+    private func putBack(_ kept: SectionEditDraft) {
+        let back = kept.puttingBack(over: draftValue, definition: definition)
+        name = back.name
+        values = back.values
+        notes = back.notes
+        start = back.start
+    }
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -67,6 +89,7 @@ struct DocumentEditSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.Space.xl) {
+                    FormDraftNotice(draft)
                     if let picture {
                         pictureSection(picture)
                     }
@@ -115,6 +138,7 @@ struct DocumentEditSheet: View {
             }
         }
         .dsDiscardGuard(hasChanges: hasChanges)
+        .formDraft(draft, value: draftValue, hasChanges: hasTypedChanges, kept: { $0.kept(definition: definition) }, apply: putBack)
         .onDisappear { readTask?.cancel() }
     }
 
@@ -235,7 +259,7 @@ struct DocumentEditSheet: View {
     // MARK: Saving
 
     private func save() {
-        guard hasChanges else { dismiss(); return }
+        guard hasChanges else { draft.finish(); dismiss(); return }
         guard !trimmedName.isEmpty, FieldValuesCheck.canSave(values, fields: definition.allFields) else {
             revealsValidation.reveal()
             return
@@ -246,6 +270,7 @@ struct DocumentEditSheet: View {
                                                  addedPages: addedPages, readText: readText, startedFrom: start)
             let saved = try AssetActions(context: context).editDocument(document, edit, picture: picture)
             savedCount += 1
+            draft.finish()
             announce(.undo(addedPages == nil
                 ? LocalizedStringResource("Actul e la zi", comment: "Toast after saving a document's edit.")
                 : LocalizedStringResource("Am adăugat spatele actului", comment: "Toast after saving a document's edit with its back."),

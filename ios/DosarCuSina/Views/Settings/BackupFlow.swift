@@ -4,9 +4,9 @@ import Observation
 
 /// Everything the backup screen does, in one place the tests can drive:
 ///
-/// - **Export** asks for Face ID or the passcode first whenever any lock is on,
-///   then writes (and, with a password, encrypts) the binder to a file away from the
-///   main thread, a piece at a time.
+/// - **Export** asks for Face ID or the passcode first whenever any lock is on, and before a
+///   backup with a password carries the codes, then writes (and, with a password, encrypts)
+///   the binder to a file away from the main thread, a piece at a time.
 /// - **Import** copies the chosen file somewhere only the app reads, removes a
 ///   file the system handed over through "Open in", and checks it away from the
 ///   main thread. Only a short summary is kept while the person decides; the
@@ -29,6 +29,8 @@ final class BackupFlow {
         let url: URL
         let password: String?
         let summary: ArchiveSummary
+        /// The codes kept in sections the backup doesn't have: what „Înlocuiește tot” takes away.
+        var codesGoing = 0
     }
 
     /// A password-protected backup waiting for its password.
@@ -118,9 +120,15 @@ final class BackupFlow {
 
     /// Face ID or the passcode for the whole binder, whenever any lock is on. The work is
     /// already marked started, so nothing else starts while the prompt is up.
-    private func confirmWholeBinder(_ reason: String) async -> Bool {
+    private func confirmWholeBinder(_ reason: String, carriesCodes: Bool = false) async -> Bool {
         work = .confirming
-        return await vault.confirmWholeBinder(anySectionLocked: anySectionLocked, reason: reason) == .success
+        return await vault.confirmWholeBinder(anySectionLocked: anySectionLocked, carriesCodes: carriesCodes, reason: reason) == .success
+    }
+
+    /// How many codes the binder keeps, for a backup that would carry them. A count that can't be
+    /// read counts as some, so Face ID is still asked.
+    private var codesKept: Int {
+        do { return try BinderCodes.count(in: container.mainContext) } catch { return 1 }
     }
 
     // MARK: Export
@@ -131,7 +139,8 @@ final class BackupFlow {
         guard work == nil else { return }
         defer { work = nil }
         let reason = String(localized: "Fă o copie de siguranță a dosarului.", comment: "Face ID reason before exporting a backup.")
-        guard await confirmWholeBinder(reason) else { return }
+        // Only a backup with a password carries the codes.
+        guard await confirmWholeBinder(reason, carriesCodes: password != nil && codesKept > 0) else { return }
         work = .exporting
         // A folder of its own, so a copy left by an app closed with the share sheet open is found
         // and removed at the next launch (`BackupFiles.removeLeftovers`).
@@ -258,7 +267,7 @@ final class BackupFlow {
                 try? BackupFileProtection.set(BackupFileProtection.working, on: copy)
                 return try await Self.readSummary(at: copy, password: password, run: run)
             }
-            pending = PendingImport(url: copy, password: password, summary: summary)
+            pending = PendingImport(url: copy, password: password, summary: summary, codesGoing: codesGoing(keeping: summary.sectionIDs))
         } catch ArchiveError.needsPassword {
             lockedFile = LockedFile(url: copy)
         } catch ArchiveError.wrongPassword {
@@ -269,6 +278,13 @@ final class BackupFlow {
             BackupFiles.remove(copy)
             self.error = UserFacingError(error, doing: String(localized: "Copia nu se deschide", comment: "Title of an import error."))
         }
+    }
+
+    /// The codes kept in sections a backup with `sections` doesn't have. None when it isn't known
+    /// which sections it has.
+    private func codesGoing(keeping sections: Set<UUID>?) -> Int {
+        guard let sections, let counts = try? BinderCodes.countBySection(in: container.mainContext) else { return 0 }
+        return counts.filter { !sections.contains($0.key) }.values.reduce(0, +)
     }
 
     /// Working copies of backups the person walked away from, and their files.

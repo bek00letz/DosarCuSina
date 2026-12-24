@@ -460,7 +460,7 @@
         ]
       }
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "heroStyle" : "vehicle",
     "homeOrder" : 0,
     "isBuiltIn" : true,
@@ -1100,7 +1100,7 @@
         ]
       }
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "heroStyle" : "home",
     "homeOrder" : 1,
     "isBuiltIn" : true,
@@ -1434,7 +1434,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "heroStyle" : "document",
     "homeOrder" : 2,
     "isBuiltIn" : true,
@@ -2139,7 +2139,7 @@
         ]
       }
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "heroStyle" : "pet",
     "homeOrder" : 3,
     "isBuiltIn" : true,
@@ -2402,7 +2402,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "heroStyle" : "standard",
     "homeOrder" : 4,
     "isBuiltIn" : true,
@@ -2578,7 +2578,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "heroStyle" : "document",
     "homeOrder" : 5,
     "isBuiltIn" : true,
@@ -2826,7 +2826,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "heroStyle" : "standard",
     "homeOrder" : 6,
     "isBuiltIn" : true,
@@ -3285,7 +3285,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "heroStyle" : "standard",
     "homeOrder" : 7,
     "isBuiltIn" : true,
@@ -3538,7 +3538,7 @@
         ]
       }
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "heroStyle" : "standard",
     "homeOrder" : 8,
     "isBuiltIn" : true,
@@ -3738,7 +3738,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "heroStyle" : "standard",
     "homeOrder" : 9,
     "isBuiltIn" : true,
@@ -3824,7 +3824,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "heroStyle" : "standard",
     "homeOrder" : 10,
     "isBuiltIn" : true,
@@ -3919,7 +3919,7 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "heroStyle" : "standard",
     "homeOrder" : 11,
     "isBuiltIn" : true,
@@ -5766,7 +5766,7 @@
         ]
       }
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "heroStyle" : "standard",
     "homeOrder" : 12,
     "isBuiltIn" : true,
@@ -5898,13 +5898,13 @@
     "components" : [
 
     ],
-    "createdAt" : "2026-12-20T22:08:33Z",
+    "createdAt" : "2026-12-24T05:19:44Z",
     "heroStyle" : "standard",
     "homeOrder" : 13,
     "isBuiltIn" : false,
     "isOnHome" : true,
     "isSensitive" : false,
-    "key" : "custom.01a24594-c3c2-4248-bb2e-74b2b9fc4bb3",
+    "key" : "custom.8bd1b4c4-1378-49de-90ab-cca4e84a3e6b",
     "name" : "Bărci",
     "pockets" : [
       "upcoming",

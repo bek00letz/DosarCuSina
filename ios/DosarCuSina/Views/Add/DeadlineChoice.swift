@@ -4,7 +4,7 @@ import Foundation
 /// it is and whether it repeats. Its kind comes from the first, its reminders from
 /// the kind's default profile.
 enum DeadlineChoice {
-    enum Importance: String, CaseIterable, Identifiable, Hashable {
+    enum Importance: String, CaseIterable, Identifiable, Hashable, Codable {
         case legal, money, health, reminder
 
         var id: String { rawValue }
@@ -38,7 +38,7 @@ enum DeadlineChoice {
 
     /// The three choices "Se repetă" offered before `DSRepeatField`. Kept, switched off
     /// (`DeadlineForm.usesRepeatField`), as the way back; remove once the owner agrees.
-    enum Repeat: String, CaseIterable, Identifiable, Hashable {
+    enum Repeat: String, CaseIterable, Identifiable, Hashable, Codable {
         case never, monthly, yearly
 
         var id: String { rawValue }

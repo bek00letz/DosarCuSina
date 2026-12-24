@@ -75,7 +75,7 @@ object BackupWording {
 
     @Suppress("MaxLineLength")
     fun replaceWarning(): String = Word.app(
-        "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân.",
+        "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță.",
     ).written()
 
     fun result(result: ArchiveImportResult): String {

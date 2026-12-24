@@ -91,18 +91,26 @@ fun OnboardingFlow(onFinish: () -> Unit) {
     }
     var showAddSection by remember { mutableStateOf(false) }
 
+    // One change of the lock at a time, as in Setări: a flip while one is asked or kept does nothing.
+    var changingLock by remember { mutableStateOf(false) }
     fun toggleAppLock(enable: Boolean) {
+        if (changingLock) return
+        changingLock = true
         scope.launch {
-            val choice = AppLockChoice(graph.preferences, session)
-            val message = when (val outcome = choice.set(enable, Word.app("Confirmă că ești tu.").written())) {
-                AppLockChoice.Outcome.Kept -> null
-                is AppLockChoice.Outcome.NotConfirmed -> outcome.result?.let {
-                    Word.app("Nu te-am recunoscut. Încearcă din nou sau folosește codul telefonului.").written()
+            try {
+                val choice = AppLockChoice(graph.preferences, session)
+                val message = when (val outcome = choice.set(enable, Word.app("Confirmă că ești tu.").written())) {
+                    AppLockChoice.Outcome.Kept -> null
+                    is AppLockChoice.Outcome.NotConfirmed -> outcome.result?.let {
+                        Word.app("Nu te-am recunoscut. Încearcă din nou sau folosește codul telefonului.").written()
+                    }
+                    is AppLockChoice.Outcome.NotKept -> outcome.message
                 }
-                is AppLockChoice.Outcome.NotKept -> outcome.message
+                // The switch shows the lock as kept, whatever happened.
+                state = state.copy(appLockEnabled = choice.isOn, errorMessage = message)
+            } finally {
+                changingLock = false
             }
-            // The switch shows the lock as kept, whatever happened.
-            state = state.copy(appLockEnabled = choice.isOn, errorMessage = message)
         }
     }
 

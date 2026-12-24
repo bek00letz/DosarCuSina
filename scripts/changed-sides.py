@@ -68,6 +68,8 @@ ANDROID = [
     "shared/",
     "scripts/android-words.py",
     "scripts/android-launch-check.sh",
+    # What the launch check and the Play screenshots share on an emulator.
+    "scripts/android-emulator.sh",
     "scripts/android-phone-tests-check.py",
     "scripts/changed-sides.py",
     ".github/workflows/android.yml",
@@ -364,6 +366,8 @@ FIXTURES = [
     (["scripts/play-screenshots.sh", "scripts/play-images-check.py"], False, False),
     (["scripts/play-screenshots.sh", "android/app/src/debug/kotlin/com/ar/dosarcusina/app/ScreenshotStage.kt"], False, True),
     ([".github/workflows/play-images.yml"], True, False),
+    # What the launch check shares with them is Android's too, as every script is the iPhone's.
+    (["scripts/android-emulator.sh"], True, True),
     # Nothing changed (a pull request of merges only): nothing to check on either side.
     ([], False, False),
 ]
