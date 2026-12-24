@@ -218,6 +218,46 @@ struct UnsavedCaptureTests {
         #expect(intake.waiting.count == 1)
     }
 
+    @Test("Taken out while its pages are still being written, it never comes back", arguments: [true, false])
+    func neverComesBack(reopened: Bool) async throws {
+        var item: InboxItem?
+        if reopened {
+            let first = capture(self.intake(), inFront: false)
+            first.keep(.images([scanned(1)]), at: try place(review(reading())))
+            await first.work?.value
+            item = try #require(inbox.items().first)
+        }
+        let intake = intake()
+        let unsaved = capture(intake, item: item)
+        unsaved.keep(.images([scanned(1), scanned(2)]), at: try place(review(reading())))
+        // Saved with nothing to take back: the item leaves at once.
+        unsaved.end()
+        if let item { intake.remove(item) }
+        await unsaved.work?.value
+        #expect(inbox.items().isEmpty)
+
+        // The late write itself, whenever it lands: the list never shows it, and it goes.
+        try inbox.commit(.images([scanned(1)]), id: unsaved.id, startedAt: day, capture: InboxItem.Capture(headedFor: [Key.vehicle]))
+        intake.refresh()
+        #expect(intake.items.isEmpty && intake.arrivals == 0 && inbox.items().isEmpty)
+    }
+
+    @Test("A document said to be a bank card, then not, is kept again")
+    func keptAgainAfterACard() async throws {
+        let intake = intake()
+        let unsaved = capture(intake)
+        var review = try review(reading())
+        unsaved.keep(.text("Poliță"), at: try place(review))
+        await unsaved.work?.value
+        review.kind = .bankCard
+        unsaved.keep(.text("Poliță"), at: try place(review))
+        review.kind = .rcaPolicy
+        unsaved.keep(.text("Poliță"), at: try place(review))
+        await unsaved.work?.value
+        intake.refresh()
+        #expect(unsaved.isWaiting && inbox.items().map(\.id) == [unsaved.id])
+    }
+
     // MARK: Around it
 
     @Test("The share's notice counts only what other apps sent; an empty binder keeps none of the app's own")

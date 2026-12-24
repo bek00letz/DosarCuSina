@@ -139,11 +139,9 @@ final class UnsavedCapture {
                     try inbox.commit(payload, id: id, startedAt: startedAt, capture: capture)
                 }.value
             }
-            // Saved, closed or no longer to be kept while it was written: it goes too.
-            guard !hasEnded, self.wanted != nil else {
-                if claim.isOurs { try? inbox.remove(id) }
-                return
-            }
+            // Saved, closed or no longer to be kept while it was written, or taken out of De
+            // verificat meanwhile: what was written goes too.
+            guard !claim.inbox.hasRemoved(id) else { return claim.inbox.remove(id) }
             written = item
             isWaiting = true
             // Opened from De verificat: its row follows (more pages, another place).
@@ -197,6 +195,7 @@ extension CaptureRequest.Payload {
 extension ShareInbox {
     /// Writes a document captured in the app as an item of its own, whole or not at all: each photo
     /// as it was taken, a scanned page as a picture marked flattened, a PDF or a text as it is.
+    @discardableResult
     func commit(_ payload: CaptureRequest.Payload, id: UUID, startedAt: Date, capture: InboxItem.Capture) throws -> InboxItem {
         let staging = try makeStagingFolder()
         do {

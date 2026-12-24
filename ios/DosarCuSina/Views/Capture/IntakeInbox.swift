@@ -59,6 +59,10 @@ final class IntakeInbox {
     /// The app's own captures on screen now: kept in case the app stops, and only then shown.
     private(set) var openCaptures: Set<UUID> = []
 
+    /// Items taken out for good: one written again since (its pages were still being written) goes
+    /// too, and never shows.
+    @ObservationIgnored private var removed: Set<UUID> = []
+
     /// What still waits in De verificat: everything but what is leaving, and what is on screen.
     var waiting: [InboxItem] { items.filter { !leaving.contains($0.id) && !openCaptures.contains($0.id) } }
 
@@ -67,6 +71,12 @@ final class IntakeInbox {
     /// A capture of the app's own is on screen: whatever is kept of it stays hidden.
     func captureOpened(_ id: UUID) {
         openCaptures.insert(id)
+        removed.remove(id)
+    }
+
+    /// Whether the item was taken out for good.
+    func hasRemoved(_ id: UUID) -> Bool {
+        removed.contains(id)
     }
 
     /// A capture of the app's own left the screen: closed by the person or filed, what was kept of
@@ -102,7 +112,8 @@ final class IntakeInbox {
     /// Re-reads the inbox folder.
     func refresh() {
         let contents = inbox?.contents() ?? ShareInbox.Contents()
-        let fresh = contents.items
+        for item in contents.items where removed.contains(item.id) { try? inbox?.remove(item.id) }
+        let fresh = contents.items.filter { !removed.contains($0.id) }
         if Set(fresh.map(\.id)).subtracting(items.map(\.id)).subtracting(openCaptures).isEmpty == false { arrivals += 1 }
         // One of the app's own with more pages is read again.
         for item in fresh where items.contains(where: { $0.id == item.id && $0.files != item.files }) { previews[item.id] = nil }
@@ -131,7 +142,9 @@ final class IntakeInbox {
         for item in items where item.capture != nil { remove(item.id) }
     }
 
-    private func remove(_ id: UUID) {
+    /// The same, for a capture that knows its item only by its id.
+    func remove(_ id: UUID) {
+        removed.insert(id)
         try? inbox?.remove(id)
         for form in FormDrafts.Form.allCases where form.record == .inboxItem { drafts.remove(FormDrafts.Key(form, id)) }
         items.removeAll { $0.id == id }
