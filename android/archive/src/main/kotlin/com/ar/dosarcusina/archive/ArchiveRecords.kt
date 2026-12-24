@@ -91,7 +91,7 @@ object ArchiveRecords {
         behavior = template.behavior?.omitted { it.isStandard }, boxGrouping = template.boxGrouping,
     )
 
-    /** Secrets never leave the phone: an archive carries none. */
+    /** A section without its codes: they travel apart, in `data/secrets.json` ([SectionCodes]). */
     private fun asset(asset: BinderAsset, photoPath: String?, fields: List<FieldDefinition>?) = AssetRecord(
         id = Ids.text(asset.id), templateKey = asset.templateKey, name = asset.name,
         parentId = asset.parentId?.let(Ids::text), symbolOverride = asset.symbolOverride,

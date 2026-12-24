@@ -7,6 +7,7 @@ import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.graph.PhoneLog
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.archive.ArchiveImportMode
+import com.ar.dosarcusina.archive.ArchiveImportResult
 import com.ar.dosarcusina.core.readiness.ReadinessScenario
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
@@ -152,5 +153,15 @@ class WaveBIntegrationTest {
         val warning = BackupWording.replaceWarning()
         assertTrue(warning.contains("Setări › Copie de siguranță"))
         assertFalse(warning.contains("iCloud"))
+    }
+
+    @Test
+    fun `the backup's words count the codes that go and those that didn't come in`() {
+        assertFalse(BackupWording.replaceWarning(codesGoing = 0).contains("coduri"))
+        assertTrue(BackupWording.replaceWarning(codesGoing = 2).endsWith("rămân doar în copia păstrată acum."))
+        assertTrue(BackupWording.replaceWarning(codesGoing = 2).contains("2 coduri"))
+        val result = BackupWording.result(ArchiveImportResult(inserted = 1, codesNotBack = 3))
+        assertTrue(result.contains("3 coduri din copie nu au intrat în dosar"))
+        assertFalse(BackupWording.result(ArchiveImportResult(inserted = 1)).contains("coduri"))
     }
 }

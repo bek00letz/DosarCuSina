@@ -24,6 +24,8 @@ class DossierArchiveService(
     private val clock: Clock = Clock.systemUTC(),
     /** The time zone days are counted in; the phone's, read each time ([DosarCalendar.zone]). */
     private val zone: () -> ZoneId = DosarCalendar::zone,
+    /** Seals the codes a backup brings in, and knows those it brings sealed (the phone's `CodeVault`). */
+    private val codes: PhoneCodes = PhoneCodes.NONE,
 ) {
     /** What an archive holds, once every file in it is checked; none of its files is kept. */
     fun inspect(source: ArchiveByteSource, password: String? = null): ArchiveSummary =
@@ -49,15 +51,25 @@ class DossierArchiveService(
 
     /**
      * Writes the binder to [file] (which must not exist yet), sealed with [password] when there
-     * is one; on any failure nothing is left there. [appVersion] is the app's, for the manifest.
+     * is one; on any failure nothing is left there. [appVersion] is the app's, for the manifest. The
+     * codes go as [codes] says: a backup with a password carries those opened before it was asked
+     * for ([CodeCarrying.Opened]), a copy kept on the phone carries them as kept, and a backup without
+     * a password never carries one.
      */
-    fun export(file: File, password: String? = null, appVersion: String) {
-        DossierArchiveWriter(appVersion, clock.instant(), zone()).write(target.snapshot(), file, password)
+    fun export(file: File, password: String? = null, appVersion: String, codes: CodeCarrying = CodeCarrying.LeftOut) {
+        DossierArchiveWriter(appVersion, clock.instant(), zone()).write(target.snapshot(), file, password, codes)
     }
+
+    /** The codes the binder keeps, as sealed: what a backup with a password opens and carries. */
+    fun codesKept(): List<String> = SectionCodes.sealedIn(target.snapshot())
+
+    /** How many codes each section keeps, by its id: what „Înlocuiește tot” takes where a backup lacks them. */
+    fun codesBySection(): Map<UUID, Int> = SectionCodes.countBySection(target.snapshot())
 
     /** Writes an already read package into the binder, in one step. */
     fun importPackage(pack: DossierPackage, mode: ArchiveImportMode): ArchiveImportResult {
-        val plan = DossierImporter(pack, target.snapshot(), mode, clock.instant(), zone(), builtIns).run()
+        val importer = DossierImporter(pack, target.snapshot(), mode, clock.instant(), zone(), builtIns, codes = codes)
+        val plan = importer.run()
         target.apply(plan.changes)
         return plan.result
     }

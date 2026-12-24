@@ -26,6 +26,11 @@ data class ArchiveImportResult(
     val skipped: Int = 0,
     /** Sections whose place in the archive couldn't be used (filed under themselves, or under something missing). */
     val movedToTop: Int = 0,
+    /**
+     * Codes the backup carried that didn't come back: one the phone can't open or seal, one for a field or a
+     * section that isn't there. The phone's own code stays.
+     */
+    val codesNotBack: Int = 0,
 )
 
 /**
