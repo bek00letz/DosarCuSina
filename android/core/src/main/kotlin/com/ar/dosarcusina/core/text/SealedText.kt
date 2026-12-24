@@ -11,6 +11,12 @@ object SealedText {
     /** Marks sealed text, with the format's version. */
     const val PREFIX = "sealed:v1:"
 
+    /**
+     * Marks a code sealed to the phone's pair of keys for codes (Android's `CodeVault`): anyone may
+     * seal one, and only the phone's unlock opens it.
+     */
+    const val V2_PREFIX = "sealed:v2:"
+
     /** How every sealed value starts, whatever its version (`sealed:v<digits>:`, [isSealed]). */
     const val FORM_START = "sealed:v"
 

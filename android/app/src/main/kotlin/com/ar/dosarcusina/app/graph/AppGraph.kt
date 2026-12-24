@@ -87,9 +87,10 @@ class AppGraph(
     /** Where this phone's preferences are written, one at a time. */
     preferencesWriter: Executor,
     /**
-     * Seals and opens device-bound PINs and secret codes: the phone's keystore in [DosarApplication]
-     * (`KeystoreSecretSealer.android()`). No default, so nothing can make the app with a sealer that
-     * forgets its key when the process ends; tests pass `KeystoreSecretSealer.ephemeral()` themselves.
+     * Seals and opens device-bound PINs and secret codes: in [DosarApplication], the binder's codes on
+     * this phone (`CodeVault`, its keys readied once the binder is open, sealing as
+     * `KeystoreSecretSealer.android()` until then). No default, so nothing can make the app with a sealer
+     * that forgets its key when the process ends; tests pass `KeystoreSecretSealer.ephemeral()` themselves.
      */
     private val sealer: SecretSealer,
     /** Platform notification & alarm surface, replaced by Android's client in [DosarApplication]. */
