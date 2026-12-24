@@ -191,6 +191,7 @@ class Step internal constructor(
             made = after.filterKeys { it !in before }.values.map(::cast),
             written = after.filter { (row, record) -> row in before && before[row] != record }.values.map(::cast),
             deleted = before.filterKeys { it !in after }.values.map(::cast),
+            replaced = before.filter { (row, record) -> row in after && after[row] != record }.values.map(::cast),
         )
     }
 
@@ -206,6 +207,8 @@ class Step internal constructor(
         val made: List<R> = emptyList(),
         val written: List<R> = emptyList(),
         val deleted: List<R> = emptyList(),
+        /** The rows [written] wrote over, as the store held them before the step. */
+        val replaced: List<R> = emptyList(),
     ) {
         val isEmpty: Boolean get() = made.isEmpty() && written.isEmpty() && deleted.isEmpty()
 

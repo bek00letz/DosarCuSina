@@ -5,11 +5,13 @@ package com.ar.dosarcusina.ui.locks
 import android.os.SystemClock
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.locks.LockLowering
+import javax.crypto.Cipher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -64,6 +66,7 @@ class UnlockSession(
     private val prompt: LockPrompt = LockPrompt.Direct,
     private val monotonicClock: () -> Long = SystemClock::elapsedRealtime,
     private val deviceSecurity: DeviceSecurity = DeviceSecurity.Locked,
+    private val keyPrompt: KeyPrompt = KeyPrompt.Direct,
 ) {
     private val mutex = Mutex()
 
@@ -82,6 +85,13 @@ class UnlockSession(
      * lock: the person's choices stay, and apply again by themselves once a screen lock is set.
      */
     var locksApply: Boolean by mutableStateOf(deviceSecurity.hasScreenLock())
+        private set
+
+    /**
+     * How many times the app came to the front or its window got the focus back ([onForegrounded]) since
+     * it started: what follows the phone's own settings (the codes' keys) reads them again each time.
+     */
+    var timesInFront: Int by mutableIntStateOf(0)
         private set
 
     /** Whether locked parts show: the session is open, or the phone has no screen lock to ask with. */
@@ -133,6 +143,24 @@ class UnlockSession(
         isAuthenticating = true
         try {
             ask(reason)
+        } finally {
+            isAuthenticating = false
+        }
+    }
+
+    /**
+     * Asks the phone's unlock for a key that opens only through it ([cipher], the codes' phone key),
+     * every time, as [confirmFresh] asks for a code: the one question for the step, never opening or
+     * closing the session. It asks even on a phone without a screen lock now, since only the unlock
+     * lets such a key through; a yes ends any stay away under way, as [ask]'s does.
+     */
+    suspend fun confirmWithKey(reason: String, cipher: Cipher): KeyAnswer = mutex.withLock {
+        isAuthenticating = true
+        try {
+            locksApply = deviceSecurity.hasScreenLock()
+            keyPrompt.authorize(reason, cipher).also { answer ->
+                if (answer is KeyAnswer.Authorized) away.forget()
+            }
         } finally {
             isAuthenticating = false
         }
@@ -200,6 +228,7 @@ class UnlockSession(
      */
     fun onForegrounded() {
         locksApply = deviceSecurity.hasScreenLock()
+        timesInFront += 1
         if (away.cameBack()) isOpen = false
     }
 

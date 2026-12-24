@@ -46,6 +46,7 @@ import com.ar.dosarcusina.store.schema.keptSections
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.sections.MoveTarget
 import com.ar.dosarcusina.store.sections.SectionPlaces
+import com.ar.dosarcusina.ui.codes.CodeValueRow
 import com.ar.dosarcusina.ui.ds.Clipboard
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSActionValueRow
@@ -69,7 +70,6 @@ import com.ar.dosarcusina.ui.ds.DSRevealsValidation
 import com.ar.dosarcusina.ui.ds.DSRowSeparator
 import com.ar.dosarcusina.ui.ds.DSSecretField
 import com.ar.dosarcusina.ui.ds.DSSecretKind
-import com.ar.dosarcusina.ui.ds.DSSecretValueRow
 import com.ar.dosarcusina.ui.ds.DSSectionHeader
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSSpace
@@ -82,11 +82,8 @@ import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.DSValueAction
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.OtherAppTask
-import com.ar.dosarcusina.ui.ds.SecretRevealOutcome
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
-import com.ar.dosarcusina.ui.locks.LocalUnlockSession
-import com.ar.dosarcusina.ui.locks.SecretReveal
 import com.ar.dosarcusina.ui.locks.SectionRowGate
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.FormOutcome
@@ -115,18 +112,13 @@ fun KeyFactsRowsList(
     copyKind: Clipboard.Kind,
     onEditFact: (FactRow) -> Unit,
 ) {
-    val binder = LocalOpenBinder.current
-    val session = LocalUnlockSession.current
     rows.forEachIndexed { idx, row ->
         if (idx > 0) DSRowSeparator()
         if (row.isSecret) {
-            DSSecretValueRow(
+            CodeValueRow(
                 title = row.label,
-                isSet = !row.sealed.isNullOrEmpty(),
-                onOpen = {
-                    val sealed = row.sealed ?: return@DSSecretValueRow SecretRevealOutcome.NotAuthenticated
-                    SecretReveal(session, binder.sealer).open(sealed, Word.app("Cod secret").written())
-                },
+                sealed = row.sealed,
+                reason = Word.app("Cod secret").written(),
                 modifier = Modifier.padding(horizontal = DSSpace.m, vertical = DSSpace.s),
             )
         } else {
@@ -149,8 +141,6 @@ fun KeyFactsRowsList(
 fun SecretFieldsCard(asset: Asset, fields: List<FieldDefinition>, onEdit: () -> Unit) {
     val secretFields = remember(fields) { fields.filter { it.isSecret && it.applies(asset.keptValues.value) } }
     if (secretFields.isEmpty()) return
-    val binder = LocalOpenBinder.current
-    val session = LocalUnlockSession.current
     val values = asset.keptValues.value
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
         DSSectionHeader(Word.app("Coduri PIN").written())
@@ -158,14 +148,10 @@ fun SecretFieldsCard(asset: Asset, fields: List<FieldDefinition>, onEdit: () -> 
             secretFields.forEachIndexed { idx, field ->
                 if (idx > 0) DSRowSeparator()
                 val raw = values[field.key]?.textValue
-                DSSecretValueRow(
+                CodeValueRow(
                     title = field.label,
-                    isSet = !raw.isNullOrEmpty(),
-                    onOpen = {
-                        val sealed = raw?.takeIf { it.isNotEmpty() }
-                            ?: return@DSSecretValueRow SecretRevealOutcome.NotAuthenticated
-                        SecretReveal(session, binder.sealer).open(sealed, field.label)
-                    },
+                    sealed = raw,
+                    reason = field.label,
                     footnote = if (raw.isNullOrEmpty()) {
                         Word.app("Detaliile le completezi oricând din pagina secțiunii, cu Editează.").written()
                     } else {

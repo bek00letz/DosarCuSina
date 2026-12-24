@@ -199,6 +199,21 @@ data class CaptureSuggestion(
         data class HistoryEntry(val templateKey: String?) : Destination
         data class Provider(val name: String, val trade: String?) : Destination
         data object AttachOnly : Destination
+
+        /** The category this suggests, where it names one. */
+        val suggestedCategory: String?
+            get() = when (this) {
+                is NewAsset -> templateKey
+                is Obligation -> templateKey
+                is HistoryEntry -> templateKey
+                is Provider, AttachOnly -> null
+            }
+    }
+
+    companion object {
+        /** The categories [suggestions] name, in their order: where a reading places a paper no one placed yet. */
+        fun templateKeys(suggestions: List<CaptureSuggestion>): List<String> =
+            suggestions.mapNotNull { it.destination.suggestedCategory }
     }
 }
 

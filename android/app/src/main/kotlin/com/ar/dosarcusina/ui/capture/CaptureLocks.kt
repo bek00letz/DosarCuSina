@@ -9,7 +9,8 @@ import java.util.UUID
 
 /**
  * The locked sections a review's place is behind: the section it files into and every section that
- * one is filed under, each locked by the one lock rule ([BinderLocks]). None for a new section or none.
+ * one is filed under, each locked by the one lock rule ([BinderLocks]). None for a new section or none;
+ * a section that can't be found is [RecordLock.UnknownSection] (locks fail closed).
  */
 internal fun sectionLocks(
     destination: CaptureDestination,
@@ -17,6 +18,7 @@ internal fun sectionLocks(
     binderLocks: BinderLocks,
 ): Set<RecordLock> {
     val chosen = destination as? CaptureDestination.ExistingAsset ?: return emptySet()
+    if (snap.all(Tables.assets).none { it.id == chosen.assetId }) return setOf(RecordLock.UnknownSection)
     return snap.sectionAndItsParents(chosen.assetId)
         .filter { binderLocks.isLocked(it.templateKey) }
         .map { RecordLock.Section(it.id) }

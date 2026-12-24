@@ -41,6 +41,7 @@ import com.ar.dosarcusina.store.templates.groupingOffer
 import com.ar.dosarcusina.store.templates.groupsSections
 import com.ar.dosarcusina.store.templates.switches
 import com.ar.dosarcusina.ui.add.CustomCategoryForm
+import com.ar.dosarcusina.ui.codes.RecoveryCodeRow
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSLinkButton
 import com.ar.dosarcusina.ui.ds.DSNotice
@@ -314,7 +315,7 @@ private class ProtectionController(
 
 /** Security / Protecție settings page: app lock + per-category locks behind UnlockSession lowering checks. */
 @Composable
-fun ProtectionSettingsSection() {
+fun ProtectionSettingsSection(onOpenRecovery: () -> Unit) {
     val graph = LocalAppGraph.current
     val binder = LocalOpenBinder.current
     val unlockSession = LocalUnlockSession.current
@@ -364,6 +365,7 @@ fun ProtectionSettingsSection() {
                 )
             }
         }
+        RecoveryCodeRow(onOpenRecovery)
     }
 
     DSDialog(

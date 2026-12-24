@@ -54,6 +54,24 @@ class LockCoverAndAuthenticatorTest {
     }
 
     @Test
+    fun `a key the unlock opens is offered a strong biometric or the phone's code, never a weak one`() {
+        val forKey = AuthenticatorChoice.keyCandidates
+        assertEquals(
+            listOf(
+                Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL,
+                Authenticators.DEVICE_CREDENTIAL,
+            ),
+            forKey,
+        )
+        assertFalse(forKey.any { (it and Authenticators.BIOMETRIC_WEAK) == Authenticators.BIOMETRIC_WEAK })
+        val picked = AuthenticatorChoice.selectForKey { mask ->
+            if (mask == Authenticators.DEVICE_CREDENTIAL) BiometricManager.BIOMETRIC_SUCCESS
+            else BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED
+        }
+        assertEquals(Authenticators.DEVICE_CREDENTIAL, picked)
+    }
+
+    @Test
     fun `confirmFresh always invokes prompt even when session is already unlocked`() = runBlocking {
         var calls = 0
         val session = UnlockSession(

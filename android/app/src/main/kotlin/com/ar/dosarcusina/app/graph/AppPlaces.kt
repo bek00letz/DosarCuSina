@@ -17,6 +17,9 @@ import java.io.File
  * - [share]: neutral temporary files prepared for „Trimite”.
  * - [pageCopies]: the cache folder the temporary copies of pages being worked on are written to
  *   ([com.ar.dosarcusina.app.phone.PageCopies]), the phone's own cache folder.
+ * - [secrets]: the keys the binder's codes are sealed to (`keys.json`,
+ *   [com.ar.dosarcusina.app.security.codes.KeysFileStore]), beside the binder and never in it, so
+ *   starting the binder again keeps them for the codes the binder set aside still holds.
  */
 data class AppPlaces(
     val binder: File,
@@ -28,6 +31,7 @@ data class AppPlaces(
     val reminders: File = File(binder.parentFile ?: binder, "reminders"),
     val inbox: File = File(binder.parentFile ?: binder, "inbox"),
     val pageCopies: File = undo.parentFile ?: undo,
+    val secrets: File = File(binder.parentFile ?: binder, "secrets"),
 ) {
     /** The binder's database file, which the lock choices and the repair ledger sit beside. */
     val database: File get() = File(binder, BinderStore.DATABASE_NAME)
@@ -48,6 +52,7 @@ data class AppPlaces(
             share = File(cache, "share"),
             widgets = File(files, "widgets"),
             reminders = File(files, "reminders"),
+            secrets = File(files, "secrets"),
             inbox = File(files, "inbox"),
             pageCopies = pageCopies,
         )

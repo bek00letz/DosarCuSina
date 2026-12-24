@@ -222,6 +222,14 @@ interface CaptureFilingPort {
         prepared: PreparedFiling,
         lowerReading: LowerReadingAnswer? = null,
     ): CaptureFilingOutcome
+
+    /**
+     * Whether saving [review] puts its paper behind a lock, or takes it from there, read from the binder
+     * as it is in [snap]: asked just before a page goes to the AI provider by itself. The place is the
+     * one the review proposes, with the category the paper is filed in there; a section that can't be
+     * found counts as locked.
+     */
+    fun headsForProtectedPlace(review: CaptureReviewState, snap: BinderSnapshot): Boolean
 }
 
 /** A review made ready to file ([CaptureFilingPort.prepare]): the locks it goes through, opened then. */
@@ -405,6 +413,9 @@ class StandaloneCaptureProcessingPort(
 
 /** Standalone [CaptureFilingPort] that routes and files attachments cleanly through [OpenBinder.unit]. */
 class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilingPort {
+    /** Without the binder's filing rules, every place counts as protected: a page goes only when the person says. */
+    override fun headsForProtectedPlace(review: CaptureReviewState, snap: BinderSnapshot): Boolean = true
+
     override fun suggestPlace(
         kind: CaptureDocumentKind,
         suggestions: List<CaptureSuggestion>,
@@ -519,7 +530,7 @@ class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilin
         suggestions: List<CaptureSuggestion>,
         candidates: List<Asset>,
     ): CaptureDestination {
-        val templateKey = suggestedTemplateKeys(suggestions).firstOrNull() ?: kind.profile.templateKey
+        val templateKey = CaptureSuggestion.templateKeys(suggestions).firstOrNull() ?: kind.profile.templateKey
             ?: return CaptureDestination.None
         val createsNew = suggestions.any { it.destination is CaptureSuggestion.Destination.NewAsset }
         val sameKind = candidates.filter { it.templateKey == templateKey }
@@ -675,16 +686,6 @@ class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilin
             sha256 = com.ar.dosarcusina.core.values.MachineText.hex(hasher.digest()),
         )
     }
-
-    private fun suggestedTemplateKeys(suggestions: List<CaptureSuggestion>): List<String> =
-        suggestions.mapNotNull { s ->
-            when (val d = s.destination) {
-                is CaptureSuggestion.Destination.NewAsset -> d.templateKey
-                is CaptureSuggestion.Destination.Obligation -> d.templateKey
-                is CaptureSuggestion.Destination.HistoryEntry -> d.templateKey
-                else -> null
-            }
-        }
 }
 
 private val FieldValues.texts: Map<String, String>

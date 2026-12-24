@@ -23,7 +23,6 @@ import com.ar.dosarcusina.core.readings.LowerReadingQuestion
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
-import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.readings.LowerReadingAsked
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.ui.add.PickedFileStorage
@@ -130,18 +129,16 @@ class CaptureReviewDraft internal constructor(
     )
 
     /**
-     * Whether a page may go to the AI provider, from the place the review goes to as it is now, the
-     * one the capture started from included: asked just before anything is sent.
+     * Whether a page may go to the AI provider, from the place the review proposes as it is now
+     * ([CaptureFilingPort.headsForProtectedPlace]) and the section the capture started from: asked just
+     * before anything is sent. A capture started from nowhere is protected only by where its review goes.
      */
     private fun sending(): ProviderSending {
         val snap = binder.snapshot.value
-        val locks = binder.binderLocks(snap)
-        val startedFrom = input.preferredAssetId
-            ?.let { CaptureDestination.ExistingAsset(it) }
-            ?: CaptureDestination.None
+        val startedFrom = input.preferredAssetId?.let { CaptureDestination.ExistingAsset(it) }
         val isProtected = input.filesAsPersonalDocument ||
-            headsForLocked(startedFrom, snap, locks) ||
-            review?.let { headsForLocked(it.destination, snap, locks) } == true
+            startedFrom?.let { sectionLocks(it, snap, binder.binderLocks(snap)).isNotEmpty() } == true ||
+            review?.let { filingPort.headsForProtectedPlace(it, snap) } == true
         return ProviderSending(isProtected = isProtected, staysOnPhone = startsOnPhoneOnly(snap))
     }
 
@@ -290,18 +287,4 @@ fun rememberCaptureReview(input: CaptureFlowInput): CaptureReviewDraft {
             binderSaves = graph.saves,
         )
     }
-}
-
-/**
- * Whether [destination] is a locked section, or under one, or a new section of a locked category:
- * what reading with the AI provider asks about first, by the one lock rule ([BinderLocks]).
- */
-internal fun headsForLocked(
-    destination: CaptureDestination,
-    snap: BinderSnapshot,
-    binderLocks: BinderLocks,
-): Boolean = when (destination) {
-    CaptureDestination.None -> false
-    is CaptureDestination.NewAsset -> binderLocks.isLocked(destination.templateKey)
-    is CaptureDestination.ExistingAsset -> sectionLocks(destination, snap, binderLocks).isNotEmpty()
 }
