@@ -1,0 +1,169 @@
+package com.ar.dosarcusina.store.capture
+
+import com.ar.dosarcusina.archive.v3.FieldValues
+import com.ar.dosarcusina.catalog.BuiltInTemplates
+import com.ar.dosarcusina.core.capture.CaptureDocumentKind
+import com.ar.dosarcusina.core.capture.CaptureSuggestion
+import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.TestBinderStore
+import com.ar.dosarcusina.store.locks.BinderLocks
+import com.ar.dosarcusina.store.schema.Asset
+import com.ar.dosarcusina.store.schema.Attachment
+import com.ar.dosarcusina.store.sections.AssetActions
+import com.ar.dosarcusina.store.templates.byKey
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.util.UUID
+
+/**
+ * Whether a review heads for a protected place, as the iOS app's `CaptureSendingTests` pin it: the
+ * section it goes to and what it is under, the category the paper is filed in there, a new section's
+ * and a new person's category, the section that already keeps the same paper, and, while no place is
+ * chosen, the categories the reading suggests. Each by the one lock rule.
+ */
+class CapturePlaceTest {
+    private val binder = TestBinderStore().also { it.launch.installBuiltIns(it.now) }
+
+    private fun template(key: String) = binder.snapshot().all(Tables.templates).byKey().getValue(key)
+
+    private fun lock(key: String) {
+        val locked = binder.locks.setLock(template(key), locked = true, lowering = null, now = binder.now)
+        binder.unit.perform { step -> step.update(locked) }
+    }
+
+    private fun locks(): BinderLocks = binder.snapshot().let { snap ->
+        binder.locks.binder(snap.all(Tables.templates), snap.all(Tables.assets).map { it.templateKey })
+    }
+
+    private fun section(name: String, key: String, parent: Asset? = null): Asset =
+        AssetActions(binder.unit).create(name = name, template = template(key), values = FieldValues(), parent = parent)
+
+    private fun review(kind: CaptureDocumentKind, destination: CaptureReview.Destination): CaptureReview =
+        CaptureReview.build(testCaptureResult(kind, fields = emptyList()), binder.snapshot()).also {
+            it.destination = destination
+        }
+
+    private fun isProtected(review: CaptureReview) = CapturePlace.isProtected(review, binder.snapshot(), locks())
+
+    @Test
+    fun `nothing locked is an open place wherever the paper goes`() {
+        val car = section("VW Golf 2018", BuiltInTemplates.Key.VEHICLE)
+        assertFalse(isProtected(review(CaptureDocumentKind.RCA_POLICY, CaptureReview.Destination.Section(car))))
+        assertFalse(isProtected(review(CaptureDocumentKind.RCA_POLICY, CaptureReview.Destination.AttachOnly)))
+    }
+
+    @Test
+    fun `with no place chosen the categories the reading suggests decide`() {
+        val result = testCaptureResult(CaptureDocumentKind.RCA_POLICY, fields = emptyList())
+        assertTrue(BuiltInTemplates.Key.VEHICLE in CaptureSuggestion.templateKeys(result.suggestions))
+        lock(BuiltInTemplates.Key.VEHICLE)
+        assertTrue(isProtected(review(CaptureDocumentKind.RCA_POLICY, CaptureReview.Destination.AttachOnly)))
+    }
+
+    @Test
+    fun `with no place chosen and no suggestion the kind's own category decides`() {
+        val noSuggestion = testCaptureResult(CaptureDocumentKind.RCA_POLICY, fields = emptyList())
+            .copy(suggestions = emptyList())
+        val review = CaptureReview.build(noSuggestion, binder.snapshot()).also {
+            it.destination = CaptureReview.Destination.AttachOnly
+        }
+        assertFalse(isProtected(review))
+        lock(requireNotNull(CaptureDocumentKind.RCA_POLICY.profile.templateKey))
+        assertTrue(isProtected(review))
+    }
+
+    @Test
+    fun `a section under a locked one is protected`() {
+        val home = section("Acasă", BuiltInTemplates.Key.HOME)
+        val plant = section("Ficus", BuiltInTemplates.Key.PLANTS, parent = home)
+        lock(BuiltInTemplates.Key.HOME)
+        assertTrue(isProtected(review(CaptureDocumentKind.FISCAL_RECEIPT, CaptureReview.Destination.Section(plant))))
+    }
+
+    @Test
+    fun `a personal document is protected by the category it is filed in under an open person`() {
+        val person = section("Ana", BuiltInTemplates.Key.MEMBER)
+        lock(BuiltInTemplates.Key.DOCUMENTS)
+        val underPerson = review(
+            CaptureDocumentKind.IDENTITY_CARD,
+            CaptureReview.Destination.NewSection(BuiltInTemplates.Key.DOCUMENTS, "Carte de identitate"),
+        ).also { it.selectedHolder = person }
+        assertTrue(isProtected(underPerson))
+    }
+
+    @Test
+    fun `a personal document for a new person is protected by the person's category`() {
+        lock(BuiltInTemplates.Key.MEMBER)
+        val forNewPerson = review(
+            CaptureDocumentKind.IDENTITY_CARD,
+            CaptureReview.Destination.NewSection(BuiltInTemplates.Key.DOCUMENTS, "Carte de identitate"),
+        ).also { it.newHolderName = "Ana" }
+        assertTrue(isProtected(forNewPerson))
+    }
+
+    @Test
+    fun `a bill under an open home is protected by the subscriptions' category`() {
+        val home = section("Acasă", BuiltInTemplates.Key.HOME)
+        val bill = review(
+            CaptureDocumentKind.UTILITY_INVOICE,
+            CaptureReview.Destination.UnderHome(home, BuiltInTemplates.Key.SUBSCRIPTION, "ENGIE Romania S.A."),
+        )
+        assertFalse(isProtected(bill))
+        lock(BuiltInTemplates.Key.SUBSCRIPTION)
+        assertTrue(isProtected(bill))
+    }
+
+    @Test
+    fun `a new section of a locked category is protected`() {
+        lock(BuiltInTemplates.Key.VEHICLE)
+        assertTrue(
+            isProtected(
+                review(
+                    CaptureDocumentKind.RCA_POLICY,
+                    CaptureReview.Destination.NewSection(BuiltInTemplates.Key.VEHICLE, "VW Golf 2018"),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `the same paper kept in a locked section is protected wherever the review goes`() {
+        val car = section("VW Golf 2018", BuiltInTemplates.Key.VEHICLE)
+        val home = section("Acasă", BuiltInTemplates.Key.HOME)
+        val kept = binder.unit.perform { step ->
+            step.insert(
+                Attachment(fileName = "polita.pdf", contentType = "com.adobe.pdf", asset = car.pk, assetID = car.id),
+            )
+        }
+        lock(BuiltInTemplates.Key.VEHICLE)
+        val result = testCaptureResult(
+            CaptureDocumentKind.RCA_POLICY,
+            fields = emptyList(),
+            document = StoreDocumentRef.Kept(kept.id).toCore("polita.pdf", "pdf", 1),
+        )
+        val review = CaptureReview.build(result, binder.snapshot()).also {
+            it.destination = CaptureReview.Destination.Section(home)
+        }
+        assertTrue(isProtected(review))
+    }
+
+    @Test
+    fun `a kept paper that can't be found and a section that can't be found count as locked`() {
+        val lost = testCaptureResult(
+            CaptureDocumentKind.RCA_POLICY,
+            fields = emptyList(),
+            document = StoreDocumentRef.Kept(UUID.randomUUID()).toCore("polita.pdf", "pdf", 1),
+        )
+        val car = section("VW Golf 2018", BuiltInTemplates.Key.VEHICLE)
+        assertTrue(
+            isProtected(
+                CaptureReview.build(lost, binder.snapshot()).also {
+                    it.destination = CaptureReview.Destination.Section(car)
+                },
+            ),
+        )
+        val gone = Asset(name = "VW Golf 2018", templateKey = BuiltInTemplates.Key.VEHICLE, pk = Long.MAX_VALUE)
+        assertTrue(isProtected(review(CaptureDocumentKind.RCA_POLICY, CaptureReview.Destination.Section(gone))))
+    }
+}
