@@ -42,16 +42,21 @@ class ArchiveCodesTest {
     private val pin = "document.pinAuthentication"
 
     /**
-     * A phone's keys for the tests: it seals a code as `sealed:v2:here-…`, and opens what it sealed and
-     * any code in [alsoOpens] (one sealed to an older pair it keeps, or one waiting on the recovery code).
+     * A phone's keys for the tests: it seals a code as `sealed:v2:here-<n>-…`, never the same text twice
+     * (as real sealing never does, the same code included), and opens what it sealed and any code in
+     * [alsoOpens] (one sealed to an older pair it keeps, or one waiting on the recovery code).
      */
     private class TestCodes(private val alsoOpens: Set<String> = emptySet()) : PhoneCodes {
-        override fun seal(plain: String): String = "sealed:v2:here-$plain"
+        private var count = 0
 
-        override fun opens(sealed: String): Boolean = sealed.startsWith("sealed:v2:here-") || sealed in alsoOpens
+        override fun seal(plain: String): String = "$HERE${++count}-$plain"
 
-        fun plain(sealed: String): String? = sealed.removePrefix("sealed:v2:here-").takeIf { it != sealed }
+        override fun opens(sealed: String): Boolean = sealed.startsWith(HERE) || sealed in alsoOpens
     }
+
+    /** The code [sealed] holds, when this phone's test keys sealed it. */
+    private fun plain(sealed: String?): String? =
+        sealed?.takeIf { it.startsWith(HERE) }?.removePrefix(HERE)?.substringAfter('-')
 
     private fun service(binder: TestBinder, codes: PhoneCodes = TestCodes()) = DossierArchiveService(
         binder, Catalog.builtIn, clock = Clock.fixed(Instant.parse("2026-12-24T10:00:00Z"), ZoneOffset.UTC),
@@ -91,10 +96,12 @@ class ArchiveCodesTest {
     @Test
     fun aBackupWithAPasswordBringsItsCodesSealedWithThePhonesKey() {
         val binder = householdWithCodes()
-        assertEquals("sealed:v2:here-0000", binder.binder.section(card).pin())
+        val sealedPin = binder.binder.section(card).pin()
+        assertEquals("0000", plain(sealedPin))
         val alarm = checkNotNull(binder.binder.section(home).alarm()) { "The alarm code came in" }
         assertEquals("Cod alarmă", alarm.label)
-        assertEquals("sealed:v2:here-0000", alarm.value)
+        assertEquals("0000", plain(alarm.value))
+        assertFalse(alarm.value == sealedPin, "The same code is sealed apart each time")
         assertTrue(alarm.isSecret && alarm.isSensitive)
     }
 
@@ -120,6 +127,7 @@ class ArchiveCodesTest {
     fun aBackupWithAPasswordCarriesTheCodesOpenedAndTheOthersAsKept() {
         val binder = householdWithCodes()
         val sealedPin = binder.binder.section(card).pin()!!
+        val sealedAlarm = binder.binder.section(home).alarm()!!.value
         // The alarm code isn't opened: it goes as it is kept.
         val file = export(binder, GoldenContents.PASSWORD, CodeCarrying.Opened(mapOf(sealedPin to "0000")))
         val pack = DossierArchiveReader.read(
@@ -131,7 +139,7 @@ class ArchiveCodesTest {
         assertEquals(pin, byAsset.getValue(card.toString()).field)
         val alarm = byAsset.getValue(home.toString())
         assertNull(alarm.value)
-        assertEquals("sealed:v2:here-0000", alarm.sealed)
+        assertEquals(sealedAlarm, alarm.sealed)
         assertEquals("", alarm.fact?.value, "A row goes without its code beside it")
         assertEquals(2, pack.manifest.counts.secrets)
     }
@@ -157,6 +165,8 @@ class ArchiveCodesTest {
     @Test
     fun aCopyKeptOnThePhoneCarriesTheCodesAsKeptAndBringsThemBack() {
         val binder = householdWithCodes()
+        val sealedPin = binder.binder.section(card).pin()
+        val sealedAlarm = binder.binder.section(home).alarm()?.value
         val kept = export(binder, null, CodeCarrying.AsKept)
         assertTrue(DossierV3.Path.SECRETS in entriesOf(kept))
         val pack = DossierArchiveReader.read(
@@ -169,8 +179,8 @@ class ArchiveCodesTest {
         val result = service(back).importArchive(
             MemoryByteSource(kept.readBytes()), null, ArchiveImportMode.REPLACE, staging,
         )
-        assertEquals("sealed:v2:here-0000", back.binder.section(card).pin())
-        assertEquals("sealed:v2:here-0000", back.binder.section(home).alarm()?.value)
+        assertEquals(sealedPin, back.binder.section(card).pin(), "The same text comes back")
+        assertEquals(sealedAlarm, back.binder.section(home).alarm()?.value)
         assertEquals(0, result.codesNotBack)
     }
 
@@ -217,9 +227,7 @@ class ArchiveCodesTest {
         val dead = "sealed:v2:gone-AAAA"
         val binder = phoneWith(dead)
         val result = bring("household-password.dosar", binder, mode = ArchiveImportMode.MERGE)
-        assertEquals(
-            "sealed:v2:here-0000", binder.binder.section(card).pin(), "The backup's code takes a dead one's place",
-        )
+        assertEquals("0000", plain(binder.binder.section(card).pin()), "The backup's code takes a dead one's place")
         assertEquals(0, result.codesNotBack)
     }
 
@@ -259,10 +267,12 @@ class ArchiveCodesTest {
     @Test
     fun aBackupNeverClearsACodeItDoesntCarry() {
         val binder = householdWithCodes()
-        // The backup's copy is written over the phone's and carries no code: the phone's stay.
+        val sealedPin = binder.binder.section(card).pin()
+        val sealedAlarm = binder.binder.section(home).alarm()?.value
+        // The backup's copy is written over the phone's and carries no code: the phone's stay, as they were.
         bring("household.dosar", binder, mode = ArchiveImportMode.REPLACE)
-        assertEquals("sealed:v2:here-0000", binder.binder.section(card).pin())
-        assertEquals("sealed:v2:here-0000", binder.binder.section(home).alarm()?.value)
+        assertEquals(sealedPin, binder.binder.section(card).pin())
+        assertEquals(sealedAlarm, binder.binder.section(home).alarm()?.value)
     }
 
     @Test
@@ -291,11 +301,10 @@ class ArchiveCodesTest {
         val withCard = pack.secrets.map {
             if (it.asset == home.toString()) it.copy(value = " 4111 1111 1111 1111 ") else it
         }
-        val codes = TestCodes()
         val binder = testBinder()
-        service(binder, codes).importPackage(pack.copy(secrets = withCard), ArchiveImportMode.REPLACE)
+        service(binder).importPackage(pack.copy(secrets = withCard), ArchiveImportMode.REPLACE)
         val sealed = binder.binder.section(home).alarm()!!.value
-        assertFalse(codes.plain(sealed)!!.contains("4111 1111 1111 1111"))
+        assertFalse(plain(sealed)!!.contains("4111 1111 1111 1111"))
     }
 
     @Test
@@ -304,5 +313,9 @@ class ArchiveCodesTest {
         val before = binder.binder.section(home).customFacts.items.map { it.id }
         bring("household-password.dosar", binder, mode = ArchiveImportMode.REPLACE)
         assertEquals(before, binder.binder.section(home).customFacts.items.map { it.id })
+    }
+
+    private companion object {
+        const val HERE = "sealed:v2:here-"
     }
 }
