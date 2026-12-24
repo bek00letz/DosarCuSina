@@ -41,7 +41,8 @@ class CaptureSendingPlaceTest {
     @TempDir
     lateinit var tempDir: File
 
-    private val now = Instant.parse("2026-11-10T07:00:00Z")
+    /** The phone's clock: it moves on between the launch and the person's taps, as on a phone. */
+    private var now = Instant.parse("2026-11-10T07:00:00Z")
 
     private fun withBinder(test: (OpenBinder, StoreCaptureFilingPort) -> Unit) {
         val places = AppPlaces.under(File(tempDir, "files"), File(tempDir, "cache"))
@@ -75,8 +76,12 @@ class CaptureSendingPlaceTest {
         refreshSnapshot()
     }
 
-    /** Opens a category that starts locked (a person's documents), as Setări does after the phone's unlock. */
+    /**
+     * Opens a category that starts locked (a person's documents), as Setări does after the phone's
+     * unlock, a minute after the launch sent this phone's starting locks up.
+     */
     private fun OpenBinder.open(key: String) {
+        now = now.plusSeconds(MINUTE)
         val lowering = runBlocking { UnlockSession(LockPrompt.Direct).confirmLowering("Confirmă că ești tu.") }
         templates.setSensitive(snapshot.value.all(Tables.templates).byKey().getValue(key), false, lowering)
         refreshSnapshot()
@@ -96,18 +101,6 @@ class CaptureSendingPlaceTest {
             binder.snapshot.value,
         )
 
-    /** What the place rule read, for a failed check: the locked categories and the place the save files to. */
-    private fun StoreCaptureFilingPort.whyProtected(
-        binder: OpenBinder,
-        kind: CaptureDocumentKind,
-        place: CaptureDestination,
-    ): String {
-        val snap = binder.snapshot.value
-        val review = toStoreReview(CaptureReviewState.fromResult(reading(kind), this, snap).choosingPlace(place), snap)
-        return "locked ${binder.binderLocks(snap).lockedKeys}, filed to ${review.destination}, " +
-            "holder ${review.selectedHolder?.templateKey}, new holder ${review.newHolderName}"
-    }
-
     @Test
     fun `no place chosen is protected when a category the reading suggests is locked, and open otherwise`() =
         withBinder { binder, port ->
@@ -123,9 +116,7 @@ class CaptureSendingPlaceTest {
             binder.open(BuiltInTemplates.Key.DOCUMENTS)
             val person = binder.section("Ana", BuiltInTemplates.Key.MEMBER)
             val underPerson = CaptureDestination.ExistingAsset(person.id)
-            assertFalse(port.heads(binder, CaptureDocumentKind.IDENTITY_CARD, underPerson)) {
-                port.whyProtected(binder, CaptureDocumentKind.IDENTITY_CARD, underPerson)
-            }
+            assertFalse(port.heads(binder, CaptureDocumentKind.IDENTITY_CARD, underPerson))
             binder.lock(BuiltInTemplates.Key.DOCUMENTS)
             assertTrue(port.heads(binder, CaptureDocumentKind.IDENTITY_CARD, underPerson))
             val newPerson = CaptureDestination.NewAsset(BuiltInTemplates.Key.MEMBER)
@@ -150,5 +141,9 @@ class CaptureSendingPlaceTest {
             setOf(RecordLock.UnknownSection),
             sectionLocks(gone, binder.snapshot.value, binder.binderLocks()),
         )
+    }
+
+    private companion object {
+        const val MINUTE = 60L
     }
 }
