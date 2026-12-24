@@ -86,6 +86,22 @@ sealed interface CodeOpening {
     class NotOpened(val why: CodeNotOpened) : CodeOpening
 }
 
+/** The codes a backup with a password carries, opened for it ([CodeVault.Backups.open]). */
+sealed interface BackupCodes {
+    /**
+     * [codes], plain by their sealed form: those this phone opens now. One it doesn't (an older pair's,
+     * one waiting on the recovery code) travels as it is kept. [asked]: the phone's unlock was asked for
+     * them, which stands for the backup's own question.
+     */
+    class Opened(val codes: Map<String, String>, val asked: Boolean) : BackupCodes
+
+    /** The person cancelled the phone's unlock, or it didn't recognise them: no backup is made. */
+    data object NotAuthenticated : BackupCodes
+
+    /** The phone's key refused for something passing: no backup now, trying again may open them. */
+    data object TryAgain : BackupCodes
+}
+
 /**
  * The binder's codes on this phone (an identity card's PIN, an alarm code): sealed to the binder's
  * current pair of keys ([CodeSealing], [SealedText.V2_PREFIX]), which needs no question, and opened with
@@ -163,6 +179,9 @@ class CodeVault(
 
     /** The recovery code's side of the keys, for the screens that keep it. */
     val recovery: Recovery = Recovery()
+
+    /** The codes' side of a backup: opening them for one, and which of a backup's this phone keeps. */
+    val backups: Backups = Backups()
 
     /** Whether new codes are sealed to the current pair. */
     val isReady: Boolean get() = (state as? State.Ready)?.needsTheCode == false
@@ -410,6 +429,78 @@ class CodeVault(
         }
     }
 
+    /**
+     * A backup's side of the codes: every code a backup with a password carries opened with one unlock
+     * ([open]), and whether a code the binder keeps still opens here ([opensHere]), which a backup brought
+     * in asks before its own copy of the code takes the place of the phone's.
+     */
+    inner class Backups internal constructor() {
+        /**
+         * Every code of [sealed] this phone opens, opened for a backup with one unlock ([reason]), asked
+         * before anything of the backup is written: those sealed to the current pair through the phone's
+         * key, whose private half is wiped as soon as they are opened, and those of the form before as
+         * before. While only the recovery code opens the current pair, or the keys can't be used here,
+         * none of the pair's opens, and nothing is asked for them.
+         */
+        suspend fun open(sealed: Collection<String>, reason: String, session: UnlockSession): BackupCodes {
+            if (state == State.Preparing) prepared.await()
+            if ((state as? State.Closed)?.justNow == true) withContext(work) { checkAgain() }
+            val before = withContext(work) { openedAsBefore(sealed) }
+            val ready = (state as? State.Ready)?.takeUnless { it.needsTheCode }
+            val wrapped = ready?.keys?.current?.wrapped
+            val current = ready?.let { now ->
+                sealed.filter { CodeStanding.of(it, now.keys) == CodeStanding.CURRENT_PAIR }
+            }
+            if (ready == null || wrapped == null || current.isNullOrEmpty()) {
+                return BackupCodes.Opened(before, asked = false)
+            }
+            val opening = opener.openAll(current, ready.keys, wrapped, reason, session)
+            return when {
+                // The phone took its key back: the pair opens only with the recovery code from now on.
+                opening == null -> {
+                    withContext(work) { lost(ready.keys) }
+                    BackupCodes.Opened(before, asked = false)
+                }
+                opening is BackupCodes.Opened -> BackupCodes.Opened(before + opening.codes, asked = true)
+                else -> opening
+            }
+        }
+
+        /**
+         * Whether [sealed] still opens on this phone: one of the form before if its key opens it, one
+         * sealed to a pair if the phone keeps that pair, a code waiting on the recovery code included.
+         * Keys that can't be read just now, or that a later build wrote, can't tell: it counts as opening.
+         */
+        fun opensHere(sealed: String): Boolean = when {
+            sealed.startsWith(SealedText.PREFIX) -> opensAsBefore(sealed)
+            sealed.startsWith(SealedText.V2_PREFIX) -> when (val now = state) {
+                is State.Ready -> CodeStanding.of(sealed, now.keys) != CodeStanding.UNKNOWN
+                is State.Closed -> now.why != ClosedWhy.LOST
+                State.NoPairYet -> false
+                State.Preparing -> true
+            }
+            else -> true
+        }
+
+        private fun openedAsBefore(sealed: Collection<String>): Map<String, String> =
+            sealed.filter { it.startsWith(SealedText.PREFIX) }.mapNotNull { code ->
+                try {
+                    code to legacy.open(code)
+                } catch (_: SecretFieldError) {
+                    null
+                }
+            }.toMap()
+
+        private fun opensAsBefore(sealed: String): Boolean = try {
+            legacy.open(sealed)
+            true
+        } catch (_: SecretFieldError.Unreadable) {
+            false
+        } catch (_: SecretFieldError) {
+            true
+        }
+    }
+
     private companion object {
         const val MAKING = "codes.makeFirstPair"
         const val MAKING_NEW = "codes.makeNewPair"
@@ -437,6 +528,36 @@ internal class CodeOpener(
         Through.NotAuthenticated -> CodeOpening.NotAuthenticated
         is Through.NotOpened -> CodeOpening.NotOpened(half.why)
     }
+
+    /**
+     * Every code of [sealed] opened with the current pair's half, let through once by the phone's unlock,
+     * the half wiped as soon as they are. One that doesn't open is left out. None when the phone took its
+     * key back.
+     */
+    suspend fun openAll(
+        sealed: List<String>,
+        kept: CodeKeys,
+        wrapped: WrappedHalf,
+        reason: String,
+        session: UnlockSession,
+    ): BackupCodes? = when (val half = through(kept, wrapped, reason, session) { opened(sealed, it.pair) }) {
+        is Through.Done -> BackupCodes.Opened(half.value, asked = true)
+        Through.NotAuthenticated -> BackupCodes.NotAuthenticated
+        is Through.NotOpened -> when (half.why) {
+            CodeNotOpened.KEY_LOST -> null
+            CodeNotOpened.TRY_AGAIN -> BackupCodes.TryAgain
+            // Asked, and the kept half doesn't read: the pair's codes travel as they are kept.
+            else -> BackupCodes.Opened(emptyMap(), asked = true)
+        }
+    }
+
+    private fun opened(sealed: List<String>, pair: CodePair): Map<String, String> = sealed.mapNotNull { code ->
+        try {
+            code to CodeSealing.open(code, pair)
+        } catch (_: SecretFieldError) {
+            null
+        }
+    }.toMap()
 
     /** The current pair's recovery code, kept with its private half, after the phone's unlock. */
     suspend fun recoveryCode(

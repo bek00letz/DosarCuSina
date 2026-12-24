@@ -30,11 +30,14 @@ import androidx.core.net.toUri
 import com.ar.dosarcusina.app.graph.AppGraph
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.phone.ShareFileProvider
+import com.ar.dosarcusina.app.security.codes.BackupCodes
+import com.ar.dosarcusina.app.security.codes.CodeVault
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.ArchiveImportMode
 import com.ar.dosarcusina.core.wording.DateStyle
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.store.security.SecretFieldError
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSButtonRole
 import com.ar.dosarcusina.ui.ds.DSDelayedProgress
@@ -217,12 +220,30 @@ private class BackupScreenState(
         toasts: DSToastCenter?,
     ) {
         startOnce(BackupWorkKind.CONFIRMING) {
-            if (!confirmWholeBinder(Word.app("Fă o copie de siguranță a dosarului.").written())) {
+            val reason = Word.app("Fă o copie de siguranță a dosarului.").written()
+            // One question before anything is written: the phone's unlock for the codes a backup with a
+            // password carries, which stands for the whole binder's, else the whole binder's alone.
+            val codes = try {
+                BackupOperations.carrying(
+                    binder,
+                    password,
+                    // Opened by this phone's keys; without them none opens and nothing is asked for them.
+                    open = { codes ->
+                        (binder.sealer as? CodeVault)?.backups?.open(codes, reason, unlockSession)
+                            ?: BackupCodes.Opened(emptyMap(), asked = false)
+                    },
+                    confirm = { confirmWholeBinder(reason) },
+                )
+            } catch (refused: SecretFieldError) {
+                failed(refused, makingACopy = true)
+                null
+            }
+            if (codes == null) {
                 work = null
                 return@startOnce
             }
             work = BackupWorkKind.EXPORTING
-            val outcome = BackupOperations.exportToBackupsCache(binder, graph.places, password)
+            val outcome = BackupOperations.exportToBackupsCache(binder, graph.places, password, codes = codes)
             work = null
             outcome.onSuccess { file ->
                 if (saveToDevice) {
@@ -683,7 +704,11 @@ private fun BackupImportConfirmDialog(
                 verticalArrangement = Arrangement.spacedBy(DSSpace.m),
             ) {
                 DSText(BackupWording.summary(pending.summary), DSTextStyle.BODY)
-                DSText(BackupWording.replaceWarning(), DSTextStyle.FOOTNOTE, color = DS.colors.secondaryLabel)
+                DSText(
+                    BackupWording.replaceWarning(pending.codesGoing),
+                    DSTextStyle.FOOTNOTE,
+                    color = DS.colors.secondaryLabel,
+                )
                 DSPrimaryButton(Word.app("Adaug-o la ce am acum").written(), onMerge)
                 DSSecondaryButton(
                     Word.app("Înlocuiește tot ce e aici").written(),

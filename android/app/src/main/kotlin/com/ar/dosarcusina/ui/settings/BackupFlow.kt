@@ -6,6 +6,7 @@ import android.provider.DocumentsContract
 import com.ar.dosarcusina.app.BuildConfig
 import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.security.codes.BackupCodes
 import com.ar.dosarcusina.app.share.ShareInbox
 import com.ar.dosarcusina.app.wording.AppFieldFormatter
 import com.ar.dosarcusina.app.wording.SaveFailureWording
@@ -15,6 +16,7 @@ import com.ar.dosarcusina.archive.ArchiveFileSource
 import com.ar.dosarcusina.archive.ArchiveImportMode
 import com.ar.dosarcusina.archive.ArchiveImportResult
 import com.ar.dosarcusina.archive.ArchiveSummary
+import com.ar.dosarcusina.archive.CodeCarrying
 import com.ar.dosarcusina.archive.DosarArchiveFormat
 import com.ar.dosarcusina.archive.DosarZipEngine
 import com.ar.dosarcusina.archive.DossierArchiveService
@@ -22,6 +24,7 @@ import com.ar.dosarcusina.archive.DossierArchiveWriter
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.store.security.SecretFieldError
 import com.ar.dosarcusina.ui.ds.DSValidation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -73,23 +76,43 @@ object BackupWording {
         return Word.app("Copia e din %@ și are %@.", Word.text(day), Word.text(counts)).written()
     }
 
+    /**
+     * What „Înlocuiește tot” does, said before it is chosen: that a copy of the binder is kept first, and
+     * where; and how many codes go with the sections the backup doesn't have (the kept copy holds them).
+     */
     @Suppress("MaxLineLength")
-    fun replaceWarning(): String = Word.app(
-        "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță.",
-    ).written()
+    fun replaceWarning(codesGoing: Int = 0): String {
+        val warning = Word.app(
+            "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță.",
+        ).written()
+        if (codesGoing <= 0) return warning
+        val codes = Word.app(
+            "%lld coduri sunt în secțiuni pe care copia nu le are; rămân doar în copia păstrată acum.",
+            Word.count(codesGoing),
+        ).written()
+        return "$warning $codes"
+    }
 
+    /**
+     * After a backup is put back: what it brought, the sections whose place couldn't be used, and the
+     * codes it carried that didn't come in (another phone's key, a section that isn't there), the
+     * phone's own having stayed.
+     */
     fun result(result: ArchiveImportResult): String {
         val base = Word.app(
             "Copia e pusă înapoi. Noi: %lld. Actualizate: %lld.",
             Word.count(result.inserted),
             Word.count(result.updated),
         ).written()
-        if (result.movedToTop <= 0) return base
-        val extra = Word.app(
+        val moved = Word.app(
             "%lld secțiuni nu și-au găsit locul din copie și sunt acum direct în dosar.",
             Word.count(result.movedToTop),
-        ).written()
-        return "$base $extra"
+        ).written().takeIf { result.movedToTop > 0 }
+        val codes = Word.app(
+            "%lld coduri din copie nu au intrat în dosar; ce aveai pe telefon a rămas.",
+            Word.count(result.codesNotBack),
+        ).written().takeIf { result.codesNotBack > 0 }
+        return listOfNotNull(base, moved, codes).joinToString(" ")
     }
 }
 
@@ -112,11 +135,17 @@ object KeptCopies {
     fun keptAt(file: File): Instant? =
         file.takeIf { it.isFile }?.lastModified()?.takeIf { it > 0L }?.let(Instant::ofEpochMilli)
 
+    /** A copy of the binder as it is, its codes sealed as they are kept, never opened: it stays on the phone. */
     fun saveSafetyCopy(binder: OpenBinder, folder: File, now: Instant = Instant.now()): File {
         folder.mkdirs()
         val name = "$PREFIX${TIMESTAMP_FORMAT.format(now)}-${UUID.randomUUID().toString().take(SHORT_ID)}$SUFFIX"
         val target = File(folder, name)
-        binder.archiveService.export(target, password = null, appVersion = BuildConfig.VERSION_NAME)
+        binder.archiveService.export(
+            target,
+            password = null,
+            appVersion = BuildConfig.VERSION_NAME,
+            codes = CodeCarrying.AsKept,
+        )
         trim(folder)
         return target
     }
@@ -139,7 +168,13 @@ object BackupOperations {
 
     data class LockedFile(val file: File, val asked: PasswordAsked = PasswordAsked.FIRST)
 
-    data class PendingImport(val file: File, val password: String?, val summary: ArchiveSummary)
+    /** A backup read and offered to put back; [codesGoing]: the codes in sections it doesn't have. */
+    data class PendingImport(
+        val file: File,
+        val password: String?,
+        val summary: ArchiveSummary,
+        val codesGoing: Int = 0,
+    )
 
     sealed interface InspectOutcome {
         data class Ready(val pending: PendingImport) : InspectOutcome
@@ -206,15 +241,43 @@ object BackupOperations {
     internal const val EXPORT_SUFFIX = ".dosar"
 
     /**
+     * How a backup carries the binder's codes, settled before anything of it is written: one with a
+     * password carries them opened, the phone's unlock asked once for all of them ([open]), which stands
+     * for the backup's own question ([confirm]); one without a password carries none and opens none, and
+     * asks only the backup's question. None when the person didn't confirm: no backup is made. Codes a
+     * passing refusal of the phone's key left closed stop the backup ([SecretFieldError.KeyUnavailable]).
+     */
+    suspend fun carrying(
+        binder: OpenBinder,
+        password: String?,
+        open: suspend (List<String>) -> BackupCodes,
+        confirm: suspend () -> Boolean,
+    ): CodeCarrying? {
+        val codes = if (password == null) {
+            emptyList()
+        } else {
+            withContext(Dispatchers.IO) { binder.archiveService.codesKept() }
+        }
+        if (codes.isEmpty()) return CodeCarrying.LeftOut.takeIf { confirm() }
+        return when (val opened = open(codes)) {
+            BackupCodes.NotAuthenticated -> null
+            BackupCodes.TryAgain -> throw SecretFieldError.KeyUnavailable()
+            is BackupCodes.Opened -> CodeCarrying.Opened(opened.codes).takeIf { opened.asked || confirm() }
+        }
+    }
+
+    /**
      * Writes the whole binder for „Trimite” or „Salvează pe telefon”, in a folder of its own in the
      * backups folder and under the name the person sees where it goes ([exportFileName]): the app it
-     * is sent to reads the file's own name. A copy that isn't finished goes, folder and all.
+     * is sent to reads the file's own name. A copy that isn't finished goes, folder and all. The codes go
+     * as [codes] says ([carrying]).
      */
     suspend fun exportToBackupsCache(
         binder: OpenBinder,
         places: AppPlaces,
         password: String?,
         now: Instant = Instant.now(),
+        codes: CodeCarrying = CodeCarrying.LeftOut,
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val folder = File(places.backups, "$EXPORT_PREFIX${UUID.randomUUID()}")
@@ -222,7 +285,7 @@ object BackupOperations {
             val out = File(folder, exportFileName(now))
             var succeeded = false
             try {
-                binder.archiveService.export(out, password, BuildConfig.VERSION_NAME)
+                binder.archiveService.export(out, password, BuildConfig.VERSION_NAME, codes)
                 succeeded = true
                 out
             } finally {
@@ -240,7 +303,11 @@ object BackupOperations {
             val summary = ArchiveFileSource(file).use { source ->
                 binder.archiveService.inspect(source, password)
             }
-            InspectOutcome.Ready(PendingImport(file, password, summary))
+            // The codes kept in sections the backup doesn't have; none when it isn't known which it has.
+            val codesGoing = summary.sectionIds?.let { sections ->
+                binder.archiveService.codesBySection().filterKeys { it !in sections }.values.sum()
+            } ?: 0
+            InspectOutcome.Ready(PendingImport(file, password, summary, codesGoing))
         } catch (error: ArchiveError) {
             when (error) {
                 ArchiveError.NeedsPassword ->

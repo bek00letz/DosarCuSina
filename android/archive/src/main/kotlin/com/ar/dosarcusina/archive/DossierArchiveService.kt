@@ -60,6 +60,12 @@ class DossierArchiveService(
         DossierArchiveWriter(appVersion, clock.instant(), zone()).write(target.snapshot(), file, password, codes)
     }
 
+    /** The codes the binder keeps, as sealed: what a backup with a password opens and carries. */
+    fun codesKept(): List<String> = SectionCodes.sealedIn(target.snapshot())
+
+    /** How many codes each section keeps, by its id: what „Înlocuiește tot” takes where a backup lacks them. */
+    fun codesBySection(): Map<UUID, Int> = SectionCodes.countBySection(target.snapshot())
+
     /** Writes an already read package into the binder, in one step. */
     fun importPackage(pack: DossierPackage, mode: ArchiveImportMode): ArchiveImportResult {
         val importer = DossierImporter(pack, target.snapshot(), mode, clock.instant(), zone(), builtIns, codes = codes)

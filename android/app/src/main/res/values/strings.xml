@@ -702,8 +702,7 @@
     <string name="app_asa_faci_si_cu_facturile_0f5016">Așa faci și cu facturile adevărate: „Trimite”, apoi Dosar cu Șină. Le găsești în Adaugă › De verificat.</string>
     <string name="app_ascunde_566ef8">Ascunde</string>
     <string name="app_ascuns_add8fc">Ascuns</string>
-    <!-- iOS: Ascuns ca un PIN. Nu intră în căutare, iar într-o copie de siguranță intră doar dacă are parolă. · Android says it differently: Android doesn't carry the codes in a backup yet, so it keeps saying they stay out; its codes pull request takes this entry out. -->
-    <string name="app_ascuns_ca_un_pin_nu_intra_in_eda960">Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.</string>
+    <string name="app_ascuns_ca_un_pin_nu_intra_in_eda960">Ascuns ca un PIN. Nu intră în căutare, iar într-o copie de siguranță intră doar dacă are parolă.</string>
     <string name="app_asigurare_3e5e90">Asigurare</string>
     <string name="app_asigurare_auto_1b84ef">Asigurare auto</string>
     <string name="app_asigurare_facultativa_c1facf">Asigurare facultativă</string>
@@ -1098,8 +1097,7 @@
     <string name="app_control_stomatologic_1fc08c">Control stomatologic</string>
     <string name="app_contul_bancar_incepe_cu_ro_02e93f">Contul bancar, începe cu RO.</string>
     <string name="app_copia_are_parola_669577">Copia are parolă</string>
-    <!-- iOS: Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și cele secrete intră doar într-o copie cu parolă. · Android says it differently: Android doesn't carry the codes in a backup yet, so it keeps saying they stay out; its codes pull request takes this entry out. -->
-    <string name="app_copia_contine_tot_dosarul_bd6d35">Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea.</string>
+    <string name="app_copia_contine_tot_dosarul_bd6d35">Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și cele secrete intră doar într-o copie cu parolă.</string>
     <string name="app_copia_de_siguranta_2952e0">Copia de siguranță</string>
     <string name="app_copia_de_siguranta_a_fost_facuta_1598b3">Copia de siguranță a fost făcută de o versiune mai nouă a aplicației. Actualizează aplicația și încearcă din nou.</string>
     <string name="app_copia_de_siguranta_ar_ocupa_prea_c5e545">Copia de siguranță ar ocupa prea mult loc pe telefon odată deschisă. Fă copia din nou din aplicație și încearcă iar.</string>
@@ -1118,8 +1116,7 @@
     <string name="app_copia_e_protejata_cu_o_parola_18cab6">Copia e protejată cu o parolă. Scrie parola cu care a fost făcută.</string>
     <!-- iOS: Copia e pusă înapoi. Noi: %lld. Actualizate: %lld. -->
     <string name="app_copia_e_pusa_inapoi_noi_n_fac312">Copia e pusă înapoi. Noi: %1$,d. Actualizate: %2$,d.</string>
-    <!-- iOS: Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete intră doar într-o copie cu parolă. · Android says it differently: Android doesn't write the codes into a backup yet (its codes pull request reads and writes data/secrets.json and removes this entry), so a backup there still leaves them out. -->
-    <string name="app_copia_e_un_singur_fisier_cu_tot_029ac7">Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete nu intră în copie.</string>
+    <string name="app_copia_e_un_singur_fisier_cu_tot_029ac7">Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete intră doar într-o copie cu parolă.</string>
     <string name="app_copia_nu_a_ajuns_intreaga_61e360">Copia nu a ajuns întreagă: fișierul se oprește înainte de capăt. Ia-l din nou de unde l-ai păstrat și încearcă iar.</string>
     <string name="app_copia_nu_s_a_facut_ac362e">Copia nu s-a făcut</string>
     <string name="app_copia_nu_s_a_pus_inapoi_b0babc">Copia nu s-a pus înapoi</string>
@@ -1186,8 +1183,8 @@
     <string name="app_daca_a_costat_ceva_d247de">Dacă a costat ceva.</string>
     <string name="app_daca_ai_deja_un_dosar_pe_alt_3c2908">Dacă ai deja un dosar pe alt dispozitiv, apare aici. Dacă e gol, poți încărca exemplele după.</string>
     <string name="app_daca_ai_platit_ceva_8cf677">Dacă ai plătit ceva.</string>
-    <!-- iOS: Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. · Android says it differently: Android has no iCloud sync (DECISIONS, 25 November 2026); the backup page in Setări is called „Copie de siguranță”. Android doesn't bring codes in from a backup yet, so the phone's own stay whatever the backup holds (its codes pull request takes the last sentence out). -->
-    <string name="app_daca_alegi_inlocuieste_ce_ai_e71a3a">Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › Copie de siguranță. Codurile PIN de pe acest telefon rămân.</string>
+    <!-- iOS: Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. · Android says it differently: Android has no iCloud sync (DECISIONS, 25 November 2026); the backup page in Setări is called „Copie de siguranță”. -->
+    <string name="app_daca_alegi_inlocuieste_ce_ai_e71a3a">Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › Copie de siguranță.</string>
     <string name="app_daca_alegi_inlocuieste_ce_ai_4268bc">Dacă alegi „Înlocuiește”, ce ai acum se șterge de pe toate dispozitivele tale și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță.</string>
     <string name="app_daca_e_un_contor_nou_cele_vechi_facb89">Dacă e un contor nou, cele vechi rămân în istoric.</string>
     <string name="app_daca_era_o_estimare_ramane_in_6a2769">Dacă era o estimare, rămâne în istoric, dar nu se mai socotește.</string>
