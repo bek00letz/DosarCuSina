@@ -3,7 +3,7 @@ title: "Politica de confidențialitate – Dosar cu Șină"
 heading: "Politica de confidențialitate"
 description: "Ce face Dosar cu Șină cu datele tale, pe iPhone și pe Android: totul stă pe telefonul tău, fără cont, fără reclame și fără urmărire."
 lead: "Dosar cu Șină îți ține actele, termenele și facturile casei, pe iPhone și pe Android. Tot ce pui în el stă la tine: pe telefonul tău și, pe iPhone, dacă vrei, în iCloud-ul tău."
-updated: 2026-12-21
+updated: 2026-12-24
 ---
 
 <div class="summary">
@@ -30,7 +30,7 @@ Secțiunile, termenele, documentele, pozele și notele stau în spațiul aplica�
 Codurile secrete, cum sunt PIN-urile cărții de identitate electronice sau codul de la alarmă, sunt criptate înainte să fie salvate:
 
 - **Pe iPhone,** cheia lor stă în locul unde iPhone-ul ține parolele (Keychain), iar o copie a ei ajunge în „Parole în iCloud”, dacă le folosești, ca să deschizi codurile și pe celelalte dispozitive Apple.
-- **Pe Android,** cheia lor stă în depozitul de chei al telefonului (Android Keystore) și nu pleacă niciodată de pe el. După un transfer pe un telefon nou, scrii codurile din nou.
+- **Pe Android,** cheia lor stă pe telefon, închisă. O deschide doar telefonul tău, prin depozitul lui de chei (Android Keystore), sau codul de recuperare pe care ți-l arată aplicația, în <span class="path">Setări › Protecție</span>. După un transfer pe un telefon nou, deschizi codurile cu codul de recuperare.
 
 ## Ce nu face aplicația
 
@@ -63,9 +63,9 @@ Dintr-un card bancar aplicația păstrează doar ultimele patru cifre. Un număr
 
 ## Copiile de siguranță
 
-O copie de siguranță e un fișier pe care îl faci tu, când vrei, și îl pui unde alegi: în Fișiere, într-un e-mail, într-un dosar al tău. Poți pune o parolă pe ea; atunci tot fișierul e criptat, iar o parolă uitată nu poate fi recuperată. Codurile secrete și cheile AI nu intră niciodată într-o copie. O copie făcută pe un telefon se deschide și pe celălalt fel de telefon.
+O copie de siguranță e un fișier pe care îl faci tu, când vrei, și îl pui unde alegi: în Fișiere, într-un e-mail, într-un dosar al tău. Poți pune o parolă pe ea; atunci tot fișierul e criptat, iar o parolă uitată nu poate fi recuperată. Cheile AI nu intră niciodată într-o copie. Pe Android, codurile secrete intră doar într-o copie cu parolă; pe iPhone, nu intră. Un iPhone care deschide o copie de pe Android lasă codurile deoparte. O copie făcută pe un telefon se deschide și pe celălalt fel de telefon.
 
-Înainte ca „Înlocuiește tot” să pună o copie în locul dosarului, aplicația păstrează dosarul așa cum era, în spațiul ei de pe telefon, ca să te poți întoarce.
+Înainte ca „Înlocuiește tot” să pună o copie în locul dosarului, aplicația păstrează dosarul așa cum era, în spațiul ei de pe telefon, ca să te poți întoarce. Pe Android, copia aceasta are și codurile, criptate ca pe telefon.
 
 ## Când trimiți un act
 
