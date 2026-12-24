@@ -98,6 +98,10 @@ private class BackupScreenState(
 ) {
     var work by mutableStateOf<BackupWorkKind?>(null)
     var isChoosingPassword by mutableStateOf(false)
+
+    /** The binder's codes closed on this phone, read as the password sheet opens ([choosePassword]). */
+    var codesClosedHere by mutableIntStateOf(0)
+        private set
     var lockedFile by mutableStateOf<BackupOperations.LockedFile?>(null)
     var pendingImport by mutableStateOf<BackupOperations.PendingImport?>(null)
     var resultText by mutableStateOf<String?>(null)
@@ -110,6 +114,18 @@ private class BackupScreenState(
      * is asked, or a backup is offered to put back.
      */
     val isBusy: Boolean get() = work != null || lockedFile != null || pendingImport != null
+
+    /**
+     * Opens the password sheet once it knows how many codes are closed on this phone, so its note is
+     * there from the first frame and nothing moves under the person's eyes.
+     */
+    fun choosePassword() {
+        if (work != null) return
+        scope.launch {
+            codesClosedHere = BackupOperations.codesClosedHere(binder)
+            isChoosingPassword = true
+        }
+    }
 
     /**
      * Starts [body] as [kind] unless other work is under way: the work is marked started before the
@@ -346,7 +362,7 @@ fun BackupSettingsSection() {
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.l)) {
         BackupMainCard(
             state = state,
-            onExportClick = { state.isChoosingPassword = true },
+            onExportClick = state::choosePassword,
             onImportClick = { openLauncher.launch(arrayOf(BackupOperations.OPEN_MIME_TYPE)) },
         )
         if (keptFiles.isNotEmpty()) {
@@ -433,6 +449,7 @@ private fun BackupDialogsHost(
     val toasts = LocalToastCenter.current
     DSSheet(visible = state.isChoosingPassword, onDismissRequest = { state.isChoosingPassword = false }) {
         BackupPasswordSheet(
+            codesClosedHere = state.codesClosedHere,
             onShare = { password ->
                 state.isChoosingPassword = false
                 state.startExport(password, saveToDevice = false, saveLauncher = saveLauncher, toasts = toasts)
@@ -554,6 +571,7 @@ private fun KeptCopiesSection(
 @Suppress("MaxLineLength")
 @Composable
 private fun BackupPasswordSheet(
+    codesClosedHere: Int,
     onShare: (String?) -> Unit,
     onSaveToDevice: (String?) -> Unit,
 ) {
@@ -593,6 +611,7 @@ private fun BackupPasswordSheet(
         ) { padding ->
             BackupPasswordFieldsBody(
                 padding = padding,
+                codesClosedHere = codesClosedHere,
                 password = password,
                 repeated = repeated,
                 rule = rule,
@@ -607,6 +626,7 @@ private fun BackupPasswordSheet(
 @Composable
 private fun BackupPasswordFieldsBody(
     padding: PaddingValues,
+    codesClosedHere: Int,
     password: String,
     repeated: String,
     rule: BackupPasswordRule,
@@ -627,6 +647,7 @@ private fun BackupPasswordFieldsBody(
             ).written(),
             DSTextStyle.BODY,
         )
+        BackupWording.closedHere(codesClosedHere)?.let { DSNotice(DSNoticeKind.INFO, it) }
         DSText(
             Word.app(
                 "Cu o parolă, copia nu se poate deschide fără ea, nici dacă fișierul ajunge la altcineva.",

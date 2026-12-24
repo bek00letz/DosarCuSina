@@ -7,6 +7,7 @@ import com.ar.dosarcusina.app.BuildConfig
 import com.ar.dosarcusina.app.graph.AppPlaces
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.security.codes.BackupCodes
+import com.ar.dosarcusina.app.security.codes.CodeVault
 import com.ar.dosarcusina.app.share.ShareInbox
 import com.ar.dosarcusina.app.wording.AppFieldFormatter
 import com.ar.dosarcusina.app.wording.SaveFailureWording
@@ -74,6 +75,17 @@ object BackupWording {
         )
         return Word.app("Copia e din %@ și are %@.", Word.text(day), Word.text(counts)).written()
     }
+
+    /**
+     * Under the password sheet's first words, while the phone keeps codes closed ([count] of them):
+     * a backup carries them closed, and they open on no other phone until the recovery code opens
+     * them here. None when there are none.
+     */
+    @Suppress("MaxLineLength")
+    fun closedHere(count: Int): String? = Word.app(
+        "%lld coduri sunt închise pe acest telefon și nu se vor deschide pe altul. Deschide-le întâi cu codul de recuperare, din Setări › Protecție.",
+        Word.count(count),
+    ).written().takeIf { count > 0 }
 
     /**
      * What „Înlocuiește tot” does, said before it is chosen: that a copy of the binder is kept first, and
@@ -264,6 +276,11 @@ object BackupOperations {
             BackupCodes.TryAgain -> throw CodesDidNotOpen()
             is BackupCodes.Opened -> CodeCarrying.Opened(opened.codes).takeIf { opened.asked || confirm() }
         }
+    }
+
+    /** How many of the binder's codes are closed on this phone ([CodeVault.Backups.closedHere]). */
+    suspend fun codesClosedHere(binder: OpenBinder): Int = withContext(Dispatchers.IO) {
+        (binder.sealer as? CodeVault)?.backups?.closedHere(binder.archiveService.codesKept()) ?: 0
     }
 
     /** The codes didn't open just now, for something passing: no backup is made, trying again may open them. */
