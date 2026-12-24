@@ -2,6 +2,7 @@ package com.ar.dosarcusina.archive.v3
 
 import com.ar.dosarcusina.archive.ArchiveError
 import com.ar.dosarcusina.archive.DosarArchiveFormat
+import com.ar.dosarcusina.archive.SecretRecord
 import com.ar.dosarcusina.core.values.MachineText
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -27,6 +28,13 @@ object DossierV3 {
 
         /** What capture learned of each issuer's papers; missing in archives from before database version 16. */
         const val ISSUER_LESSONS = "data/issuer_lessons.json"
+
+        /**
+         * The codes ([SecretRecord]): only in a backup with a password and in a copy
+         * kept on the phone, and only when there are any. A reader that doesn't know it checks it and leaves it
+         * out, so the rest still comes in.
+         */
+        const val SECRETS = "data/secrets.json"
         const val VAULT_PREFIX = "vault/"
         const val PHOTOS_PREFIX = "vault/photos/"
         const val OPIS = "opis.pdf"
@@ -36,6 +44,9 @@ object DossierV3 {
             TEMPLATES, ASSETS, OBLIGATIONS, HISTORY, SERVICE_ITEMS, PROVIDERS, MEASUREMENTS, ATTACHMENTS,
             ISSUER_LESSONS,
         )
+
+        /** Every data file a reader decodes: the nine always written, and the codes when there are any. */
+        val READ_DATA_FILES: List<String> = DATA_FILES + SECRETS
 
         private val JPEG_START = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
 
@@ -202,6 +213,10 @@ data class DossierPackage(
     val attachments: List<AttachmentRecord>,
     /** None in archives from before database version 16. */
     val issuerLessons: List<IssuerLessonRecord> = emptyList(),
+    /** The codes, as the reader takes them: none from a backup without a password. */
+    val secrets: List<SecretRecord> = emptyList(),
+    /** Entries of `data/secrets.json` left out: one this build can't read, or a code itself outside a password. */
+    val secretsNotRead: Int = 0,
     /** The documents' and photos' files by archive path. */
     val files: ArchiveFiles,
 )

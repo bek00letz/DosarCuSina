@@ -59,7 +59,7 @@ class GoldenAndroidArchivesTest {
 
     /** Imports into [binder] as the golden household was, at [importedAt] in Bucharest. */
     private fun importer(binder: TestBinder) =
-        DossierArchiveService(binder, Catalog.builtIn, Clock.fixed(importedAt, ZoneOffset.UTC)) { bucharest }
+        DossierArchiveService(binder, Catalog.builtIn, Clock.fixed(importedAt, ZoneOffset.UTC), zone = { bucharest })
 
     /** The iOS golden household, brought into an empty binder. */
     private fun household(): Binder {
