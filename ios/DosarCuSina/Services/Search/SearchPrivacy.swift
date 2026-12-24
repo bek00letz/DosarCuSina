@@ -22,7 +22,7 @@ public enum SearchPrivacy {
     /// section keeps whole (`kept`) stays, as it stays where it is stored. The same rule as
     /// `shown`, with what is masked taken out as well.
     public static func redacting(_ text: String, keeping kept: PaymentCardNumbers.KeptWhole = .nothing) -> String {
-        guard text.contains(where: \.isNumber) || text.contains(SecretSealer.prefix) || text.contains(PaymentCardNumbers.mask) else { return text }
+        guard text.contains(where: \.isNumber) || text.contains(SecretSealer.formStart) || text.contains(PaymentCardNumbers.mask) else { return text }
         return takingOut(text, keeping: kept, masked: true)
     }
 
@@ -33,7 +33,7 @@ public enum SearchPrivacy {
     /// nothing taken out is left exactly as it was; one with something taken out loses the spaces
     /// and the dots („·”) it leaves behind.
     public static func shown(_ text: String, keeping kept: PaymentCardNumbers.KeptWhole = .nothing) -> String {
-        guard text.contains(where: \.isNumber) || text.contains(SecretSealer.prefix) else { return text }
+        guard text.contains(where: \.isNumber) || text.contains(SecretSealer.formStart) else { return text }
         let result = takingOut(text, keeping: kept, masked: false)
         guard result != text else { return text }
         return closingUp(result)
@@ -58,7 +58,7 @@ public enum SearchPrivacy {
         if masked {
             result = result.replacingOccurrences(of: PaymentCardNumbers.maskedPattern, with: "", options: .regularExpression)
         }
-        if result.contains(SecretSealer.prefix) {
+        if result.contains(SecretSealer.formStart) {
             result = result.split(separator: " ", omittingEmptySubsequences: false)
                 .filter { !SecretSealer.isSealed(String($0)) }
                 .joined(separator: " ")

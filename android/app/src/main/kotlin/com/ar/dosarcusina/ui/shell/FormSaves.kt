@@ -11,9 +11,9 @@ import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.saving.BinderSaves
+import com.ar.dosarcusina.app.saving.SaveTurns
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.ui.ds.DSToast
-import kotlinx.coroutines.sync.Mutex
 
 /** How a form's save went, as the form shown takes it: only what the form needs of it. */
 sealed interface FormOutcome<out T> {
@@ -50,7 +50,7 @@ fun <T> FormOutcome<T>.handled(onSaved: (T) -> Unit, onRefused: (String) -> Unit
  */
 @Stable
 class FormSaves<T : Any> internal constructor(private val saves: BinderSaves) : RetainObserver {
-    private val order = Mutex()
+    private val order = SaveTurns()
     private var running by mutableStateOf(false)
     private var waiting by mutableStateOf<FormOutcome<T>?>(null)
     private var saved by mutableStateOf(false)

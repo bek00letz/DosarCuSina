@@ -31,6 +31,7 @@ class DosarRuleSetProvider : RuleSetProvider {
             ::DosarActivityOutsideOtherApps,
             ::DosarPictureOutsideDecoding,
             ::DosarTypedTextInSavedState,
+            ::DosarSaveOutsideScreenSaves,
         ),
     )
 
