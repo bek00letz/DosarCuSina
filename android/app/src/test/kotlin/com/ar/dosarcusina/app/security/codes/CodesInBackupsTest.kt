@@ -224,6 +224,16 @@ class CodesInBackupsTest {
     }
 
     @Test
+    fun `codes only the recovery code opens are counted as closed here, and none while the keys open them`() =
+        withBinder { binder ->
+            card(binder)
+            assertEquals(0, BackupOperations.codesClosedHere(binder))
+            phoneKeys.ours().forEach(phoneKeys::lose)
+            vault.checkAgain()
+            assertEquals(2, BackupOperations.codesClosedHere(binder), "The card's PIN and the alarm code")
+        }
+
+    @Test
     fun `only a code no key here opens counts as gone`() = withBinder { binder ->
         val card = card(binder)
         val ours = codesOf(binder, card)
