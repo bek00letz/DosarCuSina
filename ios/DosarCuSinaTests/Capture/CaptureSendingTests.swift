@@ -141,8 +141,8 @@ struct CaptureSendingTests {
         try section("Dosar medical Ana", Key.health)
         try section("VW Golf 2018", Key.vehicle)
         try section("Dacia Logan 2020", Key.vehicle)
-        let start = CaptureStart()
-        #expect(start.review(of: weak(.medicalResult), assets: try context.fetch(FetchDescriptor<Asset>()), context: context).destination == .none)
+        let sections = try context.fetch(FetchDescriptor<Asset>())
+        #expect(CaptureStart().review(of: weak(.medicalResult), assets: sections, context: context).destination == CaptureReview.Destination.none)
         #expect(destination(weak(.medicalResult)).isProtected)
         #expect(!destination(weak(.rcaPolicy)).isProtected)
     }
@@ -171,6 +171,13 @@ struct CaptureSendingTests {
         let person = try section("Ion Exemplu", Key.member)
         #expect(destination(weak(.other), from: CaptureStart(sectionID: person.id, personsDocuments: .captureDecides)).isProtected)
         #expect(destination(weak(.other), from: CaptureStart(sectionID: UUID())).isProtected)
+    }
+
+    @Test("While the binder isn't open, every place counts as protected")
+    func noBinder() throws {
+        try section("VW Golf 2018", Key.vehicle)
+        #expect(!destination(weak(.rcaPolicy)).isProtected)
+        #expect(CaptureStart().sending(weak(.rcaPolicy), in: nil).isProtected)
     }
 
     @Test("A paper the binder already keeps in a locked section is protected, wherever it is headed")
