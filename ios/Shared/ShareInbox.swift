@@ -3,11 +3,12 @@ import Foundation
 import UniformTypeIdentifiers
 
 /// Something another app sent with the share sheet, waiting in the App Group
-/// until the person reviews it in Adaugă › De verificat.
+/// until the person reviews it in Adaugă › De verificat; or a document captured in the app
+/// itself and not saved (`capture`), which waits there too.
 ///
 /// On disk: `<App Group>/Inbox/<uuid>/manifest.json` plus the files, all with
-/// complete file protection. The share extension writes it; the app reads it
-/// and removes the folder once the item is filed or dismissed.
+/// complete file protection. The share extension writes it (the app, for a capture of its own);
+/// the app reads it and removes the folder once the item is filed or dismissed.
 public struct InboxItem: Codable, Hashable, Sendable, Identifiable {
     public enum Payload: String, Codable, Sendable {
         /// One or more photos, read together as the pages of one document.
@@ -36,8 +37,31 @@ public struct InboxItem: Codable, Hashable, Sendable, Identifiable {
     /// The sample invoice from the share practice, not a real document. Set when
     /// the item arrives, from the file's fingerprint (`expectPractice`), never its name.
     public var isPractice: Bool
+    /// Captured in the app and not saved yet: where it was started. Nil for what another app sent.
+    public var capture: Capture?
 
-    public init(version: Int = InboxItem.currentVersion, id: UUID = UUID(), receivedAt: Date, payload: Payload, files: [String], originalName: String?, isPractice: Bool) {
+    /// What the app keeps of a capture of its own, so it goes on from De verificat as it was started.
+    public struct Capture: Codable, Hashable, Sendable {
+        /// The section it was started from.
+        public var sectionID: UUID?
+        /// How a document started from a person's own is filed (`HolderDocumentFiling`).
+        public var personsDocuments: String?
+        /// The files whose page is already flattened (the document scanner's).
+        public var flattened: [String]
+        /// The categories it is headed for, so one of a locked category names nothing in De
+        /// verificat; nil when its place isn't known, which counts as locked.
+        public var headedFor: [String]?
+
+        public init(sectionID: UUID? = nil, personsDocuments: String? = nil, flattened: [String] = [], headedFor: [String]?) {
+            self.sectionID = sectionID
+            self.personsDocuments = personsDocuments
+            self.flattened = flattened
+            self.headedFor = headedFor
+        }
+    }
+
+    public init(version: Int = InboxItem.currentVersion, id: UUID = UUID(), receivedAt: Date, payload: Payload, files: [String], originalName: String?, isPractice: Bool,
+                capture: Capture? = nil) {
         self.version = version
         self.id = id
         self.receivedAt = receivedAt
@@ -45,10 +69,11 @@ public struct InboxItem: Codable, Hashable, Sendable, Identifiable {
         self.files = files
         self.originalName = originalName.map { PaymentCardNumbers.redact($0) }
         self.isPractice = isPractice
+        self.capture = capture
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, id, receivedAt, payload, files, originalName, isPractice
+        case version, id, receivedAt, payload, files, originalName, isPractice, capture
     }
 
     public init(from decoder: any Decoder) throws {
@@ -60,6 +85,7 @@ public struct InboxItem: Codable, Hashable, Sendable, Identifiable {
         files = try container.decode([String].self, forKey: .files)
         originalName = try container.decodeIfPresent(String.self, forKey: .originalName).map { PaymentCardNumbers.redact($0) }
         isPractice = try container.decodeIfPresent(Bool.self, forKey: .isPractice) ?? false
+        capture = try container.decodeIfPresent(Capture.self, forKey: .capture)
     }
 }
 
@@ -446,25 +472,39 @@ public struct ShareInbox: Sendable {
         return name
     }
 
-    /// Makes a staged folder visible as an inbox item, in one rename.
+    /// Makes a staged folder visible as an inbox item, in one rename. A capture of the app's own
+    /// (`capture`) names its item (`id`), so the same capture with more pages takes its place.
     @discardableResult
-    public func commit(staging: URL, payload: InboxItem.Payload, files: [String], originalName: String?, receivedAt: Date = Date(), now: Date = Date()) throws -> InboxItem {
+    public func commit(staging: URL, payload: InboxItem.Payload, files: [String], originalName: String?, receivedAt: Date = Date(), now: Date = Date(),
+                       id: UUID = UUID(), capture: InboxItem.Capture? = nil) throws -> InboxItem {
         guard !files.isEmpty else {
             try? FileManager.default.removeItem(at: staging)
             throw InboxError.nothingToSave
         }
         let item = InboxItem(
+            id: id,
             receivedAt: receivedAt,
             payload: payload,
             files: files,
             originalName: originalName,
-            isPractice: isExpectedPractice(staging: staging, files: files, now: now)
+            isPractice: capture == nil && isExpectedPractice(staging: staging, files: files, now: now),
+            capture: capture
         )
         let manifest = try Self.encoder.encode(item)
         try manifest.write(to: staging.appending(path: Self.manifestName), options: [.atomic, .completeFileProtection])
         let final = folder(for: item.id)
+        if capture != nil { try remove(item.id) }
         try FileManager.default.moveItem(at: staging, to: final)
         Self.protect(final)
+        return item
+    }
+
+    /// Writes again what the app keeps of a capture of its own (its place changed); the files stay.
+    @discardableResult
+    public func keep(_ capture: InboxItem.Capture, for item: InboxItem) throws -> InboxItem {
+        var item = item
+        item.capture = capture
+        try Self.encoder.encode(item).write(to: folder(for: item.id).appending(path: Self.manifestName), options: [.atomic, .completeFileProtection])
         return item
     }
 

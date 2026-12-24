@@ -2971,6 +2971,9 @@
     "Ce ai schimbat nu se salvează. Documentul rămâne în De verificat." : {
       "comment" : "Closing the review of something shared, after changes."
     },
+    "Ce ai trimis din alte aplicații și ce ai început aici, dar n-ai salvat." : {
+      "comment" : "Under „De verificat”, when a document captured in the app and not saved waits there too."
+    },
     "Ce ai trimis din alte aplicații." : {
 
     },
@@ -4041,6 +4044,9 @@
     },
     "Deschide ca să verifici și să salvezi." : {
 
+    },
+    "Deschide ce ai început" : {
+      "comment" : "Face ID reason: open a document captured in the app and not saved, which belongs to a locked section."
     },
     "Deschide ce ai trimis" : {
       "comment" : "Face ID reason: open something shared that belongs to a locked section."
@@ -5434,8 +5440,17 @@
     "Începe fără să aștept" : {
 
     },
+    "Început azi la %@" : {
+      "comment" : "De verificat: when a document captured in the app and not saved was started."
+    },
     "Început contract" : {
 
+    },
+    "Început ieri la %@" : {
+      "comment" : "De verificat: when a document captured in the app and not saved was started."
+    },
+    "Început pe %@" : {
+      "comment" : "De verificat: the day a document captured in the app and not saved was started."
     },
     "Încerc din nou singur. Ce schimbi rămâne pe telefon între timp." : {
       "comment" : "iCloud sync status detail: iCloud busy; what happens."

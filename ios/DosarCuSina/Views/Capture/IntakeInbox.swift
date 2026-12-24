@@ -4,6 +4,9 @@ import SwiftUI
 /// The app's side of the App Group handoff: items shared from other apps
 /// waiting in "De verificat", and widget taps waiting to be applied.
 ///
+/// A document captured in the app and not saved waits here too (`UnsavedCapture`), hidden while
+/// its capture is on screen (`openCaptures`).
+///
 /// Refreshes when the app comes to the foreground and the moment the share
 /// extension posts that something arrived. Attach `.intakeHandoff()` once near
 /// the root so this runs whatever tab is open.
@@ -32,13 +35,16 @@ final class IntakeInbox {
     private(set) var thumbnails: [UUID: UIImage] = [:]
 
     @ObservationIgnored let inbox: ShareInbox?
+    /// Where the review of a waiting item keeps the person's changes; they go with the item.
+    @ObservationIgnored private let drafts: FormDrafts
     @ObservationIgnored private let reader: PreviewReader?
     @ObservationIgnored private var isObserving = false
     @ObservationIgnored private var previewing: Task<Void, Never>?
 
     /// - Parameter reader: nil reads nothing (tests that only look at the list).
-    init(inbox: ShareInbox? = .shared(), reader: PreviewReader? = { await InboxPreviewer.read($0, files: $1) }) {
+    init(inbox: ShareInbox? = .shared(), drafts: FormDrafts = .standard, reader: PreviewReader? = { await InboxPreviewer.read($0, files: $1) }) {
         self.inbox = inbox
+        self.drafts = drafts
         self.reader = reader
         let contents = inbox?.contents() ?? ShareInbox.Contents()
         self.items = contents.items
@@ -50,10 +56,27 @@ final class IntakeInbox {
     /// from De verificat, removed for good once the toast is gone (`DSToast.whenGone`).
     private(set) var leaving: Set<UUID> = []
 
-    /// What still waits in De verificat: everything but what is leaving.
-    var waiting: [InboxItem] { items.filter { !leaving.contains($0.id) } }
+    /// The app's own captures on screen now: kept in case the app stops, and only then shown.
+    private(set) var openCaptures: Set<UUID> = []
+
+    /// What still waits in De verificat: everything but what is leaving, and what is on screen.
+    var waiting: [InboxItem] { items.filter { !leaving.contains($0.id) && !openCaptures.contains($0.id) } }
 
     var count: Int { waiting.count }
+
+    /// A capture of the app's own is on screen: whatever is kept of it stays hidden.
+    func captureOpened(_ id: UUID) {
+        openCaptures.insert(id)
+    }
+
+    /// A capture of the app's own left the screen: closed by the person or filed, what was kept of
+    /// it goes; let go of while the app was away, it waits in De verificat.
+    func captureClosed(_ id: UUID, byPerson: Bool) {
+        guard openCaptures.contains(id) else { return }
+        if byPerson { remove(id) }
+        openCaptures.remove(id)
+        if !byPerson { refresh() }
+    }
 
     /// Hides an item that is leaving, until `remove` takes it for good or `keep` brings it back.
     func setAside(_ item: InboxItem) {
@@ -80,7 +103,9 @@ final class IntakeInbox {
     func refresh() {
         let contents = inbox?.contents() ?? ShareInbox.Contents()
         let fresh = contents.items
-        if Set(fresh.map(\.id)).subtracting(items.map(\.id)).isEmpty == false { arrivals += 1 }
+        if Set(fresh.map(\.id)).subtracting(items.map(\.id)).subtracting(openCaptures).isEmpty == false { arrivals += 1 }
+        // One of the app's own with more pages is read again.
+        for item in fresh where items.contains(where: { $0.id == item.id && $0.files != item.files }) { previews[item.id] = nil }
         let changed = fresh != items
         if changed { items = fresh }
         leaving.formIntersection(fresh.map(\.id))
@@ -97,11 +122,22 @@ final class IntakeInbox {
 
     /// Removes an item once it was filed or the person dismissed it.
     func remove(_ item: InboxItem) {
-        try? inbox?.remove(item.id)
-        items.removeAll { $0.id == item.id }
-        leaving.remove(item.id)
-        previews[item.id] = nil
-        thumbnails[item.id] = nil
+        remove(item.id)
+    }
+
+    /// „Pornește cu un dosar gol”: what was captured in the app and not saved goes with the old binder;
+    /// what other apps sent stays.
+    func removeCaptures() {
+        for item in items where item.capture != nil { remove(item.id) }
+    }
+
+    private func remove(_ id: UUID) {
+        try? inbox?.remove(id)
+        for form in FormDrafts.Form.allCases where form.record == .inboxItem { drafts.remove(FormDrafts.Key(form, id)) }
+        items.removeAll { $0.id == id }
+        leaving.remove(id)
+        previews[id] = nil
+        thumbnails[id] = nil
         announceChange()
     }
 
@@ -150,9 +186,9 @@ final class IntakeInbox {
     /// Reads, one after another, the items the phone hasn't read yet.
     private func readMissing() {
         guard previewing == nil, let inbox, let reader else { return }
-        guard items.contains(where: { previews[$0.id] == nil }) else { return }
+        guard nextToRead != nil else { return }
         previewing = Task { [weak self] in
-            while let self, let item = self.items.first(where: { self.previews[$0.id] == nil }) {
+            while let self, let item = self.nextToRead {
                 let files = inbox.fileURLs(of: item)
                 let read = await reader(item, files)
                 guard self.items.contains(where: { $0.id == item.id }) else { continue }
@@ -164,6 +200,11 @@ final class IntakeInbox {
             }
             self?.previewing = nil
         }
+    }
+
+    /// The next item to read: never a capture on screen, which its own review is reading.
+    private var nextToRead: InboxItem? {
+        items.first { previews[$0.id] == nil && !openCaptures.contains($0.id) }
     }
 
     private func announceChange() {

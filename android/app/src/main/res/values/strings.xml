@@ -906,6 +906,7 @@
     <string name="app_ce_ai_pe_celelalte_dispozitive_cd877e">Ce ai pe celelalte dispozitive apare aici pe rând.</string>
     <string name="app_ce_ai_platit_b8199a">Ce ai plătit</string>
     <string name="app_ce_ai_schimbat_nu_se_salveaza_8c542b">Ce ai schimbat nu se salvează. Documentul rămâne în De verificat.</string>
+    <string name="app_ce_ai_trimis_din_alte_aplicatii_de9478">Ce ai trimis din alte aplicații și ce ai început aici, dar n-ai salvat.</string>
     <string name="app_ce_ai_trimis_din_alte_aplicatii_04cdab">Ce ai trimis din alte aplicații.</string>
     <string name="app_ce_am_citit_278044">Ce am citit</string>
     <string name="app_ce_am_invatat_c87413">Ce am învățat</string>
@@ -1289,6 +1290,7 @@
     <string name="app_deschide_abonamentul_0910b7">Deschide abonamentul.</string>
     <string name="app_deschide_actul_protejat_f78382">Deschide actul protejat.</string>
     <string name="app_deschide_ca_sa_verifici_si_sa_fde6a9">Deschide ca să verifici și să salvezi.</string>
+    <string name="app_deschide_ce_ai_inceput_7d04ca">Deschide ce ai început</string>
     <string name="app_deschide_ce_ai_trimis_80fbab">Deschide ce ai trimis</string>
     <!-- iOS: Deschide Configurări · Android says it differently: Android's settings app isn't called „Configurări” as on the iPhone, and its name, „Setări”, is also the app's own tab: „setările telefonului” says which (the owner's choice, 14 December 2026). -->
     <string name="app_deschide_configurari_b2d586">Deschide setările telefonului</string>
@@ -1770,7 +1772,13 @@
     <string name="app_incepe_a53624">Începe</string>
     <string name="app_incepe_cu_ro_e_pe_factura_de_a18929">Începe cu RO. E pe factura de curent.</string>
     <string name="app_incepe_fara_sa_astept_af9208">Începe fără să aștept</string>
+    <!-- iOS: Început azi la %@ -->
+    <string name="app_inceput_azi_la_x_b087f3">Început azi la %1$s</string>
     <string name="app_inceput_contract_266e57">Început contract</string>
+    <!-- iOS: Început ieri la %@ -->
+    <string name="app_inceput_ieri_la_x_aa4e85">Început ieri la %1$s</string>
+    <!-- iOS: Început pe %@ -->
+    <string name="app_inceput_pe_x_986cac">Început pe %1$s</string>
     <string name="app_incerc_din_nou_singur_ce_schimbi_04f517">Încerc din nou singur. Ce schimbi rămâne pe telefon între timp.</string>
     <string name="app_inchid_termenul_si_trec_actul_993170">Închid termenul și trec actul acesta ca expirat. Actul nou are altă serie și alt număr, așa că îl adaugi separat, cu poza lui.</string>
     <string name="app_inchid_termenul_cardul_nou_are_1e4797">Închid termenul. Cardul nou are alt număr, așa că îl adaugi separat, la acte, cu poza lui. De acolo îți amintesc când expiră.</string>

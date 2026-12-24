@@ -39,16 +39,22 @@ struct FormDrafts: Sendable {
         case visit
         /// „Am rezolvat” (`ObligationCompleteSheet`), for the deadline and its cycle.
         case completion
+        /// The review of a document being read (`CaptureReviewView`), for the item it waits as in
+        /// De verificat (`UnsavedCapture`).
+        case captureReview
+        /// The visit form a document being read opens instead, for the same item.
+        case capturedVisit
 
         /// Whether the draft's id names a record whose deletion takes the draft with it.
         var record: RecordKind {
             switch self {
             case .sectionEdit, .documentEdit, .newDeadline, .visit: .section
             case .deadlineEdit, .completion: .deadline
+            case .captureReview, .capturedVisit: .inboxItem
             }
         }
 
-        enum RecordKind: Sendable { case section, deadline }
+        enum RecordKind: Sendable { case section, deadline, inboxItem }
     }
 
     struct Key: Hashable, Sendable {
@@ -294,14 +300,19 @@ struct DraftKept<Value> {
 
 extension FormDrafts {
     /// As the store opens: drafts past their seven days go, and so does every draft whose
-    /// section or deadline is no longer in the binder (deleted here, or on another device), once
-    /// everything iCloud is bringing has come (`CloudArrival`).
+    /// section or deadline is no longer in the binder (deleted here, or on another device) or whose
+    /// item is no longer in De verificat (`inbox`), once everything iCloud is bringing has come
+    /// (`CloudArrival`).
     @MainActor
-    func tidy(in context: ModelContext, now: Date = Date()) {
+    func tidy(in context: ModelContext, inbox: ShareInbox? = .shared(), now: Date = Date()) {
         sweep(now: now)
         guard CloudArrival.of(context.container).isWhole else { return }
+        // Nil when what waits can't be told now: those drafts stay.
+        let waiting = inbox?.waitingItems().map { Set($0.map(\.id)) }
         forgetMissing { kind, id in
             switch kind {
+            case .inboxItem:
+                waiting?.contains(id) ?? true
             case .section:
                 (try? context.fetchCount(FetchDescriptor<Asset>(predicate: #Predicate { $0.id == id }))).map { $0 > 0 } ?? true
             case .deadline:

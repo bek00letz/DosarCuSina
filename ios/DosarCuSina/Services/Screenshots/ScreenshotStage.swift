@@ -81,7 +81,8 @@ enum ScreenshotStage {
               let url = try? SampleInvoice.writePDF(issuer: ScreenshotHousehold.invoiceIssuer, client: ScreenshotHousehold.invoiceClient),
               let data = try? Data(contentsOf: url) else { return nil }
         hasOpenedCapture = true
-        return CaptureFlowInput(payload: .pdf(data))
+        // Never kept: the run ends with the review open, and the next scene opens on its own screen.
+        return CaptureFlowInput(payload: .pdf(data), keepsUnsaved: false)
     }
 
     private static var hasOpenedCapture = false

@@ -87,6 +87,19 @@ struct OldDraftsTests {
                                            repeatRule: .none, reminderMinute: nil, due: nil))
     }
 
+    @Test("A document being read: what was changed in its review")
+    func captureReview() throws {
+        let section = UUID()
+        let draft = try opened(.captureReview, #"""
+        {"edits":[{"key":"expiryDate","value":{"day":{"_0":"2027-06-01"}}},{"key":"licensePlate"}],"isAnotherBill":true,"kind":"rcaPolicy",
+         "pageChoices":{"0":{"quarterTurns":1}},"place":{"section":{"_0":"\#(section.uuidString)"}},"removed":["vin"],"title":"RCA Golf"}
+        """#, as: CaptureReviewDraft.self).value
+        #expect(draft.edits == [.init(key: .expiryDate, value: .day(CalendarDay("2027-06-01"))), .init(key: .licensePlate, value: nil)])
+        #expect(draft.kind == .rcaPolicy && draft.title == "RCA Golf" && draft.place == .section(section) && draft.removed == [.vin])
+        #expect(draft.pageChoices == [0: PageChoice(quarterTurns: 1)] && draft.isAnotherBill)
+        #expect(draft.remindsToPay == nil && !draft.turnsOnDirectDebit && !draft.keepsPhotoOnRequest)
+    }
+
     @Test("A visit and „Am rezolvat” kept before they had every value they have now")
     func fewerValues() throws {
         let visit = try opened(.visit, #"{"date":"2026-12-20T10:00:00Z","note":"Ulei schimbat","rating":"later form"}"#, as: VisitFormDraft.self).value

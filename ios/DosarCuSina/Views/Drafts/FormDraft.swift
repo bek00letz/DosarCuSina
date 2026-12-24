@@ -194,12 +194,15 @@ extension View {
     /// the form's root, beside `dsDiscardGuard`; put `FormDraftNotice(draft)` at the top of the
     /// form's content.
     ///
+    /// `hasTyped` says whether what the form holds is the person's, when that is less than
+    /// `hasChanges` (a paper read for them): „Continuă” asks before replacing only what is theirs.
+    ///
     /// `kept` says what of the value a draft keeps: never a code (say whether one was left out),
     /// card numbers masked as any save masks them.
-    func formDraft<Value: FormDraftValue>(_ draft: FormDraft, value: Value, hasChanges: Bool,
+    func formDraft<Value: FormDraftValue>(_ draft: FormDraft, value: Value, hasChanges: Bool, hasTyped: Bool? = nil,
                                           kept: @escaping (Value) -> DraftKept<Value>,
                                           apply: @escaping (Value) -> Void) -> some View {
-        modifier(FormDraftKeeping(draft: draft, value: value, hasChanges: hasChanges, kept: kept, apply: apply))
+        modifier(FormDraftKeeping(draft: draft, value: value, hasChanges: hasChanges, hasTyped: hasTyped ?? hasChanges, kept: kept, apply: apply))
     }
 }
 
@@ -221,6 +224,7 @@ private struct FormDraftKeeping<Value: FormDraftValue>: ViewModifier {
     let draft: FormDraft
     let value: Value
     let hasChanges: Bool
+    let hasTyped: Bool
     let kept: (Value) -> DraftKept<Value>
     let apply: (Value) -> Void
 
@@ -232,8 +236,10 @@ private struct FormDraftKeeping<Value: FormDraftValue>: ViewModifier {
         content
             .environment(\.dsDiscardDraft, DSDiscardDraftAction(draft: draft))
             .task { look() }
-            .onChange(of: hasChanges, initial: true) { _, holds in draft.hasTyped = holds }
+            .onChange(of: hasTyped, initial: true) { _, holds in draft.hasTyped = holds }
             .onChange(of: value) { keepSoon() }
+            // What it goes with may start or stop being kept while the value stays (a document read).
+            .onChange(of: hasChanges) { keepSoon() }
             .onChange(of: scenePhase) { _, phase in if phase != .active { keepNow() } }
             .onDisappear { keepNow() }
     }

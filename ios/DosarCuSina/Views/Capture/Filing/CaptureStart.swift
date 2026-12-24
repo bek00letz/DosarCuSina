@@ -12,6 +12,21 @@ struct CaptureStart: Hashable, Sendable {
     /// how what is read is filed there; nil when they started anywhere else.
     var personsDocuments: HolderDocumentFiling?
 
+    init(sectionID: UUID? = nil, personsDocuments: HolderDocumentFiling? = nil) {
+        self.sectionID = sectionID
+        self.personsDocuments = personsDocuments
+    }
+
+    /// Where a capture left unsaved was started (`UnsavedCapture`), as it goes on from De verificat:
+    /// a section that is gone since is left out, so its reading suggests the place.
+    @MainActor
+    init(_ capture: InboxItem.Capture?, in context: ModelContext) {
+        self.init(personsDocuments: capture?.personsDocuments.flatMap(HolderDocumentFiling.init(rawValue:)))
+        guard let id = capture?.sectionID,
+              let count = try? context.fetchCount(FetchDescriptor<Asset>(predicate: #Predicate { $0.id == id })), count > 0 else { return }
+        sectionID = id
+    }
+
     /// The review of `result`: headed for the section the capture started from, else for the
     /// place its reading suggests.
     @MainActor
@@ -61,28 +76,35 @@ extension CaptureReview {
     /// the categories its reading suggests. A section that can't be found counts as locked.
     @MainActor
     func headsForProtectedPlace(assets: [Asset], templates: [String: CategoryTemplate], in context: ModelContext) -> Bool {
-        func isLocked(_ key: String) -> Bool { CategoryTemplate.isSensitive(key: key, among: templates, in: context.container) }
-        func locksWhatIsFiled(under key: String) -> Bool {
-            isLocked(key) || isLocked(CaptureFiler.filedTemplateKey(for: self, destinationTemplateKey: key, templates: templates))
-        }
         if keptDocumentIsLocked(templates: templates, in: context) { return true }
+        guard let keys = placeCategories(assets: assets, templates: templates) else { return true }
+        return keys.contains { CategoryTemplate.isSensitive(key: $0, among: templates, in: context.container) }
+    }
+
+    /// The categories whose lock covers this document once it is saved where the review stands:
+    /// its section's and those it is under, or a new section's, with the one the document is kept
+    /// in (`CaptureFiler.filedTemplateKey`); while the place isn't chosen yet, those its reading
+    /// suggests. Nil when its section can't be found.
+    @MainActor
+    func placeCategories(assets: [Asset], templates: [String: CategoryTemplate]) -> Set<String>? {
+        func filed(under key: String) -> Set<String> {
+            [key, CaptureFiler.filedTemplateKey(for: self, destinationTemplateKey: key, templates: templates)]
+        }
         switch destination {
         case .none:
-            var keys = Self.suggestedTemplateKeys(suggestions)
-            if let key = kind.profile.templateKey { keys.append(key) }
-            return keys.contains { isLocked($0) }
+            return Set(Self.suggestedTemplateKeys(suggestions) + [kind.profile.templateKey].compactMap { $0 })
         case .newAsset(let key):
-            return locksWhatIsFiled(under: key)
+            return filed(under: key)
         case .asset(let id):
-            guard let section = assets.first(where: { $0.id == id }) else { return true }
-            if locksWhatIsFiled(under: section.templateKey) { return true }
+            guard let section = assets.first(where: { $0.id == id }) else { return nil }
+            var keys = filed(under: section.templateKey)
             var seen: Set<UUID> = []
             var current: Asset? = section
             while let node = current, seen.insert(node.id).inserted {
-                if node.isSensitive(among: templates) { return true }
+                keys.insert(node.templateKey)
                 current = node.parent
             }
-            return false
+            return keys
         }
     }
 

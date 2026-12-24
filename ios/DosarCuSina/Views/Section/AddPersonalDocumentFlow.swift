@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 /// How a document added for a household member is filed, and so what its sheet says.
-enum HolderDocumentFiling: Hashable, Sendable {
+enum HolderDocumentFiling: String, Hashable, Sendable {
     /// Whatever the photo is becomes one of their own documents (a checklist's missing
     /// passport, the Acte box).
     case personalDocument

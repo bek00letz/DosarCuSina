@@ -10,6 +10,8 @@ import Foundation
 ///   is made of ("Un PDF", "O poză", "Poze", "Un text").
 /// - **Line under it:** the file's name when the title is the reading, the pages ("3
 ///   pagini") and when it arrived.
+/// - **A document captured in the app and not saved** (`InboxItem.capture`) says when it was
+///   started instead of when it arrived.
 /// - **Nothing that may not be shown:** every name goes through `SearchPrivacy.outsideText`
 ///   (no CNP, no card number, no sealed value). While a section lock is closed, an item
 ///   read as belonging to a locked category is only "Document protejat", with no name, no
@@ -38,12 +40,12 @@ enum InboxWording {
         now: Date = Date(),
         calendar: Calendar = .dosar
     ) -> Row {
-        let received = received(item.receivedAt, now: now, calendar: calendar)
+        let received = item.capture == nil ? received(item.receivedAt, now: now, calendar: calendar) : started(item.receivedAt, now: now, calendar: calendar)
         let pageCount = preview?.pageCount ?? (item.payload == .images ? item.files.count : 1)
         let pages = pageCount > 1 ? String(localized: "\(pageCount) pagini", locale: .dosarDefault, comment: "How many pages a document shared from another app has: „3 pagini”. Only shown for two or more.") : nil
         let isClosed = !isSessionUnlocked && !lockedCategories.isEmpty
 
-        if isClosed, let key = preview?.categoryKey, lockedCategories.contains(key) {
+        if isClosed, belongsToLocked(item, preview: preview, lockedCategories: lockedCategories) {
             return Row(title: LockedWording.document,
                        detail: joined([pages, received]), symbol: "lock.fill", showsThumbnail: false, isProtected: true)
         }
@@ -64,6 +66,28 @@ enum InboxWording {
         }
         return Row(title: name ?? madeOf(item, sender: sender), detail: joined([pages, received]), symbol: symbol(item),
                    showsThumbnail: preview?.hasThumbnail == true, isProtected: false)
+    }
+
+    /// Whether an item is of a locked category: the one it reads as, or for a capture of the app's
+    /// own any it is headed for (a place that isn't known counts as locked).
+    private static func belongsToLocked(_ item: InboxItem, preview: InboxPreview?, lockedCategories: Set<String>) -> Bool {
+        if let key = preview?.categoryKey, lockedCategories.contains(key) { return true }
+        guard let capture = item.capture else { return false }
+        return capture.headedFor.map { !lockedCategories.isDisjoint(with: $0) } ?? true
+    }
+
+    /// The line under „De verificat”: what waits there.
+    static func subtitle(for items: [InboxItem]) -> String {
+        items.contains { $0.capture != nil }
+            ? String(localized: "Ce ai trimis din alte aplicații și ce ai început aici, dar n-ai salvat.", comment: "Under „De verificat”, when a document captured in the app and not saved waits there too.")
+            : String(localized: "Ce ai trimis din alte aplicații.")
+    }
+
+    /// What Face ID says before opening an item of a locked category.
+    static func unlockReason(for item: InboxItem) -> String {
+        item.capture == nil
+            ? String(localized: "Deschide ce ai trimis", comment: "Face ID reason: open something shared that belongs to a locked section.")
+            : String(localized: "Deschide ce ai început", comment: "Face ID reason: open a document captured in the app and not saved, which belongs to a locked section.")
     }
 
     /// The short title used in the toast after a dismissal ("Am scos „…” din De verificat.").
@@ -166,6 +190,19 @@ enum InboxWording {
         }
         let day = DosarFormat.dayMonth(date, calendar: calendar)
         return String(localized: "Primit pe \(day)")
+    }
+
+    /// When a document captured in the app and not saved was started.
+    static func started(_ date: Date, now: Date = Date(), calendar: Calendar = .dosar) -> String {
+        let time = DosarFormat.time(date, calendar: calendar)
+        if calendar.isDate(date, inSameDayAs: now) {
+            return String(localized: "Început azi la \(time)", comment: "De verificat: when a document captured in the app and not saved was started.")
+        }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+            return String(localized: "Început ieri la \(time)", comment: "De verificat: when a document captured in the app and not saved was started.")
+        }
+        let day = DosarFormat.dayMonth(date, calendar: calendar)
+        return String(localized: "Început pe \(day)", comment: "De verificat: the day a document captured in the app and not saved was started.")
     }
 
     private static func joined(_ parts: [String?]) -> String {

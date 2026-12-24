@@ -14,6 +14,8 @@ import SwiftUI
 struct AddVisitFlow: View {
     let assetID: UUID
     private let prefill: CaptureResult?
+    /// Where the draft is kept when the paper read waits in De verificat; nil for the section's.
+    private let draftKey: FormDrafts.Key?
     private let embedsNavigation: Bool
     /// Called when the flow ends: with the saved visit's toast (its "Anulează" takes it back),
     /// or nil when nothing was saved.
@@ -23,14 +25,17 @@ struct AddVisitFlow: View {
     init(assetID: UUID) {
         self.assetID = assetID
         self.prefill = nil
+        self.draftKey = nil
         self.embedsNavigation = true
         self.onFinish = nil
     }
 
     /// Opened from capture with a paper already read, or from "Scriu eu", inside their navigation.
-    init(assetID: UUID, prefill: CaptureResult?, onFinish: @escaping (DSToast?) -> Void) {
+    /// - Parameter draftKey: the waiting item's, when the paper read is kept there until it is saved.
+    init(assetID: UUID, prefill: CaptureResult?, draftKey: FormDrafts.Key? = nil, onFinish: @escaping (DSToast?) -> Void) {
         self.assetID = assetID
         self.prefill = prefill
+        self.draftKey = draftKey
         self.embedsNavigation = false
         self.onFinish = onFinish
     }
@@ -53,7 +58,7 @@ struct AddVisitFlow: View {
         if let asset {
             let definition = (try? TemplateStore(context: context).template(forKey: asset.templateKey))?.definition
             if let form = definition.flatMap(VisitForm.make(for:)) {
-                VisitFormView(asset: asset, form: form, prefill: prefill, onFinish: onFinish)
+                VisitFormView(asset: asset, form: form, prefill: prefill, draftKey: draftKey, onFinish: onFinish)
             } else {
                 // A link to a visit of a section whose category has none.
                 DSEmptyState(LocalizedStringKey(VisitFormWording.noVisits), systemImage: "calendar.badge.exclamationmark",
@@ -70,6 +75,8 @@ private struct VisitFormView: View {
     let asset: Asset
     let form: VisitForm
     let prefill: CaptureResult?
+    /// The paper read waits in De verificat: the draft holds only what the person changed since.
+    let paperWaits: Bool
     let onFinish: ((DSToast?) -> Void)?
 
     @Environment(\.modelContext) private var context
@@ -81,6 +88,8 @@ private struct VisitFormView: View {
     @State private var draft = VisitDraft(date: Date())
     /// What was filled in and not saved, with its paper, kept on the phone until it is (`FormDraft`).
     @State private var kept: FormDraft
+    /// The form as the paper read before it opened filled it in: nothing of the person's yet.
+    @State private var asRead: VisitFormDraft?
     @State private var didStart = false
     @State private var source: CaptureSource?
     @State private var isChoosingSource = false
@@ -100,15 +109,18 @@ private struct VisitFormView: View {
     @State private var exampleQuestion: ExampleSectionQuestion?
     @State private var readingQuestion: LowerReadingQuestion?
 
-    init(asset: Asset, form: VisitForm, prefill: CaptureResult?, onFinish: ((DSToast?) -> Void)?) {
+    init(asset: Asset, form: VisitForm, prefill: CaptureResult?, draftKey: FormDrafts.Key?, onFinish: ((DSToast?) -> Void)?) {
         self.asset = asset
         self.form = form
         self.prefill = prefill
+        self.paperWaits = draftKey != nil
         self.onFinish = onFinish
-        _kept = State(initialValue: FormDraft(FormDrafts.Key(.visit, asset.id)))
+        _kept = State(initialValue: FormDraft(draftKey ?? FormDrafts.Key(.visit, asset.id)))
     }
 
     private var isReading: Bool { session.phase == .reading }
+    /// The person changed something, beyond what the paper filled in as the form opened.
+    private var hasTyped: Bool { draft.hasContent && VisitFormDraft(draft) != asRead }
     private var shape: VisitShape { form.shape }
 
     var body: some View {
@@ -159,7 +171,7 @@ private struct VisitFormView: View {
             ToolbarItem(placement: .cancellationAction) { DSCancelButton() }
         }
         .dsDiscardGuard(hasChanges: draft.hasContent && saved == nil && !isDone)
-        .formDraft(kept, value: VisitFormDraft(draft), hasChanges: draft.hasContent, kept: { $0.kept() }, apply: putBack)
+        .formDraft(kept, value: VisitFormDraft(draft), hasChanges: paperWaits ? hasTyped : draft.hasContent, hasTyped: hasTyped, kept: { $0.kept() }, apply: putBack)
         .formDraftPaper(kept, draft.keepsPhoto ? draft.document : nil)
         .confirmationDialog(Text(verbatim: shape.paper?.sourceTitle ?? form.title), isPresented: $isChoosingSource, titleVisibility: .visible) {
             if CaptureSource.isCameraAvailable, let paper = shape.paper { Button(paper.camera) { source = .camera } }
@@ -406,7 +418,10 @@ private struct VisitFormView: View {
             let fallback = asset.value(counterField.key)?.numberValue
             draft.odometerEstimate = OdometerEstimate.value(readings: readings, fallback: fallback, now: Date())
         }
-        if let prefill { apply(prefill) }
+        if let prefill {
+            apply(prefill)
+            asRead = VisitFormDraft(draft)
+        }
     }
 
     /// „Continuă”: the draft as it was, with who did it if they are still in Oameni, and its paper.
