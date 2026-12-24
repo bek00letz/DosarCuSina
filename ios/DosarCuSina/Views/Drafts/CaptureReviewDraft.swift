@@ -98,7 +98,7 @@ struct CaptureReviewDraft: FormDraftValue {
     }
 
     /// The person's changes over `fresh`, the page as it is read now: their kind first (the page is
-    /// read again as it), then their values, title and place. A section gone since is left out.
+    /// read again as it), then their values, title and place. A section or a category gone since is left out.
     @MainActor
     func applied(to fresh: CaptureReview, assets: [Asset], context: ModelContext, engine: CaptureEngine = .standard()) -> CaptureReview {
         var review = fresh
@@ -109,7 +109,7 @@ struct CaptureReviewDraft: FormDraftValue {
         }
         review.fields.removeAll { removed.contains($0.key) }
         if let title { review.title = title }
-        if let destination = place?.destination, Self.isThere(destination, among: assets) { review.choosePlace(destination) }
+        if let destination = place?.destination, Self.isThere(destination, among: assets, in: context) { review.choosePlace(destination) }
         if let newSectionName { review.newAssetName = newSectionName }
         if let remindsToPay { review.remindsToPay = remindsToPay }
         review.keepsPhotoOnRequest = keepsPhotoOnRequest
@@ -119,8 +119,12 @@ struct CaptureReviewDraft: FormDraftValue {
         return review
     }
 
-    private static func isThere(_ destination: CaptureReview.Destination, among assets: [Asset]) -> Bool {
-        guard case .asset(let id) = destination else { return true }
-        return assets.contains { $0.id == id }
+    @MainActor
+    private static func isThere(_ destination: CaptureReview.Destination, among assets: [Asset], in context: ModelContext) -> Bool {
+        switch destination {
+        case .none: true
+        case .asset(let id): assets.contains { $0.id == id }
+        case .newAsset(let key): (try? TemplateStore(context: context).template(forKey: key)) != nil
+        }
     }
 }

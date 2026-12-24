@@ -385,6 +385,20 @@ struct UnsavedCaptureTests {
         #expect(back.destination != chosen.destination && !back.placeConfirmed)
     }
 
+    @Test("A new section's category comes back while it is there, and is left out once it was deleted")
+    func gonePlaceCategory() throws {
+        let store = TemplateStore(context: context)
+        let tools = try store.createCustom(name: "Unelte", symbol: "hammer", pockets: [.keyFacts])
+        var chosen = try review(policy)
+        chosen.choosePlace(.newAsset(templateKey: tools.key))
+        let draft = try throughFile(CaptureReviewDraft(chosen))
+        #expect(draft.applied(to: try review(policy), assets: try sections(), context: context).destination == chosen.destination)
+        try store.delete(tools)
+        let fresh = try review(policy)
+        let back = draft.applied(to: fresh, assets: try sections(), context: context)
+        #expect(back.destination == fresh.destination && !back.placeConfirmed)
+    }
+
     @Test("Card numbers are masked in every word a review's draft keeps")
     func masksCardNumbers() throws {
         let card = "4111 1111 1111 1111"
