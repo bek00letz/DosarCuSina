@@ -13,13 +13,18 @@ struct CaptureFlowInput: Identifiable {
     /// presents the capture lets go of it (the sheet closed or swiped down), any reading
     /// still running stops and the pages are let go.
     let session: CaptureSession
+    /// What is kept of it until it is saved, in case the app stops: it waits in De verificat.
+    let unsaved: UnsavedCapture
 
+    /// - Parameter keepsUnsaved: false keeps nothing (the App Store's screenshots).
     @MainActor
-    init(payload: CaptureRequest.Payload, inboxItem: InboxItem? = nil, preferredAssetID: UUID? = nil, fromPersonsDocuments: HolderDocumentFiling? = nil) {
+    init(payload: CaptureRequest.Payload, inboxItem: InboxItem? = nil, preferredAssetID: UUID? = nil, fromPersonsDocuments: HolderDocumentFiling? = nil,
+         keepsUnsaved: Bool = true) {
         self.payload = payload
         self.inboxItem = inboxItem
         let start = CaptureStart(sectionID: preferredAssetID, personsDocuments: fromPersonsDocuments)
         self.start = start
+        self.unsaved = UnsavedCapture(item: inboxItem, start: start, keeps: keepsUnsaved)
         self.session = CaptureSession(payload: payload, ownerID: preferredAssetID,
                                       sending: { start.sending($0, in: PersistenceController.shared.container?.mainContext) })
     }
@@ -134,9 +139,11 @@ struct CaptureFlowView: View {
     @ViewBuilder private func content(for result: CaptureResult) -> some View {
         let review = input.start.review(of: result, assets: assets, context: context)
         if let id = CaptureStart.visitSection(for: review, assets: assets) {
-            AddVisitFlow(assetID: id, prefill: result) { toast in
+            let place = UnsavedCapture.Place(review, assets: assets, context: context)
+            AddVisitFlow(assetID: id, prefill: result, draftKey: place.mayWait ? input.unsaved.draftKey(.capturedVisit) : nil) { toast in
                 finish(toast.map { .visitSaved(toast: $0) } ?? .dismissed)
             }
+            .onChange(of: place, initial: true) { _, place in keepUnsaved(at: place) }
         } else {
             reviewView(review)
         }
@@ -162,8 +169,17 @@ struct CaptureFlowView: View {
             asksToSendToProvider: session.asksToSendToProvider,
             onAnswerSending: { session.answerSending($0) },
             onRemoveFromInbox: removeFromInbox,
+            start: input.start,
+            draftKey: input.unsaved.draftKey(.captureReview),
+            isWaiting: input.unsaved.isWaiting,
+            onPlace: { keepUnsaved(at: $0) },
             onClose: { finish($0) }
         )
+    }
+
+    /// Keeps the document as it is now, headed for `place`, until it is saved or closed.
+    private func keepUnsaved(at place: UnsavedCapture.Place) {
+        input.unsaved.keep(session.payload ?? input.payload, at: place)
     }
 
     /// Photos and scans can take more pages; a PDF or pasted text can't.
@@ -183,13 +199,14 @@ struct CaptureFlowView: View {
     private func inboxDismissal(of item: InboxItem) -> DSToast {
         let inbox = IntakeInbox.shared
         // The person opened it, so it is unlocked here whatever its category.
-        let title = inbox.row(for: item, lockedCategories: [], isSessionUnlocked: true).title
-        return inbox.dismissal(of: item, title: title)
+        let name = inbox.row(for: item, lockedCategories: [], isSessionUnlocked: true).name
+        return inbox.dismissal(of: item, title: name)
     }
 
     private func finish(_ result: CaptureFlowResult) {
         // Saved or not, this capture is over: nothing keeps reading, its pages are let go.
         session.close()
+        input.unsaved.end()
         // Something shared from another app waits in De verificat while "Anulează" can bring it back.
         onClose(input.inboxItem.map { result.leaving($0, inbox: .shared) } ?? result)
     }

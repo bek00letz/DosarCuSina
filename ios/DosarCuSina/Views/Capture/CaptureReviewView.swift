@@ -34,6 +34,12 @@ struct CaptureReviewView: View {
     var onAnswerSending: ((Bool) -> Void)?
     /// Read from De verificat: "Șterge din De verificat" takes the item out, with "Anulează".
     var onRemoveFromInbox: (() -> Void)?
+    /// Where the capture was started: the review as it was first read, for a draft put back.
+    var start = CaptureStart()
+    /// The document waits in De verificat until it is saved, so the person's changes are kept with it.
+    var isWaiting = false
+    /// Where the review is headed now, and whether its document may wait.
+    var onPlace: ((UnsavedCapture.Place) -> Void)?
     let onClose: (CaptureFlowResult) -> Void
 
     init(
@@ -47,6 +53,10 @@ struct CaptureReviewView: View {
         asksToSendToProvider: Bool = false,
         onAnswerSending: ((Bool) -> Void)? = nil,
         onRemoveFromInbox: (() -> Void)? = nil,
+        start: CaptureStart = CaptureStart(),
+        draftKey: FormDrafts.Key? = nil,
+        isWaiting: Bool = false,
+        onPlace: ((UnsavedCapture.Place) -> Void)? = nil,
         onClose: @escaping (CaptureFlowResult) -> Void
     ) {
         self._review = State(initialValue: review)
@@ -59,13 +69,19 @@ struct CaptureReviewView: View {
         self.asksToSendToProvider = asksToSendToProvider
         self.onAnswerSending = onAnswerSending
         self.onRemoveFromInbox = onRemoveFromInbox
+        self.start = start
+        self.isWaiting = isWaiting
+        self.onPlace = onPlace
         self.onClose = onClose
+        self._kept = State(initialValue: FormDraft(draftKey))
     }
 
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \CategoryTemplate.homeOrder) private var templates: [CategoryTemplate]
 
+    /// What the person changed and didn't save, kept on the phone until they do (`FormDraft`).
+    @State private var kept: FormDraft
     @State private var isPickingDestination = false
     @State private var isSaving = false
     @State private var errorMessage: String?
@@ -95,6 +111,7 @@ struct CaptureReviewView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.Space.xl) {
+                    FormDraftNotice(kept)
                     // What needs confirming most comes first: what it is, where it goes, when
                     // you'll be reminded. Then one notice at a time, then the values.
                     summaryCard(proxy)
@@ -146,6 +163,9 @@ struct CaptureReviewView: View {
         }
         // Asks only once the person changed what the reading proposed: closing loses nothing else.
         .dsDiscardGuard(hasChanges: review.hasPersonsChanges && !isSaving, message: discardMessage)
+        .formDraft(kept, value: CaptureReviewDraft(review), hasChanges: review.hasPersonsChanges && isWaiting, hasTyped: review.hasPersonsChanges,
+                   kept: { [kind = review.kind] in $0.kept(as: kind) }, apply: putBack)
+        .onChange(of: UnsavedCapture.Place(review, assets: assets, templates: templatesByKey), initial: true) { _, place in onPlace?(place) }
         .reminderPermissionGate($saveRequest)
         .dsSheet(isPresented: $isPickingDestination) {
             CaptureDestinationPicker(
@@ -178,6 +198,11 @@ struct CaptureReviewView: View {
     private var discardMessage: Text? {
         guard onRemoveFromInbox != nil else { return nil }
         return Text(verbatim: Words.discardFromInbox)
+    }
+
+    /// „Continuă”: the page as it is read now, with what the person had changed.
+    private func putBack(_ draft: CaptureReviewDraft) {
+        review = draft.applied(to: start.review(of: review.result, assets: assets, context: context), assets: assets, context: context)
     }
 
     // MARK: Summary
@@ -611,6 +636,7 @@ struct CaptureReviewView: View {
                 var filer = CaptureFiler(context: context)
                 filer.lowerReading = lowerReading
                 let outcome = try await filer.save(review)
+                kept.finish()
                 onClose(.filing(in: outcome.asset?.name, assetID: outcome.asset?.id, receipt: outcome.receipt))
             } catch let question as ExampleSectionQuestion {
                 isSaving = false

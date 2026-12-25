@@ -96,8 +96,9 @@ struct DosarCuSinaApp: App {
             StoreWaitingView()
         case .failed(let failure):
             StoreRecoveryView(failure: failure, retry: persistence.retry) {
-                // An empty binder keeps nothing of the old one, its unsaved forms included.
+                // An empty binder keeps nothing of the old one, its unsaved forms and documents included.
                 FormDrafts.standard.removeAll()
+                IntakeInbox.shared.removeCaptures()
                 persistence.startFresh()
             }
         }

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The top of a form that keeps drafts (`FormDraft`): the draft found when it opened, with
-/// „Continuă” and „Renunță”, or after „Continuă” that a code must be typed again. Nothing
-/// otherwise, so a form without a draft looks as it always did.
+/// „Continuă” and „Renunță”, or after „Continuă” that a code must be typed or a photo added again.
+/// Nothing otherwise, so a form without a draft looks as it always did.
 struct FormDraftNotice: View {
     @Bindable var draft: FormDraft
 
@@ -36,6 +36,9 @@ struct FormDraftNotice: View {
                 .transition(.opacity)
             } else if draft.saysCodeLeftOut {
                 DSNotice(.info, title: Text(verbatim: FormDraftWording.codeLeftOut))
+                    .transition(.opacity)
+            } else if draft.saysPaperLeftOut {
+                DSNotice(.info, title: Text(verbatim: FormDraftWording.paperLeftOut))
                     .transition(.opacity)
             }
         }
@@ -71,6 +74,10 @@ enum FormDraftWording {
 
     static var keepTyped: String {
         String(localized: "Păstrează ce am scris", comment: "Keeps what was typed; the kept draft goes.")
+    }
+
+    static var paperLeftOut: String {
+        String(localized: "Poza nu e în ciornă. Dacă vrei să o păstrezi, adaug-o din nou.", comment: "After a draft is put back: the photo of its paper wasn't kept and must be added again.")
     }
 
     static var codeLeftOut: String {

@@ -307,6 +307,23 @@ final class CaptureSession {
         })
     }
 
+    /// Shows a reading a form's draft kept, without reading again, or none when the draft had none;
+    /// its pages are this session's to let go of. What was being read, or shown before it, goes.
+    func resume(_ result: CaptureResult?) {
+        let previous = self.result
+        hold(result?.document)
+        if let previous, previous.document != result?.document { holdings.release(previous) }
+        phase = result.map { .read($0) } ?? .idle
+    }
+
+    /// Takes pages a form's draft gave back: they go when the session does. What was being read
+    /// goes now, so it never lands over the draft.
+    func hold(_ ref: CapturedDocumentRef?) {
+        holdings.stopReading()
+        if phase == .reading { phase = .idle }
+        holdings.hold(ref)
+    }
+
     /// Ends the session now: cancels any reading and lets go of every page it holds.
     /// Ending it again, or its `deinit` later, does nothing more.
     func close() {
@@ -331,6 +348,14 @@ final class CaptureSession {
                 return true
             }
             if !stillOpen { task.cancel() }
+        }
+
+        func stopReading() {
+            let running = lock.withLock { () -> [Task<Void, Never>] in
+                defer { tasks = [] }
+                return tasks
+            }
+            for task in running { task.cancel() }
         }
 
         func hold(_ ref: CapturedDocumentRef?) {

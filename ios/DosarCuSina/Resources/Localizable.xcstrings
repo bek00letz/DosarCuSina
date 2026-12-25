@@ -2971,6 +2971,9 @@
     "Ce ai schimbat nu se salvează. Documentul rămâne în De verificat." : {
       "comment" : "Closing the review of something shared, after changes."
     },
+    "Ce ai trimis din alte aplicații și ce ai început aici, dar n-ai salvat." : {
+      "comment" : "Under „De verificat”, when a document captured in the app and not saved waits there too."
+    },
     "Ce ai trimis din alte aplicații." : {
 
     },
@@ -4041,6 +4044,9 @@
     },
     "Deschide ca să verifici și să salvezi." : {
 
+    },
+    "Deschide ce ai început" : {
+      "comment" : "Face ID reason: open a document captured in the app and not saved, which belongs to a locked section."
     },
     "Deschide ce ai trimis" : {
       "comment" : "Face ID reason: open something shared that belongs to a locked section."
@@ -5434,8 +5440,17 @@
     "Începe fără să aștept" : {
 
     },
+    "Început azi la %@" : {
+      "comment" : "De verificat: when a document captured in the app and not saved was started."
+    },
     "Început contract" : {
 
+    },
+    "Început ieri la %@" : {
+      "comment" : "De verificat: when a document captured in the app and not saved was started."
+    },
+    "Început pe %@" : {
+      "comment" : "De verificat: the day a document captured in the app and not saved was started."
     },
     "Încerc din nou singur. Ce schimbi rămâne pe telefon între timp." : {
       "comment" : "iCloud sync status detail: iCloud busy; what happens."
@@ -6240,6 +6255,9 @@
     },
     "Mutat la „%@”" : {
       "comment" : "Toast after moving something under another parent."
+    },
+    "Nesalvat · %@" : {
+      "comment" : "De verificat: the title of a document captured in the app and not saved; what it is follows."
     },
     "Nescris" : {
       "comment" : "A secret field with no code kept."
@@ -7597,6 +7615,9 @@
     "Poza lui „%@”" : {
       "comment" : "VoiceOver label of a section photo."
     },
+    "Poza nu e în ciornă. Dacă vrei să o păstrezi, adaug-o din nou." : {
+      "comment" : "After a draft is put back: the photo of its paper wasn't kept and must be added again."
+    },
     "Poza nu s-a putut deschide. Încearcă din nou." : {
 
     },
@@ -7831,7 +7852,7 @@
 
     },
     "Renunță" : {
-      "comment" : "Button that closes an editing sheet without saving.\nCancel button of the Face ID prompt.\nCancels a choice.\nCloses the backup sheet without making a backup.\nCloses the question without starting fresh.\nCloses the share choices without sending anything.\nTakes away a kept draft; the form stays as it opened."
+      "comment" : "Button that closes an editing sheet without saving.\nCancel button of the Face ID prompt.\nCancels a choice.\nCloses the backup sheet without making a backup.\nCloses the question without starting fresh.\nCloses the share choices without sending anything.\nTakes a document captured in the app and not saved out of De verificat.\nTakes away a kept draft; the form stays as it opened."
     },
     "Renunță la modificări" : {
       "comment" : "Destructive button that closes the sheet and drops unsaved changes."

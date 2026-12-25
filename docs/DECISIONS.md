@@ -8,6 +8,15 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ## 2026-12-24
 
+### A visit, „Am rezolvat” and a document being read come back too
+- **Decided:** a visit and „Am rezolvat” keep a draft like the other forms, with the pages of their paper beside it. A visit opened from a document that waits in De verificat leaves its paper there, and „Continuă” takes it from the item, read again. A photo kept only on request stays out until the person asks for it; after „Continuă” the form says to add it again.
+- **Decided:** a document being read waits in De verificat if the app stops before it is saved, as a row that says when it was started. It opens again from where it was started, is read again, and its review offers what the person had changed. *Why:* the paper is what is hard to get back; its values are read again in a moment, so only the person's own changes need keeping.
+- **Decided (owner, 22 December):** its row comes first, above what other apps sent, and its title starts with „Nesalvat” („Nesalvat · Factură ENGIE Romania S.A.”); a tap goes on from where it was, and „Renunță” takes it out, with *Anulează* in the toast. „Renunță” is in the row's menu, among VoiceOver's actions and, from iOS 27, on a swipe: before it, only a `List`'s rows can be swiped, and Adaugă isn't one. What other apps sent keeps „Șterge”, in the same places.
+- **Decided:** it is there only when the app stopped. Saving the document, closing it or going elsewhere in the app takes it away, so De verificat never fills with what the person chose to leave.
+- **Decided:** a document whose photo is kept only on request, or that may be one read only on the phone, never waits there. One headed for a locked category, or for a place that can't be found, shows only „Document protejat” while the lock is closed.
+- **Decided:** a draft kept before an update still opens after it: a value a form gains is read with a default, and one of each form is pinned in the tests as its first version wrote it.
+- **Builds on:** "What a form held and didn't save comes back" (2026-12-22).
+
 ### The automatic reading goes by the place the review proposes
 - **Decided:** with "Citește automat când nu sunt sigur" on, whether a page is headed for a protected place is read off the review its reading makes, the one the person sees, just before anything is sent: the section it proposes and what that is under, a new section's category, the category it is filed in under a person or a home, the section that already keeps the same paper, and the suggested categories while no place is chosen. A protected place asks once ("Trimit poza la Gemini?"), as before; an open one is read by itself. *Why:* the place is only known once the document is read, and one answer for the review and the question can't drift apart.
 - **Decided:** a paper read where no review shows (the visit form, "Am rezolvat") is read on the phone: those screens have no place to ask, or to show a second reading.
