@@ -506,6 +506,22 @@ class CodeVault(
         }
 
         /**
+         * How many of [sealed] are closed on this phone, so a backup carries them sealed and no other
+         * phone opens them: those sealed to an older pair, and the current pair's while only the
+         * recovery code opens it. None while the keys aren't ready here.
+         */
+        fun closedHere(sealed: Collection<String>): Int {
+            val ready = state as? State.Ready ?: return 0
+            return sealed.filter { it.startsWith(SealedText.V2_PREFIX) }.count { code ->
+                when (CodeStanding.of(code, ready.keys)) {
+                    CodeStanding.OLDER_PAIR -> true
+                    CodeStanding.CURRENT_PAIR -> ready.needsTheCode
+                    CodeStanding.UNKNOWN -> false
+                }
+            }
+        }
+
+        /**
          * Whether [sealed] still opens on this phone: one of the form before if its key opens it, one
          * sealed to a pair if the phone keeps that pair, a code waiting on the recovery code included.
          * Keys that can't be read just now, or that a later build wrote, can't tell: it counts as opening.

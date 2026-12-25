@@ -15,9 +15,11 @@ Both are written from the same reading of the catalogs, never edited by hand. Th
 of Android's own are the short list in shared/strings/android-differs.json: an iOS key, the
 words Android says instead, and why. An entry there whose key no catalog has any more fails.
 The same list holds Android's own sentences, the ones no iPhone screen says (`"own": true`):
-its key is the Romanian text itself, its words the same text, with its book and why. It is
-written after its book's catalog entries, and fails when a catalog has its key (then it is
-no sentence of Android's own: drop `own`) or when no Kotlin file under android/ says it.
+its key is the Romanian text itself, its words the same text, with its book and why. A counted
+one (its key has a `%lld`) gives its plural forms as its words, `one`, `few` and `other`, and
+its key is its `few` form, as a catalog keys a counted sentence. It is written after its book's
+catalog entries, and fails when a catalog has its key (then it is no sentence of Android's own:
+drop `own`) or when no Kotlin file under android/ says it.
 
 How a catalog's entry becomes Android's:
 
@@ -211,7 +213,8 @@ def romanian(key, entry, where):
 
 def read_differs(path):
     """shared/strings/android-differs.json as ({(book, key): (Android's words, why)}, {(book,
-    key): why}): the words Android says in place of a catalog's, and Android's own sentences."""
+    key): (why, plural forms or None)}): the words Android says in place of a catalog's, and
+    Android's own sentences, a counted one with its forms."""
     if not os.path.exists(path):
         return {}, {}
     document = json.load(open(path, encoding="utf-8"))
@@ -224,14 +227,26 @@ def read_differs(path):
         if (book, key) in found or (book, key) in own:
             raise WordsError(f"{where}: „{key}” is listed twice")
         if item.get("own", False) is True:
-            if words != key:
-                raise WordsError(f"{where}: a sentence of Android's own is its key, so its words are the key itself")
-            own[(book, key)] = why
+            own[(book, key)] = (why, own_forms(key, words, where))
         elif "own" in item:
             raise WordsError(f"{where}: „own” is true, or left out")
         else:
             found[(book, key)] = (words, why)
     return found, own
+
+
+def own_forms(key, words, where):
+    """A sentence of Android's own's plural forms, None for one that counts nothing: its words are
+    its key itself, or, counted, its forms by Romanian's categories with its key the `few` one."""
+    if isinstance(words, dict):
+        if set(words) != set(CATEGORIES) or not all(isinstance(form, str) for form in words.values()):
+            raise WordsError(f"{where}: a counted sentence of Android's own gives its forms {list(CATEGORIES)}")
+        if words["few"] != key:
+            raise WordsError(f"{where}: a counted sentence of Android's own is keyed by its „few” form")
+        return dict(words)
+    if words != key:
+        raise WordsError(f"{where}: a sentence of Android's own is its key, so its words are the key itself")
+    return None
 
 
 def kotlin_literal(text):
@@ -290,9 +305,12 @@ def words(root):
             where = f"{DIFFERS} „{key}” ({book})" if is_own else f"{os.path.relpath(path, root)} „{key}”"
             args = signature(key, where)
             said = romanian(key, entry, where)
-            why = own[(book, key)] if is_own else None
-            if is_own and "count" in args:
-                raise WordsError(f"{where}: a counted sentence of Android's own needs plural forms; teach {SCRIPT} how")
+            why, forms = own[(book, key)] if is_own else (None, None)
+            if is_own and ("count" in args) != (forms is not None):
+                raise WordsError(f"{where}: a counted sentence of Android's own gives its plural forms, "
+                                 f"{list(CATEGORIES)}, and only a counted one does")
+            if forms is not None:
+                said = ("plural", args.index("count") + 1, forms)
             if (book, key) in differs:
                 android, why = differs[(book, key)]
                 used.add((book, key))
@@ -580,7 +598,20 @@ def self_test():
         refuses("own, listed twice", lambda: outputs(root))
         open(code, "a", encoding="utf-8").write('val c = Word.app("%lld acte")\n')
         say([{**mine, "key": "%lld acte", "android": "%lld acte"}])
-        refuses("own, counted", lambda: outputs(root))
+        refuses("own, counted, without its forms", lambda: outputs(root))
+        acts = {"one": "Un act", "few": "%lld acte", "other": "%lld de acte"}
+        counted = {**mine, "key": "%lld acte", "android": acts}
+        say([counted])
+        files = outputs(root)
+        expect("own, counted", json.loads(files[WORDS_JSON])["books"]["app"]["%lld acte"]["plural"],
+               {"arg": 1, "one": "Un act", "few": "%1$,d acte", "other": "%1$,d de acte"})
+        expect("own, counted, in xml", '<item quantity="other">%1$,d de acte</item>' in files[STRINGS_XML], True)
+        say([{**counted, "android": {"one": "Un act", "few": "%lld de acte", "other": "%lld de acte"}}])
+        refuses("own, counted, keyed by another form", lambda: outputs(root))
+        say([{**counted, "android": {"one": "Un act", "few": "%lld acte"}}])
+        refuses("own, counted, missing a form", lambda: outputs(root))
+        say([{**mine, "android": {"one": "a", "few": mine["key"], "other": "b"}}])
+        refuses("own, forms for a sentence that counts nothing", lambda: outputs(root))
 
         say([mine])
         write(outputs(root), root)

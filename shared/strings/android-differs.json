@@ -473,6 +473,17 @@
       "android": "Codurile secrete au fost salvate de o versiune mai nouă a aplicației. Actualizează aplicația ca să le deschizi.",
       "own": true,
       "why": "The codes' keys on this phone were written by a newer version of the Android app; said on the recovery page, when a code is shown or copied and when a save is refused. The iPhone keeps its keys in its own Keychain and has no such state."
+    },
+    {
+      "book": "app",
+      "key": "%lld coduri sunt închise pe acest telefon și nu se vor deschide pe altul. Deschide-le întâi cu codul de recuperare, din Setări › Protecție.",
+      "android": {
+        "one": "Un cod e închis pe acest telefon și nu se va deschide pe altul. Deschide-l întâi cu codul de recuperare, din Setări › Protecție.",
+        "few": "%lld coduri sunt închise pe acest telefon și nu se vor deschide pe altul. Deschide-le întâi cu codul de recuperare, din Setări › Protecție.",
+        "other": "%lld de coduri sunt închise pe acest telefon și nu se vor deschide pe altul. Deschide-le întâi cu codul de recuperare, din Setări › Protecție."
+      },
+      "own": true,
+      "why": "Only Android's codes can wait on the recovery code (its keys stay on the phone), and a backup carries those closed: no other phone opens them."
     }
   ]
 }

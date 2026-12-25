@@ -3163,6 +3163,12 @@
     <string name="app_vulcanizare_abdeb2">Vulcanizare</string>
     <string name="app_zilnic_6eafff">Zilnic</string>
     <string name="app_ziua_de_plata_e69ade">Ziua de plată</string>
+    <!-- Android's own, said on no iPhone screen: Only Android's codes can wait on the recovery code (its keys stay on the phone), and a backup carries those closed: no other phone opens them. -->
+    <plurals name="app_n_coduri_sunt_inchise_pe_acest_f4c3c0">
+        <item quantity="one">Un cod e închis pe acest telefon și nu se va deschide pe altul. Deschide-l întâi cu codul de recuperare, din Setări › Protecție.</item>
+        <item quantity="few">%1$,d coduri sunt închise pe acest telefon și nu se vor deschide pe altul. Deschide-le întâi cu codul de recuperare, din Setări › Protecție.</item>
+        <item quantity="other">%1$,d de coduri sunt închise pe acest telefon și nu se vor deschide pe altul. Deschide-le întâi cu codul de recuperare, din Setări › Protecție.</item>
+    </plurals>
     <!-- Android's own, said on no iPhone screen: Android puts an app that isn't opened often to sleep, or its battery saver stops it, and its reminders stop until it is opened again; the iPhone has no such switches (the owner's choice, 21 December 2026). -->
     <string name="app_android_opreste_notificarile_0163be">Android oprește notificările unei aplicații pe care n-o deschizi des. Ca să te anunț la timp, schimbă două lucruri în setările aplicației:</string>
     <!-- Android's own, said on no iPhone screen: The same sentence on Android 11, which has only the battery switch: an unused app there loses its permissions, which stops no reminder. -->
