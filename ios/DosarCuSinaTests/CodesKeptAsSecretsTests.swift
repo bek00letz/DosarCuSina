@@ -153,7 +153,8 @@ struct CodesKeptAsSecretsTests {
         let findings = try step.findings(&scan)
         #expect(findings.count == 2)
         for finding in findings {
-            for code in ["12345678", "0000", "Exemplu2024"] {
+            // Not „0000”: a random id may hold it.
+            for code in ["12345678", "Exemplu2024"] {
                 #expect(!finding.message.contains(code) && !finding.id.contains(code), "A finding never says the code")
             }
         }
