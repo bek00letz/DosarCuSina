@@ -108,6 +108,17 @@ class CodesKeptAsSecretsTest {
     }
 
     @Test
+    fun `a row named as a code's that holds a day, an amount or a phone number isn't offered`() {
+        val house = home()
+        for (value in listOf("12.05.2027", "1500 de lei", "0700 000 000")) {
+            val named = row("Alarmă", value)
+            actions.setCustomFacts(house, listOf(named))
+            assertNull(CodePlace.Row(binder.stored(house), named.id).offer, value)
+        }
+        assertTrue(CustomFact.looksLikeCode("Alarmă"), "Whether a new row starts as a secret goes by its name alone")
+    }
+
+    @Test
     fun `a deadline's and a record's note keep their code in their section`() {
         val house = home()
         val deadline = ObligationActions(binder.unit, zone = { bucharest }).create(

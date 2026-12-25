@@ -8,7 +8,8 @@ import Testing
 /// the rule's own lists, then texts with what this app finds in each. The Android app reads the
 /// lists into its own rule and runs the same texts through it (android/core), so both phones
 /// offer the same rows. Placeholder data only: every code here is made up.
-@Suite("Codes in text vectors")
+// One after the other: one test fills the kept patterns, another counts those made again.
+@Suite("Codes in text vectors", .serialized)
 struct CodesInTextVectorsTests {
     static var file: URL {
         URL(filePath: #filePath)
@@ -64,6 +65,16 @@ struct CodesInTextVectorsTests {
         ("Parola: vezi mai jos, PIN 1234", [("PIN", "1234")]),
         ("Alarma 4321, firma 0700000000", [("Alarma", "4321")]),
         ("Parola Wi-Fi: (cod secret), PIN 0000", [("PIN", "0000")]),
+        ("Parole:\nWi-Fi: Soare2024", [("Wi-Fi", "Soare2024")]),
+        ("Parole:\nInterfon 5555\nCod alarmă: 4321", [("Interfon", "5555"), ("Cod alarmă", "4321")]),
+        ("Parola: Zm9vMTIz=", [("Parola", "Zm9vMTIz=")]),
+        ("PIN card (0000)", [("PIN card", "0000")]),
+        ("Parola: (casa), cheia e la vecini", [("Parola", "casa")]),
+        ("Parola: (abc1", [("Parola", "(abc1")]),
+        ("PIN: 2027", [("PIN", "2027")]),
+        ("PIN 120527", [("PIN", "120527")]),
+        ("PUK: 12345678", [("PUK", "12345678")]),
+        ("Cod alarmă 01012027", [("Cod alarmă", "01012027")]),
     ]
 
     /// Texts that hold no code: a code's word alone or with words that aren't one, a day, a time,
@@ -119,6 +130,21 @@ struct CodesInTextVectorsTests {
         "Parola Wi-Fi: „(cod secret)”.",
         "PIN (cod secret) card 5555",
         "PIN:(cod secret)",
+        "PIN card ((cod secret))",
+        "Parole:\nUtilizator: ana",
+        "Parola: Wi-Fi",
+        "Alarmă revizie mai 2027",
+        "Alarmă schimbată mai 2027",
+    ]
+
+    /// What a row named as a code's may hold and still be offered as one, and what it may not.
+    static let wholeValues: [(value: String, canBeACode: Bool)] = [
+        ("0000", true), ("4321", true), ("2027", true), ("120527", true), ("01012027", true), ("12345678", true),
+        ("*1234", true), ("Soare2024", true), ("casa", true), ("casa mea mare", true), ("vezi 12.05.2027", true),
+        ("12.05.2027", false), ("12 mai 2027", false), ("10:30", false),
+        ("1200 lei", false), ("1500 de lei", false), ("350€", false),
+        ("0700000000", false), (" 0700 000 000 ", false), ("+40700000000", false),
+        ("(cod secret)", false),
     ]
 
     @Test("shared/test-vectors/secret-rows/codes-in-text.json is up to date with CodesInText")
@@ -148,6 +174,25 @@ struct CodesInTextVectorsTests {
             for code in found { #expect(String(text[code.valueRange]) == code.value, "\(text)") }
         }
         for text in Self.without { #expect(CodesInText.find(in: text).isEmpty, "\(text) holds no code") }
+    }
+
+    @Test("A row named as a code's holds one unless its whole value says something else")
+    func wholeValuesThatCanBeCodes() {
+        for (value, canBeACode) in Self.wholeValues { #expect(CodesInText.canBeACode(value) == canBeACode, "\(value)") }
+    }
+
+    @Test("Patterns made of words that change don't pile up, and one can be used from several threads")
+    func patternsKeptAreCapped() async {
+        await withTaskGroup(of: Void.self) { group in
+            for part in 0..<4 {
+                group.addTask {
+                    for index in 0..<(TextPattern.mostKept / 2) {
+                        #expect(TextPattern.first("^cuvânt\(part)x\(index)$", in: "cuvânt\(part)x\(index)") != nil)
+                    }
+                }
+            }
+        }
+        #expect(TextPattern.keptCount <= TextPattern.mostKept)
     }
 
     @Test("What is left of a text once its codes are kept holds no code, so nothing is offered twice")
@@ -193,18 +238,21 @@ struct CodesInTextVectorsTests {
             when that is one of leads (compared folded, letters and digits only); further words that \
             name a code go on with it, and so do up to mostWordsBetween other words, joiners at its end \
             left out. A word looks like a code when, without the quotes before it and the punctuation \
-            after it (the characters ”“"'»,;. and a ")" with no "(" before it), it has at least \
+            after it (the characters ”“"'»,;. and a ")" with no "(" before it), and then without a "(" \
+            and a ")" around all of it when there is no other in it, it has at least \
             shortestBareValue characters and has a digit, a letter with one of valueSymbols, or a \
             capital after its first character with a small letter too. After a separator (a word of two \
             characters or more ending in ":" or "=", or one of separators alone) the next word, even on \
             a later line, is the value when it looks like a code or stands alone: it has a letter or a \
-            digit and is the last on its line, or has , ; or . after it. When it is neither, that name \
-            has no value. Without a separator the first word that looks like a code is the value. Never \
+            digit and is the last on its line, or has , ; or . after it. When it is neither, or when it \
+            is a word of two characters or more ending in ":", or names a code and has no digit, that \
+            name has no value. Without a separator the first word that looks like a code is the value. Never \
             a value, with a separator or without: a day (d.m.y with . / or -, or any part of a day \
             written in the line, in words too), a time (h:mm), a year 19xx or 20xx after one of \
-            beforeAYear, a number followed by one of moneyWords, against it or as the next word, "de" \
+            beforeAYear or monthNames (the word before it, compared folded), a number followed by one of moneyWords, against it or as the next word, "de" \
             between them left out, any part of a phone number written in the line, one that starts with \
-            + or 0. A word that holds mark is never a value or part of a name, and a name that comes to \
+            + or 0. Four to eight digits with nothing between them are never a day or a phone number on \
+            their own. A word that holds mark is never a value or part of a name, and a name that comes to \
             it has no value (its code was kept). Nothing is found when one of \
             identifierNames stands, as whole words, in the text from the name's first word to the \
             value (the value is that identifier's), when a word of the \
@@ -214,7 +262,10 @@ struct CodesInTextVectorsTests {
             first letter a capital; the value the text where it stands. Reading goes on after the \
             value, or after the code's word when none was found. The label ends before its first \
             digit (a code's word with digits glued to it keeps the letters before them), and a find \
-            whose label, compared letters and digits only, holds its value is left out.
+            whose label, compared letters and digits only, holds its value is left out. wholeValues: \
+            a row named as a code's is one whatever its value looks like, unless all of the value, \
+            trimmed, is mark, a day, a time, an amount with its currency or a phone number, read the \
+            same way.
             """,
             "source": "ios/DosarCuSina/Services/Security/CodesInText.swift (CodesInText.find)",
             "writtenBy": "ios/DosarCuSinaTests/CodesInTextVectorsTests.swift",
@@ -223,11 +274,13 @@ struct CodesInTextVectorsTests {
             "joiners": .array(CodesInText.joiners.map(JSONValue.string)),
             "mark": .string(CodesInText.mark),
             "moneyWords": .array(RomanianNumber.moneyWords.map(JSONValue.string)),
+            "monthNames": .array(RomanianFieldExtractor.monthNames.map { .string($0.0) }),
             "beforeAYear": .array(CodesInText.beforeAYear.map(JSONValue.string)),
             "separators": .array(CodesInText.separators.map(JSONValue.string)),
             "valueSymbols": .string(CodesInText.valueSymbols),
             "mostWordsBetween": .int(CodesInText.mostWordsBetween),
             "shortestBareValue": .int(CodesInText.shortestBareValue),
+            "wholeValues": .array(Self.wholeValues.map { .object(["value": .string($0.value), "canBeACode": .bool($0.canBeACode)]) }),
             "cases": .array(texts.map { text in
                 .object([
                     "text": .string(text),

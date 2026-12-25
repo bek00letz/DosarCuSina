@@ -59,6 +59,18 @@ struct CodesKeptAsSecretsTests {
         #expect(try sealer.open(house.customFacts[2].value) == "Exemplu#1")
     }
 
+    @Test func aRowNamedAsACodesThatHoldsADayAnAmountOrAPhoneNumberIsntOffered() throws {
+        let context = try makeContext()
+        let actions = AssetActions(context: context, calendar: .bucharest, now: { noon("2026-12-23") }, sealer: .ephemeral())
+        let house = try home(actions, in: context)
+        for value in ["12.05.2027", "1500 de lei", "0700 000 000"] {
+            let named = CustomFact(label: "Alarmă", value: value)
+            try actions.setCustomFacts(house, [named])
+            #expect(CodePlace.row(house, rowID: named.id).offer == nil, "\(value)")
+        }
+        #expect(CustomFact.looksLikeCode("Alarmă"), "Whether a new row starts as a secret goes by its name alone")
+    }
+
     @Test func aDeadlinesAndARecordsNoteKeepTheirCodeInTheirSection() throws {
         let context = try makeContext()
         let sealer = SecretSealer.ephemeral()

@@ -18,10 +18,13 @@ import Foundation
 ///    („Soare2024”, „SoareMare”). After a separator (a word ending in „:” or „=”, or a „:”, „=” or
 ///    dash alone) it is the next word, even on the next line, and there any other word counts too
 ///    when it stands alone: the last on its line, or before „,” „;” or „.” („Parola: casa”, never
-///    „Alarmă: instalată de firmă”).
-/// 3. **Never** a day („12.05.2024”, „12 mai 2027”), a time („10:30”), a year after „în” („parola
-///    schimbată în 2024”), an amount with its currency („1200 lei”, „1500 de lei”) or a phone
-///    number, by the app's own readers (`RomanianFieldExtractor`, `RomanianNumber.statesMoney`).
+///    „Alarmă: instalată de firmă”). A word there that ends in „:”, or that names a code itself
+///    and has no digit, starts a name of its own („Parole:”, then „Wi-Fi: Soare2024”).
+/// 3. **Never** a day („12.05.2024”, „12 mai 2027”), a time („10:30”), a year after „în” or a
+///    month („parola schimbată în 2024”, „revizie mai 2027”), an amount with its currency
+///    („1200 lei”, „1500 de lei”) or a phone number, by the app's own readers
+///    (`RomanianFieldExtractor`, `RomanianNumber.statesMoney`). Four to eight digits with nothing
+///    between them are never read as a day or a phone („PIN 120527”).
 /// 4. **Nothing** when the name's line ends in a sentence („parola, …”, „parola.”), when more than
 ///    `mostWordsBetween` words come first, or when a word with a digit too short for a value
 ///    stands where it would be („de 3 luni”).
@@ -30,7 +33,8 @@ import Foundation
 /// after is done („Parola Wi-Fi: (cod secret)”).
 ///
 /// A word with „:” or „=” inside is two words there („PIN:1234”), unless digits stand on both
-/// sides („10:30”). Quotes around the value and „,” „;” „.” „)” after it stay in the text.
+/// sides („10:30”). Quotes and a pair of brackets around the value, and „,” „;” „.” „)” after it,
+/// stay in the text.
 ///
 /// The name never holds a digit, which may be part of a code: it ends before the first one
 /// („PIN 2: 0000” is „PIN”), and a name that would hold the value finds nothing. A value an
@@ -99,6 +103,17 @@ public enum CodesInText {
         return found
     }
 
+    /// Whether `value`, all that a row named as a code's holds, can be one: not a day, a time, an
+    /// amount with its currency or a phone number, nor the `mark` of a code kept before.
+    static func canBeACode(_ value: String) -> Bool {
+        let whole = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if whole == mark || isADayOrATime(whole[...]) { return false }
+        var words = whole.split(whereSeparator: \.isWhitespace)
+        if words.count > 2, RomanianText.fold(String(words[words.count - 2])) == "de" { words.remove(at: words.count - 2) }
+        if RomanianNumber.statesMoney(words.joined(separator: " ")) { return false }
+        return !daysAndPhones(in: whole).contains(whole.startIndex..<whole.endIndex)
+    }
+
     /// The tokens of a code's word at `index`: one, or two for a word written in two („Wi Fi”).
     private static func nameStarting(at index: Int, in tokens: [Token]) -> Range<Int>? {
         guard !tokens[index].holdsTheMark else { return nil }
@@ -129,7 +144,7 @@ public enum CodesInText {
             // Its code was kept already: the name is done.
             if token.holdsTheMark { return nil }
             if separated {
-                guard let range = token.valueRange, !isSomethingElse(range, at: index, in: tokens),
+                guard !token.startsItsOwnName, let range = token.valueRange, !isSomethingElse(range, at: index, in: tokens),
                       looksLikeACode(token.source[range]) || standsAlone(range, at: index, in: tokens) else { return nil }
                 return Value(token: index, range: range, nameEnd: trimmingJoiners(nameEnd, tokens))
             }
@@ -201,11 +216,17 @@ public enum CodesInText {
         let token = tokens[index]
         let value = token.source[range]
         guard value.contains(where: \.isNumber) else { return false }
-        if value.wholeMatch(of: #/\d{1,4}[.\/\-]\d{1,2}[.\/\-]\d{1,4}/#) != nil { return true }
-        if value.wholeMatch(of: #/\d{1,2}:\d{2}/#) != nil { return true }
-        if value.wholeMatch(of: #/(19|20)\d\d/#) != nil,
-           beforeAYear.contains(RomanianText.fold(String(tokens[index - 1].text))) { return true }
+        if isADayOrATime(value) { return true }
+        if value.wholeMatch(of: #/(19|20)\d\d/#) != nil {
+            let before = RomanianText.fold(String(tokens[index - 1].text))
+            if beforeAYear.contains(before) || RomanianFieldExtractor.monthNames.contains(where: { $0.0 == before }) { return true }
+        }
         return statesMoney(range, at: index, in: tokens) || isPartOfADayOrAPhone(range, of: token)
+    }
+
+    /// „12.05.2024” or „10:30”, and nothing else.
+    private static func isADayOrATime(_ value: Substring) -> Bool {
+        value.wholeMatch(of: #/\d{1,4}[.\/\-]\d{1,2}[.\/\-]\d{1,4}/#) != nil || value.wholeMatch(of: #/\d{1,2}:\d{2}/#) != nil
     }
 
     /// „1200 lei”, „1500 de lei”, „350€”: the number and the word after it, „de” between them left out.
@@ -220,18 +241,23 @@ public enum CodesInText {
         return RomanianNumber.statesMoney("\(value) \(letters.isEmpty ? tokens[next].text.prefix(1) : letters)")
     }
 
-    /// By the readers capture reads days and phone numbers with, over the word's whole line, since
-    /// both may be written in several words („0722 000 000”). A short number („*1234”) is as likely a
-    /// keypad's code, so it isn't counted as a phone's.
+    /// Read over the word's whole line, since both may be written in several words („0700 000 000”).
     private static func isPartOfADayOrAPhone(_ range: Range<String.Index>, of token: Token) -> Bool {
         let source = token.source
         let end = source[range.upperBound...].firstIndex(where: \.isNewline) ?? source.endIndex
         let line = String(source[token.lineStart..<end])
         let start = line.index(line.startIndex, offsetBy: source.distance(from: token.lineStart, to: range.lowerBound))
         let place = start..<line.index(start, offsetBy: source.distance(from: range.lowerBound, to: range.upperBound))
+        return daysAndPhones(in: line).contains { $0.overlaps(place) }
+    }
+
+    /// Where the readers capture reads days and phone numbers with find one in `line`. Neither a
+    /// short number („*1234”) nor four to eight digits with nothing between them count: each is as
+    /// likely a keypad's code.
+    private static func daysAndPhones(in line: String) -> [Range<String.Index>] {
         let days = RomanianFieldExtractor.dates(inLine: line, index: 0).map(\.range)
         let phones = RomanianFieldExtractor.phoneMatches(inLine: line).filter { !$0.phone.hasPrefix("*") }.map(\.range)
-        return (days + phones).contains { $0.overlaps(place) }
+        return (days + phones).filter { line[$0].wholeMatch(of: #/\d{4,8}/#) == nil }
     }
 
     /// The name in the text's words up to the first digit, which may be part of a code
@@ -264,8 +290,15 @@ public enum CodesInText {
         var endsInSeparator: Bool { text.count > 1 && (text.hasSuffix(":") || text.hasSuffix("=")) }
         var endsASentence: Bool { text.last.map { ",.;!?".contains($0) } ?? false }
 
-        /// Where the value is in this word: without the quotes around it and the punctuation
-        /// after it. Nil when nothing is left.
+        /// Whether it starts a name of its own rather than being the value of the one before: it
+        /// ends in „:”, or names a code and has no digit. „=” may end a code („Zm9vMTIz=”).
+        var startsItsOwnName: Bool {
+            if text.count > 1, text.hasSuffix(":") { return true }
+            return !text.contains(where: \.isNumber) && CodeWords.namesACode(String(text))
+        }
+
+        /// Where the value is in this word: without the quotes or the pair of brackets around it
+        /// and the punctuation after it. Nil when nothing is left.
         var valueRange: Range<String.Index>? {
             var lower = range.lowerBound
             var upper = range.upperBound
@@ -276,6 +309,10 @@ public enum CodesInText {
                 let unopened = character == ")" && !source[lower..<before].contains("(")
                 guard "”“\"'»,;.".contains(character) || unopened else { break }
                 upper = before
+            }
+            if lower < upper, source[lower] == "(", source[source.index(before: upper)] == ")" {
+                let inside = source.index(after: lower)..<source.index(before: upper)
+                if !source[inside].contains(where: { "()".contains($0) }) { (lower, upper) = (inside.lowerBound, inside.upperBound) }
             }
             return lower < upper ? lower..<upper : nil
         }

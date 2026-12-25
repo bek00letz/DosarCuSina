@@ -25,20 +25,23 @@ import com.ar.dosarcusina.core.wording.Word
  *    digit, a symbol among letters or a capital inside a word in small letters. After a separator (a word
  *    ending in „:” or „=”, or a „:”, „=” or dash alone) it is the next word, even on the next line, and there
  *    any other word counts too when it stands alone: the last on its line, or before „,” „;” or „.” („Parola:
- *    casa”, never „Alarmă: instalată de firmă”).
- * 3. **Never** a day („12.05.2024”, „12 mai 2027”), a time („10:30”), a year after „în”, an amount with its
- *    currency („1200 lei”, „1500 de lei”) or a phone number, by the app's own readers
- *    ([RomanianFieldExtractor], [RomanianNumber.statesMoney]).
+ *    casa”, never „Alarmă: instalată de firmă”). A word there that ends in „:”, or that names a code itself
+ *    and has no digit, starts a name of its own („Parole:”, then „Wi-Fi: Soare2024”).
+ * 3. **Never** a day („12.05.2024”, „12 mai 2027”), a time („10:30”), a year after „în” or a month
+ *    („revizie mai 2027”), an amount with its currency („1200 lei”, „1500 de lei”) or a phone number, by the
+ *    app's own readers ([RomanianFieldExtractor], [RomanianNumber.statesMoney]). Four to eight digits with
+ *    nothing between them are never read as a day or a phone („PIN 120527”).
  * 4. **Nothing** when the name's line ends in a sentence, or when more than [MOST_WORDS_BETWEEN] words come
  *    first.
  *
  * The [mark] left where a kept code stood is never a value nor part of a name: a name it stands after is done
  * („Parola Wi-Fi: (cod secret)”).
  *
- * A word with „:” or „=” inside is two words there („PIN:1234”), unless digits stand on both sides
- * („10:30”). Quotes around the value and „,” „;” „.” „)” after it stay in the text. The name never holds a
- * digit, which may be part of a code, and a name that would hold the value finds nothing. A value an
- * identifier's name stands before is the identifier's („PIN și cod client: 12345678”, [identifierNames]).
+ * A word with „:” or „=” inside is two words there („PIN:1234”), unless digits stand on both sides („10:30”).
+ * Quotes and a pair of brackets around the value, and „,” „;” „.” „)” after it, stay in the text. The name
+ * never holds a digit, which may be part of a code, and a name that would hold the value finds nothing. A
+ * value an identifier's name stands before is the identifier's („PIN și cod client: 12345678”,
+ * [identifierNames]).
  */
 @Suppress("TooManyFunctions") // One rule, each part of it with a name.
 object CodesInText {
@@ -92,6 +95,7 @@ object CodesInText {
     private val day = UnicodePattern.compile("""\d{1,4}[./\-]\d{1,2}[./\-]\d{1,4}""")
     private val time = UnicodePattern.compile("""\d{1,2}:\d{2}""")
     private val year = UnicodePattern.compile("""(19|20)\d\d""")
+    private val unbroken = UnicodePattern.compile("""\d{4,8}""")
 
     /** Where a value stands: its word, its characters, and where its name ends (the word after its last). */
     private class Value(val token: Int, val piece: Piece, val nameEnd: Int)
@@ -127,6 +131,20 @@ object CodesInText {
     fun replacing(text: String, found: List<Found>, mark: String): String =
         // From the last to the first, so the earlier places still hold.
         found.sortedByDescending { it.start }.fold(text) { left, code -> left.replaceRange(code.start, code.end, mark) }
+
+    /**
+     * Whether [value], all that a row named as a code's holds, can be one: not a day, a time, an amount with its
+     * currency or a phone number, nor the [mark] of a code kept before.
+     */
+    fun canBeACode(value: String): Boolean {
+        val whole = TextRules.trimming(value, TextRules::isWhitespaceOrNewline)
+        val words = Token.words(whole)
+        val isWithDe = words.size > 2 && RomanianText.fold(words[words.lastIndex - 1]) == "de"
+        val amount = if (isWithDe) words.dropLast(2) + words.last() else words
+        val isSomethingElse = whole == mark || isADayOrATime(whole) ||
+            RomanianNumber.statesMoney(amount.joinToString(" ")) || whole.indices in daysAndPhones(whole)
+        return !isSomethingElse
+    }
 
     /** The words of a code's word at [index]: one, or two for a word written in two („Wi Fi”). */
     private fun nameAt(index: Int, tokens: List<Token>): IntRange? {
@@ -194,6 +212,7 @@ object CodesInText {
      */
     private fun valueAt(index: Int, tokens: List<Token>, afterSeparator: Boolean = false): Piece? =
         tokens[index].value
+            ?.takeUnless { afterSeparator && tokens[index].startsItsOwnName }
             ?.takeIf { looksLikeACode(it) || afterSeparator && standsAlone(it, index, tokens) }
             ?.takeUnless { isSomethingElse(it, index, tokens) }
 
@@ -243,24 +262,33 @@ object CodesInText {
             currency != null && RomanianNumber.statesMoney("${piece.text} $currency")
     }
 
-    /**
-     * By the readers capture reads days and phone numbers with, over the word's whole line, since both may be
-     * written in several words („0700 000 000”). A short number („*1234”) is as likely a keypad's code, so it
-     * isn't counted as a phone's.
-     */
+    /** Read over the word's whole line, since both may be written in several words („0700 000 000”). */
     private fun isPartOfADayOrAPhone(piece: Piece, token: Token): Boolean {
         val lineEnd = token.source.indexOfAny(LINE_ENDS, token.end).takeIf { it >= 0 } ?: token.source.length
         val line = token.source.substring(token.lineStart, lineEnd)
         val place = piece.start - token.lineStart until piece.end - token.lineStart
-        val days = RomanianFieldExtractor.dates(line, 0).map { it.range }
-        val phones = RomanianFieldExtractor.phoneMatches(line).filterNot { it.first.startsWith("*") }.map { it.second }
-        return (days + phones).any { it.first <= place.last && place.first <= it.last }
+        return daysAndPhones(line).any { it.first <= place.last && place.first <= it.last }
     }
 
-    /** A day („12.05.2024”), a time („10:30”), or a year after a word that makes it one („în 2024”). */
-    private fun isAMoment(text: String, previous: Token): Boolean =
-        day.matcher(text).matches() || time.matcher(text).matches() ||
-            year.matcher(text).matches() && RomanianText.fold(previous.text) in beforeAYear
+    /**
+     * Where the readers capture reads days and phone numbers with find one in [line]. Neither a short number
+     * („*1234”) nor four to eight digits with nothing between them count: each is as likely a keypad's code.
+     */
+    private fun daysAndPhones(line: String): List<IntRange> {
+        val days = RomanianFieldExtractor.dates(line, 0).map { it.range }
+        val phones = RomanianFieldExtractor.phoneMatches(line).filterNot { it.first.startsWith("*") }.map { it.second }
+        return (days + phones).filterNot { unbroken.matcher(line.substring(it)).matches() }
+    }
+
+    /** „12.05.2024” or „10:30”, and nothing else. */
+    private fun isADayOrATime(text: String): Boolean = day.matcher(text).matches() || time.matcher(text).matches()
+
+    /** A day, a time, or a year after a word or a month that makes it one („în 2024”, „mai 2027”). */
+    private fun isAMoment(text: String, previous: Token): Boolean {
+        if (isADayOrATime(text)) return true
+        val before = RomanianText.fold(previous.text)
+        return year.matcher(text).matches() && (before in beforeAYear || before in RomanianFieldExtractor.monthNames)
+    }
 
     private fun isCapital(character: String): Boolean =
         character != character.lowercase() && character == character.uppercase()
@@ -320,15 +348,32 @@ object CodesInText {
         val endsASentence: Boolean = characters.last() in ENDS_A_SENTENCE
 
         /**
-         * The value in this word: without the quotes around it and the punctuation after it. Null when nothing
-         * is left.
+         * Whether it starts a name of its own rather than being the value of the one before: it ends in „:”, or
+         * names a code and has no digit. „=” may end a code („Zm9vMTIz=”).
+         */
+        val startsItsOwnName: Boolean
+            get() = characters.size > 1 && characters.last() == ":" ||
+                namesACode && characters.none(TextRules::isNumber)
+
+        /**
+         * The value in this word: without the quotes or the pair of brackets around it and the punctuation after
+         * it. Null when nothing is left.
          */
         val value: Piece? by lazy {
             val opened = characters.takeWhile { it in QUOTES_BEFORE }
             var kept = characters.drop(opened.size)
             while (kept.isNotEmpty() && goesAfterAValue(kept)) kept = kept.dropLast(1)
-            Piece(start + opened.sumOf { it.length }, kept).takeIf { kept.isNotEmpty() }
+            var from = start + opened.sumOf { it.length }
+            if (isInBrackets(kept)) {
+                kept = kept.subList(1, kept.lastIndex)
+                from += 1
+            }
+            Piece(from, kept).takeIf { kept.isNotEmpty() }
         }
+
+        /** Whether one pair of brackets stands around all of [kept], with no other in it. */
+        private fun isInBrackets(kept: List<String>): Boolean =
+            kept.size > 1 && kept.first() == "(" && kept.last() == ")" && kept.count { it == "(" || it == ")" } == 2
 
         /** Whether the last of [kept] is a quote, punctuation, or a parenthesis nothing in it opened. */
         private fun goesAfterAValue(kept: List<String>): Boolean =
@@ -341,7 +386,16 @@ object CodesInText {
             private const val PUNCTUATION_AFTER = "”“\"'»,;."
             private val lineEnds = setOf("\n", "\u000B", "\u000C", "\r", "\r\n", "\u0085", "\u2028", "\u2029")
 
-            /** The words of [text], each apart from the next by spaces. */
+            /** The words of [text] as they are written, each apart from the next by spaces. */
+            fun words(text: String): List<String> {
+                val words = mutableListOf("")
+                for (character in TextRules.characters(text)) {
+                    if (isSpace(character)) words += "" else words[words.lastIndex] += character
+                }
+                return words.filter { it.isNotEmpty() }
+            }
+
+            /** The words of [text], each with its place and its line. */
             fun split(text: String): List<Token> {
                 val tokens = mutableListOf<Token>()
                 val word = mutableListOf<String>()

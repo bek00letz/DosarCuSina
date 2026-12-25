@@ -32,6 +32,9 @@ object RomanianFieldExtractor {
 
     // MARK: Delegated Date / Money
 
+    /** The months' names as documents print them, folded, whole or short. */
+    internal val monthNames: List<String> get() = RomanianDateMoneyExtractor.monthNames.map { it.first }
+
     internal fun dates(line: String, index: Int, window: DateWindow = DateWindow.aroundToday) =
         RomanianDateMoneyExtractor.dates(line, index, window)
 

@@ -27,7 +27,7 @@ internal object RomanianDateMoneyExtractor {
     data class TotalFound(val money: Money, val source: String, val strong: Boolean, val ambiguous: Boolean)
     data class LabelledAmount(val money: Money, val source: String, val ambiguous: Boolean)
 
-    private val monthNames: List<Pair<String, Int>> = listOf(
+    val monthNames: List<Pair<String, Int>> = listOf(
         "ianuarie" to 1, "februarie" to 2, "martie" to 3, "aprilie" to 4, "mai" to 5, "iunie" to 6,
         "iulie" to 7, "august" to 8, "septembrie" to 9, "octombrie" to 10, "noiembrie" to 11, "decembrie" to 12,
         "ian" to 1, "feb" to 2, "mar" to 3, "apr" to 4, "iun" to 6, "iul" to 7, "aug" to 8,

@@ -116,14 +116,16 @@ sealed interface CodePlace {
 
     /**
      * What it holds, none when nothing: the one answer the notice, the suggestion and the action read. A
-     * secret row, text with no code in it, or one that lost its section ([isLost]) offers nothing.
+     * secret row, one named as a code's that holds a day, an amount or a phone number, text with no code in
+     * it, or one that lost its section ([isLost]) offers nothing.
      */
     val offer: Offer?
         get() {
             val plain = row?.takeIf { !it.isSecret && it.value.isNotBlank() }
             return when {
                 isLost || this is Row && plain == null -> null
-                plain != null && CustomFact.looksLikeCode(plain.label) -> Offer.WholeRow(plain.label)
+                plain != null && CustomFact.looksLikeCode(plain.label) && CodesInText.canBeACode(plain.value) ->
+                    Offer.WholeRow(plain.label)
                 else -> text?.let(CodesInText::find)?.takeIf { it.isNotEmpty() }?.let { Offer.InText(it) }
             }
         }

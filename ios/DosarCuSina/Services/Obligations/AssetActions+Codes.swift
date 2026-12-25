@@ -56,14 +56,14 @@ public enum CodePlace {
     }
 
     /// What it holds now, nil when nothing: the one answer the notice, the repair list and the
-    /// action read. A secret row, text with no code in it, or one that lost its section (`isLost`)
-    /// offers nothing.
+    /// action read. A secret row, one named as a code's that holds a day, an amount or a phone
+    /// number, text with no code in it, or one that lost its section (`isLost`) offers nothing.
     public var offer: Offer? {
         guard !isLost else { return nil }
         if case .row(let asset, let id) = self {
             guard let row = asset.customFacts.first(where: { $0.id == id }), !row.isSecret,
                   !row.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            if CustomFact.looksLikeCode(row.label) { return .wholeRow(label: row.label) }
+            if CustomFact.looksLikeCode(row.label), CodesInText.canBeACode(row.value) { return .wholeRow(label: row.label) }
         }
         let found = text.map(CodesInText.find(in:)) ?? []
         return found.isEmpty ? nil : .inText(found)

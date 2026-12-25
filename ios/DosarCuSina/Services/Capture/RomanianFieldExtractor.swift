@@ -15,7 +15,8 @@ public enum RomanianFieldExtractor {
         let range: Range<String.Index>
     }
 
-    private static let monthNames: [(String, Int)] = [
+    /// The months' names as documents print them, folded, whole or short.
+    static let monthNames: [(String, Int)] = [
         ("ianuarie", 1), ("februarie", 2), ("martie", 3), ("aprilie", 4), ("mai", 5), ("iunie", 6),
         ("iulie", 7), ("august", 8), ("septembrie", 9), ("octombrie", 10), ("noiembrie", 11), ("decembrie", 12),
         ("ian", 1), ("feb", 2), ("mar", 3), ("apr", 4), ("iun", 6), ("iul", 7), ("aug", 8),

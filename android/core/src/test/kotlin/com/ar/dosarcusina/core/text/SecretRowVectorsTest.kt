@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.core.text
 
+import com.ar.dosarcusina.core.capture.RomanianFieldExtractor
 import com.ar.dosarcusina.core.values.MachineText
 import com.ar.dosarcusina.core.values.RomanianNumber
 import com.ar.dosarcusina.core.values.VectorFolder
@@ -12,10 +13,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
 import java.io.File
+import kotlin.concurrent.thread
 
 /**
  * What names a code, and which codes a text holds, as the iOS app answers, in
@@ -67,6 +70,7 @@ class SecretRowVectorsTest {
         assertEquals(rule.texts("identifierNames"), CodesInText.identifierNames)
         assertEquals(rule.text("mark"), CodesInText.mark)
         assertEquals(rule.texts("moneyWords"), RomanianNumber.moneyWords)
+        assertEquals(rule.texts("monthNames"), RomanianFieldExtractor.monthNames)
     }
 
     @TestFactory
@@ -82,6 +86,25 @@ class SecretRowVectorsTest {
             val left = CodesInText.replacing(text, found, CodesInText.mark)
             assertEquals(emptyList<CodesInText.Found>(), CodesInText.find(left), "Once kept, nothing is offered twice")
         }
+
+    @Test
+    fun `a row named as a code's holds one unless its whole value says something else, as on the iPhone`() {
+        for (case in rule.getValue("wholeValues").jsonArray.map { it.jsonObject }) {
+            val value = case.text("value")
+            assertEquals(case.bool("canBeACode"), CodesInText.canBeACode(value), value)
+        }
+    }
+
+    @Test
+    fun `patterns made of words that change don't pile up, from several threads`() {
+        val threads = List(4) { part ->
+            thread {
+                repeat(TextPattern.MOST_KEPT / 2) { TextPattern.first("^cuvânt${part}x$it$", "cuvânt") }
+            }
+        }
+        threads.forEach { it.join() }
+        assertTrue(TextPattern.keptCount <= TextPattern.MOST_KEPT)
+    }
 
     @Test
     fun `only the codes leave a text`() {
