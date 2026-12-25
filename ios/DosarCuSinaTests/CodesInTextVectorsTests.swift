@@ -196,7 +196,7 @@ struct CodesInTextVectorsTests {
     }
 
     @Test("What is left of a text once its codes are kept holds no code, so nothing is offered twice")
-    func nothingIsLeftToKeep() {
+    @MainActor func nothingIsLeftToKeep() {
         for (text, _) in Self.holding {
             let left = AssetActions.text(text, without: CodesInText.find(in: text))
             #expect(CodesInText.find(in: left).isEmpty, "\(left)")
