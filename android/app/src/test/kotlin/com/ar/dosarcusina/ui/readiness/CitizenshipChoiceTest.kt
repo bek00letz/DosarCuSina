@@ -13,6 +13,7 @@ import com.ar.dosarcusina.core.readiness.TravelData
 import com.ar.dosarcusina.store.DatabaseBuilders
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.schema.Asset
+import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.templates.byKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
