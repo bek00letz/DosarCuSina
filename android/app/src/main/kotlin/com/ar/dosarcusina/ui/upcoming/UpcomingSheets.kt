@@ -163,7 +163,7 @@ internal fun completeUpcomingRow(
             SaveKind.IN_ORDER,
             binder,
             save = { CompletionEntry.completeAtOnce(binder.obligations, meta.obligation, request.cycle) },
-            toast = { receipt -> undoToast(CompletionWording.doneToast(meta.obligation.title, null), receipt) },
+            toast = { outcome -> CompletionEntry.toast(meta.obligation.title, outcome) },
         ) { result ->
             result.onFailure { err ->
                 if (err is ExampleSectionQuestion) onExampleQuestion(err) else toastCenter?.sayNotSaved(err)
