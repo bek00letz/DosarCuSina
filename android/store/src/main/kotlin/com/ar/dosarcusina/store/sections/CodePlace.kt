@@ -4,6 +4,9 @@ import com.ar.dosarcusina.archive.v3.CustomFact
 import com.ar.dosarcusina.core.text.CodesInText
 import com.ar.dosarcusina.store.BinderView
 import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.locks.RecordLock
+import com.ar.dosarcusina.store.locks.isTheHouseholds
+import com.ar.dosarcusina.store.locks.lock
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.HistoryEntry
 import com.ar.dosarcusina.store.schema.Obligation
@@ -26,8 +29,11 @@ sealed interface CodePlace {
     /** A deadline's note, with the deadline's section; none for one of the whole household's ([of]). */
     data class DeadlineNote(val obligation: Obligation, val holder: Asset?) : CodePlace
 
-    /** The note of a record in Istoric, with the record's section ([of]). */
-    data class RecordNote(val entry: HistoryEntry, val holder: Asset?) : CodePlace
+    /**
+     * The note of a record in Istoric, with the section that holds it, its own or its deadline's, and the
+     * [deadline] it is of ([of]).
+     */
+    data class RecordNote(val entry: HistoryEntry, val holder: Asset?, val deadline: Obligation?) : CodePlace
 
     /** A firm's or a person's note in Agendă, which no section holds. */
     data class FirmNote(val provider: Provider) : CodePlace
@@ -65,8 +71,9 @@ sealed interface CodePlace {
         }
 
     /**
-     * The section a code found here is kept in; none where there is none (a deadline of the whole
-     * household, a firm), where nothing can be kept and the screen only says so.
+     * The section a code found here is kept in, a record's by its deadline when it has none of its own (as its
+     * lock is read); none where there is none (a deadline of the whole household or its record, a firm), where
+     * nothing can be kept and the screen only says so.
      */
     val section: Asset?
         get() = when (this) {
@@ -75,6 +82,19 @@ sealed interface CodePlace {
             is DeadlineNote -> holder
             is RecordNote -> holder
             is FirmNote -> null
+        }
+
+    /**
+     * Whether it is on a deadline or a record whose section can't be found (another phone deleted it, its id
+     * still naming it): by the same answer as its lock. It isn't the household's, so nothing is offered until
+     * it has a section.
+     */
+    val isLost: Boolean
+        get() = when (this) {
+            is DeadlineNote -> obligation.lock(holder) == RecordLock.UnknownSection
+            is RecordNote ->
+                entry.lock(holder.takeIf { entry.asset != null }, deadline, holder) == RecordLock.UnknownSection
+            is SectionNote, is Row, is FirmNote -> false
         }
 
     /** The row it is, when it is one that is still there. */
@@ -96,13 +116,13 @@ sealed interface CodePlace {
 
     /**
      * What it holds, none when nothing: the one answer the notice, the suggestion and the action read. A
-     * secret row, or text with no code in it, offers nothing.
+     * secret row, text with no code in it, or one that lost its section ([isLost]) offers nothing.
      */
     val offer: Offer?
         get() {
             val plain = row?.takeIf { !it.isSecret && it.value.isNotBlank() }
             return when {
-                this is Row && plain == null -> null
+                isLost || this is Row && plain == null -> null
                 plain != null && CustomFact.looksLikeCode(plain.label) -> Offer.WholeRow(plain.label)
                 else -> text?.let(CodesInText::find)?.takeIf { it.isNotEmpty() }?.let { Offer.InText(it) }
             }
@@ -137,14 +157,16 @@ sealed interface CodePlace {
         }
 
     /**
-     * What a place no section holds is called in a suggestion: a deadline's title, a firm's name; nothing
-     * of a record (a note's title is its first line, which may be the code), nor a name that holds a code.
+     * What a place no section holds is called in a suggestion: a deadline's title, a firm's name; a record's by
+     * its deadline, when that is the household's, never by its own title (a note's is its first line, which may
+     * be the code); nothing when the name holds a code itself.
      */
     val nameOutside: String?
         get() = when (this) {
             is DeadlineNote -> obligation.title
             is FirmNote -> provider.name
-            is SectionNote, is Row, is RecordNote -> null
+            is RecordNote -> deadline?.takeIf { it.isTheHouseholds }?.title
+            is SectionNote, is Row -> null
         }?.takeIf { CodesInText.find(it).isEmpty() }
 
     /** The same place as [view] holds it now; none when its record is gone. */
@@ -161,9 +183,13 @@ sealed interface CodePlace {
         fun of(obligation: Obligation, view: BinderView): DeadlineNote =
             DeadlineNote(obligation, obligation.asset?.let { view.row(Tables.assets, it) })
 
-        /** The note of a record in Istoric, its section as [view] holds it. */
-        fun of(entry: HistoryEntry, view: BinderView): RecordNote =
-            RecordNote(entry, entry.asset?.let { view.row(Tables.assets, it) })
+        /** The note of a record in Istoric, its deadline and its section, else its deadline's, as [view] holds them. */
+        fun of(entry: HistoryEntry, view: BinderView): RecordNote {
+            val deadline = entry.obligation?.let { view.row(Tables.obligations, it) }
+            val hasItsOwn = entry.asset != null || entry.assetID != null
+            val holder = if (hasItsOwn) entry.asset else deadline?.asset
+            return RecordNote(entry, holder?.let { view.row(Tables.assets, it) }, deadline)
+        }
 
         /**
          * Every place of the binder that holds a code, examples left out: each section's note and ordinary

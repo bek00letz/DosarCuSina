@@ -17,6 +17,8 @@ import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.providers.ProviderActions
 import com.ar.dosarcusina.store.providers.ProviderTrade
 import com.ar.dosarcusina.store.schema.Asset
+import com.ar.dosarcusina.store.schema.HistoryEntry
+import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.schema.keptFacts
 import com.ar.dosarcusina.store.templates.TemplateStore
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -102,6 +104,7 @@ class CodesKeptAsSecretsTest {
         )
         assertEquals("Sus, parola admin: $mark", rows(house)[1].value)
         assertEquals("Exemplu#1", ReversibleSealer.open(rows(house)[2].value))
+        assertNull(CodePlace.Row(binder.stored(house), inside.id).offer, "Nothing more to offer")
     }
 
     @Test
@@ -176,6 +179,52 @@ class CodesKeptAsSecretsTest {
             assertThrows(CodeKeepingError.Nowhere::class.java) { keep(place) }
         }
         assertEquals(before, binder.database())
+    }
+
+    @Test
+    fun `what lost its section isn't the household's, and waits until it has one`() {
+        val house = home()
+        val deadline = binder.unit.perform { step ->
+            step.insert(Obligation(title = "Revizie centrală", dueDayISO = "2027-03-01", notes = "PIN centrală 0000"))
+        }
+        val entry = binder.unit.perform { step ->
+            step.insert(HistoryEntry(kindRaw = "note", title = "Notă", note = "Interfon: 5555"))
+        }
+        // As another phone's deletion leaves them: no section, its id still naming it.
+        val gone = UUID.randomUUID()
+        val lost = listOf(
+            CodePlace.DeadlineNote(deadline.copy(assetID = gone), null),
+            CodePlace.RecordNote(entry.copy(assetID = gone), null, null),
+        )
+        for (place in lost) {
+            assertTrue(place.isLost)
+            assertNull(place.offer, "The notice says nothing, by the same answer")
+        }
+        for (place in listOf(CodePlace.of(deadline, binder.snapshot()), CodePlace.of(entry, binder.snapshot()))) {
+            assertFalse(place.isLost, "The household's own")
+            assertNotNull(place.offer)
+        }
+        val kept = CodePlace.DeadlineNote(deadline.copy(asset = house.pk, assetID = house.id), house)
+        assertNotNull(kept.offer, "In a section again, it is offered there")
+        assertEquals(house, kept.section)
+    }
+
+    @Test
+    fun `a record with no section of its own is read by its deadline`() {
+        val house = home()
+        fun record(title: String, asset: Asset?): CodePlace.RecordNote {
+            val (deadline, entry) = binder.unit.perform { step ->
+                val made = step.insert(Obligation(title = title, dueDayISO = "2027-03-31", asset = asset?.pk))
+                val paid = HistoryEntry(kindRaw = "payment", note = "Parola: Exemplu2024", obligation = made.pk)
+                made to step.insert(paid)
+            }
+            return CodePlace.of(entry, binder.snapshot()).also { assertEquals(deadline.pk, it.deadline?.pk) }
+        }
+        val household = record("Impozit locuință", asset = null)
+        assertNull(household.section)
+        assertEquals("Impozit locuință", household.nameOutside, "Named by its deadline, so it can be found")
+        assertNull(record("Impozit, PIN 4321", asset = null).nameOutside, "Never by a name that holds a code")
+        assertEquals(house.pk, record("Revizie", asset = house).section?.pk, "Its deadline's section keeps it")
     }
 
     @Test

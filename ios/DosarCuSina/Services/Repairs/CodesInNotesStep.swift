@@ -10,7 +10,8 @@ import SwiftData
 /// findings are suggestions (`isSuggestion`): one calm note in Urmează's "Din timp". A finding names
 /// the section (a locked one only as locked, `LockedWording`), never the code, and its id holds only
 /// the record's id and how many codes it holds. A note on something no section holds (a deadline
-/// of the whole household, a firm) can't be kept anywhere: its finding only says so.
+/// of the whole household or its record in Istoric, a firm) can't be kept anywhere: its finding only
+/// says so. One that lost its section is left out until it has one again (`CodePlace.isLost`).
 struct CodesInNotesStep: DataRepairStep {
     static let id = DataRepairStepID.codesInNotes
     var title: String { CodeKeepingWording.suggestionTitle }
@@ -82,14 +83,15 @@ extension CodesInNotesStep {
 }
 
 extension CodePlace {
-    /// What a place no section holds is called in a finding: a deadline's title, a firm's name;
-    /// nothing of a record (a note's title is its first line, which may be the code), nor a name
-    /// that holds a code itself.
+    /// What a place no section holds is called in a finding: a deadline's title, a firm's name; a
+    /// record's by its deadline, when that is the household's, never by its own title (a note's is
+    /// its first line, which may be the code); nothing when the name holds a code itself.
     var nameOutside: String? {
         let name: String? = switch self {
         case .deadlineNote(let obligation): obligation.title
         case .firmNote(let provider): provider.name
-        case .recordNote, .sectionNote, .row: nil
+        case .recordNote(let entry): entry.obligation.flatMap { $0.isTheHouseholds ? $0.title : nil }
+        case .sectionNote, .row: nil
         }
         guard let name, CodesInText.find(in: name).isEmpty else { return nil }
         return name

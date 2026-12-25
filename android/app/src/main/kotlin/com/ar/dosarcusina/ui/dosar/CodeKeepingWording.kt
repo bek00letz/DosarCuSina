@@ -41,7 +41,7 @@ object CodeKeepingWording {
             keep = Word.app("Fă-l cod secret").written(),
             nowhere = nowhere(isSeveral = false),
             notACode = notACode(isSeveral = false),
-            kept = kept(listOf(offer.label)),
+            kept = kept(listOf(offer.label), isSeveral = false),
         )
         is CodePlace.Offer.InText -> {
             val names = offer.found.map { it.label }
@@ -51,7 +51,7 @@ object CodeKeepingWording {
                 keep = keep(isSeveral),
                 nowhere = nowhere(isSeveral),
                 notACode = notACode(isSeveral),
-                kept = kept(names),
+                kept = kept(names, isSeveral),
             )
         }
     }
@@ -85,8 +85,8 @@ object CodeKeepingWording {
         if (isSeveral) Word.app("Nu sunt coduri").written() else Word.app("Nu e un cod").written()
 
     /** „Am păstrat „Parola Wi-Fi” ca cod secret, în Date importante.” */
-    private fun kept(names: List<String>): String {
-        val what = if (names.size > 1) Word.app("coduri secrete").written() else Word.app("cod secret").written()
+    private fun kept(names: List<String>, isSeveral: Boolean): String {
+        val what = if (isSeveral) Word.app("coduri secrete").written() else Word.app("cod secret").written()
         return Word.app("Am păstrat %@ ca %@, în Date importante.", Word.text(list(names)), Word.text(what)).written()
     }
 

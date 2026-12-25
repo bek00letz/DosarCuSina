@@ -55,6 +55,17 @@ class DataRepairCenter(private val repairs: DataRepairs) {
         current.value = State(corrections, suggested, announcement)
     }
 
+    /**
+     * Looks again for one kind of suggestion, after what it suggests was done or put away from somewhere else
+     * (the notice under a note), so Urmează's note follows at once. The other suggestions, the corrections and
+     * what the prompt has to say stay as they were.
+     */
+    fun refreshSuggestions(of: DataRepairStepId) = synchronized(mutex) {
+        val found = repairs.detect(of).filter(DataRepairs::isSuggestion)
+        val all = (current.value.suggestions.filter { it.step != of } + found).groupBy { it.step }
+        current.value = current.value.copy(suggestions = DataRepairs.steps.flatMap { all[it.id].orEmpty() })
+    }
+
     /** The owner opened the list: nothing pending is news any more. */
     fun seen() = synchronized(mutex) {
         repairs.ledger.markAnnounced(current.value.pending)

@@ -24,8 +24,9 @@ class NotedCodes(
  * notice's own change ([CodeKeeping.keep]). Nothing was saved wrongly, so its findings are suggestions
  * ([isSuggestion]): one calm note in Urmează's „Din timp”. A finding names the section (a locked one only
  * as locked), never the code, and its id holds only the record's id and how many codes it holds. A note on
- * something no section holds (a deadline of the whole household, a firm) can't be kept anywhere: its finding
- * only says so.
+ * something no section holds (a deadline of the whole household or its record in Istoric, a firm) can't be
+ * kept anywhere: its finding only says so. One that lost its section is left out until it has one again
+ * ([CodePlace.isLost]).
  */
 object CodesInNotesStep : DataRepairStep {
     override val id = DataRepairStepId.CODES_IN_NOTES

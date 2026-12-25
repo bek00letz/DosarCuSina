@@ -3,7 +3,6 @@ package com.ar.dosarcusina.store.sections
 import com.ar.dosarcusina.archive.v3.CustomFact
 import com.ar.dosarcusina.core.deadlines.HistoryKind
 import com.ar.dosarcusina.core.text.CodesInText
-import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderView
 import com.ar.dosarcusina.store.Step
 import com.ar.dosarcusina.store.Tables
@@ -20,7 +19,7 @@ sealed class CodeKeepingError(message: String) : Exception(message) {
     /** The place has no section to keep a code in (a deadline of the whole household, a firm). */
     class Nowhere : CodeKeepingError("No section holds this note")
 
-    /** It holds no code now. */
+    /** It holds no code now, or its section can't be found. */
     class NothingToKeep : CodeKeepingError("The place holds no code")
 
     /** It reads otherwise than when it was shown: nothing changes, and what it holds is worked out again. */
@@ -34,7 +33,7 @@ sealed class CodeKeepingError(message: String) : Exception(message) {
  */
 internal object CodeKeeping {
     /** What stands in a note, or a row's value, where a code was before it was kept. */
-    val leftInText: String get() = Word.app("(cod secret)").written()
+    val leftInText: String get() = CodesInText.mark
 
     /**
      * The section what [place] holds would be kept in, as [view] holds both now; throws why it can't be
@@ -44,10 +43,9 @@ internal object CodeKeeping {
         val here = place.storedIn(view)
         val section = here?.section
         val refusal = when {
-            here == null -> CodeKeepingError.ChangedSinceShown()
-            section == null -> CodeKeepingError.Nowhere()
-            here.reading != shown -> CodeKeepingError.ChangedSinceShown()
+            here == null || here.reading != shown -> CodeKeepingError.ChangedSinceShown()
             here.offer == null -> CodeKeepingError.NothingToKeep()
+            section == null -> CodeKeepingError.Nowhere()
             else -> null
         }
         if (refusal != null) throw refusal

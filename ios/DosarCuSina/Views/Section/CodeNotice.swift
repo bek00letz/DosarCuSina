@@ -53,7 +53,8 @@ struct CodeNotice: View {
     private func keep(shown: CodePlace.Reading, toast kept: LocalizedStringResource) {
         do {
             let receipt = try AssetActions(context: context).keepCodes(from: place, shown: shown)
-            show(DSToast.undo(kept, receipt: receipt))
+            show(DSToast.undo(kept, receipt: receipt, afterUndo: refreshSuggestion))
+            refreshSuggestion()
         } catch CodeKeepingError.changedSinceShown {
             // Changed meanwhile, here or on another phone: nothing changed, and the notice is
             // worked out again from what the place holds now.
@@ -70,6 +71,14 @@ struct CodeNotice: View {
 
     private func putItAway() {
         CodeNoticeDismissals.standard.dismiss(place)
+        refreshSuggestion()
+    }
+
+    /// Urmează's note about codes in notes follows what was just kept, put away or taken back.
+    private func refreshSuggestion() {
+        PersistenceLog.attempt("Looking again for codes in notes") {
+            try DataRepairCenter.shared.refreshSuggestions(of: .codesInNotes, in: context)
+        }
     }
 }
 

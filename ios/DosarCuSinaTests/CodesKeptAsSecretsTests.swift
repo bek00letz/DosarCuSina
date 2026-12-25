@@ -55,6 +55,7 @@ struct CodesKeptAsSecretsTests {
         try actions.keepCodes(from: .row(house, rowID: inside.id), shown: CodePlace.row(house, rowID: inside.id).reading)
         #expect(house.customFacts.map(\.label) == ["Cod alarmă", "Router", "Parola admin"], "The new row stands under the one it came from")
         #expect(house.customFacts[1].value == "Sus, parola admin: \(CodeKeepingWording.leftInText)")
+        #expect(CodePlace.row(house, rowID: inside.id).offer == nil, "Nothing more to offer")
         #expect(try sealer.open(house.customFacts[2].value) == "Exemplu#1")
     }
 
@@ -167,6 +168,82 @@ struct CodesKeptAsSecretsTests {
         #expect(try house.customFacts.map { try sealer.open($0.value) } == ["12345678", "0000"])
         var again = DataRepairScan(context: context, calendar: .bucharest)
         #expect(try step.findings(&again).allSatisfy { !$0.isFixable }, "Only what has nowhere to go is left")
+    }
+
+    @Test func whatLostItsSectionIsntTheHouseholdsAndWaitsUntilItHasOne() throws {
+        let context = try makeContext()
+        let actions = AssetActions(context: context, calendar: .bucharest, now: { noon("2026-12-23") }, sealer: .ephemeral())
+        let house = try home(actions, in: context)
+        let deadline = try ObligationActions(context: context, calendar: .bucharest, now: { noon("2026-12-23") })
+            .create(title: "Revizie centrală", kind: .maintenance, dueDay: CalendarDay("2027-03-01"), for: house, notes: "PIN centrală 0000")
+        let note = try HistoryActions(context: context, now: { noon("2026-12-23") }).addNote(on: house, "Interfon: 5555").value
+        let id = house.id
+        // Another device deletes the section: on the context, outside the app's steps.
+        context.delete(house)
+        try context.save()
+        try #require(deadline.asset == nil && deadline.assetID == id && note.assetID == id)
+
+        for place in [CodePlace.deadlineNote(deadline), .recordNote(note)] {
+            #expect(place.offer == nil, "The notice says nothing, by the same answer")
+            #expect(throws: CodeKeepingError.nothingToKeep) { try actions.keepCodes(from: place, shown: place.reading) }
+        }
+        let step = CodesInNotesStep(sealer: .ephemeral(), dismissals: Self.freshDismissals())
+        var scan = DataRepairScan(context: context, calendar: .bucharest)
+        #expect(try step.findings(&scan).isEmpty)
+
+        // Kept again in a section, both are offered there.
+        let kept = try home(actions, in: context, name: "Recuperate")
+        deadline.asset = kept
+        note.asset = kept
+        try UnitOfWork.save(context)
+        var again = DataRepairScan(context: context, calendar: .bucharest)
+        let finding = try #require(try step.findings(&again).first)
+        #expect(finding.isFixable && finding.message.contains("Recuperate"))
+    }
+
+    @Test func aRecordIsReadByItsDeadlineWhereItHasNoSectionOfItsOwn() throws {
+        let context = try makeContext()
+        let obligations = ObligationActions(context: context, calendar: .bucharest, now: { noon("2026-12-23") })
+        let tax = try obligations.create(title: "Impozit locuință", kind: .tax, dueDay: CalendarDay("2027-03-31"), for: nil)
+        let paid = try obligations.complete(tax, note: "Parola ghișeul online: Exemplu2024").value
+        let step = CodesInNotesStep(sealer: .ephemeral(), dismissals: Self.freshDismissals())
+        var scan = DataRepairScan(context: context, calendar: .bucharest)
+        let finding = try #require(try step.findings(&scan).first)
+        #expect(!finding.isFixable && finding.message.contains("„Impozit locuință”"), "Named by its deadline, so it can be found")
+
+        tax.title = "Impozit, PIN 4321"
+        #expect(CodePlace.recordNote(paid).nameOutside == nil, "Never by a name that holds a code")
+
+        let house = try home(AssetActions(context: context, calendar: .bucharest, now: { noon("2026-12-23") }, sealer: .ephemeral()), in: context)
+        tax.asset = house
+        #expect(CodePlace.recordNote(paid).section === house, "Its deadline's section keeps it")
+    }
+
+    @Test func theSuggestionFollowsWhatWasKeptPutAwayOrTakenBack() throws {
+        let context = try makeContext()
+        let actions = AssetActions(context: context, calendar: .bucharest, now: { noon("2026-12-23") }, sealer: .ephemeral())
+        let house = try home(actions, in: context)
+        house.notes = "PIN: 0000"
+        try context.save()
+        let ledger = DataRepairLedger(defaults: try #require(UserDefaults(suiteName: "codes-kept-\(UUID().uuidString)")))
+        let center = DataRepairCenter(ledger: ledger)
+        try center.refresh(in: context, announce: false)
+        #expect(center.suggestions.map(\.step) == [.codesInNotes])
+        let waiting = DataRepairFinding(id: "x", step: .codesInNotes, message: "x", subject: .codeWithoutSection(recordID: UUID()))
+        center.announcement = [waiting]
+
+        let receipt = try actions.keepCodes(from: .sectionNote(house), shown: CodePlace.sectionNote(house).reading)
+        try center.refreshSuggestions(of: .codesInNotes, in: context)
+        #expect(center.suggestions.isEmpty, "Urmează's note goes at once")
+        #expect(center.announcement == [waiting], "What the prompt has to say stays")
+
+        try receipt.undo()
+        try center.refreshSuggestions(of: .codesInNotes, in: context)
+        #expect(center.suggestions.map(\.step) == [.codesInNotes], "Taken back, it is offered again")
+
+        CodeNoticeDismissals.standard.dismiss(.sectionNote(house))
+        try center.refreshSuggestions(of: .codesInNotes, in: context)
+        #expect(center.suggestions.isEmpty)
     }
 
     private static func freshDismissals() -> CodeNoticeDismissals {

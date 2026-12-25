@@ -84,6 +84,13 @@ struct DataRepairs {
         return found.filter { !dismissed.contains($0.id) }
     }
 
+    /// What one step finds now, leaving out what the owner chose to leave as it is. Changes nothing.
+    func detect(_ id: DataRepairStepID) throws -> [DataRepairFinding] {
+        var scan = DataRepairScan(context: context, calendar: calendar)
+        let dismissed = ledger.dismissed
+        return try Self.step(id).findings(&scan).filter { !dismissed.contains($0.id) }
+    }
+
     /// Makes the approved changes, in one step: all of them, or none.
     func apply(_ findings: [DataRepairFinding]) throws {
         // A finding that only says what to do changes nothing.

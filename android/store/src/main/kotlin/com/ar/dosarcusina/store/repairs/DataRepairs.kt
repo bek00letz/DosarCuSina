@@ -61,6 +61,14 @@ class DataRepairs(
         return found.filter { it.id !in dismissed }
     }
 
+    /** What one step finds now, leaving out what the owner chose to leave as it is. Changes nothing. */
+    fun detect(id: DataRepairStepId): List<DataRepairFinding> {
+        val view = runBlocking { unit.store.reading(BinderSnapshot::read) }
+        val found = step(id).findings(DataRepairScan(view, context()))
+        val dismissed = ledger.dismissed
+        return found.filter { it.id !in dismissed }
+    }
+
     /** Makes the approved changes, in one app-made step: all of them, or none. */
     fun apply(findings: List<DataRepairFinding>) {
         // A finding that only says what to do changes nothing.

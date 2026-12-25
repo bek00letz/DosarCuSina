@@ -32,20 +32,34 @@ public enum CodePlace {
         }
     }
 
-    /// The section a code found here is kept in; nil where there is none (a deadline of the whole
-    /// household, a firm), where nothing can be kept and the screen only says so.
+    /// The section a code found here is kept in, a record's by its deadline when it has none of its
+    /// own (as its lock is read, `HistoryEntry.lock`); nil where there is none (a deadline of the
+    /// whole household or its record, a firm), where nothing can be kept and the screen only says so.
     public var section: Asset? {
         switch self {
         case .sectionNote(let asset), .row(let asset, _): asset
         case .deadlineNote(let obligation): obligation.asset
-        case .recordNote(let entry): entry.asset
+        case .recordNote(let entry): entry.asset ?? (entry.assetID == nil ? entry.obligation?.asset : nil)
         case .firmNote: nil
         }
     }
 
+    /// Whether it is on a deadline or a record whose section can't be found (another device deleted
+    /// it, its id still naming it): by the same answer as its lock (`Obligation.lock`,
+    /// `HistoryEntry.lock`). It isn't the household's, so nothing is offered until it has a section.
+    var isLost: Bool {
+        switch self {
+        case .deadlineNote(let obligation): obligation.lock == .unknownSection
+        case .recordNote(let entry): entry.lock == .unknownSection
+        case .sectionNote, .row, .firmNote: false
+        }
+    }
+
     /// What it holds now, nil when nothing: the one answer the notice, the repair list and the
-    /// action read. A secret row, or text with no code in it, offers nothing.
+    /// action read. A secret row, text with no code in it, or one that lost its section (`isLost`)
+    /// offers nothing.
     public var offer: Offer? {
+        guard !isLost else { return nil }
         if case .row(let asset, let id) = self {
             guard let row = asset.customFacts.first(where: { $0.id == id }), !row.isSecret,
                   !row.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -123,7 +137,7 @@ extension CodePlace {
 public enum CodeKeepingError: Error, Equatable {
     /// The place has no section to keep a code in (a deadline of the whole household, a firm).
     case nowhere
-    /// It holds no code now.
+    /// It holds no code now, or its section can't be found.
     case nothingToKeep
     /// It reads otherwise than when it was shown (changed meanwhile, on this phone or another):
     /// nothing changes, and what it holds is worked out again.
@@ -140,9 +154,9 @@ extension AssetActions {
     /// takes its title from its text again, which may have held the code.
     @discardableResult
     public func keepCodes(from place: CodePlace, shown: CodePlace.Reading) throws -> UndoReceipt {
-        guard let section = place.section else { throw CodeKeepingError.nowhere }
         guard place.reading == shown else { throw CodeKeepingError.changedSinceShown }
         guard let offer = place.offer else { throw CodeKeepingError.nothingToKeep }
+        guard let section = place.section else { throw CodeKeepingError.nowhere }
         // Every question first, before anything is written (`StepQuestion`).
         _ = try ExampleOwnership.requireReal(section)
         return try UnitOfWork.performUndoable(in: context, now: now()) {

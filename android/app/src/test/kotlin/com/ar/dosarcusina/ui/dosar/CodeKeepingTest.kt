@@ -181,6 +181,26 @@ class CodeKeepingTest {
     }
 
     @Test
+    fun `the suggestion follows what was kept or taken back, and leaves the rest as it was`() {
+        val (_, binder) = open()
+        val house = binder.home("PIN: 0000")
+        val place = CodePlace.SectionNote(house)
+        fun steps() = binder.repairs.suggestions.map { it.step }
+        binder.repairs.refresh(announce = false)
+        assertEquals(listOf(DataRepairStepId.CODES_IN_NOTES), steps())
+        val before = binder.repairs.state.value
+
+        val receipt = binder.assets.keepCodes(place, place.reading)
+        binder.repairs.refreshSuggestions(DataRepairStepId.CODES_IN_NOTES)
+        assertEquals(emptyList<DataRepairStepId>(), steps(), "Urmează's note goes at once")
+        assertEquals(before.copy(suggestions = emptyList()), binder.repairs.state.value)
+
+        receipt.undo()
+        binder.repairs.refreshSuggestions(DataRepairStepId.CODES_IN_NOTES)
+        assertEquals(before, binder.repairs.state.value, "Taken back, it is offered again")
+    }
+
+    @Test
     fun `the notice alone keeps Date importante on a page, and it folds away without it`() {
         val (_, binder) = open()
         val house = binder.home("Parola Wi-Fi: Soare2024")

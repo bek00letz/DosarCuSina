@@ -25,6 +25,7 @@ import com.ar.dosarcusina.store.locks.CategoryLocks
 import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.providers.ProviderActions
 import com.ar.dosarcusina.store.repairs.DataRepairCenter
+import com.ar.dosarcusina.store.repairs.DataRepairStepId
 import com.ar.dosarcusina.store.search.SearchChanges
 import com.ar.dosarcusina.store.search.SearchIndexer
 import com.ar.dosarcusina.store.sections.AssetActions
@@ -137,6 +138,16 @@ class OpenBinder(
     /** Re-reads the stored snapshot into [snapshot]; nothing once the binder is closing. */
     fun refreshSnapshot() {
         whileOpen { snapshotState.value = runBlocking { store.reading(BinderSnapshot::read) } }
+    }
+
+    /**
+     * Looks again for one kind of suggestion ([DataRepairCenter.refreshSuggestions]), away from the main
+     * thread, after what it suggests was done, taken back or put away from its own notice.
+     */
+    fun refreshSuggestions(of: DataRepairStepId) {
+        backgroundScope.launch {
+            whileOpen { log.attempt("Looking again for suggestions") { repairs.refreshSuggestions(of) } }
+        }
     }
 
     /**

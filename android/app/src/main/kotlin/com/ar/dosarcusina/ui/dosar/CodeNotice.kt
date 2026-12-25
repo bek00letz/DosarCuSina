@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
+import com.ar.dosarcusina.store.repairs.DataRepairStepId
 import com.ar.dosarcusina.store.sections.CodeKeepingError
 import com.ar.dosarcusina.store.sections.CodePlace
 import com.ar.dosarcusina.ui.ds.DSAnimatedVisibility
@@ -13,9 +14,9 @@ import com.ar.dosarcusina.ui.ds.DSNotice
 import com.ar.dosarcusina.ui.ds.DSNoticeKind
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSToast
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
-import com.ar.dosarcusina.ui.shell.LocalToastCenter
 import com.ar.dosarcusina.ui.shell.SaveKind
 import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 import com.ar.dosarcusina.ui.shell.undoToast
@@ -52,6 +53,8 @@ fun CodeNotice(place: CodePlace, modifier: Modifier = Modifier, isShown: Boolean
     val said = offer?.let { CodeKeepingWording.notice(it, inRow = place is CodePlace.Row) } ?: last[0]
     last[0] = said
     val canKeep = place.section != null
+    // Urmează's note about codes in notes follows what is kept, put away or taken back here.
+    val refreshSuggestion = { binder.refreshSuggestions(DataRepairStepId.CODES_IN_NOTES) }
     DSAnimatedVisibility(visible = offer != null) {
         said?.let { words ->
             DSNotice(
@@ -65,8 +68,8 @@ fun CodeNotice(place: CodePlace, modifier: Modifier = Modifier, isShown: Boolean
                     saves.run(
                         SaveKind.ONCE,
                         binder,
-                        save = { binder.assets.keepCodes(place, shown) },
-                        toast = { receipt -> undoToast(words.kept, receipt) },
+                        save = { binder.assets.keepCodes(place, shown).also { refreshSuggestion() } },
+                        toast = { receipt -> undoToast(words.kept, receipt, afterUndo = refreshSuggestion) },
                     ) { result ->
                         result.exceptionOrNull()?.takeUnless(::isStale)?.let {
                             toasts?.show(DSToast.failure(SaveFailureWording.message(it, formKept = false)))
@@ -74,7 +77,10 @@ fun CodeNotice(place: CodePlace, modifier: Modifier = Modifier, isShown: Boolean
                     }
                 },
                 secondaryTitle = words.notACode,
-                onSecondary = { notices.putAway(place) },
+                onSecondary = {
+                    notices.putAway(place)
+                    refreshSuggestion()
+                },
                 symbol = DSSymbol.KEY,
             )
         }
