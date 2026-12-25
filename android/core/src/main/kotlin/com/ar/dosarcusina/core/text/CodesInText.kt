@@ -1,8 +1,12 @@
 package com.ar.dosarcusina.core.text
 
+import com.ar.dosarcusina.core.capture.RomanianFieldExtractor
 import com.ar.dosarcusina.core.subscriptions.SubscriptionCode
+import com.ar.dosarcusina.core.values.RomanianNumber
 import com.ar.dosarcusina.core.values.RomanianText
 import com.ar.dosarcusina.core.values.TextRules
+import com.ar.dosarcusina.core.values.statesMoney
+import com.ar.dosarcusina.core.wording.Word
 
 /**
  * A code typed into ordinary text (a note, the value of a row under Date importante): „Parola Wi-Fi:
@@ -17,12 +21,19 @@ import com.ar.dosarcusina.core.values.TextRules
  *    or „codul” just before it. Further words that name a code go on with it („Parola Wi-Fi”), and so do up
  *    to [MOST_WORDS_BETWEEN] other words before the value („Parola de la router”), joining words at its end
  *    („e”, „este”) left out of the name.
- * 2. **The value** is one word. After a separator (a word ending in „:” or „=”, or a „:”, „=” or dash alone)
- *    it is the next word, even on the next line. Without one it has to look like a code: at least
- *    [SHORTEST_BARE_VALUE] characters, with a digit, a symbol among letters or a capital inside a word in
- *    small letters, never a day, a time or a year after „în”.
- * 3. **Nothing** when the name's line ends in a sentence, or when more than [MOST_WORDS_BETWEEN] words come
+ * 2. **The value** is one word that looks like a code: at least [SHORTEST_BARE_VALUE] characters, with a
+ *    digit, a symbol among letters or a capital inside a word in small letters. After a separator (a word
+ *    ending in „:” or „=”, or a „:”, „=” or dash alone) it is the next word, even on the next line, and there
+ *    any other word counts too when it stands alone: the last on its line, or before „,” „;” or „.” („Parola:
+ *    casa”, never „Alarmă: instalată de firmă”).
+ * 3. **Never** a day („12.05.2024”, „12 mai 2027”), a time („10:30”), a year after „în”, an amount with its
+ *    currency („1200 lei”, „1500 de lei”) or a phone number, by the app's own readers
+ *    ([RomanianFieldExtractor], [RomanianNumber.statesMoney]).
+ * 4. **Nothing** when the name's line ends in a sentence, or when more than [MOST_WORDS_BETWEEN] words come
  *    first.
+ *
+ * The [mark] left where a kept code stood is never a value nor part of a name: a name it stands after is done
+ * („Parola Wi-Fi: (cod secret)”).
  *
  * A word with „:” or „=” inside is two words there („PIN:1234”), unless digits stand on both sides
  * („10:30”). Quotes around the value and „,” „;” „.” „)” after it stay in the text. The name never holds a
@@ -67,6 +78,9 @@ object CodesInText {
 
     /** How long a value with no separator before it has to be: a PIN's four digits. */
     const val SHORTEST_BARE_VALUE = 4
+
+    /** What stands in a text where a code kept as a secret was, read as one word. */
+    val mark: String by lazy { Word.app("(cod secret)").written() }
 
     /** The names of what identifies a contract rather than opens something: a subscription's codes. */
     val identifierNames: List<String> get() = SubscriptionCode.all.map { it.label }
@@ -117,8 +131,10 @@ object CodesInText {
     /** The words of a code's word at [index]: one, or two for a word written in two („Wi Fi”). */
     private fun nameAt(index: Int, tokens: List<Token>): IntRange? {
         val token = tokens[index]
-        val next = tokens.getOrNull(index + 1)?.takeIf { it.line == token.line && !it.namesACode }
+        val next = tokens.getOrNull(index + 1)
+            ?.takeIf { it.line == token.line && !it.holdsTheMark && !it.namesACode }
         return when {
+            token.holdsTheMark -> null
             token.namesACode -> index..index
             next != null && CodeWords.namesACode("${token.text} ${next.text}") -> index..index + 1
             else -> null
@@ -140,17 +156,18 @@ object CodesInText {
 
     /**
      * Reads on from the word at [index] for the value of a name that ends before [nameEnd]: [separated] once
-     * a separator stood before it, [between] words that name no code so far.
+     * a separator stood before it, [between] words that name no code so far. A name that comes to [mark] is
+     * done: its code was kept already.
      */
     private tailrec fun read(index: Int, nameEnd: Int, separated: Boolean, between: Int, tokens: List<Token>): Value? {
-        val token = tokens.getOrNull(index) ?: return null
+        val token = tokens.getOrNull(index)?.takeUnless { it.holdsTheMark } ?: return null
         val names = !separated && token.namesACode
         val others = if (names) between else between + 1
         return when {
-            separated -> token.value?.let { Value(index, it, nameEnd) }
+            separated -> valueAt(index, tokens, afterSeparator = true)?.let { Value(index, it, nameEnd) }
             token.line != tokens[index - 1].line -> null
             token.text in separators -> read(index + 1, nameEnd, true, between, tokens)
-            !names && looksLikeAValue(token.value, tokens[index - 1]) -> token.value?.let { Value(index, it, nameEnd) }
+            !names && valueAt(index, tokens) != null -> token.value?.let { Value(index, it, nameEnd) }
             others > MOST_WORDS_BETWEEN || (!token.endsInSeparator && token.endsASentence) -> null
             else -> read(index + 1, index + 1, token.endsInSeparator, others, tokens)
         }
@@ -171,13 +188,73 @@ object CodesInText {
         return identifiers.any { it.isFound(between) }
     }
 
-    private fun looksLikeAValue(piece: Piece?, previous: Token): Boolean {
-        val characters = piece?.characters.orEmpty()
-        if (piece == null || characters.size < SHORTEST_BARE_VALUE || isAMoment(piece.text, previous)) return false
+    /**
+     * The value in the word at [index], if it is one: it looks like a code, or [afterSeparator] stands alone,
+     * and says nothing else.
+     */
+    private fun valueAt(index: Int, tokens: List<Token>, afterSeparator: Boolean = false): Piece? =
+        tokens[index].value
+            ?.takeIf { looksLikeACode(it) || afterSeparator && standsAlone(it, index, tokens) }
+            ?.takeUnless { isSomethingElse(it, index, tokens) }
+
+    /**
+     * Whether a word looks like a code wherever it stands: long enough, with a digit, a symbol among letters or
+     * a capital inside a word in small letters.
+     */
+    private fun looksLikeACode(piece: Piece): Boolean {
+        val characters = piece.characters
+        if (characters.size < SHORTEST_BARE_VALUE) return false
         val hasLetter = characters.any(TextRules::isLetter)
         return characters.any(TextRules::isNumber) ||
             hasLetter && characters.any { it in VALUE_SYMBOLS } ||
             characters.drop(1).any(::isCapital) && characters.any(::isSmall)
+    }
+
+    /**
+     * Whether the word at [index] is all its name's separator is followed by: the last on its line, or with
+     * „,” „;” or „.” after it.
+     */
+    private fun standsAlone(piece: Piece, index: Int, tokens: List<Token>): Boolean {
+        val token = tokens[index]
+        if (piece.characters.none { TextRules.isLetter(it) || TextRules.isNumber(it) }) return false
+        val isFollowed = tokens.getOrNull(index + 1)?.line == token.line
+        return !isFollowed || token.source.substring(piece.end, token.end).any { it in ENDS_A_VALUE }
+    }
+
+    /**
+     * Whether [piece], in the word at [index], says something other than a code wherever it stands: a day, a
+     * time, a year after a word that makes it one, an amount with its currency, a phone number, or a part of
+     * one of them.
+     */
+    private fun isSomethingElse(piece: Piece, index: Int, tokens: List<Token>): Boolean {
+        if (piece.characters.none(TextRules::isNumber)) return false
+        return isAMoment(piece.text, tokens[index - 1]) ||
+            statesMoney(piece, index, tokens) ||
+            isPartOfADayOrAPhone(piece, tokens[index])
+    }
+
+    /** „1200 lei”, „1500 de lei”, „350€”: the number and the word after it, „de” between them left out. */
+    private fun statesMoney(piece: Piece, index: Int, tokens: List<Token>): Boolean {
+        val token = tokens[index]
+        val next = tokens.getOrNull(index + 1)
+        val after = if (next != null && RomanianText.fold(next.text) == "de") tokens.getOrNull(index + 2) else next
+        val currency = after?.takeIf { it.line == token.line && piece.end == token.end }?.firstLetters
+        return RomanianNumber.statesMoney(piece.text) ||
+            currency != null && RomanianNumber.statesMoney("${piece.text} $currency")
+    }
+
+    /**
+     * By the readers capture reads days and phone numbers with, over the word's whole line, since both may be
+     * written in several words („0700 000 000”). A short number („*1234”) is as likely a keypad's code, so it
+     * isn't counted as a phone's.
+     */
+    private fun isPartOfADayOrAPhone(piece: Piece, token: Token): Boolean {
+        val lineEnd = token.source.indexOfAny(LINE_ENDS, token.end).takeIf { it >= 0 } ?: token.source.length
+        val line = token.source.substring(token.lineStart, lineEnd)
+        val place = piece.start - token.lineStart until piece.end - token.lineStart
+        val days = RomanianFieldExtractor.dates(line, 0).map { it.range }
+        val phones = RomanianFieldExtractor.phoneMatches(line).filterNot { it.first.startsWith("*") }.map { it.second }
+        return (days + phones).any { it.first <= place.last && place.first <= it.last }
     }
 
     /** A day („12.05.2024”), a time („10:30”), or a year after a word that makes it one („în 2024”). */
@@ -205,18 +282,40 @@ object CodesInText {
     /** What is left out of a name's end. */
     private const val AFTER_A_NAME = ":=,.;-–("
 
+    /** What ends a plain word that is a value („Parola: casa, …”). */
+    private const val ENDS_A_VALUE = ",;."
+
+    /** What ends a line, by its characters. */
+    private val LINE_ENDS = charArrayOf('\n', '\u000B', '\u000C', '\r', '\u0085', '\u2028', '\u2029')
+
     private fun isSpace(character: String): Boolean = TextRules.isWhitespaceOrNewline(character.codePointAt(0))
 
     /** Some characters of the text, with the place they start at. */
     private class Piece(val start: Int, val characters: List<String>) {
         val text: String = characters.joinToString("")
+        val end: Int = start + text.length
     }
 
-    /** A word of the text, apart from the next by spaces, with the [line] it is on. */
-    private class Token(val start: Int, private val characters: List<String>, val line: Int) {
+    /** A line of the [source] text: which it is, and where it starts. */
+    private class Line(val source: String, val number: Int, val start: Int)
+
+    /**
+     * A word of the text, apart from the next by spaces, with the line it is on. The [mark] of a code kept
+     * before is one word, whatever stands against it.
+     */
+    private class Token(val start: Int, private val characters: List<String>, private val on: Line) {
+        val source: String get() = on.source
+        val line: Int get() = on.number
+        val lineStart: Int get() = on.start
         val text: String = characters.joinToString("")
         val end: Int = start + text.length
+        val holdsTheMark: Boolean by lazy { mark in text }
         val namesACode: Boolean by lazy { CodeWords.namesACode(text) }
+
+        /** The letters it starts with, or its first character when that is none: „lei” of „lei/lună”, „€”. */
+        val firstLetters: String
+            get() = characters.takeWhile(TextRules::isLetter).ifEmpty { characters.take(1) }.joinToString("")
+
         val endsInSeparator: Boolean = characters.size > 1 && characters.last() in PARTS_A_WORD
         val endsASentence: Boolean = characters.last() in ENDS_A_SENTENCE
 
@@ -246,26 +345,34 @@ object CodesInText {
             fun split(text: String): List<Token> {
                 val tokens = mutableListOf<Token>()
                 val word = mutableListOf<String>()
-                var line = 0
+                var line = Line(text, 0, 0)
                 var at = 0
-                for (character in TextRules.characters(text)) {
-                    if (isSpace(character)) {
+                for (piece in pieces(text)) {
+                    if (isSpace(piece)) {
                         tokens += parts(at, word, line)
                         word.clear()
-                        if (character in lineEnds) line += 1
+                        if (piece in lineEnds) line = Line(text, line.number + 1, at + piece.length)
                     } else {
-                        word += character
+                        word += TextRules.characters(piece)
                     }
-                    at += character.length
+                    at += piece.length
                 }
                 return tokens + parts(at, word, line)
+            }
+
+            /** The characters of [text], each [mark] in it whole. */
+            private fun pieces(text: String): List<String> {
+                if (mark !in text) return TextRules.characters(text)
+                return text.split(mark).flatMapIndexed { index, left ->
+                    if (index == 0) TextRules.characters(left) else listOf(mark) + TextRules.characters(left)
+                }
             }
 
             /**
              * The word [characters] that ends at [end], cut after its first „:” or „=” that has something after
              * it, unless digits stand on both sides.
              */
-            private fun parts(end: Int, characters: List<String>, line: Int): List<Token> {
+            private fun parts(end: Int, characters: List<String>, line: Line): List<Token> {
                 if (characters.isEmpty()) return emptyList()
                 val start = end - characters.sumOf { it.length }
                 val word = characters.toList()

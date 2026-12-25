@@ -34,11 +34,12 @@ public enum CodeWords {
         Word(name: "acces", forms: ["acces", "accesul", "accesului"]),
     ]
 
+    /// Every form, compiled once and looked for in many words.
+    private static let keywords = words.flatMap(\.forms).map { RomanianText.Keyword($0, as: .word) }
+
     /// Whether `text` names a code.
     public static func namesACode(_ text: String) -> Bool {
         let folded = RomanianText.fold(text)
-        return words.contains { word in
-            word.forms.contains { RomanianText.Keyword($0, as: .word).isFound(inFolded: folded) }
-        }
+        return keywords.contains { $0.isFound(inFolded: folded) }
     }
 }

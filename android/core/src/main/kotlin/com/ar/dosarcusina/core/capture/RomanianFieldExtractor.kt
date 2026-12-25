@@ -220,11 +220,14 @@ object RomanianFieldExtractor {
         return vin[8] == expected
     }
 
-    fun phones(line: String): List<String> {
+    fun phones(line: String): List<String> = phoneMatches(line).map { it.first }
+
+    /** The same numbers, with where each is printed. */
+    internal fun phoneMatches(line: String): List<Pair<String, IntRange>> {
         val pat = "(?<!\\d)((?:\\+40|0040|0)\\s?(?:7\\d{2}|800|801|[23]\\d{1,2})[\\s.-]?\\d{3}[\\s.-]?\\d{3,4}" +
             "|\\*\\d{3,4})(?!\\d)"
         return TextPattern.matches(pat, line).mapNotNull { m ->
-            m[1]?.filter { it in '0'..'9' || it == '+' || it == '*' }
+            m[1]?.filter { it in '0'..'9' || it == '+' || it == '*' }?.let { it to m.range }
         }
     }
 

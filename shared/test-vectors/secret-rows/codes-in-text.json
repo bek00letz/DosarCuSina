@@ -218,6 +218,96 @@
     },
     {
       "found" : [
+        {
+          "label" : "Parola",
+          "value" : "casa"
+        }
+      ],
+      "text" : "Parola: casa, cheia e la vecini"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola",
+          "value" : "casa"
+        }
+      ],
+      "text" : "Parola: „casa”. Cheia e la vecini"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola",
+          "value" : "casa"
+        }
+      ],
+      "text" : "Parola: casa\nCheia e la vecini"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Interfon",
+          "value" : "12"
+        }
+      ],
+      "text" : "Interfon: 12"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Interfon",
+          "value" : "1200"
+        }
+      ],
+      "text" : "Interfon: 1200"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Poarta",
+          "value" : "*1234"
+        }
+      ],
+      "text" : "Poarta: *1234"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola",
+          "value" : "Soare2024"
+        }
+      ],
+      "text" : "Parola: Soare2024 pentru oaspeți"
+    },
+    {
+      "found" : [
+        {
+          "label" : "PIN",
+          "value" : "1234"
+        }
+      ],
+      "text" : "Parola: vezi mai jos, PIN 1234"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Alarma",
+          "value" : "4321"
+        }
+      ],
+      "text" : "Alarma 4321, firma 0700000000"
+    },
+    {
+      "found" : [
+        {
+          "label" : "PIN",
+          "value" : "0000"
+        }
+      ],
+      "text" : "Parola Wi-Fi: (cod secret), PIN 0000"
+    },
+    {
+      "found" : [
 
       ],
       "text" : "Schimbă parola"
@@ -371,6 +461,132 @@
 
       ],
       "text" : "Cod reducere VARA2026"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Alarmă: instalată de firmă"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Acces: din curte"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Parola - vezi agenda"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Parola: casa mea mare"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Parola: -"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Poarta: 1200 lei"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Poarta: 1.200,50 lei."
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Poarta: 350€"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Interfon 1500 lei"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Interfon 1500 de lei"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Interfonul costă 1500 euro"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Alarmă revizie: 12.05.2027"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Alarmă revizie din 12 mai 2027"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Acces: 10:30"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Alarma: 0700000000"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Alarma: 0700 000 000"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Alarmă firmă +40700000000"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Parola Wi-Fi: (cod secret)"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Parola Wi-Fi: „(cod secret)”."
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "PIN (cod secret) card 5555"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "PIN:(cod secret)"
     }
   ],
   "identifierNames" : [
@@ -394,8 +610,19 @@
     "codul",
     "code"
   ],
+  "mark" : "(cod secret)",
+  "moneyWords" : [
+    "lei",
+    "leu",
+    "ron",
+    "eur",
+    "euro",
+    "€",
+    "usd",
+    "$"
+  ],
   "mostWordsBetween" : 3,
-  "rule" : "A text holds a code where a word that names one (CodeWords, looks-like-code.json's words, read with CodeWords.namesACode word by word, or two words together for a form of two) has a value after it on its line. The text is read in words apart by whitespace, each with its line; a word with \":\" or \"=\" inside is cut after the first one that has something after it, unless digits stand on both sides. The name starts at that word, with the word before it when that is one of leads (compared folded, letters and digits only); further words that name a code go on with it, and so do up to mostWordsBetween other words, joiners at its end left out. After a separator (a word of two characters or more ending in \":\" or \"=\", or one of separators alone) the next word is the value, even on a later line; without one a word is the value when, without the quotes before it and the punctuation after it (the characters ”“\"'»,;. and a \")\" with no \"(\" before it), it has at least shortestBareValue characters, is no day (d.m.y with . / or -), no time (h:mm) and no year 19xx or 20xx after one of beforeAYear, and has a digit, a letter with one of valueSymbols, or a capital after its first character with a small letter too. Nothing is found when one of identifierNames stands, as whole words, in the text from the name's first word to the value (the value is that identifier's), when a word of the name ends in , . ; ! or ? without a separator, when the value isn't on the name's line without one, or when more than mostWordsBetween other words come first. The label is the text from the name's first word to its last, the punctuation at its end left out, its first letter a capital; the value the text where it stands. Reading goes on after the value, or after the code's word when none was found. The label ends before its first digit (a code's word with digits glued to it keeps the letters before them), and a find whose label, compared letters and digits only, holds its value is left out.",
+  "rule" : "A text holds a code where a word that names one (CodeWords, looks-like-code.json's words, read with CodeWords.namesACode word by word, or two words together for a form of two) has a value after it on its line. The text is read in words apart by whitespace, each with its line; mark, wherever it stands, is part of one word with what stands against it; a word with \":\" or \"=\" inside is cut after the first one that has something after it, unless digits stand on both sides. The name starts at that word, with the word before it when that is one of leads (compared folded, letters and digits only); further words that name a code go on with it, and so do up to mostWordsBetween other words, joiners at its end left out. A word looks like a code when, without the quotes before it and the punctuation after it (the characters ”“\"'»,;. and a \")\" with no \"(\" before it), it has at least shortestBareValue characters and has a digit, a letter with one of valueSymbols, or a capital after its first character with a small letter too. After a separator (a word of two characters or more ending in \":\" or \"=\", or one of separators alone) the next word, even on a later line, is the value when it looks like a code or stands alone: it has a letter or a digit and is the last on its line, or has , ; or . after it. When it is neither, that name has no value. Without a separator the first word that looks like a code is the value. Never a value, with a separator or without: a day (d.m.y with . / or -, or any part of a day written in the line, in words too), a time (h:mm), a year 19xx or 20xx after one of beforeAYear, a number followed by one of moneyWords, against it or as the next word, \"de\" between them left out, any part of a phone number written in the line, one that starts with + or 0. A word that holds mark is never a value or part of a name, and a name that comes to it has no value (its code was kept). Nothing is found when one of identifierNames stands, as whole words, in the text from the name's first word to the value (the value is that identifier's), when a word of the name ends in , . ; ! or ? without a separator, when the value isn't on the name's line without one, or when more than mostWordsBetween other words come first. The label is the text from the name's first word to its last, the punctuation at its end left out, its first letter a capital; the value the text where it stands. Reading goes on after the value, or after the code's word when none was found. The label ends before its first digit (a code's word with digits glued to it keeps the letters before them), and a find whose label, compared letters and digits only, holds its value is left out.",
   "separators" : [
     ":",
     "=",

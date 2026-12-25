@@ -13,14 +13,21 @@ import Foundation
 ///    with „cod” or „codul” just before it („Cod alarmă”). Further words that name a code go on
 ///    with it („Parola Wi-Fi”), and so do up to `mostWordsBetween` other words before the value
 ///    („Parola de la router”), joining words at its end („e”, „este”) left out of the name.
-/// 2. **The value** is one word. After a separator (a word ending in „:” or „=”, or a „:”, „=”
-///    or dash alone) it is the next word, even on the next line. Without one it has to look like a
-///    code: at least `shortestBareValue` characters, with a digit, a symbol among letters or a
-///    capital inside a word in small letters („Soare2024”, „SoareMare”), never a day („12.05.2024”),
-///    a time („10:30”) or a year after „în” („parola schimbată în 2024”).
-/// 3. **Nothing** when the name's line ends in a sentence („parola, …”, „parola.”), when more than
+/// 2. **The value** is one word that looks like a code: at least `shortestBareValue` characters,
+///    with a digit, a symbol among letters or a capital inside a word in small letters
+///    („Soare2024”, „SoareMare”). After a separator (a word ending in „:” or „=”, or a „:”, „=” or
+///    dash alone) it is the next word, even on the next line, and there any other word counts too
+///    when it stands alone: the last on its line, or before „,” „;” or „.” („Parola: casa”, never
+///    „Alarmă: instalată de firmă”).
+/// 3. **Never** a day („12.05.2024”, „12 mai 2027”), a time („10:30”), a year after „în” („parola
+///    schimbată în 2024”), an amount with its currency („1200 lei”, „1500 de lei”) or a phone
+///    number, by the app's own readers (`RomanianFieldExtractor`, `RomanianNumber.statesMoney`).
+/// 4. **Nothing** when the name's line ends in a sentence („parola, …”, „parola.”), when more than
 ///    `mostWordsBetween` words come first, or when a word with a digit too short for a value
 ///    stands where it would be („de 3 luni”).
+///
+/// The `mark` left where a kept code stood is never a value nor part of a name: a name it stands
+/// after is done („Parola Wi-Fi: (cod secret)”).
 ///
 /// A word with „:” or „=” inside is two words there („PIN:1234”), unless digits stand on both
 /// sides („10:30”). Quotes around the value and „,” „;” „.” „)” after it stay in the text.
@@ -54,6 +61,10 @@ public enum CodesInText {
     public static let mostWordsBetween = 3
     /// How long a value with no separator before it has to be: a PIN's four digits.
     public static let shortestBareValue = 4
+
+    /// What stands in a text where a code kept as a secret was (`CodeKeepingWording.leftInText`),
+    /// read as one word.
+    public static var mark: String { CodeKeepingWording.leftInText }
 
     /// Every code in `text`, in order.
     public static func find(in text: String) -> [Found] {
@@ -90,9 +101,10 @@ public enum CodesInText {
 
     /// The tokens of a code's word at `index`: one, or two for a word written in two („Wi Fi”).
     private static func nameStarting(at index: Int, in tokens: [Token]) -> Range<Int>? {
+        guard !tokens[index].holdsTheMark else { return nil }
         if CodeWords.namesACode(String(tokens[index].text)) { return index..<(index + 1) }
         let next = index + 1
-        guard next < tokens.count, tokens[next].line == tokens[index].line,
+        guard next < tokens.count, tokens[next].line == tokens[index].line, !tokens[next].holdsTheMark,
               !CodeWords.namesACode(String(tokens[next].text)),
               CodeWords.namesACode("\(tokens[index].text) \(tokens[next].text)") else { return nil }
         return index..<(next + 1)
@@ -114,8 +126,11 @@ public enum CodesInText {
         while index < tokens.count {
             let token = tokens[index]
             if token.line != tokens[index - 1].line, !separated { return nil }
+            // Its code was kept already: the name is done.
+            if token.holdsTheMark { return nil }
             if separated {
-                guard let range = token.valueRange else { return nil }
+                guard let range = token.valueRange, !isSomethingElse(range, at: index, in: tokens),
+                      looksLikeACode(token.source[range]) || standsAlone(range, at: index, in: tokens) else { return nil }
                 return Value(token: index, range: range, nameEnd: trimmingJoiners(nameEnd, tokens))
             }
             if separators.contains(String(token.text)) {
@@ -125,7 +140,8 @@ public enum CodesInText {
             }
             if CodeWords.namesACode(String(token.text)) {
                 nameEnd = index + 1
-            } else if let range = token.valueRange, looksLikeAValue(token, range, after: tokens[index - 1]) {
+            } else if let range = token.valueRange, looksLikeACode(token.source[range]),
+                      !isSomethingElse(range, at: index, in: tokens) {
                 return Value(token: index, range: range, nameEnd: trimmingJoiners(nameEnd, tokens))
             } else {
                 between += 1
@@ -145,11 +161,14 @@ public enum CodesInText {
     private static func holdsAnIdentifiersName(_ tokens: ArraySlice<Token>) -> Bool {
         guard let first = tokens.first, let last = tokens.last else { return false }
         let between = String(first.source[first.range.lowerBound..<last.range.upperBound])
-        return identifierNames.contains { RomanianText.containsWord($0, in: between, as: .word) }
+        let folded = RomanianText.fold(between)
+        return identifiers.contains { $0.isFound(inFolded: folded) }
     }
 
     /// The names of what identifies a contract rather than opens something: a subscription's codes.
     public static var identifierNames: [String] { SubscriptionCode.allCases.map(\.label) }
+    /// The same names, compiled once and looked for in many texts.
+    private static let identifiers = identifierNames.map { RomanianText.Keyword($0, as: .word) }
 
     private static func trimmingJoiners(_ end: Int, _ tokens: [Token]) -> Int {
         var end = end
@@ -157,16 +176,62 @@ public enum CodesInText {
         return end
     }
 
-    private static func looksLikeAValue(_ token: Token, _ range: Range<String.Index>, after previous: Token) -> Bool {
-        let value = token.source[range]
+    /// Whether a word looks like a code wherever it stands: long enough, with a digit, a symbol
+    /// among letters or a capital inside a word in small letters.
+    private static func looksLikeACode(_ value: Substring) -> Bool {
         guard value.count >= shortestBareValue else { return false }
-        if value.wholeMatch(of: #/\d{1,4}[.\/\-]\d{1,2}[.\/\-]\d{1,4}/#) != nil { return false }
-        if value.wholeMatch(of: #/\d{1,2}:\d{2}/#) != nil { return false }
-        if value.wholeMatch(of: #/(19|20)\d\d/#) != nil,
-           beforeAYear.contains(RomanianText.fold(String(previous.text))) { return false }
         if value.contains(where: \.isNumber) { return true }
         if value.contains(where: \.isLetter), value.contains(where: { valueSymbols.contains($0) }) { return true }
         return value.dropFirst().contains(where: \.isUppercase) && value.contains(where: \.isLowercase)
+    }
+
+    /// Whether the word at `index` is all its name's separator is followed by: the last on its
+    /// line, or with „,” „;” or „.” after it.
+    private static func standsAlone(_ range: Range<String.Index>, at index: Int, in tokens: [Token]) -> Bool {
+        let token = tokens[index]
+        guard token.source[range].contains(where: { $0.isLetter || $0.isNumber }) else { return false }
+        if token.source[range.upperBound..<token.range.upperBound].contains(where: { ",;.".contains($0) }) { return true }
+        return index + 1 == tokens.count || tokens[index + 1].line != token.line
+    }
+
+    /// Whether what stands at `range`, in the word at `index`, says something other than a code
+    /// wherever it stands: a day, a time, a year after a word that makes it one, an amount with its
+    /// currency, a phone number, or a part of one of them.
+    private static func isSomethingElse(_ range: Range<String.Index>, at index: Int, in tokens: [Token]) -> Bool {
+        let token = tokens[index]
+        let value = token.source[range]
+        guard value.contains(where: \.isNumber) else { return false }
+        if value.wholeMatch(of: #/\d{1,4}[.\/\-]\d{1,2}[.\/\-]\d{1,4}/#) != nil { return true }
+        if value.wholeMatch(of: #/\d{1,2}:\d{2}/#) != nil { return true }
+        if value.wholeMatch(of: #/(19|20)\d\d/#) != nil,
+           beforeAYear.contains(RomanianText.fold(String(tokens[index - 1].text))) { return true }
+        return statesMoney(range, at: index, in: tokens) || isPartOfADayOrAPhone(range, of: token)
+    }
+
+    /// „1200 lei”, „1500 de lei”, „350€”: the number and the word after it, „de” between them left out.
+    private static func statesMoney(_ range: Range<String.Index>, at index: Int, in tokens: [Token]) -> Bool {
+        let token = tokens[index]
+        let value = token.source[range]
+        if RomanianNumber.statesMoney(String(value)) { return true }
+        var next = index + 1
+        if next < tokens.count, RomanianText.fold(String(tokens[next].text)) == "de" { next += 1 }
+        guard range.upperBound == token.range.upperBound, next < tokens.count, tokens[next].line == token.line else { return false }
+        let letters = tokens[next].text.prefix { $0.isLetter }
+        return RomanianNumber.statesMoney("\(value) \(letters.isEmpty ? tokens[next].text.prefix(1) : letters)")
+    }
+
+    /// By the readers capture reads days and phone numbers with, over the word's whole line, since
+    /// both may be written in several words („0722 000 000”). A short number („*1234”) is as likely a
+    /// keypad's code, so it isn't counted as a phone's.
+    private static func isPartOfADayOrAPhone(_ range: Range<String.Index>, of token: Token) -> Bool {
+        let source = token.source
+        let end = source[range.upperBound...].firstIndex(where: \.isNewline) ?? source.endIndex
+        let line = String(source[token.lineStart..<end])
+        let start = line.index(line.startIndex, offsetBy: source.distance(from: token.lineStart, to: range.lowerBound))
+        let place = start..<line.index(start, offsetBy: source.distance(from: range.lowerBound, to: range.upperBound))
+        let days = RomanianFieldExtractor.dates(inLine: line, index: 0).map(\.range)
+        let phones = RomanianFieldExtractor.phoneMatches(inLine: line).filter { !$0.phone.hasPrefix("*") }.map(\.range)
+        return (days + phones).contains { $0.overlaps(place) }
     }
 
     /// The name in the text's words up to the first digit, which may be part of a code
@@ -186,11 +251,14 @@ public enum CodesInText {
         return label.prefix(1).uppercased() + label.dropFirst()
     }
 
-    /// A word of the text, apart from the next by spaces, with the line it is on.
+    /// A word of the text, apart from the next by spaces, with the line it is on. The mark of a code
+    /// kept before is one word, whatever stands against it.
     private struct Token {
         let source: String
         let range: Range<String.Index>
         let line: Int
+        let lineStart: String.Index
+        let holdsTheMark: Bool
         var text: Substring { source[range] }
 
         var endsInSeparator: Bool { text.count > 1 && (text.hasSuffix(":") || text.hasSuffix("=")) }
@@ -213,18 +281,33 @@ public enum CodesInText {
         }
 
         static func split(_ text: String) -> [Token] {
+            let mark = CodesInText.mark
             var tokens: [Token] = []
             var line = 0
+            var lineStart = text.startIndex
             var index = text.startIndex
             while index < text.endIndex {
-                if text[index].isNewline { line += 1 }
+                if text[index].isNewline {
+                    line += 1
+                    lineStart = text.index(after: index)
+                }
                 guard !text[index].isWhitespace else {
                     index = text.index(after: index)
                     continue
                 }
                 var end = index
-                while end < text.endIndex, !text[end].isWhitespace { end = text.index(after: end) }
-                tokens += parts(of: index..<end, in: text).map { Token(source: text, range: $0, line: line) }
+                var holdsTheMark = false
+                while end < text.endIndex, !text[end].isWhitespace {
+                    if text[end] == mark.first, text[end...].hasPrefix(mark) {
+                        holdsTheMark = true
+                        end = text.index(end, offsetBy: mark.count)
+                    } else {
+                        end = text.index(after: end)
+                    }
+                }
+                tokens += parts(of: index..<end, in: text).map {
+                    Token(source: text, range: $0, line: line, lineStart: lineStart, holdsTheMark: holdsTheMark && text[$0].contains(mark))
+                }
                 index = end
             }
             return tokens

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import DosarCuSina
 
@@ -28,7 +29,8 @@ struct CodesInTextVectorsTests {
 
     /// Texts that hold a code, with the row each one offers: a separator or none, the name's
     /// other words, a joining word, a value on the next line, quotes and punctuation around it,
-    /// two in one note.
+    /// two in one note; a plain word only where it stands alone after its separator; a number with no
+    /// currency, or beside a phone number that is one; what comes after a code kept before.
     static let holding: [(text: String, rows: [(label: String, value: String)])] = [
         ("Parola Wi-Fi: Soare2024", [("Parola Wi-Fi", "Soare2024")]),
         ("parola wifi e Soare2024", [("Parola wifi", "Soare2024")]),
@@ -52,11 +54,23 @@ struct CodesInTextVectorsTests {
         ("PUK: 12345678\nPIN: 0000", [("PUK", "12345678"), ("PIN", "0000")]),
         ("Poarta garaj 4444, interfon 5555", [("Poarta garaj", "4444"), ("Interfon", "5555")]),
         ("PIN: 2024", [("PIN", "2024")]),
+        ("Parola: casa, cheia e la vecini", [("Parola", "casa")]),
+        ("Parola: „casa”. Cheia e la vecini", [("Parola", "casa")]),
+        ("Parola: casa\nCheia e la vecini", [("Parola", "casa")]),
+        ("Interfon: 12", [("Interfon", "12")]),
+        ("Interfon: 1200", [("Interfon", "1200")]),
+        ("Poarta: *1234", [("Poarta", "*1234")]),
+        ("Parola: Soare2024 pentru oaspeți", [("Parola", "Soare2024")]),
+        ("Parola: vezi mai jos, PIN 1234", [("PIN", "1234")]),
+        ("Alarma 4321, firma 0700000000", [("Alarma", "4321")]),
+        ("Parola Wi-Fi: (cod secret), PIN 0000", [("PIN", "0000")]),
     ]
 
     /// Texts that hold no code: a code's word alone or with words that aren't one, a day, a time,
     /// a year after „în”, a short number, a sentence that ends first, a name that would hold the
-    /// value, a value an identifier's name stands before, identifiers („Cod client”, „Cod POD”).
+    /// value, a value an identifier's name stands before, identifiers („Cod client”, „Cod POD”);
+    /// after a separator, a word that goes on into a sentence; an amount, a day or a phone number,
+    /// with a separator or without; a name whose code was kept already.
     static let without = [
         "Schimbă parola",
         "parola expiră lunar",
@@ -84,6 +98,27 @@ struct CodesInTextVectorsTests {
         "Cod CLC DEGCLC000000",
         "Cod de bare 5940000000000",
         "Cod reducere VARA2026",
+        "Alarmă: instalată de firmă",
+        "Acces: din curte",
+        "Parola - vezi agenda",
+        "Parola: casa mea mare",
+        "Parola: -",
+        "Poarta: 1200 lei",
+        "Poarta: 1.200,50 lei.",
+        "Poarta: 350€",
+        "Interfon 1500 lei",
+        "Interfon 1500 de lei",
+        "Interfonul costă 1500 euro",
+        "Alarmă revizie: 12.05.2027",
+        "Alarmă revizie din 12 mai 2027",
+        "Acces: 10:30",
+        "Alarma: 0700000000",
+        "Alarma: 0700 000 000",
+        "Alarmă firmă +40700000000",
+        "Parola Wi-Fi: (cod secret)",
+        "Parola Wi-Fi: „(cod secret)”.",
+        "PIN (cod secret) card 5555",
+        "PIN:(cod secret)",
     ]
 
     @Test("shared/test-vectors/secret-rows/codes-in-text.json is up to date with CodesInText")
@@ -115,6 +150,26 @@ struct CodesInTextVectorsTests {
         for text in Self.without { #expect(CodesInText.find(in: text).isEmpty, "\(text) holds no code") }
     }
 
+    @Test("What is left of a text once its codes are kept holds no code, so nothing is offered twice")
+    func nothingIsLeftToKeep() {
+        for (text, _) in Self.holding {
+            let left = AssetActions.text(text, without: CodesInText.find(in: text))
+            #expect(CodesInText.find(in: left).isEmpty, "\(left)")
+        }
+    }
+
+    @Test("Reading many texts makes each pattern once, however many texts and words there are")
+    func patternsAreMadeOnce() {
+        let texts = Self.holding.map(\.text) + Self.without
+        // The first reading makes them; every one after it runs what was made.
+        for text in texts { _ = CodesInText.find(in: text) }
+        let made = Mutex(0)
+        TextPattern.$whenMade.withValue({ _ in made.withLock { $0 += 1 } }) {
+            for text in texts { _ = CodesInText.find(in: text) }
+        }
+        #expect(made.withLock { $0 } == 0)
+    }
+
     @Test("A code's word is one of CodeWords, the words a row's name is read by, and its name holds no digit")
     func oneWordList() {
         for (text, _) in Self.holding {
@@ -132,17 +187,25 @@ struct CodesInTextVectorsTests {
             A text holds a code where a word that names one (CodeWords, looks-like-code.json's words, \
             read with CodeWords.namesACode word by word, or two words together for a form of two) has a \
             value after it on its line. The text is read in words apart by whitespace, each with its \
-            line; a word with ":" or "=" inside is cut after the first one that has something after it, \
+            line; mark, wherever it stands, is part of one word with what stands against it; a word with \
+            ":" or "=" inside is cut after the first one that has something after it, \
             unless digits stand on both sides. The name starts at that word, with the word before it \
             when that is one of leads (compared folded, letters and digits only); further words that \
             name a code go on with it, and so do up to mostWordsBetween other words, joiners at its end \
-            left out. After a separator (a word of two characters or more ending in ":" or "=", or one \
-            of separators alone) the next word is the value, even on a later line; without one a word \
-            is the value when, without the quotes before it and the punctuation after it (the \
-            characters ”“"'»,;. and a ")" with no "(" before it), it has at least shortestBareValue \
-            characters, is no day (d.m.y with . / or -), no time (h:mm) and no year 19xx or 20xx \
-            after one of beforeAYear, and has a digit, a letter with one of valueSymbols, or a capital \
-            after its first character with a small letter too. Nothing is found when one of \
+            left out. A word looks like a code when, without the quotes before it and the punctuation \
+            after it (the characters ”“"'»,;. and a ")" with no "(" before it), it has at least \
+            shortestBareValue characters and has a digit, a letter with one of valueSymbols, or a \
+            capital after its first character with a small letter too. After a separator (a word of two \
+            characters or more ending in ":" or "=", or one of separators alone) the next word, even on \
+            a later line, is the value when it looks like a code or stands alone: it has a letter or a \
+            digit and is the last on its line, or has , ; or . after it. When it is neither, that name \
+            has no value. Without a separator the first word that looks like a code is the value. Never \
+            a value, with a separator or without: a day (d.m.y with . / or -, or any part of a day \
+            written in the line, in words too), a time (h:mm), a year 19xx or 20xx after one of \
+            beforeAYear, a number followed by one of moneyWords, against it or as the next word, "de" \
+            between them left out, any part of a phone number written in the line, one that starts with \
+            + or 0. A word that holds mark is never a value or part of a name, and a name that comes to \
+            it has no value (its code was kept). Nothing is found when one of \
             identifierNames stands, as whole words, in the text from the name's first word to the \
             value (the value is that identifier's), when a word of the \
             name ends in , . ; ! or ? without a separator, when the value isn't on the name's line \
@@ -158,6 +221,8 @@ struct CodesInTextVectorsTests {
             "leads": .array(CodesInText.leads.map(JSONValue.string)),
             "identifierNames": .array(CodesInText.identifierNames.map(JSONValue.string)),
             "joiners": .array(CodesInText.joiners.map(JSONValue.string)),
+            "mark": .string(CodesInText.mark),
+            "moneyWords": .array(RomanianNumber.moneyWords.map(JSONValue.string)),
             "beforeAYear": .array(CodesInText.beforeAYear.map(JSONValue.string)),
             "separators": .array(CodesInText.separators.map(JSONValue.string)),
             "valueSymbols": .string(CodesInText.valueSymbols),

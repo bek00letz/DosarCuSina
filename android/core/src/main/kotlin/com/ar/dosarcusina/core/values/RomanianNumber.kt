@@ -237,9 +237,12 @@ object RomanianNumber {
         return TextRules.trimming(value, TextRules::isWhitespace)
     }
 
+    /** The words and signs that make a number an amount of money, folded. */
+    val moneyWords: List<String> = listOf("lei", "leu", "ron", "eur", "euro", "€", "usd", "$")
+
     /** Units a kind may carry after its number, folded; measured ones from the unit catalog, in every spelling. */
     private fun units(kind: NumberKind): List<String> = when (kind) {
-        NumberKind.MONEY -> listOf("lei", "leu", "ron", "eur", "euro", "€", "usd", "$")
+        NumberKind.MONEY -> moneyWords
         NumberKind.KILOMETRES -> MeasurementUnit.KILOMETRES.spellings.toList()
         NumberKind.METER_INDEX -> MeasurementUnit.METER_UNITS.flatMap { it.spellings }
         NumberKind.COUNT -> emptyList()
@@ -258,6 +261,15 @@ object RomanianNumber {
             kept.takeUnless { last != null && TextRules.isLetter(last) }
         } ?: text
     }
+}
+
+/**
+ * Whether [text] states an amount: a number read as money with one of [RomanianNumber.moneyWords] after it
+ * („1.500 lei”, „350€”). A number alone states none.
+ */
+fun RomanianNumber.statesMoney(text: String): Boolean {
+    val folded = MeasurementUnit.fold(text)
+    return moneyWords.any(folded::endsWith) && value(text, NumberKind.MONEY) != null
 }
 
 /**

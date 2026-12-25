@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.core.text
 
 import com.ar.dosarcusina.core.values.MachineText
+import com.ar.dosarcusina.core.values.RomanianNumber
 import com.ar.dosarcusina.core.values.VectorFolder
 import com.ar.dosarcusina.core.values.bool
 import com.ar.dosarcusina.core.values.int
@@ -64,6 +65,8 @@ class SecretRowVectorsTest {
         assertEquals(rule.int("mostWordsBetween"), CodesInText.MOST_WORDS_BETWEEN)
         assertEquals(rule.int("shortestBareValue"), CodesInText.SHORTEST_BARE_VALUE)
         assertEquals(rule.texts("identifierNames"), CodesInText.identifierNames)
+        assertEquals(rule.text("mark"), CodesInText.mark)
+        assertEquals(rule.texts("moneyWords"), RomanianNumber.moneyWords)
     }
 
     @TestFactory
@@ -76,6 +79,8 @@ class SecretRowVectorsTest {
             val found = CodesInText.find(text)
             assertEquals(expected, found.map { it.label to it.value })
             found.forEach { assertEquals(it.value, text.substring(it.start, it.end), "Its place in the text") }
+            val left = CodesInText.replacing(text, found, CodesInText.mark)
+            assertEquals(emptyList<CodesInText.Found>(), CodesInText.find(left), "Once kept, nothing is offered twice")
         }
 
     @Test
