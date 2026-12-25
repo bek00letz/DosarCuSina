@@ -3,7 +3,7 @@ title: "Ajutor – Dosar cu Șină"
 heading: "Ajutor"
 description: "Răspunsuri la întrebările obișnuite despre Dosar cu Șină, pe iPhone și pe Android, și unde ceri ajutor sau raportezi o problemă."
 lead: "Dosar cu Șină e dosarul cu șină de pe telefon: actele, termenele și facturile casei, cu amintiri la timp. E gratuită, pe iPhone și pe Android, și merge fără cont și fără internet."
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 ## Întrebări dese

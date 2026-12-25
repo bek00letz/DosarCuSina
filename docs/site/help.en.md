@@ -3,7 +3,7 @@ title: "Help – Dosar cu Șină"
 heading: "Help"
 description: "Answers to common questions about Dosar cu Șină, on iPhone and Android, and where to ask for help or report a problem."
 lead: "Dosar cu Șină is the household’s paper binder, on the phone: documents, deadlines and bills, with reminders in good time. It’s free, on iPhone and Android, and works without an account and without the internet. The app is in Romanian."
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 ## Common questions

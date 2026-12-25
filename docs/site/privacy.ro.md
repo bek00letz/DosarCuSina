@@ -3,7 +3,7 @@ title: "Politica de confidențialitate – Dosar cu Șină"
 heading: "Politica de confidențialitate"
 description: "Ce face Dosar cu Șină cu datele tale, pe iPhone și pe Android: totul stă pe telefonul tău, fără cont, fără reclame și fără urmărire."
 lead: "Dosar cu Șină îți ține actele, termenele și facturile casei, pe iPhone și pe Android. Tot ce pui în el stă la tine: pe telefonul tău și, pe iPhone, dacă vrei, în iCloud-ul tău."
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 <div class="summary">

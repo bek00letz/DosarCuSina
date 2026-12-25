@@ -3,7 +3,7 @@ title: "Privacy policy – Dosar cu Șină"
 heading: "Privacy policy"
 description: "What Dosar cu Șină does with your data, on iPhone and Android: everything stays on your phone, with no account, no ads and no tracking."
 lead: "Dosar cu Șină keeps a household’s documents, deadlines and bills, on iPhone and on Android. Everything you put in it stays with you: on your phone and, on iPhone if you want, in your own iCloud."
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 <div class="summary">
