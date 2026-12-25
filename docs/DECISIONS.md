@@ -6,6 +6,16 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ---
 
+## 2026-12-25
+
+### A code typed in a note is offered a place of its own
+- **Decided (owner, its words):** under a saved note or an ordinary row that holds a code, both apps say so by the code's name („Nota pare să aibă un cod: „Parola Wi-Fi”.”) and offer „Păstrează-l ca cod secret”: a sealed row of the same section under Date importante, with „(cod secret)” left in the text. *Why:* people write a password where it comes to hand; a secret row is hidden, stays out of search and goes only into a backup with a password.
+- **Decided:** it is offered, never done by itself, and blocks nothing: it shows only what is saved, never while the person types. „Nu e un cod” puts it away on that phone until the record changes. *Why:* only the person knows whether a word is a code.
+- **Decided:** a name alone („Schimbă parola”) says nothing; there has to be a value beside it, and one an identifier's name stands before (a client code) is the identifier's. One rule finds codes on both phones, checked against the same answers (`shared/test-vectors/secret-rows/codes-in-text.json`).
+- **Decided:** where no section holds the note (a household deadline, a firm), the notice only says that codes live in a section. *Alternative not taken:* asking for a section there, one more choice in the middle of something else.
+- **Decided:** notes saved before are a suggestion in Urmează › Din timp, one for each section, never a correction. It names the section and how many codes, never the code, and says that backups made before keep the notes as they were.
+- **Decided:** the notice stands under the note where a page draws it, and in Date importante where it doesn't: on the iPhone a section's and a document's page, on Android a document's.
+
 ## 2026-12-24
 
 ### A visit, „Am rezolvat” and a document being read come back too
