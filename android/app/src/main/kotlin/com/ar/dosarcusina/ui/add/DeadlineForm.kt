@@ -1,7 +1,5 @@
 package com.ar.dosarcusina.ui.add
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.ar.dosarcusina.app.drafts.FormDrafts
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.v3.FieldValues
@@ -32,6 +31,11 @@ import com.ar.dosarcusina.store.obligations.DeadlineChoice
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.schema.keptValues
+import com.ar.dosarcusina.ui.drafts.DeadlineFormKept
+import com.ar.dosarcusina.ui.drafts.FormDraft
+import com.ar.dosarcusina.ui.drafts.FormDraftColumn
+import com.ar.dosarcusina.ui.drafts.KeepsDraft
+import com.ar.dosarcusina.ui.drafts.rememberFormDraft
 import com.ar.dosarcusina.ui.ds.DSChoiceField
 import com.ar.dosarcusina.ui.ds.DSDateField
 import com.ar.dosarcusina.ui.ds.DSDiscardGuard
@@ -126,7 +130,21 @@ internal fun DeadlineFormContent(
     var saveError by rememberDraft<String?>(asset.id) { null }
     var exampleQuestion by rememberDraft<ExampleSectionQuestion?>(asset.id) { null }
 
-    LaunchedEffect(draft) { onHasChanges(draft.hasChanges()) }
+    // Against the form as it opened: what the discard guard asks about and the draft keeps.
+    val blank by rememberDraft(asset.id) { draft }
+    val hasChanges = draft != blank
+    val key = FormDrafts.Key(FormDrafts.Form.NEW_DEADLINE, asset.id).takeUnless { asset.isExample }
+    val kept = rememberFormDraft(key, DeadlineFormKept.codec)
+    KeepsDraft(
+        kept,
+        FormDraft.Shown(
+            value = draft,
+            hasChanges = hasChanges,
+            kept = { DeadlineFormKept.kept(it) },
+            putBack = { draft = it.offeredIn(available) },
+        ),
+    )
+    LaunchedEffect(hasChanges) { onHasChanges(hasChanges) }
     val selectedBlueprint = available.firstOrNull { it.key == draft.blueprintKey }
 
     val permissionGate = rememberReminderPermissionGate()
@@ -145,7 +163,12 @@ internal fun DeadlineFormContent(
         saveError = null
         val shown = draft
         val blueprint = selectedBlueprint
-        saves.run(binder, save = { saveDeadline(binder, asset, shown, blueprint) }, keep = {})
+        saves.run(
+            binder,
+            save = { saveDeadline(binder, asset, shown, blueprint) },
+            keep = {},
+            ended = { saved -> if (saved) kept.finish() },
+        )
     }
 
     // A deadline reminds: the first one saved explains the notification question first.
@@ -168,6 +191,7 @@ internal fun DeadlineFormContent(
         available = available,
         selectedBlueprint = selectedBlueprint,
         draft = draft,
+        kept = kept,
         values = values,
         today = today,
         onDraftChange = { draft = it },
@@ -185,6 +209,7 @@ private fun DeadlineScaffold(
     available: List<ObligationBlueprint>,
     selectedBlueprint: ObligationBlueprint?,
     draft: DeadlineDraft,
+    kept: FormDraft<*>,
     values: FieldValues,
     today: CalendarDay,
     onDraftChange: (DeadlineDraft) -> Unit,
@@ -202,14 +227,14 @@ private fun DeadlineScaffold(
         },
     ) { innerPadding ->
         DSRevealsValidation(reveal = DSValidationReveal(revealAttempt)) {
-            Column(
+            FormDraftColumn(
+                draft = kept,
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(innerPadding)
                     .padding(horizontal = DSSpace.m, vertical = DSSpace.m)
                     .dsReadableWidth(),
-                verticalArrangement = Arrangement.spacedBy(DSSpace.m),
             ) {
                 saveError?.let { msg -> DSNotice(kind = DSNoticeKind.ERROR, title = msg) }
                 if (available.isNotEmpty()) {

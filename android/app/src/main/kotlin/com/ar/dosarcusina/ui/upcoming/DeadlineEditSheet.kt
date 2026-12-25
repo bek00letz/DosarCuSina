@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.ar.dosarcusina.app.drafts.FormDrafts
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.v3.ReminderProfile
 import com.ar.dosarcusina.core.deadlines.defaultProfile
@@ -32,6 +33,11 @@ import com.ar.dosarcusina.store.obligations.DeadlineEdit
 import com.ar.dosarcusina.store.obligations.DeadlineReminders
 import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.schema.Obligation
+import com.ar.dosarcusina.ui.drafts.DeadlineEditKept
+import com.ar.dosarcusina.ui.drafts.FormDraft
+import com.ar.dosarcusina.ui.drafts.FormDraftColumn
+import com.ar.dosarcusina.ui.drafts.KeepsDraft
+import com.ar.dosarcusina.ui.drafts.rememberFormDraft
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSCenteredScroll
 import com.ar.dosarcusina.ui.ds.DSCheckRow
@@ -97,12 +103,20 @@ private fun LoadedDeadlineEditSheet(
     // What the sheet opened with, kept as long as it is up, like the draft: a save elsewhere meanwhile
     // (another device, a reminder) never moves it, so only what the person changed here is written
     // (`ObligationActions.edit` lays each changed part over what is stored then).
-    val start by rememberDraft(obligation.id) { DeadlineEdit.of(snap, obligation, zone) }
+    var start by rememberDraft(obligation.id) { DeadlineEdit.of(snap, obligation, zone) }
     val restorable = remember(snap, obligation) { DeadlineReminders.restorable(snap, obligation) }
     // How exactly its day is known: a month-only one (a first-aid kit) is picked and said as its month.
     val precision = remember(snap, obligation) { DeadlineCategory.duePrecision(snap, obligation) }
     var draft by rememberDraft(obligation.id) { start }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
+    val key = FormDrafts.Key(FormDrafts.Form.DEADLINE_EDIT, obligation.id).takeUnless { obligation.isExample }
+    val kept = rememberFormDraft(key, DeadlineEditKept.codec)
+    val putBack: (DeadlineEditKept) -> Unit = { back ->
+        val over = back.puttingBack(opened = DeadlineEdit.of(snap, obligation, zone))
+        start = over.start
+        draft = over.edit
+    }
+    KeepsDraft(kept, FormDraft.Shown(DeadlineEditKept(draft, start), draft != start, { it.kept() }, putBack))
     val saves = rememberFormSaves<Unit>(obligation.id)
     // What the form says after a save (a question, why it failed) comes back with it too.
     var failure by rememberDraft<String?>(obligation.id) { null }
@@ -129,6 +143,7 @@ private fun LoadedDeadlineEditSheet(
             save = { EditSaved(binder.obligations.edit(obligation, edited, from)) },
             toast = { saved -> saved.receipt?.let { undoToast(editedToast(edited, from, precision), it) } },
             keep = {},
+            ended = { saved -> if (saved) kept.finish() },
         )
     }
     val saveEdit: () -> Unit = saveEdit@{
@@ -149,7 +164,7 @@ private fun LoadedDeadlineEditSheet(
     Column(modifier = Modifier.fillMaxSize()) {
         DSSheetTopBar(title = Word.app("Editează termenul").written())
         DeadlineEditBody(
-            draft, start, { draft = it }, restorable, precision, usualMinute, reveal, isSaving, failure, saveEdit,
+            draft, start, kept, { draft = it }, restorable, precision, usualMinute, reveal, isSaving, failure, saveEdit,
         )
     }
 }
@@ -158,6 +173,7 @@ private fun LoadedDeadlineEditSheet(
 private fun DeadlineEditBody(
     draft: DeadlineEdit,
     start: DeadlineEdit,
+    kept: FormDraft<*>,
     onDraftChange: (DeadlineEdit) -> Unit,
     restorable: ReminderProfile?,
     precision: DuePrecision,
@@ -178,10 +194,7 @@ private fun DeadlineEditBody(
     ) { padding ->
         DSRevealsValidation(reveal) {
             DSCenteredScroll(modifier = Modifier.padding(padding)) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(DSSpace.m),
-                    verticalArrangement = Arrangement.spacedBy(DSSpace.m),
-                ) {
+                FormDraftColumn(kept, Modifier.fillMaxWidth().padding(DSSpace.m)) {
                     failure?.let { DSNotice(DSNoticeKind.ERROR, it) }
                     IdentityAndScheduleCard(draft = draft, precision = precision, onDraftChange = onDraftChange)
                     ReminderPermissionNotice()

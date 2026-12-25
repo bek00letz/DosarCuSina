@@ -326,12 +326,16 @@ class StoreCaptureFilingPort(
         )
     }
 
-    override fun headsForProtectedPlace(review: CaptureReviewState, snap: BinderSnapshot): Boolean {
-        // A section the review names that is gone counts as locked: the store's review would only keep the paper.
-        val destination = review.destination
-        val isGone = destination is UiCaptureDestination.ExistingAsset &&
-            snap.all(Tables.assets).none { it.id == destination.assetId }
-        return isGone || CapturePlace.isProtected(toStoreReview(review, snap), snap, binder.binderLocks(snap))
+    override fun headsForProtectedPlace(review: CaptureReviewState, snap: BinderSnapshot): Boolean =
+        isGone(review, snap) || CapturePlace.isProtected(toStoreReview(review, snap), snap, binder.binderLocks(snap))
+
+    override fun placeCategories(review: CaptureReviewState, snap: BinderSnapshot): Set<String>? =
+        if (isGone(review, snap)) null else CapturePlace.categories(toStoreReview(review, snap), snap)
+
+    /** The review names a section that isn't there: the store's review would only keep the paper. */
+    private fun isGone(review: CaptureReviewState, snap: BinderSnapshot): Boolean {
+        val chosen = review.destination as? UiCaptureDestination.ExistingAsset ?: return false
+        return snap.all(Tables.assets).none { it.id == chosen.assetId }
     }
 
     override suspend fun prepare(

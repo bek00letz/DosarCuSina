@@ -153,6 +153,10 @@ fun CaptureCameraSheet(
  * Wraps [CaptureFlowView] inside a routed [DSSheet]. A filing's toast is on the shell already, shown as
  * its save ended (wherever the review was then); what else the capture ends with is shown here.
  * [onRemoveUnfiled] takes an earlier version's unfiled document out of De verificat.
+ *
+ * The document waits in De verificat until the person saves it or closes the sheet ([UnsavedCapture]);
+ * it is kept here, outside the lock its review is drawn behind, so a sheet that goes with its page when
+ * the lock comes back leaves it waiting.
  */
 @Composable
 fun CaptureFlowSheet(
@@ -162,10 +166,15 @@ fun CaptureFlowSheet(
     onRemoveUnfiled: (UUID) -> Unit = {},
 ) {
     val toasts = LocalToastCenter.current
-    DSSheet(visible = input != null, onDismissRequest = onDismiss) {
-        input?.let { active ->
-            CaptureFlowView(input = active, onRemoveUnfiled = onRemoveUnfiled) { result ->
-                onDismiss()
+    val unsaved = rememberUnsavedCapture(input)
+    val close = {
+        unsaved?.end()
+        onDismiss()
+    }
+    DSSheet(visible = input != null, onDismissRequest = close) {
+        if (input != null && unsaved != null) {
+            CaptureFlowView(input = input, unsaved = unsaved, onRemoveUnfiled = onRemoveUnfiled) { result ->
+                close()
                 when (result) {
                     is CaptureFlowResult.Filed -> Unit
                     is CaptureFlowResult.VisitSaved -> toasts?.show(result.toast)
@@ -201,7 +210,8 @@ fun PhotoFirstCaptureHost(
     var showSourceSheet by remember { mutableStateOf(false) }
     var showCameraSheet by rememberSaveable { mutableStateOf(false) }
     // The capture being reviewed, kept in memory through the activity being made again with its review
-    // (it holds the page's bytes or a link, never saved state): after Android closes the app, it starts empty.
+    // (it holds the page's bytes or a link, never saved state): after Android closes the app, its document
+    // waits in De verificat ([UnsavedCapture]).
     var activeInput by rememberDraft<CaptureFlowInput?>(CAPTURE_DRAFT, preferredAssetId, filesAsPersonalDocument) {
         null
     }

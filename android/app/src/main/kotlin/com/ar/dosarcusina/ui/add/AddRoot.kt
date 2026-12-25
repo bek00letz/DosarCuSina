@@ -108,10 +108,11 @@ fun AddRoot() {
     val shared by intake.state.collectAsState()
     // What waits is read for the locks of the categories it would go to, whether or not they have a
     // section yet: an item of a locked category names nothing until the lock is opened.
-    val lockedCategories = remember(snap, binderLocks, shared.previews) {
+    val lockedCategories = remember(snap, binderLocks, shared.previews, shared.items) {
         val keys = snap.all(Tables.templates).map { it.key } +
             snap.all(Tables.assets).map { it.templateKey } +
-            shared.previews.values.mapNotNull { it.categoryKey }
+            shared.previews.values.mapNotNull { it.categoryKey } +
+            shared.items.flatMap { it.capture?.headedFor.orEmpty() }
         val locks = BinderLocks.of(snap.all(Tables.templates), keys, binder.locks)
         keys.filter(locks::isLocked).toSet()
     }
@@ -132,8 +133,8 @@ fun AddRoot() {
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isOpeningInbox by remember { mutableStateOf(false) }
     // The review being made of what waits, kept in memory through the activity being made again (it
-    // holds the page's bytes). After Android closes the app, a shared item's review opens again from
-    // its id, which is saved; anything else starts empty.
+    // holds the page's bytes). After Android closes the app, a waiting item's review opens again from
+    // its id, which is saved.
     var inboxCaptureInput by rememberDraft<CaptureFlowInput?>(INBOX_CAPTURE_DRAFT) { null }
     var reopensItem by rememberSaveable { mutableStateOf<String?>(null) }
     var unreadableToRemove by remember { mutableStateOf<UnreadableInboxItem?>(null) }
@@ -201,20 +202,23 @@ fun AddRoot() {
         }
     }
 
-    /** „Șterge” on a row: out of De verificat, with „Anulează”. */
+    /** „Șterge” or „Renunță” on a row: out of De verificat, with „Anulează”. */
     fun dismiss(item: InboxItem) {
         val title = InboxWording.title(item, shared.previews[item.id], lockedCategories, isUnlocked)
         toasts?.show(intake.dismissal(item, title))
     }
 
-    /** Opens a shared item into capture: its review files it, and it leaves De verificat. */
+    /**
+     * Opens an item into capture: its review files it, and it leaves De verificat. One of the app's own
+     * goes on as it was started; a section gone since is left out, so its reading suggests the place.
+     */
     fun openShared(item: InboxItem) {
         if (isOpeningInbox) return
         isOpeningInbox = true
         errorMessage = null
         scope.launch {
             val row = intake.row(item, lockedCategories, isUnlocked)
-            val reason = Word.app("Deschide ce ai trimis").written()
+            val reason = InboxWording.unlockReason(item)
             if (row.isProtected && session.unlock(reason) != UnlockResult.SUCCESS) {
                 isOpeningInbox = false
                 reopensItem = null
@@ -226,8 +230,11 @@ fun AddRoot() {
                 // Opened, so its lock is open: the review names it as it is.
                 val title = InboxWording.title(item, shared.previews[item.id], emptySet(), isSessionUnlocked = true)
                 reopensItem = item.id.toString()
+                val sections = binder.snapshot.value.all(Tables.assets)
                 inboxCaptureInput = CaptureFlowInput(
                     payload = payload,
+                    preferredAssetId = item.capture?.sectionId?.takeIf { id -> sections.any { it.id == id } },
+                    filesAsPersonalDocument = item.capture?.filesAsPersonalDocument == true,
                     inboxItemTitle = title,
                     origin = CaptureOrigin.Shared(item.id),
                 )
@@ -447,16 +454,16 @@ private fun InboxAttachmentsCard(
 }
 
 /**
- * De verificat, as on the iPhone: what other apps shared, newest first, each row telling what it is
- * and when it came, opening its review; a long press offers „Verifică” and „Șterge”. What couldn't be
- * opened stays at the end, calmly, until it is removed.
+ * De verificat, as on the iPhone: what was started here and not saved, then what other apps shared, each
+ * newest first, each row telling what it is and since when, opening its review; a long press offers
+ * „Verifică” and „Renunță” or „Șterge”. What couldn't be opened stays at the end, calmly, until it is removed.
  */
 @Composable
 private fun SharedInboxCard(inbox: SharedInbox, isBusy: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
         DSSectionHeader(title = Word.app("De verificat").written(), count = inbox.count)
         DSText(
-            Word.app("Ce ai trimis din alte aplicații.").written(),
+            InboxWording.subtitle(inbox.rows.map { it.item }),
             DSTextStyle.FOOTNOTE,
             color = DS.colors.secondaryLabel,
         )
@@ -495,6 +502,7 @@ private fun SharedItemRow(shared: SharedRow, isBusy: Boolean, onOpen: () -> Unit
     } else {
         Word.app("Deschide ca să verifici și să salvezi.").written()
     }
+    val removal = InboxWording.removal(shared.item)
     val thumbnail = rememberThumbnail(shared.thumbnail.takeIf { shared.row.showsThumbnail })
     Box {
         DSListRow(
@@ -516,14 +524,14 @@ private fun SharedItemRow(shared: SharedRow, isBusy: Boolean, onOpen: () -> Unit
                 )
                 .semantics {
                     customActions = listOf(
-                        CustomAccessibilityAction(Word.app("Șterge").written()) {
+                        CustomAccessibilityAction(removal) {
                             onDismiss()
                             true
                         },
                     )
                 },
         )
-        SharedItemMenu(menuOpen, onClose = { menuOpen = false }, onOpen = onOpen, onDismiss = onDismiss)
+        SharedItemMenu(menuOpen, removal, onClose = { menuOpen = false }, onOpen = onOpen, onDismiss = onDismiss)
     }
 }
 
@@ -542,9 +550,15 @@ private fun SharedItemPicture(thumbnail: ImageBitmap?, symbol: DSSymbol) {
     }
 }
 
-/** A long press on a row: „Verifică” and „Șterge”, as the iPhone's context menu. */
+/** A long press on a row: „Verifică” and what takes it out ([removal]), as the iPhone's context menu. */
 @Composable
-private fun SharedItemMenu(open: Boolean, onClose: () -> Unit, onOpen: () -> Unit, onDismiss: () -> Unit) {
+private fun SharedItemMenu(
+    open: Boolean,
+    removal: String,
+    onClose: () -> Unit,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     DropdownMenu(expanded = open, onDismissRequest = onClose) {
         DropdownMenuItem(
             text = { DSText(Word.app("Verifică").written(), DSTextStyle.BODY) },
@@ -555,7 +569,7 @@ private fun SharedItemMenu(open: Boolean, onClose: () -> Unit, onOpen: () -> Uni
             },
         )
         DropdownMenuItem(
-            text = { DSText(Word.app("Șterge").written(), DSTextStyle.BODY, color = DS.colors.status.overdue) },
+            text = { DSText(removal, DSTextStyle.BODY, color = DS.colors.status.overdue) },
             leadingIcon = { DSIcon(DSSymbol.TRASH, DS.colors.status.overdue) },
             onClick = {
                 onClose()

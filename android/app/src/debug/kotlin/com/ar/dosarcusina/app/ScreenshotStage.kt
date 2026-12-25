@@ -123,7 +123,10 @@ object ScreenshotStage {
         val invoice = runFolder(context)?.let { File(it, "$PICTURES/${ScreenshotHousehold.INVOICE}") }
             ?.takeIf(File::isFile) ?: return null
         hasOpenedCapture = true
-        return CaptureFlowInput(payload = CapturePayload.Pdf(bytes = invoice.readBytes(), displayName = "factura.pdf"))
+        return CaptureFlowInput(
+            payload = CapturePayload.Pdf(bytes = invoice.readBytes(), displayName = "factura.pdf"),
+            keepsUnsaved = false,
+        )
     }
 
     /** The run's folder in the app's files, while the script's file names one. */

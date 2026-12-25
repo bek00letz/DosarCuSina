@@ -3,6 +3,7 @@ package com.ar.dosarcusina.ui.ds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -103,7 +104,8 @@ enum class DSNoticeKind(val symbol: DSSymbol) {
 
 /**
  * An inline notice inside a screen or form, as the iPhone app's `DSNotice`: information, a
- * warning, an error or a success, with an optional action. It never blocks the screen.
+ * warning, an error or a success, with an optional action and a second one beside it. It never blocks
+ * the screen.
  */
 @Composable
 fun DSNotice(
@@ -113,6 +115,8 @@ fun DSNotice(
     message: String? = null,
     actionTitle: String? = null,
     onAction: (() -> Unit)? = null,
+    secondaryTitle: String? = null,
+    onSecondary: (() -> Unit)? = null,
 ) {
     val tint = noticeTint(kind)
     Row(
@@ -127,7 +131,12 @@ fun DSNotice(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DSSpace.xxs)) {
             DSText(title, DSTextStyle.HEADLINE)
             message?.let { DSText(it, DSTextStyle.SUBHEADLINE) }
-            if (actionTitle != null && onAction != null) DSLinkButton(actionTitle, onAction)
+            if (actionTitle != null && onAction != null) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(DSSpace.l)) {
+                    DSLinkButton(actionTitle, onAction)
+                    if (secondaryTitle != null && onSecondary != null) DSLinkButton(secondaryTitle, onSecondary)
+                }
+            }
         }
     }
 }
