@@ -13,7 +13,9 @@ import com.ar.dosarcusina.store.schema.Attachment
 import com.ar.dosarcusina.store.sections.AssetActions
 import com.ar.dosarcusina.store.templates.byKey
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.UUID
@@ -163,6 +165,25 @@ class CapturePlaceTest {
             it.destination = CaptureReview.Destination.Section(home)
         }
         assertTrue(isProtected(review))
+    }
+
+    @Test
+    fun `the categories a paper is headed for are the ones that will cover it, and none are known for a lost place`() {
+        fun categories(review: CaptureReview) = CapturePlace.categories(review, binder.snapshot())
+        val home = section("Acasă", BuiltInTemplates.Key.HOME)
+        val plant = section("Ficus", BuiltInTemplates.Key.PLANTS, parent = home)
+        val receipt = CaptureDocumentKind.FISCAL_RECEIPT
+        assertEquals(
+            setOf(BuiltInTemplates.Key.PLANTS, BuiltInTemplates.Key.HOME),
+            categories(review(receipt, CaptureReview.Destination.Section(plant))),
+        )
+        val bill = CaptureReview.Destination.UnderHome(home, BuiltInTemplates.Key.SUBSCRIPTION, "ENGIE Romania S.A.")
+        assertEquals(
+            setOf(BuiltInTemplates.Key.HOME, BuiltInTemplates.Key.SUBSCRIPTION),
+            categories(review(CaptureDocumentKind.UTILITY_INVOICE, bill)),
+        )
+        val lost = CaptureReview.Destination.Section(Asset(pk = 999, name = "Dacia", templateKey = "vehicle"))
+        assertNull(categories(review(receipt, lost)))
     }
 
     @Test

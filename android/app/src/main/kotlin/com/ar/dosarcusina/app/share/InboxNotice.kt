@@ -35,10 +35,10 @@ object InboxNotice {
 
     /**
      * The notice for what waits now, or none when nothing real waits (only the practice). It counts
-     * documents, not files: photos shared together are one.
+     * documents, not files: photos shared together are one; never a paper captured in the app.
      */
     fun content(waiting: List<InboxItem>): Content? {
-        val real = waiting.filterNot { it.isPractice }
+        val real = waiting.filter { !it.isPractice && it.capture == null }
         if (real.isEmpty()) return null
         return Content(receivedTitle(real.size), body(real.size), real.map { it.id })
     }

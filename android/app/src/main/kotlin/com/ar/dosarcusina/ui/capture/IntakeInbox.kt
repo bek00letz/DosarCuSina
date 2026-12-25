@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Reads one waiting item's first page on the phone: what it is, its pages and a small picture when
@@ -48,6 +49,9 @@ fun interface InboxPreviewing {
  * Read again whenever the app comes to the front and whenever the inbox changes in this process
  * ([ShareInbox.changed]); each new item's first page is read once, one at a time
  * ([InboxPreviewing]), and kept beside it.
+ *
+ * A document captured in the app and not saved waits here too ([UnsavedCapture]), hidden while its
+ * capture is on screen ([State.openCaptures]).
  */
 @Suppress("TooManyFunctions") // Reading, hiding, removing and previewing the one inbox, as the iPhone's.
 class IntakeInbox(
@@ -58,10 +62,12 @@ class IntakeInbox(
     private val clock: () -> Instant = Instant::now,
     /** Where files are read and removed: off the main thread. */
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Takes away what the person changed in an item's review ([com.ar.dosarcusina.app.drafts.FormDrafts]). */
+    private val forgetChanges: (UUID) -> Unit = {},
 ) {
     /** What De verificat shows. */
     data class State(
-        /** Items waiting for review, newest first. */
+        /** Items waiting for review, in De verificat's order ([InboxItem.INBOX_ORDER]). */
         val items: List<InboxItem> = emptyList(),
         /** Items that arrived but couldn't be opened, set aside, newest first. */
         val unreadable: List<UnreadableInboxItem> = emptyList(),
@@ -71,9 +77,11 @@ class IntakeInbox(
         val thumbnails: Map<UUID, File> = emptyMap(),
         /** Items leaving (dismissed, or filed) while their toast can still take that back. */
         val leaving: Set<UUID> = emptySet(),
+        /** The app's own captures on screen now: kept in case the app stops, and only then shown. */
+        val openCaptures: Set<UUID> = emptySet(),
     ) {
-        /** What still waits in De verificat: everything but what is leaving. */
-        val waiting: List<InboxItem> get() = items.filter { it.id !in leaving }
+        /** What still waits in De verificat: everything but what is leaving, and what is on screen. */
+        val waiting: List<InboxItem> get() = items.filter { it.id !in leaving && it.id !in openCaptures }
 
         /** What the Adaugă tab counts: what waits, and what couldn't be opened. */
         val count: Int get() = waiting.size + unreadable.size
@@ -86,6 +94,12 @@ class IntakeInbox(
      * later is the one shown, never an older read after it, nor a read from before a removal after it.
      */
     private val refreshLock = Any()
+
+    /**
+     * Items taken out for good: one written again since (its pages were still being written) goes too,
+     * and never shows.
+     */
+    private val removed: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
 
     /** Guards [previewing] and [lookAgain]. */
     private val previewLock = Any()
@@ -119,16 +133,21 @@ class IntakeInbox(
             .onFailure { log.failed(READING, it) }
             .getOrNull() ?: return false
         onInboxRead()
-        val ids = contents.items.map { it.id }.toSet()
+        contents.items.filter { it.id in removed }.forEach { item -> log.attempt(REMOVING) { inbox.remove(item.id) } }
+        val items = contents.items.filter { it.id !in removed }
+        val ids = items.map { it.id }.toSet()
         current.update { old ->
-            val previews = old.previews.filterKeys { it in ids }.toMutableMap()
-            val thumbnails = old.thumbnails.filterKeys { it in ids }.toMutableMap()
-            for (item in contents.items.filter { it.id !in previews }) {
+            // One of the app's own with more pages is read again.
+            val files = old.items.associate { it.id to it.files }
+            val same = items.filter { files[it.id] == it.files }.map { it.id }.toSet()
+            val previews = old.previews.filterKeys { it in same }.toMutableMap()
+            val thumbnails = old.thumbnails.filterKeys { it in same }.toMutableMap()
+            for (item in items.filter { it.id !in previews }) {
                 val kept = inbox.preview(item)
                 if (kept != null) previews[item.id] = kept
                 if (kept?.hasThumbnail == true) inbox.thumbnail(item)?.let { thumbnails[item.id] = it }
             }
-            State(contents.items, contents.unreadable, previews, thumbnails, old.leaving intersect ids)
+            State(items, contents.unreadable, previews, thumbnails, old.leaving intersect ids, old.openCaptures)
         }
         return true
     }
@@ -144,19 +163,97 @@ class IntakeInbox(
     }
 
     /** Removes an item once it was filed or the person dismissed it. */
-    fun remove(item: InboxItem) {
+    fun remove(item: InboxItem): Unit = remove(item.id)
+
+    /**
+     * The same, by its id: gone for good, with what the person changed in its review. One opened as a
+     * capture again before it went stays ([captureOpened]).
+     */
+    fun remove(id: UUID) {
+        removed += id
         scope.launch(io) {
             synchronized(refreshLock) {
-                log.attempt(REMOVING) { inbox.remove(item.id) }
+                if (id !in removed) return@synchronized
+                log.attempt(REMOVING) { inbox.remove(id) }
+                forgetChanges(id)
                 current.update { old ->
                     old.copy(
-                        items = old.items.filter { it.id != item.id },
-                        leaving = old.leaving - item.id,
-                        previews = old.previews - item.id,
-                        thumbnails = old.thumbnails - item.id,
+                        items = old.items.filter { it.id != id },
+                        leaving = old.leaving - id,
+                        openCaptures = old.openCaptures - id,
+                        previews = old.previews - id,
+                        thumbnails = old.thumbnails - id,
                     )
                 }
             }
+        }
+    }
+
+    // The app's own captures
+
+    /** A capture of the app's own is on screen: whatever is kept of it stays hidden. */
+    fun captureOpened(id: UUID) {
+        removed -= id
+        current.update { it.copy(openCaptures = it.openCaptures + id) }
+    }
+
+    /**
+     * A capture of the app's own left the screen: closed by the person or filed ([byPerson]), what was
+     * kept of it goes; gone any other way, it waits in De verificat.
+     */
+    fun captureClosed(id: UUID, byPerson: Boolean) {
+        if (byPerson) return remove(id)
+        current.update { it.copy(openCaptures = it.openCaptures - id) }
+        scope.launch(io) { refresh() }
+    }
+
+    /** Whether the item was taken out for good. */
+    fun hasRemoved(id: UUID): Boolean = id in removed
+
+    /**
+     * Writes a capture of the app's own ([write]), one at a time with the inbox's other steps, unless it
+     * was taken out for good meanwhile: then none.
+     */
+    fun keepCapture(id: UUID, write: (ShareInbox) -> InboxItem): InboxItem? =
+        synchronized(refreshLock) { if (hasRemoved(id)) null else write(inbox) }
+
+    /**
+     * The same for one written whole: [stage] writes its files first, outside the inbox's own steps (many
+     * pages take a while), then they take the place of the ones before, all at once.
+     */
+    fun keepCapture(
+        id: UUID,
+        startedAt: Instant,
+        capture: InboxItem.Capture,
+        stage: (ShareInbox) -> StagedPaper,
+    ): InboxItem? {
+        val paper = stage(inbox)
+        try {
+            return keepCapture(id) {
+                it.commit(
+                    staging = paper.folder,
+                    payload = paper.payload,
+                    files = paper.files,
+                    originalName = null,
+                    receivedAt = startedAt,
+                    id = id,
+                    capture = capture.copy(flattened = paper.flattened),
+                )
+            }
+        } finally {
+            // Committed, the folder has moved and nothing is left here.
+            inbox.discard(paper.folder)
+        }
+    }
+
+    /**
+     * „Pornește cu un dosar gol”: what was captured in the app and not saved goes with the old binder;
+     * what other apps sent stays.
+     */
+    fun removeCaptures() {
+        scope.launch(io) {
+            val waiting = runCatching { inbox.waitingItems() }.onFailure { log.failed(READING, it) }.getOrNull()
+            waiting.orEmpty().filter { it.capture != null }.forEach(::remove)
         }
     }
 
@@ -181,9 +278,9 @@ class IntakeInbox(
         InboxWording.row(item, current.value.previews[item.id], lockedCategories, isSessionUnlocked)
 
     /**
-     * Takes an item out of De verificat with „Anulează” („Șterge” on its row, „Șterge din De
-     * verificat” in its review): hidden at once, brought back by the toast's button, removed for good
-     * once the toast is gone. [title] is what its row calls it.
+     * Takes an item out of De verificat with „Anulează” („Șterge” or „Renunță” on its row, „Șterge din
+     * De verificat” in its review): hidden at once, brought back by the toast's button, removed for good
+     * once the toast is gone. [title] is its row's name.
      */
     fun dismissal(item: InboxItem, title: String): DSToast {
         setAside(item)
@@ -268,7 +365,7 @@ class IntakeInbox(
                 lookAgain = true
                 return
             }
-            if (current.value.items.none { it.id !in current.value.previews }) return
+            if (nextUnread(emptySet()) == null) return
             val reading = scope.launch(io, start = CoroutineStart.LAZY) { readAll() }
             previewing = reading
             // A reading that never ran (its scope was stopped) or stopped half way ends here too.
@@ -334,7 +431,10 @@ class IntakeInbox(
 
     private fun nextUnread(tried: Set<UUID>): InboxItem? {
         val state = current.value
-        return state.items.firstOrNull { it.id !in state.previews && it.id !in tried }
+        // A capture on screen is being read there already.
+        return state.items.firstOrNull {
+            it.id !in state.previews && it.id !in tried && it.id !in state.openCaptures
+        }
     }
 
     /** Reads one item's first page and keeps what it found beside it, unless it left meanwhile. */
@@ -342,7 +442,8 @@ class IntakeInbox(
         val read = runCatching { previewer.read(item, inbox.files(item)) }
             .onFailure { log.failed(PREVIEWING, it) }
             .getOrNull()
-        if (read == null || current.value.items.none { it.id == item.id }) return
+        // The very item read: one with more pages since is read again.
+        if (read == null || current.value.items.none { it.id == item.id && it.files == item.files }) return
         log.attempt(PREVIEWING) { inbox.savePreview(read.first, read.second, item) }
         val preview = read.first.copy(hasThumbnail = read.second != null)
         val thumbnail = if (read.second != null) inbox.thumbnail(item) else null
@@ -363,6 +464,7 @@ class IntakeInbox(
                 files.map { file ->
                     CapturePayload.Images.Page(
                         bytes = file.readBytes(),
+                        isPerspectiveCorrected = file.name in item.capture?.flattened.orEmpty(),
                         displayName = item.originalName,
                         mimeType = ShareInbox.typeOfName(file.name) ?: IMAGE_TYPE,
                     )

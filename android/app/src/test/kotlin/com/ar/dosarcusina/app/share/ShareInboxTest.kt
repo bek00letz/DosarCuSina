@@ -14,6 +14,7 @@ import java.nio.file.Files
 import java.nio.file.attribute.FileTime
 import java.time.Duration
 import java.time.Instant
+import java.util.UUID
 
 /** The inbox's folder: items appear whole in one rename, damaged ones are set aside, abandoned staging goes. */
 class ShareInboxTest {
@@ -43,6 +44,21 @@ class ShareInboxTest {
         assertEquals(listOf(second.id, first.id), contents.items.map { it.id })
         assertEquals("Prima.pdf", contents.items.last().originalName)
         assertEquals(contents.items, inbox.waitingItems())
+    }
+
+    @Test
+    fun `a paper captured in the app is read back as it was kept, and one kept without its place counts as unknown`() {
+        val capture = InboxItem.Capture(UUID.randomUUID(), true, listOf("file-1.jpg"), listOf("vehicle"))
+        val staging = inbox.makeStagingFolder().also { File(it, "file-1.jpg").writeText("x") }
+        val files = listOf("file-1.jpg")
+        val item = inbox.commit(staging, InboxItem.Payload.IMAGES, files, null, now, capture = capture)
+        assertEquals(listOf(item), inbox.waitingItems())
+        assertEquals(capture, inbox.waitingItems()?.single()?.capture)
+
+        val manifest = File(inbox.folder(item.id), ShareInbox.MANIFEST_NAME)
+        val obj = MachineText.parse(manifest.readText()) as JsonObject
+        manifest.writeText(MachineText.json(JsonObject(obj + ("capture" to JsonObject(emptyMap())))))
+        assertEquals(InboxItem.Capture(), inbox.waitingItems()?.single()?.capture)
     }
 
     @Test

@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ar.dosarcusina.app.ai.AIProvider
 import com.ar.dosarcusina.app.ai.AISettingsStore
+import com.ar.dosarcusina.app.drafts.FormDrafts
 import com.ar.dosarcusina.app.media.PictureDecoding
 import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.core.capture.CaptureAlternative
@@ -69,6 +70,11 @@ import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.store.templates.byKey
 import com.ar.dosarcusina.ui.add.PickedFileStorage
 import com.ar.dosarcusina.ui.dosar.DocumentMedia
+import com.ar.dosarcusina.ui.drafts.CaptureReviewKept
+import com.ar.dosarcusina.ui.drafts.FormDraft
+import com.ar.dosarcusina.ui.drafts.FormDraftColumn
+import com.ar.dosarcusina.ui.drafts.KeepsDraft
+import com.ar.dosarcusina.ui.drafts.rememberFormDraft
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSAdaptiveStack
 import com.ar.dosarcusina.ui.ds.DSAnimatedVisibility
@@ -116,6 +122,7 @@ import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.locks.SectionRowGate
 import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.shell.DSSheet
+import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.attempting
@@ -203,7 +210,22 @@ fun CaptureReviewView(
     var preparing by remember { mutableStateOf(false) }
     val isSaving = preparing || draft.saves.isSaving
     var showsEveryNotice by remember { mutableStateOf(false) }
-    draft.saves.Outcome { outcome -> draft.took(outcome, onClose) }
+    // The person's changes, kept with the document while it waits in De verificat, wherever it came from.
+    val kept = rememberFormDraft(draft.unsaved.draftKey(FormDrafts.Form.CAPTURE_REVIEW), CaptureReviewKept.codec)
+    KeepsDraft(
+        kept,
+        FormDraft.Shown(
+            value = remember(review) { CaptureReviewKept.of(review) },
+            hasChanges = review.hasPersonsChanges && draft.unsaved.isWaiting,
+            kept = { it.kept(review.kind) },
+            putBack = draft::putBack,
+            hasTyped = review.hasPersonsChanges,
+        ),
+    )
+    draft.saves.Outcome { outcome ->
+        if (outcome is FormOutcome.Saved) kept.finish()
+        draft.took(outcome, onClose)
+    }
 
     val scrollState = rememberScrollState()
     val backPhotosLauncher = rememberOtherAppLauncher(
@@ -290,7 +312,8 @@ fun CaptureReviewView(
                 { DSNotice(DSNoticeKind.ERROR, CaptureReviewWording.notSaved, message = msg) }
             },
         ) { innerPadding ->
-            Column(
+            FormDraftColumn(
+                draft = kept,
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState)
@@ -298,7 +321,7 @@ fun CaptureReviewView(
                     .padding(DSSpace.m)
                     .dsReadableWidth()
                     .dsAnimateContentSize(),
-                verticalArrangement = Arrangement.spacedBy(DSSpace.xl),
+                spacing = DSSpace.xl,
             ) {
                 ReviewSummaryCard(
                     review = review,

@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 11. The same rules as data_extraction_rules.xml: everything goes only in a
      transfer to a new phone, never to the cloud, except the ledger of this phone's alarms, when
-     it last planned its reminders, the AI providers' keys, which only this phone's Keystore opens,
-     and the copy the app will take off this phone's clipboard. The codes' keys
-     (files/secrets/keys.json) go, for their recovery codes to open on the new phone. -->
+     it last planned its reminders, what forms keep unsaved, the AI providers' keys, which only this
+     phone's Keystore opens, and the copy the app will take off this phone's clipboard. The codes'
+     keys (files/secrets/keys.json) go, for their recovery codes to open on the new phone. -->
 <full-backup-content>
     <include domain="root" path="." requireFlags="deviceToDeviceTransfer" />
     <include domain="device_root" path="." requireFlags="deviceToDeviceTransfer" />
     <exclude domain="root" path="files/reminders/scheduled.json" />
     <exclude domain="root" path="files/reminders/passes.json" />
+    <exclude domain="root" path="files/drafts" />
     <exclude domain="root" path="shared_prefs/dosar_ai_keys_encrypted.xml" />
     <exclude domain="root" path="shared_prefs/dosar_personal_copy.xml" />
 </full-backup-content>

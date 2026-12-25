@@ -1,7 +1,5 @@
 package com.ar.dosarcusina.ui.dosar
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,13 +14,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.ar.dosarcusina.app.drafts.FormDrafts
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.capture.CaptureFieldKeys
 import com.ar.dosarcusina.core.capture.CaptureResult
 import com.ar.dosarcusina.core.capture.CaptureValue
 import com.ar.dosarcusina.core.capture.LessonBook
-import com.ar.dosarcusina.core.capture.photoIsOnRequest
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.readings.LowerReadingQuestion
 import com.ar.dosarcusina.core.readings.ReadingSource
@@ -49,7 +47,13 @@ import com.ar.dosarcusina.ui.add.VisitWorkSection
 import com.ar.dosarcusina.ui.add.rememberDraftPaper
 import com.ar.dosarcusina.ui.capture.InlinePaperCaptureHost
 import com.ar.dosarcusina.ui.capture.KeepPhotoChoice
+import com.ar.dosarcusina.ui.capture.PaperRead
 import com.ar.dosarcusina.ui.capture.rememberPaperReading
+import com.ar.dosarcusina.ui.drafts.FormDraft
+import com.ar.dosarcusina.ui.drafts.FormDraftColumn
+import com.ar.dosarcusina.ui.drafts.KeepsDraft
+import com.ar.dosarcusina.ui.drafts.VisitKept
+import com.ar.dosarcusina.ui.drafts.rememberFormDraft
 import com.ar.dosarcusina.ui.ds.DSDelayedProgress
 import com.ar.dosarcusina.ui.ds.DSDiscardGuard
 import com.ar.dosarcusina.ui.ds.DSErrorState
@@ -65,6 +69,7 @@ import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.FormSaves
+import com.ar.dosarcusina.ui.shell.FormWork
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
@@ -127,9 +132,8 @@ internal fun AddVisitContent(
     val opened = LocalToday.current
     val initialDate = rememberDraft { opened.day.noon(opened.zone) }.value
     var draft by rememberDraft(asset.id) { VisitDraft(date = initialDate) }
-    val picked = paper.picked
-    var scannedResult by rememberDraft<CaptureResult?>(asset.id) { null }
-    var keepsPaperPhoto by rememberDraft(asset.id) { false }
+    // The invoice being read is kept with the form, as its paper is.
+    val reading = rememberPaperReading(asset.id)
     var provider by rememberDraft(asset.id) { VisitProviderTyped() }
     // What the form says after a save (a question, why it failed) comes back with it too.
     var validationMessage by rememberDraft<String?>(asset.id) { null }
@@ -137,12 +141,20 @@ internal fun AddVisitContent(
     var exampleQuestion by rememberDraft<ExampleSectionQuestion?>(asset.id) { null }
     var readingQuestion by rememberDraft<LowerReadingQuestion?>(asset.id) { null }
     val providers = remember(snap) { VisitFormData.providersFor(snap) }
-
-    LaunchedEffect(draft, picked, provider) {
-        val namedOk = provider.choice !is VisitProviderChoice.NewNamed || provider.newName.isNotBlank()
-        draft = draft.copy(hasProvider = provider.choice !is VisitProviderChoice.None && namedOk)
-        onHasChanges(hasVisitChanges(draft, picked))
+    val shown = VisitKept.of(draft, provider, paper.kept)
+    // Against the form as it opened: what the discard guard asks about and the draft keeps.
+    val blank by rememberDraft(asset.id) { shown }
+    val kept = rememberVisitDraft(asset, shown, hasChanges = shown != blank, paper) { back ->
+        // A paper still being read was for what the draft replaces.
+        reading.stop()
+        draft = back.draft
+        provider = back.provider.puttingBack(providers)
     }
+
+    LaunchedEffect(draft, paper.picked, provider) {
+        draft = draft.copy(hasProvider = provider.isNamed, hasPaper = paper.picked != null)
+    }
+    LaunchedEffect(shown != blank) { onHasChanges(shown != blank) }
 
     saves.Outcome { outcome ->
         when (val refused = (outcome as? FormOutcome.Refused)?.reason) {
@@ -156,32 +168,53 @@ internal fun AddVisitContent(
         validationMessage = VisitFormWording.requirementHint(form).takeUnless { draft.satisfies(form) }
         if (validationMessage == null && !saves.isSaving) {
             saveError = null
-            submitVisit(
-                saves, paper, binder, asset, form, draft, scannedResult?.photoIsOnRequest() != true || keepsPaperPhoto,
-                provider, lowerAnswer,
-            )
+            submitVisit(saves, paper, kept, binder, asset, form, draft, provider, lowerAnswer)
         }
     }
 
     DSExamplePrompt(question = exampleQuestion, onDismiss = { exampleQuestion = null }, onKeep = { submit(null) })
     DSReadingPrompt(question = readingQuestion, onDismiss = { readingQuestion = null }, onAnswer = { submit(it) })
     VisitPaperAndForm(
-        modifier = modifier, asset = asset, form = form, snap = snap, draft = draft,
-        picked = picked, scannedResult = scannedResult, keepsPaperPhoto = keepsPaperPhoto,
-        providers = providers, provider = provider,
+        modifier = modifier, asset = asset, form = form, snap = snap, draft = draft, kept = kept, reading = reading,
+        paper = paper, providers = providers, provider = provider,
         bannerMessage = validationMessage ?: saveError, isSaving = saves.isSaving,
         onPaperPicked = { doc, read ->
-            paper.put(doc); scannedResult = read
-            keepsPaperPhoto = !(read?.photoIsOnRequest() ?: false); draft = applyVisitCapturePrefill(draft, read)
+            paper.attach(doc, read)
+            draft = applyVisitCapturePrefill(draft, read)
             matchCapturedProvider(read, providers, provider.choice)?.let { provider = provider.taking(it) }
         },
-        onRemoveDocument = {
-            paper.put(null); scannedResult = null; keepsPaperPhoto = false
-            draft = draft.copy(hasPaper = false)
-        },
-        onKeepsPaperPhotoChange = { keepsPaperPhoto = it }, onDraftChange = { draft = it },
+        onDraftChange = { draft = it },
         onProviderChange = { provider = it }, onError = { saveError = it }, onSave = { submit(null) },
     )
+}
+
+/** The visit's draft for this section, kept as the person fills it; an example's keeps none. */
+@Composable
+private fun rememberVisitDraft(
+    asset: Asset,
+    shown: VisitKept,
+    hasChanges: Boolean,
+    paper: DraftPaper,
+    onPutBack: (VisitKept) -> Unit,
+): FormDraft<VisitKept> {
+    val key = FormDrafts.Key(FormDrafts.Form.VISIT, asset.id).takeUnless { asset.isExample }
+    val kept = rememberFormDraft(key, VisitKept.codec)
+    KeepsDraft(
+        kept,
+        FormDraft.Shown(
+            value = shown,
+            hasChanges = hasChanges,
+            kept = { it.kept() },
+            putBack = {
+                paper.putBack(it.paper)
+                onPutBack(it)
+            },
+            paper = paper.picked?.takeIf { paper.keepsFile },
+            takePaper = paper::put,
+            hadPaper = { it.paper != null },
+        ),
+    )
+    return kept
 }
 
 @Suppress("LongParameterList")
@@ -192,16 +225,14 @@ private fun VisitPaperAndForm(
     form: VisitForm,
     snap: com.ar.dosarcusina.store.BinderSnapshot,
     draft: VisitDraft,
-    picked: PickedDocument?,
-    scannedResult: CaptureResult?,
-    keepsPaperPhoto: Boolean,
+    kept: FormDraft<*>,
+    reading: FormWork<PaperRead>,
+    paper: DraftPaper,
     providers: List<com.ar.dosarcusina.store.schema.Provider>,
     provider: VisitProviderTyped,
     bannerMessage: String?,
     isSaving: Boolean,
     onPaperPicked: (PickedDocument, CaptureResult?) -> Unit,
-    onRemoveDocument: () -> Unit,
-    onKeepsPaperPhotoChange: (Boolean) -> Unit,
     onDraftChange: (VisitDraft) -> Unit,
     onProviderChange: (VisitProviderTyped) -> Unit,
     onError: (String) -> Unit,
@@ -210,23 +241,20 @@ private fun VisitPaperAndForm(
     InlinePaperCaptureHost(
         title = Word.app("Factură").written(),
         cameraTitle = Word.app("Fotografiază factura").written(),
-        // The invoice being read is kept with the form, as its paper is.
-        reading = rememberPaperReading(asset.id),
+        reading = reading,
         lessons = LessonBook.EMPTY,
         ownerId = asset.id,
         onResult = onPaperPicked,
         onError = onError,
     ) { openChooser, isReadingPaper ->
         VisitBodyScaffold(
-            modifier, form, asset, draft, picked, scannedResult, keepsPaperPhoto, isReadingPaper,
+            modifier, form, asset, draft, kept, paper, isReadingPaper,
             remember(asset.pk, snap) { VisitFormData.snapshots(snap, asset) },
             providers,
             remember(asset.pk, draft.date, snap) { VisitFormData.estimateCounterOn(snap, asset, draft.date) },
             provider.choice, provider.newName, provider.newTaxId,
             bannerMessage, isSaving,
             onPickDocument = openChooser,
-            onRemoveDocument = onRemoveDocument,
-            onKeepsPaperPhotoChange = onKeepsPaperPhotoChange,
             onDraftChange = onDraftChange,
             onProviderChoiceChange = { onProviderChange(provider.copy(choice = it)) },
             onNewProviderNameChange = { onProviderChange(provider.copy(newName = it)) },
@@ -242,6 +270,14 @@ internal data class VisitProviderTyped(
     val newName: String = "",
     val newTaxId: String = "",
 ) {
+    /** Whether it says who: a firm chosen, or a name typed. */
+    val isNamed: Boolean
+        get() = when (choice) {
+            VisitProviderChoice.None -> false
+            is VisitProviderChoice.Existing -> true
+            VisitProviderChoice.NewNamed -> newName.isNotBlank()
+        }
+
     /** What the paper read of who did it, over what was typed: a name or tax ID it didn't read stays. */
     fun taking(read: VisitProviderTyped) = VisitProviderTyped(
         read.choice,
@@ -255,23 +291,27 @@ internal data class VisitProviderTyped(
 private fun submitVisit(
     saves: FormSaves<Unit>,
     paper: DraftPaper,
+    kept: FormDraft<*>,
     binder: OpenBinder,
     asset: Asset,
     form: VisitForm,
     draft: VisitDraft,
-    keepAttachedPhoto: Boolean,
     provider: VisitProviderTyped,
     lowerAnswer: LowerReadingAnswer?,
 ) {
     // A second tap while it runs files nothing twice, and leaves its paper with the save that runs.
     if (saves.isSaving) return
+    val keepsFile = paper.keepsFile
     val held = paper.hold()
     saves.run(
         binder,
-        save = { persistVisit(binder, asset, form, draft, held.paper, keepAttachedPhoto, provider, lowerAnswer) },
+        save = { persistVisit(binder, asset, form, draft, held.paper, keepsFile, provider, lowerAnswer) },
         toast = { receipt -> undoToast(VisitFormWording.savedToast(form.kind), receipt) },
         keep = {},
-        ended = held::ended,
+        ended = { saved ->
+            held.ended(saved)
+            if (saved) kept.finish()
+        },
     )
 }
 
@@ -303,9 +343,8 @@ private fun VisitBodyScaffold(
     form: VisitForm,
     asset: Asset,
     draft: VisitDraft,
-    picked: PickedDocument?,
-    scannedResult: CaptureResult?,
-    keepsPaperPhoto: Boolean,
+    kept: FormDraft<*>,
+    paper: DraftPaper,
     isReadingPaper: Boolean,
     snapshots: List<com.ar.dosarcusina.core.history.HistoryItemSnapshot>,
     providers: List<com.ar.dosarcusina.store.schema.Provider>,
@@ -316,8 +355,6 @@ private fun VisitBodyScaffold(
     bannerMessage: String?,
     isSaving: Boolean,
     onPickDocument: () -> Unit,
-    onRemoveDocument: () -> Unit,
-    onKeepsPaperPhotoChange: (Boolean) -> Unit,
     onDraftChange: (VisitDraft) -> Unit,
     onProviderChoiceChange: (VisitProviderChoice) -> Unit,
     onNewProviderNameChange: (String) -> Unit,
@@ -330,32 +367,32 @@ private fun VisitBodyScaffold(
             DSPrimaryButton(
                 title = VisitFormWording.saveButtonTitle(form.kind),
                 onClick = onSave,
-                enabled = !isSaving && !isReadingPaper,
+                enabled = !isSaving && !isReadingPaper && !kept.isPuttingPaperBack,
                 modifier = Modifier.fillMaxWidth(),
             )
         },
     ) { innerPadding ->
-        Column(
+        FormDraftColumn(
+            draft = kept,
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(innerPadding)
                 .padding(horizontal = DSSpace.m, vertical = DSSpace.m)
                 .dsReadableWidth(),
-            verticalArrangement = Arrangement.spacedBy(DSSpace.m),
         ) {
             bannerMessage?.let { DSNotice(kind = DSNoticeKind.ERROR, title = it) }
             if (VisitShape.Field.PAPER in form.fields) {
-                VisitPaperSection(picked = picked, onPickDocument = onPickDocument, onRemoveDocument = onRemoveDocument)
+                VisitPaperSection(paper.picked, onPickDocument = onPickDocument, onRemoveDocument = paper::takeOff)
                 if (isReadingPaper) {
                     DSDelayedProgress(label = Word.app("Citesc documentul…").written())
                 }
-                val scan = scannedResult
-                if (picked != null && scan != null && scan.photoIsOnRequest()) {
+                val readPaper = paper.read
+                if (paper.picked != null && readPaper != null && readPaper.photoIsOnRequest) {
                     KeepPhotoChoice(
-                        keepsPhoto = keepsPaperPhoto,
-                        onKeepsPhotoChange = onKeepsPaperPhotoChange,
-                        kind = scan.kind,
+                        keepsPhoto = paper.keepsPhoto,
+                        onKeepsPhotoChange = { paper.keepsPhoto = it },
+                        kind = readPaper.kind,
                     )
                 }
             }
@@ -380,14 +417,6 @@ private fun VisitBodyScaffold(
         }
     }
 }
-
-private fun hasVisitChanges(draft: VisitDraft, picked: PickedDocument?): Boolean =
-    draft.ticked.isNotEmpty() ||
-        draft.extras.isNotEmpty() ||
-        draft.note.isNotBlank() ||
-        draft.total != null ||
-        draft.odometer != null ||
-        picked != null
 
 private fun applyVisitCapturePrefill(draft: VisitDraft, read: CaptureResult?): VisitDraft {
     if (read == null) return draft.copy(hasPaper = true)

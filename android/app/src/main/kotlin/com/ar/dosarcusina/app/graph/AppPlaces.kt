@@ -20,6 +20,8 @@ import java.io.File
  * - [secrets]: the keys the binder's codes are sealed to (`keys.json`,
  *   [com.ar.dosarcusina.app.security.codes.KeysFileStore]), beside the binder and never in it, so
  *   starting the binder again keeps them for the codes the binder set aside still holds.
+ * - [drafts]: what forms keep of what the person typed and hasn't saved
+ *   ([com.ar.dosarcusina.app.drafts.FormDrafts]), on this phone only: a move to a new phone leaves it.
  */
 data class AppPlaces(
     val binder: File,
@@ -32,6 +34,7 @@ data class AppPlaces(
     val inbox: File = File(binder.parentFile ?: binder, "inbox"),
     val pageCopies: File = undo.parentFile ?: undo,
     val secrets: File = File(binder.parentFile ?: binder, "secrets"),
+    val drafts: File = File(binder.parentFile ?: binder, "drafts"),
 ) {
     /** The binder's database file, which the lock choices and the repair ledger sit beside. */
     val database: File get() = File(binder, BinderStore.DATABASE_NAME)
@@ -55,6 +58,7 @@ data class AppPlaces(
             secrets = File(files, "secrets"),
             inbox = File(files, "inbox"),
             pageCopies = pageCopies,
+            drafts = File(files, "drafts"),
         )
     }
 }

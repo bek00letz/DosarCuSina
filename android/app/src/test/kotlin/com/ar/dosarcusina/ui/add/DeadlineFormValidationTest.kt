@@ -93,7 +93,6 @@ class DeadlineFormValidationTest {
             dueDay = today,
             repeatChoice = RepeatChoice(RepeatChoice.Frequency.YEAR, every = 1),
         )
-        assertTrue(draft.hasChanges())
         assertTrue(draft.repeatChoice.rule is RecurrenceRule.Interval)
         assertEquals(
             UrgencyRule.NO_REMINDERS,

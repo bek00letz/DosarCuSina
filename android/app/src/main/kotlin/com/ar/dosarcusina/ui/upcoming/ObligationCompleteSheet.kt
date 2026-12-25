@@ -11,11 +11,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.ar.dosarcusina.app.drafts.FormDrafts
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.capture.CaptureResult
 import com.ar.dosarcusina.core.capture.LessonBook
-import com.ar.dosarcusina.core.capture.photoIsOnRequest
 import com.ar.dosarcusina.core.deadlines.CompletionKind
 import com.ar.dosarcusina.core.deadlines.CompletionShape
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
@@ -48,6 +48,11 @@ import com.ar.dosarcusina.ui.capture.PaperRead
 import com.ar.dosarcusina.ui.capture.applyToCompletionDraft
 import com.ar.dosarcusina.ui.capture.rememberPaperReading
 import com.ar.dosarcusina.ui.dosar.DosarSnapshotQueries
+import com.ar.dosarcusina.ui.drafts.CompletionKept
+import com.ar.dosarcusina.ui.drafts.FormDraft
+import com.ar.dosarcusina.ui.drafts.FormDraftColumn
+import com.ar.dosarcusina.ui.drafts.KeepsDraft
+import com.ar.dosarcusina.ui.drafts.rememberFormDraft
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSCenteredScroll
 import com.ar.dosarcusina.ui.ds.DSDateField
@@ -150,8 +155,11 @@ private fun LoadedCompletionSheet(
     val cycleClosed = !saves.isSaving && (obligation.status != ObligationStatus.ACTIVE || dueDay != cycle)
     var exampleQuestion by rememberDraft<ExampleSectionQuestion?>(obligation.id, cycle) { null }
     var readingQuestion by rememberDraft<LowerReadingQuestion?>(obligation.id, cycle) { null }
-    var scannedPaper by rememberDraft<CaptureResult?>(obligation.id, cycle) { null }
-    var keepsPaperPhoto by rememberDraft(obligation.id, cycle) { false }
+    val kept = rememberCompletionDraft(obligation, cycle, draft, paper) { back ->
+        // A paper read, or still being read, was for what the draft replaces.
+        reading.stop()
+        draft = back.puttingBack(draft)
+    }
 
     saves.Outcome { outcome ->
         when (outcome) {
@@ -169,27 +177,54 @@ private fun LoadedCompletionSheet(
             reveal = reveal.revealed()
         } else if (!saves.isSaving) {
             failure = null
-            val keepsPhoto = scannedPaper?.photoIsOnRequest() != true || keepsPaperPhoto
-            startCompletion(saves, paper, binder, obligation, draft, keepsPhoto, cycle, lowerAnswer, zone)
+            startCompletion(saves, paper, kept, binder, obligation, draft, cycle, lowerAnswer, zone)
         }
     }
 
     CompletionPromptsAndCapture(
         title = obligation.title, assetName = asset?.name, assetId = asset?.id, cycleClosed = cycleClosed,
         kind = kind, counter = counterFor(snap, obligation, kind.shape.counter),
-        lastCost = lastRecordedCost(snap, obligation), today = today, draft = draft, reveal = reveal,
-        isSaving = saves.isSaving, failure = failure, pickedPaper = paper.picked, scannedPaper = scannedPaper,
-        keepsPaperPhoto = keepsPaperPhoto, exampleQuestion = exampleQuestion, readingQuestion = readingQuestion,
+        lastCost = lastRecordedCost(snap, obligation), today = today, draft = draft, kept = kept, reveal = reveal,
+        isSaving = saves.isSaving, failure = failure, paper = paper,
+        exampleQuestion = exampleQuestion, readingQuestion = readingQuestion,
         reading = reading, onDraftChange = { draft = it },
         onPaperPicked = { doc, read ->
-            paper.put(doc); scannedPaper = read
-            keepsPaperPhoto = !(read?.photoIsOnRequest() ?: false); draft = read.applyToCompletionDraft(draft, today)
+            paper.attach(doc, read)
+            draft = read.applyToCompletionDraft(draft, today)
         },
-        onRemovePaper = { paper.put(null); scannedPaper = null; keepsPaperPhoto = false },
-        onKeepsPaperPhotoChange = { keepsPaperPhoto = it }, onError = { failure = it },
+        onError = { failure = it },
         onDismissExample = { exampleQuestion = null }, onDismissReading = { readingQuestion = null },
         onSubmit = submit, onDismiss = onDismiss,
     )
+}
+
+/** The sheet's draft for this cycle, kept as the person fills it; an example's keeps none. */
+@Composable
+private fun rememberCompletionDraft(
+    obligation: Obligation,
+    cycle: CalendarDay,
+    draft: CompletionDraft,
+    paper: DraftPaper,
+    onPutBack: (CompletionKept) -> Unit,
+): FormDraft<CompletionKept> {
+    val key = FormDrafts.Key(FormDrafts.Form.COMPLETION, obligation.id, cycle).takeUnless { obligation.isExample }
+    val kept = rememberFormDraft(key, CompletionKept.codec)
+    KeepsDraft(
+        kept,
+        FormDraft.Shown(
+            value = CompletionKept.of(draft, paper.kept),
+            hasChanges = draft.hasChanges || paper.picked != null,
+            kept = { it.kept() },
+            putBack = {
+                paper.putBack(it.paper)
+                onPutBack(it)
+            },
+            paper = paper.picked?.takeIf { paper.keepsFile },
+            takePaper = paper::put,
+            hadPaper = { it.paper != null },
+        ),
+    )
+    return kept
 }
 
 @Suppress("LongParameterList")
@@ -204,26 +239,23 @@ private fun CompletionPromptsAndCapture(
     lastCost: Money?,
     today: CalendarDay,
     draft: CompletionDraft,
+    kept: FormDraft<*>,
     reveal: DSValidationReveal,
     isSaving: Boolean,
     failure: String?,
-    pickedPaper: PickedDocument?,
-    scannedPaper: CaptureResult?,
-    keepsPaperPhoto: Boolean,
+    paper: DraftPaper,
     exampleQuestion: ExampleSectionQuestion?,
     readingQuestion: LowerReadingQuestion?,
     reading: FormWork<PaperRead>,
     onDraftChange: (CompletionDraft) -> Unit,
     onPaperPicked: (PickedDocument, CaptureResult?) -> Unit,
-    onRemovePaper: () -> Unit,
-    onKeepsPaperPhotoChange: (Boolean) -> Unit,
     onError: (String) -> Unit,
     onDismissExample: () -> Unit,
     onDismissReading: () -> Unit,
     onSubmit: (LowerReadingAnswer?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    DSDiscardGuard(hasChanges = (draft.hasChanges || pickedPaper != null) && !isSaving)
+    DSDiscardGuard(hasChanges = (draft.hasChanges || paper.picked != null) && !isSaving)
     DSExamplePrompt(question = exampleQuestion, onDismiss = onDismissExample, onKeep = { onSubmit(null) })
     DSReadingPrompt(question = readingQuestion, onDismiss = onDismissReading, onAnswer = { onSubmit(it) })
     InlinePaperCaptureHost(
@@ -239,12 +271,10 @@ private fun CompletionPromptsAndCapture(
             DSSheetTopBar(title = title)
             if (cycleClosed) ClosedCycleContent(subtitle = assetName, onDismiss = onDismiss)
             else CompletionFormBody(
-                draft = draft, onDraftChange = onDraftChange, assetName = assetName, kind = kind,
+                draft = draft, onDraftChange = onDraftChange, kept = kept, assetName = assetName, kind = kind,
                 counter = counter, lastCost = lastCost, today = today, reveal = reveal,
                 isSaving = isSaving, isReadingPaper = isReadingPaper,
-                pickedPaper = pickedPaper, scannedPaper = scannedPaper, keepsPaperPhoto = keepsPaperPhoto,
-                onPickPaper = openPaperChooser, onRemovePaper = onRemovePaper,
-                onKeepsPaperPhotoChange = onKeepsPaperPhotoChange, failure = failure, onSubmit = { onSubmit(null) },
+                paper = paper, onPickPaper = openPaperChooser, failure = failure, onSubmit = { onSubmit(null) },
             )
         }
     }
@@ -255,6 +285,7 @@ private fun CompletionPromptsAndCapture(
 private fun CompletionFormBody(
     draft: CompletionDraft,
     onDraftChange: (CompletionDraft) -> Unit,
+    kept: FormDraft<*>,
     assetName: String?,
     kind: CompletionKind,
     counter: DeadlineCounter?,
@@ -263,12 +294,8 @@ private fun CompletionFormBody(
     reveal: DSValidationReveal,
     isSaving: Boolean,
     isReadingPaper: Boolean,
-    pickedPaper: PickedDocument?,
-    scannedPaper: CaptureResult?,
-    keepsPaperPhoto: Boolean,
+    paper: DraftPaper,
     onPickPaper: () -> Unit,
-    onRemovePaper: () -> Unit,
-    onKeepsPaperPhotoChange: (Boolean) -> Unit,
     failure: String?,
     onSubmit: () -> Unit,
 ) {
@@ -278,7 +305,8 @@ private fun CompletionFormBody(
             DSPrimaryButton(
                 title = CompletionWording.actionTitle(draft.shape),
                 onClick = onSubmit,
-                enabled = !isSaving && !isReadingPaper && (!draft.shape.asksNewExpiry || draft.canSave(today)),
+                enabled = !isSaving && !isReadingPaper && !kept.isPuttingPaperBack &&
+                    (!draft.shape.asksNewExpiry || draft.canSave(today)),
             )
         },
         note = {
@@ -287,10 +315,7 @@ private fun CompletionFormBody(
     ) { padding ->
         DSRevealsValidation(reveal) {
             DSCenteredScroll(modifier = Modifier.padding(padding)) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(DSSpace.m),
-                    verticalArrangement = Arrangement.spacedBy(DSSpace.m),
-                ) {
+                FormDraftColumn(kept, Modifier.fillMaxWidth().padding(DSSpace.m)) {
                     assetName?.takeIf { it.isNotBlank() }?.let { DSText(it, DSTextStyle.SUBHEADLINE) }
                     failure?.let { DSNotice(DSNoticeKind.ERROR, it) }
                     draft.shape.replacement?.let {
@@ -299,13 +324,9 @@ private fun CompletionFormBody(
                     if (draft.shape.paper != null) {
                         AttachedPaperSection(
                             buttonTitle = CompletionWording.paperTitle(kind),
-                            pickedPaper = pickedPaper,
-                            scannedPaper = scannedPaper,
-                            keepsPaperPhoto = keepsPaperPhoto,
+                            paper = paper,
                             isReadingPaper = isReadingPaper,
                             onPickPaper = onPickPaper,
-                            onRemovePaper = onRemovePaper,
-                            onKeepsPaperPhotoChange = onKeepsPaperPhotoChange,
                         )
                     }
                     CompletionFieldsCard(draft, onDraftChange, counter, lastCost, today)
@@ -422,10 +443,10 @@ private data class CompletionSaved(val nextDue: CalendarDay?)
 private fun startCompletion(
     saves: FormSaves<CompletionSaved>,
     paper: DraftPaper,
+    kept: FormDraft<*>,
     binder: OpenBinder,
     obligation: Obligation,
     draft: CompletionDraft,
-    keepAttachedPhoto: Boolean,
     cycle: CalendarDay,
     lowerAnswer: LowerReadingAnswer?,
     zone: ZoneId,
@@ -433,6 +454,7 @@ private fun startCompletion(
     // A second tap while it runs files nothing twice, and leaves its paper with the save that runs.
     if (saves.isSaving) return
     val nextDue = draft.previewNextDue()
+    val keepsFile = paper.keepsFile
     val held = paper.hold()
     val picked = held.paper
     saves.run(
@@ -449,14 +471,17 @@ private fun startCompletion(
                 lowerReading = lowerAnswer,
                 cycle = cycle,
                 continuingOn = if (draft.shape.asksNewExpiry) draft.newEndDay else null,
-                paper = picked?.takeIf { keepAttachedPhoto }?.asPaper(),
+                paper = picked?.takeIf { keepsFile }?.asPaper(),
             )
         },
         toast = { undone ->
             undoToast(CompletionWording.doneToast(obligation.title, nextDue, draft.precision), undone.receipt)
         },
         keep = { CompletionSaved(nextDue) },
-        ended = held::ended,
+        ended = { saved ->
+            held.ended(saved)
+            if (saved) kept.finish()
+        },
     )
 }
 

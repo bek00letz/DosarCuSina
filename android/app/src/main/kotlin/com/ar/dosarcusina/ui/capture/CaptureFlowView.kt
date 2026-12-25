@@ -71,7 +71,7 @@ sealed interface CaptureFlowResult {
 
 /** Where a capture's page came from when it waits in De verificat. */
 sealed interface CaptureOrigin {
-    /** Shared from another app, waiting in De verificat ([IntakeInbox]). */
+    /** Waiting in De verificat ([IntakeInbox]): shared from another app, or captured here and not saved. */
     data class Shared(val itemId: UUID) : CaptureOrigin
 
     /**
@@ -93,21 +93,25 @@ data class CaptureFlowInput(
     val filesAsPersonalDocument: Boolean = false,
     val inboxItemTitle: String? = null,
     val origin: CaptureOrigin? = null,
+    /** Whether the document waits in De verificat if the app stops ([UnsavedCapture]); not the store screenshots'. */
+    val keepsUnsaved: Boolean = true,
 )
 
 /**
  * Full capture pipeline sheet: delayed progress / skeleton while OCR + interpretation run,
  * then [CaptureReviewView] (or [DSErrorState] with retry on failure). The capture is kept through the
  * activity being made again ([rememberCaptureReview]): it reads once, and comes back as the person
- * left it. [onRemoveUnfiled] takes an earlier version's unfiled document out of De verificat.
+ * left it, its document waiting as [unsaved].
+ * [onRemoveUnfiled] takes an earlier version's unfiled document out of De verificat.
  */
 @Composable
 fun CaptureFlowView(
     input: CaptureFlowInput,
+    unsaved: UnsavedCapture,
     onRemoveUnfiled: (UUID) -> Unit = {},
     onClose: (CaptureFlowResult) -> Unit,
 ) {
-    val draft = rememberCaptureReview(input)
+    val draft = rememberCaptureReview(input, unsaved)
     val coordinator = draft.coordinator
     val phase by coordinator.phase.collectAsState()
     val review = draft.review

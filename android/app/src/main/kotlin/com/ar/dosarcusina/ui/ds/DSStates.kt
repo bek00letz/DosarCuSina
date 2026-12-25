@@ -103,7 +103,8 @@ enum class DSNoticeKind(val symbol: DSSymbol) {
 
 /**
  * An inline notice inside a screen or form, as the iPhone app's `DSNotice`: information, a
- * warning, an error or a success, with an optional action. It never blocks the screen.
+ * warning, an error or a success, with up to two actions, side by side when they fit. It never
+ * blocks the screen. [symbol] says it with a symbol of its own (a key, for a code).
  */
 @Composable
 fun DSNotice(
@@ -113,21 +114,31 @@ fun DSNotice(
     message: String? = null,
     actionTitle: String? = null,
     onAction: (() -> Unit)? = null,
+    secondaryTitle: String? = null,
+    onSecondary: (() -> Unit)? = null,
+    symbol: DSSymbol = kind.symbol,
 ) {
     val tint = noticeTint(kind)
+    val hasAction = actionTitle != null && onAction != null
+    val hasSecondary = secondaryTitle != null && onSecondary != null
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = onAction == null) {}
+            .semantics(mergeDescendants = !hasAction && !hasSecondary) {}
             .background(tint.copy(alpha = DSTint.NOTICE), DSShapes.notice)
             .padding(DSSpace.m),
         horizontalArrangement = Arrangement.spacedBy(DSSpace.s),
     ) {
-        DSIcon(kind.symbol, tint)
+        DSIcon(symbol, tint)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DSSpace.xxs)) {
             DSText(title, DSTextStyle.HEADLINE)
             message?.let { DSText(it, DSTextStyle.SUBHEADLINE) }
-            if (actionTitle != null && onAction != null) DSLinkButton(actionTitle, onAction)
+            if (hasAction || hasSecondary) {
+                DSAdaptiveStack(spacing = DSSpace.m, stackedSpacing = 0.dp) {
+                    if (actionTitle != null && onAction != null) DSLinkButton(actionTitle, onAction)
+                    if (secondaryTitle != null && onSecondary != null) DSLinkButton(secondaryTitle, onSecondary)
+                }
+            }
         }
     }
 }

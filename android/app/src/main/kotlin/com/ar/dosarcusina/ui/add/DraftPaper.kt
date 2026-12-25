@@ -7,6 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.retain.RetainObserver
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
+import com.ar.dosarcusina.core.capture.CaptureResult
+import com.ar.dosarcusina.ui.capture.ReadPaper
+import com.ar.dosarcusina.ui.drafts.PaperKept
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 
 /**
@@ -26,6 +29,19 @@ class DraftPaper internal constructor() : RetainObserver {
     var picked: PickedDocument? by mutableStateOf(null)
         private set
 
+    /** What the paper was read as; none when it couldn't be read, or before one is picked. */
+    internal var read: ReadPaper? by mutableStateOf(null)
+        private set
+
+    /** Whether its photo is kept, when that is only on request: off until the person asks. */
+    var keepsPhoto: Boolean by mutableStateOf(false)
+
+    /** Whether the paper itself is kept with what is saved: always, unless its photo is only on request. */
+    val keepsFile: Boolean get() = read?.photoIsOnRequest != true || keepsPhoto
+
+    /** What the form's draft says of the paper; none when the form has none. */
+    internal val kept: PaperKept? get() = picked?.let { PaperKept(read, keepsPhoto) }
+
     private var withSave: PickedDocument? = null
     private var gone = false
 
@@ -35,6 +51,26 @@ class DraftPaper internal constructor() : RetainObserver {
         picked = paper
         if (before == null || before === paper) return
         synchronized(this) { if (before !== withSave) before.deleteTemp() }
+    }
+
+    /** The form shows [paper], just read as [result] (none when it couldn't be). */
+    internal fun attach(paper: PickedDocument, result: CaptureResult?) {
+        put(paper)
+        read = result?.let { ReadPaper.of(it) }
+        keepsPhoto = read?.photoIsOnRequest != true
+    }
+
+    /** „Scoate poza”. */
+    fun takeOff() = putBack(null)
+
+    /**
+     * A draft put back over the form: what it says of its paper ([kept]), the paper itself following when
+     * it waited beside the draft ([put]).
+     */
+    internal fun putBack(kept: PaperKept?) {
+        put(null)
+        read = kept?.read
+        keepsPhoto = kept?.keepsPhoto ?: false
     }
 
     /**

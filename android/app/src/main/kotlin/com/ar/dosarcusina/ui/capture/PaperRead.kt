@@ -16,10 +16,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
+import com.ar.dosarcusina.core.capture.CaptureDocumentKind
 import com.ar.dosarcusina.core.capture.CaptureResult
 import com.ar.dosarcusina.core.capture.LessonBook
 import com.ar.dosarcusina.core.capture.photoIsOnRequest
 import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.ui.add.DraftPaper
 import com.ar.dosarcusina.ui.add.PickedDocument
 import com.ar.dosarcusina.ui.add.PickedFileStorage
 import com.ar.dosarcusina.ui.ds.DSButtonRole
@@ -43,6 +45,16 @@ import kotlinx.coroutines.withContext
 
 /** A paper picked for a form and what reading it on the phone gave: none when it couldn't be read. */
 data class PaperRead(val document: PickedDocument, val result: CaptureResult?)
+
+/**
+ * What a form holds of its paper's reading once it filled in what it could: what the paper is, and whether
+ * its photo is kept only when the person asks.
+ */
+internal data class ReadPaper(val kind: CaptureDocumentKind, val photoIsOnRequest: Boolean) {
+    companion object {
+        fun of(read: CaptureResult): ReadPaper = ReadPaper(read.kind, read.photoIsOnRequest())
+    }
+}
 
 /**
  * A form's paper being read, kept with the form ([rememberFormWork], by the same [keys] as its paper):
@@ -124,14 +136,12 @@ fun InlinePaperCaptureHost(
 @Composable
 internal fun AttachedPaperSection(
     buttonTitle: String,
-    pickedPaper: PickedDocument?,
-    scannedPaper: CaptureResult?,
-    keepsPaperPhoto: Boolean,
+    paper: DraftPaper,
     isReadingPaper: Boolean,
     onPickPaper: () -> Unit,
-    onRemovePaper: () -> Unit,
-    onKeepsPaperPhotoChange: (Boolean) -> Unit,
 ) {
+    val pickedPaper = paper.picked
+    val readPaper = paper.read
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
         DSSectionHeader(title = Word.app("Document").written())
         DSCard {
@@ -146,18 +156,18 @@ internal fun AttachedPaperSection(
                     DSText(text = pickedPaper.displayName, style = DSTextStyle.BODY, modifier = Modifier.weight(1f))
                     DSLinkButton(
                         title = Word.app("Scoate poza").written(),
-                        onClick = onRemovePaper,
+                        onClick = paper::takeOff,
                         role = DSButtonRole.DESTRUCTIVE,
                     )
                 }
             }
         }
         if (isReadingPaper) DSDelayedProgress(label = Word.app("Citesc documentul…").written())
-        if (pickedPaper != null && scannedPaper != null && scannedPaper.photoIsOnRequest()) {
+        if (pickedPaper != null && readPaper != null && readPaper.photoIsOnRequest) {
             KeepPhotoChoice(
-                keepsPhoto = keepsPaperPhoto,
-                onKeepsPhotoChange = onKeepsPaperPhotoChange,
-                kind = scannedPaper.kind,
+                keepsPhoto = paper.keepsPhoto,
+                onKeepsPhotoChange = { paper.keepsPhoto = it },
+                kind = readPaper.kind,
             )
         }
     }

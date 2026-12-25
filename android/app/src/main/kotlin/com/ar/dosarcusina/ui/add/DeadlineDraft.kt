@@ -61,12 +61,12 @@ data class DeadlineDraft(
             title.trim().isNotEmpty() && dueDay != null
         }
 
-    fun hasChanges(): Boolean =
-        title.isNotEmpty() ||
-            dueDay != null ||
-            repeatChoice.repeats ||
-            importance != DeadlineChoice.Importance.LEGAL ||
-            reminderMinuteOfDay != null
+    /**
+     * A draft put back where [available] is what can be added now: a deadline added meanwhile can't be added
+     * twice, so what was typed for it stays as one of the person's own.
+     */
+    fun offeredIn(available: List<ObligationBlueprint>): DeadlineDraft =
+        if (available.any { it.key == blueprintKey }) this else copy(blueprintKey = null)
 
     fun effectiveReminders(selectedBlueprint: ObligationBlueprint?, values: FieldValues): ReminderProfile =
         selectedBlueprint?.remindersFor(values) ?: reminders

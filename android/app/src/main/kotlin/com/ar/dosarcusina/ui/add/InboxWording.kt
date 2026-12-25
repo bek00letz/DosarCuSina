@@ -22,19 +22,28 @@ import java.time.ZoneId
  * Follows the same rules as anything shown outside the binder: nothing a lock hides (an item of a
  * locked category shows only „Document protejat” and no picture), nothing that looks like a CNP or a
  * card number ([SearchPrivacy.outsideText]).
+ *
+ * A document captured in the app and not saved ([InboxItem.capture]) starts with „Nesalvat”, says when
+ * it was started instead of when it came, and is given up with „Renunță”, where a shared one has „Șterge”.
  */
 @Suppress("TooManyFunctions") // The iPhone's InboxWording, one function per part of a row.
 object InboxWording {
     /** What one row shows. */
     data class Row(
-        val title: String,
+        /** What it is, as the toast names it once it is taken out („Am scos „…” din De verificat.”). */
+        val name: String,
         val detail: String,
         val symbol: DSSymbol,
         /** The first page's picture may be drawn. */
         val showsThumbnail: Boolean,
         /** It belongs to a locked category: opening it asks to unlock first. */
         val isProtected: Boolean,
-    )
+        /** Captured in the app and not saved, and not hidden by a lock: the title says so. */
+        val saysUnsaved: Boolean = false,
+    ) {
+        /** „Factură ENGIE Romania S.A.”, or „Nesalvat · Factură ENGIE Romania S.A.”. */
+        val title: String get() = if (saysUnsaved) Word.app("Nesalvat · %@", Word.text(name)).written() else name
+    }
 
     /**
      * The row for an item. [lockedCategories] are the keys of the categories behind the lock;
@@ -49,7 +58,9 @@ object InboxWording {
         now: Instant = Instant.now(),
         zone: ZoneId = DosarCalendar.zone(),
     ): Row {
-        val facts = joined(pages(item, preview), received(item.receivedAt, now, zone))
+        val isUnsaved = item.capture != null
+        val since = if (isUnsaved) started(item.receivedAt, now, zone) else received(item.receivedAt, now, zone)
+        val facts = joined(pages(item, preview), since)
         val isClosed = !isSessionUnlocked && lockedCategories.isNotEmpty()
         val showsThumbnail = preview?.hasThumbnail == true
         val reading = preview?.title
@@ -59,11 +70,11 @@ object InboxWording {
                 val name = cleanedName(item.originalName)
                 val origin = name ?: sender(item.originalName)?.let { Word.app("Din %@", Word.text(it)).written() }
                 val shownOrigin = origin?.takeUnless { RomanianText.fold(it) == RomanianText.fold(reading) }
-                Row(reading, joined(shownOrigin, facts), symbol(item), showsThumbnail, false)
+                Row(reading, joined(shownOrigin, facts), symbol(item), showsThumbnail, false, isUnsaved)
             }
             else -> {
-                val title = cleanedName(item.originalName) ?: madeOf(item, sender(item.originalName))
-                Row(title, facts, symbol(item), showsThumbnail, false)
+                val name = cleanedName(item.originalName) ?: madeOf(item, sender(item.originalName))
+                Row(name, facts, symbol(item), showsThumbnail, false, isUnsaved)
             }
         }
     }
@@ -78,17 +89,53 @@ object InboxWording {
         lockedCategories: Set<String>,
         isClosed: Boolean,
         facts: String,
-    ): Row? {
-        val key = preview?.categoryKey
-        return when {
-            !isClosed -> null
-            key != null && key in lockedCategories ->
-                Row(LockedWording.document, facts, DSSymbol.LOCK, showsThumbnail = false, isProtected = true)
-            preview == null && !item.isPractice ->
-                Row(madeOf(item, sender = null), facts, symbol(item), showsThumbnail = false, isProtected = false)
-            else -> null
-        }
+    ): Row? = when {
+        !isClosed -> null
+        belongsToLocked(item, preview, lockedCategories) ->
+            Row(LockedWording.document, facts, DSSymbol.LOCK, showsThumbnail = false, isProtected = true)
+        preview == null && !item.isPractice -> Row(
+            name = madeOf(item, sender = null),
+            detail = facts,
+            symbol = symbol(item),
+            showsThumbnail = false,
+            isProtected = false,
+            saysUnsaved = item.capture != null,
+        )
+        else -> null
     }
+
+    /**
+     * Whether an item is of a locked category: the one it reads as, or for a capture of the app's own any
+     * it is headed for (a place that isn't known counts as locked).
+     */
+    private fun belongsToLocked(item: InboxItem, preview: InboxPreview?, lockedCategories: Set<String>): Boolean {
+        val key = preview?.categoryKey
+        if (key != null && key in lockedCategories) return true
+        val capture = item.capture ?: return false
+        return capture.headedFor?.any { it in lockedCategories } ?: true
+    }
+
+    /** The line under „De verificat”: what waits there. */
+    fun subtitle(items: List<InboxItem>): String = if (items.any { it.capture != null }) {
+        Word.app("Ce ai trimis din alte aplicații și ce ai început aici, dar n-ai salvat.").written()
+    } else {
+        Word.app("Ce ai trimis din alte aplicații.").written()
+    }
+
+    /** What the phone's lock says before opening an item of a locked category. */
+    fun unlockReason(item: InboxItem): String =
+        if (item.capture == null) {
+            Word.app("Deschide ce ai trimis").written()
+        } else {
+            Word.app("Deschide ce ai început").written()
+        }
+
+    /**
+     * What takes an item out of De verificat, in its menu and TalkBack's actions: „Renunță” gives up what
+     * was started here, „Șterge” removes what another app sent.
+     */
+    fun removal(item: InboxItem): String =
+        if (item.capture == null) Word.app("Șterge").written() else Word.app("Renunță").written()
 
     /** „3 pagini” for more than one page; nothing for one. */
     private fun pages(item: InboxItem, preview: InboxPreview?): String? {
@@ -96,13 +143,13 @@ object InboxWording {
         return if (pageCount > 1) Word.app("%lld pagini", Word.count(pageCount)).written() else null
     }
 
-    /** The short title used in the toast after a dismissal („Am scos „…” din De verificat.”). */
+    /** What the toast names after a dismissal („Am scos „…” din De verificat.”): the row's name. */
     fun title(
         item: InboxItem,
         preview: InboxPreview?,
         lockedCategories: Set<String>,
         isSessionUnlocked: Boolean,
-    ): String = row(item, preview, lockedCategories, isSessionUnlocked).title
+    ): String = row(item, preview, lockedCategories, isSessionUnlocked).name
 
     // Names
 
@@ -214,6 +261,18 @@ object InboxWording {
             today -> Word.app("Primit azi la %@", Word.text(time)).written()
             today.addingDays(-1) -> Word.app("Primit ieri la %@", Word.text(time)).written()
             else -> Word.app("Primit pe %@", Word.text(DosarFormat.dayMonth(day))).written()
+        }
+    }
+
+    /** When a document captured in the app and not saved was started: „Început azi la 10:15”, as [received]. */
+    fun started(moment: Instant, now: Instant = Instant.now(), zone: ZoneId = DosarCalendar.zone()): String {
+        val time = DosarFormat.time(moment, zone)
+        val day = CalendarDay.of(moment, zone)
+        val today = CalendarDay.of(now, zone)
+        return when (day) {
+            today -> Word.app("Început azi la %@", Word.text(time)).written()
+            today.addingDays(-1) -> Word.app("Început ieri la %@", Word.text(time)).written()
+            else -> Word.app("Început pe %@", Word.text(DosarFormat.dayMonth(day))).written()
         }
     }
 

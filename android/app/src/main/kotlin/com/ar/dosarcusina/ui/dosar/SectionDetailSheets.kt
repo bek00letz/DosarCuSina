@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.ar.dosarcusina.app.drafts.FormDrafts
 import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.v3.CustomFact
@@ -29,6 +30,7 @@ import com.ar.dosarcusina.archive.v3.FieldSection
 import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.archive.v3.StoredFile
+import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.catalog.SectionPocket
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.readings.LowerReadingQuestion
@@ -46,7 +48,13 @@ import com.ar.dosarcusina.store.schema.keptSections
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.sections.MoveTarget
 import com.ar.dosarcusina.store.sections.SectionPlaces
+import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.ui.codes.CodeValueRow
+import com.ar.dosarcusina.ui.drafts.FormDraft
+import com.ar.dosarcusina.ui.drafts.FormDraftColumn
+import com.ar.dosarcusina.ui.drafts.KeepsDraft
+import com.ar.dosarcusina.ui.drafts.SectionEditKept
+import com.ar.dosarcusina.ui.drafts.rememberFormDraft
 import com.ar.dosarcusina.ui.ds.Clipboard
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSActionValueRow
@@ -178,6 +186,7 @@ fun AssetEditSheet(
     // The edit keeps the section as it opened, the person's draft and what the sheet said after a save.
     val edit by rememberDraft(asset.id) { SectionEditDraft(asset) }
     val sections = remember(template, snap, asset) { template?.keptSections?.items ?: emptyList() }
+    val kept = rememberSectionEditDraft(asset, template, edit)
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
     var readingPrompt by rememberDraft<LowerReadingQuestion?>(asset.id) { null }
     var examplePrompt by rememberDraft<ExampleSectionQuestion?>(asset.id) { null }
@@ -213,7 +222,7 @@ fun AssetEditSheet(
                 asset = asset, name = trimmedName, values = currentValues,
                 notes = trimmedNotes, startedFrom = start, lowerReading = lowerAnswer,
             )
-        }, keep = {})
+        }, keep = {}, ended = { saved -> if (saved) kept.finish() })
     }
     DSRevealsValidation(reveal) {
         DSPinnedActionScaffold(
@@ -228,6 +237,7 @@ fun AssetEditSheet(
         ) { clearOfBar ->
             AssetEditFormBody(
                 clearOfBar = clearOfBar,
+                kept,
                 edit.name, edit.notes, asset.photoData != null, sections, edit.values, currentValues, errorMessage,
                 { edit.name = it }, { edit.notes = it },
                 { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
@@ -243,10 +253,29 @@ fun AssetEditSheet(
     }
 }
 
+/** The edit's draft, a document's or a section's, kept as the person fills it; an example's keeps none. */
+@Composable
+private fun rememberSectionEditDraft(
+    asset: Asset,
+    template: CategoryTemplate?,
+    edit: SectionEditDraft,
+): FormDraft<SectionEditKept> {
+    val isDocument = template?.behavior?.role == Role.PERSONAL_DOCUMENT
+    val form = if (isDocument) FormDrafts.Form.DOCUMENT_EDIT else FormDrafts.Form.SECTION_EDIT
+    val fields = remember(template) { template?.keptSections?.items.orEmpty().flatMap { it.fields } }
+    val kept = rememberFormDraft(FormDrafts.Key(form, asset.id).takeUnless { asset.isExample }, SectionEditKept.codec)
+    KeepsDraft(
+        kept,
+        FormDraft.Shown(edit.shown, edit.hasChanges, { it.kept(fields) }, putBack = { edit.putBack(it, fields) }),
+    )
+    return kept
+}
+
 @Suppress("LongParameterList", "MaxLineLength")
 @Composable
 private fun AssetEditFormBody(
     clearOfBar: PaddingValues,
+    kept: FormDraft<*>,
     name: String,
     notes: String,
     hasPhoto: Boolean,
@@ -269,33 +298,35 @@ private fun AssetEditFormBody(
         verticalArrangement = Arrangement.spacedBy(DSSpace.m),
     ) {
         DSSheetTopBar(title = Word.app("Editează").written(), trailing = { DSCancelButton() })
-        AssetIdentityEditCard(name, hasPhoto, onNameChange, onPickPhoto, onRemovePhoto)
-        for (section in sections) {
-            val applicable = section.fields.filter { it.applies(currentValues) }
-            if (applicable.isEmpty()) continue
-            Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
-                DSSectionHeader(section.title)
-                DSCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(DSSpace.m)) {
-                        for (field in applicable) {
-                            DynamicFieldInput(field, valueMap[field.key]) { updated ->
-                                if (updated == null) valueMap.remove(field.key) else valueMap[field.key] = updated
+        FormDraftColumn(kept) {
+            AssetIdentityEditCard(name, hasPhoto, onNameChange, onPickPhoto, onRemovePhoto)
+            for (section in sections) {
+                val applicable = section.fields.filter { it.applies(currentValues) }
+                if (applicable.isEmpty()) continue
+                Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
+                    DSSectionHeader(section.title)
+                    DSCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(DSSpace.m)) {
+                            for (field in applicable) {
+                                DynamicFieldInput(field, valueMap[field.key]) { updated ->
+                                    if (updated == null) valueMap.remove(field.key) else valueMap[field.key] = updated
+                                }
                             }
                         }
                     }
                 }
             }
+            DSCard {
+                DSTextField(
+                    title = Word.app("Note").written(),
+                    value = notes,
+                    onValueChange = onNotesChange,
+                    placeholder = Word.app("Orice vrei să ții minte").written(),
+                    singleLine = false,
+                )
+            }
+            errorMessage?.let { DSText(it, DSTextStyle.FOOTNOTE, color = DS.colors.status.overdue) }
         }
-        DSCard {
-            DSTextField(
-                title = Word.app("Note").written(),
-                value = notes,
-                onValueChange = onNotesChange,
-                placeholder = Word.app("Orice vrei să ții minte").written(),
-                singleLine = false,
-            )
-        }
-        errorMessage?.let { DSText(it, DSTextStyle.FOOTNOTE, color = DS.colors.status.overdue) }
     }
 }
 

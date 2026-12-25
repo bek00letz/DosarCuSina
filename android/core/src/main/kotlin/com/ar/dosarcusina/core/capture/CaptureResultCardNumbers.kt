@@ -81,7 +81,8 @@ private fun CaptureField.withoutCardNumbers(
     sourceText = sourceText?.let { PaymentCardNumbers.redact(it, strict = strict, keeping = kept) },
 )
 
-private fun CaptureValue.withoutCardNumbers(key: String, strict: Boolean): CaptureValue = when (this) {
+/** The value of [key] with card numbers in its words masked, strictly on a bank card; a microchip stays whole. */
+fun CaptureValue.withoutCardNumbers(key: String, strict: Boolean): CaptureValue = when (this) {
     is CaptureValue.Text -> when {
         key == CaptureFieldKeys.CARD_LAST_FOUR ->
             PaymentCardNumbers.lastFourOf(value)?.let { CaptureValue.Text(it) } ?: this
