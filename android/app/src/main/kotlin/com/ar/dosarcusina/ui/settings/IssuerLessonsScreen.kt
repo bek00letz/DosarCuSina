@@ -18,7 +18,6 @@ import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
-import com.ar.dosarcusina.store.UndoReceipt
 import com.ar.dosarcusina.store.learning.LessonLocks
 import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.locks.CategoryLocks
@@ -32,16 +31,15 @@ import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
-import com.ar.dosarcusina.ui.ds.DSToast
-import com.ar.dosarcusina.ui.ds.DSUndo
-import com.ar.dosarcusina.ui.ds.LocalToastCenter
+import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.SaveKind
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import kotlinx.coroutines.Dispatchers
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
+import com.ar.dosarcusina.ui.shell.undoToast
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** One issuer capture learned from, grouped for Settings › Ce am învățat. */
 data class LearnedIssuer(
@@ -158,7 +156,7 @@ object IssuerLessonsHelper {
 fun IssuerLessonsSection() {
     val binder = LocalOpenBinder.current
     val unlockSession = LocalUnlockSession.current
-    val toastCenter = LocalToastCenter.current
+    val saves = rememberScreenSaves()
     val scope = rememberCoroutineScope()
     val (snapshot, binderLocks) = rememberBinderView()
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -167,20 +165,15 @@ fun IssuerLessonsSection() {
         IssuerLessonsHelper.issuers(snapshot, binder.locks)
     }
 
-    fun forget(issuer: LearnedIssuer) {
-        scope.launch {
-            runCatching { withContext(Dispatchers.IO) { binder.issuerLessons.forget(issuer.key) } }
-                .onSuccess { receipt ->
-                    toastCenter?.show(
-                        DSToast.undoDeletion(
-                            Word.app("Am uitat ce știam despre „%@”.", Word.text(issuer.name)).written(),
-                            receipt.asDSUndo(),
-                        ),
-                    )
-                }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
-        }
-    }
+    fun forget(issuer: LearnedIssuer) = saves.run(
+        SaveKind.ONCE,
+        binder,
+        save = { binder.issuerLessons.forget(issuer.key) },
+        toast = { receipt ->
+            val said = Word.app("Am uitat ce știam despre „%@”.", Word.text(issuer.name)).written()
+            undoToast(said, receipt, tone = DSToastTone.DELETED)
+        },
+    ) { result -> result.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) } }
 
     SettingsSectionBlock(
         header = Word.app("Ce am învățat").written(),
@@ -255,12 +248,5 @@ private fun IssuerRow(issuer: LearnedIssuer, onForget: () -> Unit) {
             role = DSButtonRole.DESTRUCTIVE,
         )
         DSIcon(DSSymbol.TRASH, DS.colors.statusText.overdue)
-    }
-}
-
-private fun UndoReceipt.asDSUndo(): DSUndo = object : DSUndo {
-    override val canUndo: Boolean get() = this@asDSUndo.canUndo
-    override fun undo() {
-        this@asDSUndo.undo()
     }
 }

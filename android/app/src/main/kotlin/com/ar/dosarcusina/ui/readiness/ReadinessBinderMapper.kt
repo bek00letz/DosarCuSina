@@ -82,7 +82,7 @@ object ReadinessBinderMapper {
                 parentId = asset.parent?.let { assetsByPk[it]?.id },
                 isSensitive = binderLocks.isLocked(asset.templateKey),
                 wasReplaced = isReplacedDocument(assetObligations, blueprints),
-                values = mapValues(asset.keptValues.value.storage),
+                values = values(asset),
                 obligations = active,
                 otherObligations = others,
                 historyCount = historyByAsset[asset.pk].orEmpty().size,
@@ -143,6 +143,9 @@ object ReadinessBinderMapper {
             }
         }
     }
+
+    /** [asset]'s values as the readiness checks read them. */
+    fun values(asset: Asset): ReadinessValues = mapValues(asset.keptValues.value.storage)
 
     private fun mapValues(values: Map<String, FieldValue>): ReadinessValues = ReadinessValues(
         values.mapValues { (_, v) ->

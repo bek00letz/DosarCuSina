@@ -47,7 +47,6 @@ import com.ar.dosarcusina.ui.ds.DSStatusBadge
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
-import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
@@ -58,6 +57,7 @@ import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.SettingsSection
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -100,6 +100,7 @@ private fun LoadedUpcomingRoot(
     val failedEntries = rememberFailedEntries(state, today)
     val unsavedTaps = rememberUnsavedTaps(state)
     val scope = rememberCoroutineScope()
+    val saves = rememberScreenSaves()
     var expandedGroupKeys by remember { mutableStateOf(emptySet<String>()) }
     // „Am rezolvat” open on a row's cycle, kept in the screen's saved state: it comes back open when
     // Android makes the screen again, with what was typed in it.
@@ -116,7 +117,7 @@ private fun LoadedUpcomingRoot(
         { completeTarget = null }, { snoozeTarget = null },
         { target, days ->
             snoozeTarget = null
-            snoozeUpcomingRow(scope, binder.obligations, toastCenter, target, isUnlocked, today, days)
+            snoozeUpcomingRow(saves, binder, toastCenter, target, isUnlocked, today, days)
         },
         { showingNewDeadline = false }, { fullListKind = null }, { exampleQuestion = null },
         { router.push(AppRoute.Obligation(it)) },
@@ -143,7 +144,7 @@ private fun LoadedUpcomingRoot(
             // swipe, as on the iPhone (OutsideActionFailures.settle): never by itself on a retry.
             onCompleteRow = { meta ->
                 completeUpcomingRow(
-                    scope, binder.obligations, unlockSession, toastCenter, meta, isUnlocked,
+                    scope, saves, binder, unlockSession, toastCenter, meta, isUnlocked,
                     { completeTarget = it }, { exampleQuestion = it },
                 )
             },

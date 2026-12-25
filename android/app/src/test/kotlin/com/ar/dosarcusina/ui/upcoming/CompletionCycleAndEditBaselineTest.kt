@@ -12,14 +12,12 @@ import com.ar.dosarcusina.store.UnitOfWork
 import com.ar.dosarcusina.store.locks.CategoryLocks
 import com.ar.dosarcusina.store.locks.SectionLocks
 import com.ar.dosarcusina.store.obligations.DeadlineEdit
-import com.ar.dosarcusina.store.obligations.ObligationActionError
 import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.obligations.dueDay
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.time.ZoneId
@@ -65,9 +63,8 @@ class CompletionCycleAndEditBaselineTest {
         assertNotEquals(due, moved)
         assertEquals(1, binder.records())
 
-        assertThrows<ObligationActionError.CycleClosed> {
-            CompletionEntry.completeAtOnce(binder.actions, shown, cycle = due)
-        }
+        val second = CompletionEntry.completeAtOnce(binder.actions, shown, cycle = due)
+        assertEquals(CompletionEntry.AtOnce.ClosedAlready, second)
         assertEquals(moved, binder.deadline().dueDay(bucharest), "The next cycle stays as it was")
         assertEquals(1, binder.records(), "Nothing is filed against the next cycle")
     }

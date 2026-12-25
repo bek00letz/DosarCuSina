@@ -92,18 +92,7 @@ dosar:
     # What a person types stays in memory: a form's with its draft, a search's beside the router.
   DosarSaveOutsideScreenSaves:
     active: true
-    # Screens run a binder's step through their ScreenSaves, in the order tapped. Those still moving one
-    # to the pool themselves are listed here; the list only shrinks.
+    # Screens run a binder's step through their ScreenSaves, in the order tapped. A backup made or brought
+    # in is no such step: it reads or replaces the whole binder, and has its own way (BackupOperations).
     includes: ['**/src/main/**/ui/**']
-    excludes:
-      - '**/ui/add/AddRoot.kt'
-      - '**/ui/add/CustomCategorySaving.kt'
-      - '**/ui/capture/CapturePorts.kt'
-      - '**/ui/dosar/DosarFileUtils.kt'
-      - '**/ui/ds/DSPrompts.kt'
-      - '**/ui/onboarding/OnboardingFlow.kt'
-      - '**/ui/readiness/ReadinessActionsHost.kt'
-      - '**/ui/search/SearchScreen.kt'
-      - '**/ui/settings/BackupFlow.kt'
-      - '**/ui/settings/DataRepairsScreen.kt'
-      - '**/ui/settings/IssuerLessonsScreen.kt'
+    excludes: ['**/ui/settings/BackupFlow.kt']

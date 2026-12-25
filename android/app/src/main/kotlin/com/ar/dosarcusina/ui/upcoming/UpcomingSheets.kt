@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.attention.AttentionEntry
 import com.ar.dosarcusina.core.deadlines.DeadlineChange
@@ -15,7 +16,6 @@ import com.ar.dosarcusina.core.values.ObligationStatus
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
-import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.obligations.status
 import com.ar.dosarcusina.store.schema.snoozedUntil
 import com.ar.dosarcusina.ui.ds.DSCard
@@ -30,12 +30,13 @@ import com.ar.dosarcusina.ui.ds.DSStatus
 import com.ar.dosarcusina.ui.ds.DSStatusBadge
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSToast
-import com.ar.dosarcusina.ui.ds.DSToastTone
-import com.ar.dosarcusina.ui.shell.showUndo
+import com.ar.dosarcusina.ui.ds.DSToastCenter
+import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.ScreenSaves
+import com.ar.dosarcusina.ui.shell.undoToast
 import java.util.UUID
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Full list modal sheet for „Mai târziu” or „Amânate” (snoozed and paused deadlines).
@@ -137,11 +138,13 @@ internal suspend fun confirmProtectedAction(
         Word.app("Confirmă că ești tu ca să bifezi termenul protejat.").written(),
     ) == com.ar.dosarcusina.ui.locks.UnlockResult.SUCCESS
 
+@Suppress("LongParameterList") // What one tap needs of its screen.
 internal fun completeUpcomingRow(
-    scope: kotlinx.coroutines.CoroutineScope,
-    obligations: ObligationActions,
+    scope: CoroutineScope,
+    saves: ScreenSaves,
+    binder: OpenBinder,
     unlockSession: com.ar.dosarcusina.ui.locks.UnlockSession,
-    toastCenter: com.ar.dosarcusina.ui.ds.DSToastCenter?,
+    toastCenter: DSToastCenter?,
     meta: UpcomingRowMeta,
     isUnlocked: Boolean,
     onOpenSheet: (CompletionRequest) -> Unit,
@@ -156,43 +159,43 @@ internal fun completeUpcomingRow(
             onOpenSheet(request)
             return@launch
         }
-        val res = withContext(Dispatchers.IO) {
-            runCatching { CompletionEntry.completeAtOnce(obligations, meta.obligation, request.cycle) }
-        }
-        res.onSuccess { receipt ->
-            toastCenter?.showUndo(
-                CompletionWording.doneToast(meta.obligation.title, null),
-                receipt,
-                DSToastTone.DONE,
-            )
-        }.onFailure { err ->
-            if (err is ExampleSectionQuestion) onExampleQuestion(err)
-            else toastCenter?.show(DSToast(SaveFailureWording.message(err, formKept = false)))
+        saves.run(
+            SaveKind.IN_ORDER,
+            binder,
+            save = { CompletionEntry.completeAtOnce(binder.obligations, meta.obligation, request.cycle) },
+            toast = { outcome -> CompletionEntry.toast(meta.obligation.title, outcome) },
+        ) { result ->
+            result.onFailure { err ->
+                if (err is ExampleSectionQuestion) onExampleQuestion(err) else toastCenter?.sayNotSaved(err)
+            }
         }
     }
 }
 
+@Suppress("LongParameterList") // What one tap needs of its screen.
 internal fun snoozeUpcomingRow(
-    scope: kotlinx.coroutines.CoroutineScope,
-    obligations: ObligationActions,
-    toastCenter: com.ar.dosarcusina.ui.ds.DSToastCenter?,
+    saves: ScreenSaves,
+    binder: OpenBinder,
+    toastCenter: DSToastCenter?,
     target: UpcomingRowMeta,
     isUnlocked: Boolean,
     today: CalendarDay,
     days: Int,
 ) {
-    scope.launch {
-        val res = withContext(Dispatchers.IO) { runCatching { obligations.snooze(target.obligation, days) } }
-        res.onSuccess { receipt ->
-            val until = DosarFormat.longDay(today.addingDays(days))
-            val msg = Word.app(
-                "Am amânat %@. Îți amintesc %@.",
-                Word.text(target.displayTitle(isUnlocked)),
-                Word.text(until),
-            ).written()
-            toastCenter?.showUndo(msg, receipt, DSToastTone.DONE)
-        }.onFailure { err ->
-            toastCenter?.show(DSToast(SaveFailureWording.message(err, formKept = false)))
-        }
-    }
+    // Named as the row was shown at the tap: a locked category's deadline stays „Termen protejat”.
+    val said = Word.app(
+        "Am amânat %@. Îți amintesc %@.",
+        Word.text(target.displayTitle(isUnlocked)),
+        Word.text(DosarFormat.longDay(today.addingDays(days))),
+    ).written()
+    saves.run(
+        SaveKind.IN_ORDER,
+        binder,
+        save = { binder.obligations.snooze(target.obligation, days) },
+        toast = { receipt -> undoToast(said, receipt) },
+    ) { result -> result.onFailure { toastCenter?.sayNotSaved(it) } }
 }
+
+/** Says on the shell why a row's tap wasn't saved. */
+private fun DSToastCenter.sayNotSaved(failure: Throwable) =
+    show(DSToast.failure(SaveFailureWording.message(failure, formKept = false)))

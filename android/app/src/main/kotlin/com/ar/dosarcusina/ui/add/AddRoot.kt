@@ -36,6 +36,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ar.dosarcusina.app.ScreenshotStage
 import com.ar.dosarcusina.app.capture.CaptureInput
+import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.media.PictureDecoding
 import com.ar.dosarcusina.app.share.CaptureInboxPreviewer
 import com.ar.dosarcusina.app.share.InboxItem
@@ -80,9 +81,11 @@ import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellSheets
+import com.ar.dosarcusina.ui.shell.SaveKind
 import com.ar.dosarcusina.ui.shell.ShellSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.shell.rememberDraft
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -103,6 +106,7 @@ fun AddRoot() {
     val toasts = LocalToastCenter.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val saves = rememberScreenSaves()
     val (snap, binderLocks) = rememberBinderView()
     val intake = graph.intake
     val shared by intake.state.collectAsState()
@@ -152,14 +156,8 @@ fun AddRoot() {
 
     fun removeLegacy(attachment: Attachment) {
         val toast = legacyInbox.dismissalToast(attachment) { doomed ->
-            scope.launch(Dispatchers.IO) {
-                // Gone already (deleted on another screen meanwhile) is what was asked; anything else is said.
-                runCatching { binder.attachments.delete(doomed) }
-                    .onFailure { err ->
-                        if (err !is NoSuchElementException) {
-                            errorMessage = SaveFailureWording.message(err, formKept = false)
-                        }
-                    }
+            saves.run(SaveKind.IN_ORDER, binder, { deleteIfThere(binder, doomed) }) { result ->
+                result.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
             }
         }
         toasts?.show(toast)
@@ -577,6 +575,11 @@ private fun SharedItemMenu(
             },
         )
     }
+}
+
+/** Deletes [attachment]; gone already (deleted on another screen meanwhile) is what was asked. */
+private fun deleteIfThere(binder: OpenBinder, attachment: Attachment) {
+    runCatching { binder.attachments.delete(attachment) }.onFailure { if (it !is NoSuchElementException) throw it }
 }
 
 /** A row's first-page picture, read off the main thread from the file kept beside the item. */
