@@ -115,6 +115,47 @@ class InboxWordingTest {
         assertEquals("Factura ENGIE oct · 2 pagini · Primit azi la 12:15", row.detail)
     }
 
+    /** A document captured in the app and not saved, headed for [headedFor]. */
+    private fun started(headedFor: List<String>?) =
+        item(null, InboxItem.Payload.IMAGES).copy(capture = InboxItem.Capture(headedFor = headedFor))
+
+    @Test
+    fun `one started here says it isn't saved and since when, and names nothing where it is headed for a lock`() {
+        val locked = setOf("health")
+        val open = row(started(listOf("subscriptions")), bill, locked)
+        assertEquals("Nesalvat · Factură ENGIE Romania S.A.", open.title)
+        assertEquals("Factură ENGIE Romania S.A.", open.name, "the toast names the document alone")
+        assertEquals("2 pagini · Început azi la 12:15", open.detail)
+
+        val hidden = row(started(listOf("subscriptions", "health")), bill, locked)
+        assertEquals(LockedWording.document, hidden.title)
+        assertTrue(hidden.isProtected)
+        assertTrue(row(started(null), bill, locked).isProtected, "a place that isn't known counts as locked")
+        assertFalse(row(started(listOf("health")), bill, locked, unlocked = true).isProtected)
+    }
+
+    @Test
+    fun `not read yet, one started here says what it is made of`() {
+        assertEquals("Nesalvat · O poză", row(started(listOf("vehicle")), null).title)
+        assertEquals("Nesalvat · O poză", row(started(listOf("vehicle")), null, setOf("health")).title)
+    }
+
+    @Test
+    fun `De verificat says what waits there, and one started here is given up with Renunță`() {
+        val shared = item("Factura.pdf")
+        val started = started(null)
+        assertEquals("Ce ai trimis din alte aplicații.", InboxWording.subtitle(listOf(shared)))
+        assertEquals(
+            "Ce ai trimis din alte aplicații și ce ai început aici, dar n-ai salvat.",
+            InboxWording.subtitle(listOf(shared, started)),
+        )
+        assertEquals(listOf("Șterge", "Renunță"), listOf(shared, started).map(InboxWording::removal))
+        assertEquals(
+            listOf("Deschide ce ai trimis", "Deschide ce ai început"),
+            listOf(shared, started).map(InboxWording::unlockReason),
+        )
+    }
+
     @Test
     fun `the notice is posted only with the person's leave, and withdrawn once nothing it announced waits`() {
         val center = FakeCenter(allowed = true)

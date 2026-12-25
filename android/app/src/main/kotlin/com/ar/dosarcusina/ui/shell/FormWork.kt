@@ -86,6 +86,17 @@ class FormWork<T : Any> internal constructor(
         }
     }
 
+    /**
+     * Stops what runs and lets go of what it made, and of what waits for the form: the form went on without
+     * it (a draft put back over what a paper was read for). Work can start again at once.
+     */
+    fun stop() {
+        job?.cancel()
+        waiting?.result?.onSuccess(discard)
+        waiting = null
+        running = false
+    }
+
     /** Takes [ended] for the form, once: false when another form took it first, or a newer run's waits. */
     internal fun take(ended: Ended<T>): Boolean {
         if (waiting !== ended) return false
@@ -118,9 +129,7 @@ class FormWork<T : Any> internal constructor(
     /** The form is gone for good: the work stops, and what it made that waits for it is let go. */
     override fun onRetired() {
         gone = true
-        job?.cancel()
-        waiting?.result?.onSuccess(discard)
-        waiting = null
+        stop()
         scope.cancel()
     }
 

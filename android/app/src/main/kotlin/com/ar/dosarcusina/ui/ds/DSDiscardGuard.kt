@@ -20,7 +20,8 @@ import com.ar.dosarcusina.ui.shell.LocalScreenSheet
  * [hasChanges], a swipe down, back or a tap outside doesn't close the sheet; the person is asked
  * whether to drop their changes, and a route from outside waits for them. Put it once inside the
  * sheet's content, with a [DSCancelButton] in its top bar, which asks the same. [message] says what
- * closing loses and what stays, when that is more than the changes.
+ * closing loses and what stays, when that is more than the changes. The draft the form keeps goes with the
+ * changes given up ([com.ar.dosarcusina.ui.drafts.KeepsDraft]).
  */
 @Composable
 fun DSDiscardGuard(hasChanges: Boolean, message: String? = null) {
@@ -42,8 +43,7 @@ fun DSDiscardGuard(hasChanges: Boolean, message: String? = null) {
         dismissTitle = Word.app("Continuă editarea").written(),
         onConfirm = {
             isAsking = false
-            sheet.holdsWork(false)
-            sheet.close()
+            sheet.giveUp()
         },
         onDismissRequest = { isAsking = false },
     )

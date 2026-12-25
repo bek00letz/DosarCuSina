@@ -26,6 +26,7 @@ import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
 import com.ar.dosarcusina.store.readings.LowerReadingAsked
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.ui.add.PickedFileStorage
+import com.ar.dosarcusina.ui.drafts.CaptureReviewKept
 import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.FormSaves
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
@@ -42,14 +43,16 @@ import kotlinx.coroutines.withContext
  * form's draft is: its reading ([coordinator], which goes on and is never sent to the AI provider
  * twice), the review as the person left it ([review], with each newer reading laid under their edits
  * once, even when it comes while no screen is there), what the review asked or said after a save, the
- * back being read, and its save ([saves]). The one place a review's state lives: „Nesalvat” in
- * De verificat will write this to the phone.
+ * back being read, and its save ([saves]). The one place a review's state lives. What of it outlives the
+ * app is [unsaved]'s, the document waiting in De verificat, and the review's draft
+ * ([com.ar.dosarcusina.ui.drafts.CaptureReviewKept]), the person's changes to it.
  *
  * When the review is gone for good (closed, or the section's lock it sits behind came back) the
  * reading stops and its pages go, unless a save reads them, which lets go of them when it ends.
  */
 @Stable
-@Suppress("TooManyFunctions") // The one owner of a capture's review: its reading, its save and its questions.
+// The one owner of a capture's review, and all it works with: its reading, its save and its questions.
+@Suppress("TooManyFunctions", "LongParameterList")
 class CaptureReviewDraft internal constructor(
     val input: CaptureFlowInput,
     private val binder: OpenBinder,
@@ -59,6 +62,8 @@ class CaptureReviewDraft internal constructor(
     val aiSettings: AISettingsStore,
     private val intake: IntakeInbox,
     binderSaves: BinderSaves,
+    /** The document kept while it is reviewed, with its capture's sheet. */
+    val unsaved: UnsavedCapture,
 ) : RetainObserver {
     private val scope = MainScope()
 
@@ -101,6 +106,22 @@ class CaptureReviewDraft internal constructor(
     /** The person changed the review. */
     fun change(next: CaptureReviewState) {
         review = next
+        keepUnsaved()
+    }
+
+    /** „Continuă”: what a draft kept of the person's changes, laid over a fresh review of what was read. */
+    internal fun putBack(kept: CaptureReviewKept) {
+        val current = review ?: return
+        val snap = binder.snapshot.value
+        change(kept.puttingBack(fresh(current.result, snap), processingPort, filingPort, snap))
+    }
+
+    /** Keeps the document as it stands, headed where the review is, in case the app stops ([UnsavedCapture]). */
+    private fun keepUnsaved() {
+        val current = review ?: return
+        val headedFor = filingPort.placeCategories(current, binder.snapshot.value)?.sorted()
+        val place = UnsavedCapture.Place(mayWait = current.mayWaitUnsaved, categories = headedFor)
+        unsaved.keep(coordinator.currentPayload ?: input.payload, place)
     }
 
     /**
@@ -109,6 +130,7 @@ class CaptureReviewDraft internal constructor(
      */
     private fun read(result: CaptureResult, isFirst: Boolean) {
         if (isFirst) review = fresh(result, binder.snapshot.value) else layUnder(result)
+        keepUnsaved()
     }
 
     /** A newer reading (pages added, the AI provider's) laid under what the person changed, once. */
@@ -219,7 +241,11 @@ class CaptureReviewDraft internal constructor(
                 (result as? CaptureFlowResult.Filed)?.toast
             },
             keep = { outcome -> filed ?: outcome.asResult() },
-            ended = coordinator::giveBack,
+            ended = { saved ->
+                coordinator.giveBack(saved)
+                // Filed, wherever the review is by now: it waits nowhere any more.
+                if (saved) unsaved.end()
+            },
         )
     }
 
@@ -268,10 +294,10 @@ class CaptureReviewDraft internal constructor(
 
 /**
  * The review of [input], kept through the activity being made again with the open binder, as a form's
- * draft is ([com.ar.dosarcusina.ui.shell.rememberDraft]).
+ * draft is ([com.ar.dosarcusina.ui.shell.rememberDraft]); its document waits as [unsaved].
  */
 @Composable
-fun rememberCaptureReview(input: CaptureFlowInput): CaptureReviewDraft {
+fun rememberCaptureReview(input: CaptureFlowInput, unsaved: UnsavedCapture): CaptureReviewDraft {
     val binder = LocalOpenBinder.current
     val graph = LocalAppGraph.current
     val app = LocalContext.current.applicationContext
@@ -285,6 +311,7 @@ fun rememberCaptureReview(input: CaptureFlowInput): CaptureReviewDraft {
             aiSettings = AISettingsStore.forGraph(app, graph.preferences),
             intake = graph.intake,
             binderSaves = graph.saves,
+            unsaved = unsaved,
         )
     }
 }

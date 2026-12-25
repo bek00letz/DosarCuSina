@@ -53,6 +53,9 @@ class ScreenSheetHandle internal constructor(val id: String, private val sheets:
     /** The guard's question, asked when the person tries to close the sheet with work in it. */
     internal var askToDiscard: (() -> Unit)? = null
 
+    /** Takes away the draft its form keeps, when the person gives up the changes ([giveUp]). */
+    internal var discardDraft: (() -> Unit)? = null
+
     /** Closes the sheet without asking (the guard's „Renunță la modificări”, or nothing to lose). */
     internal var close: () -> Unit = {}
 
@@ -64,6 +67,13 @@ class ScreenSheetHandle internal constructor(val id: String, private val sheets:
     fun holdsWork(holds: Boolean) {
         isGuarded = holds
         sheets?.holdsWork(id, holds)
+    }
+
+    /** The person gave up the changes: the draft its form kept goes with them, and the sheet closes. */
+    internal fun giveUp() {
+        discardDraft?.invoke()
+        holdsWork(false)
+        close()
     }
 
     /** The person asks to close: it closes, or the guard asks first. */
@@ -116,7 +126,9 @@ fun DSSheet(
 /**
  * A question the router knows about, as the iPhone app's alerts and confirmation dialogs: a
  * title, an optional message, the button that does it ([confirmTitle], red for a [role] that takes
- * something away) and the one that leaves it („Renunță” unless [dismissTitle] says otherwise).
+ * something away) and the one that leaves it („Renunță” unless [dismissTitle] says otherwise). That one
+ * is an answer of its own when [onDismissButton] is given; closing the question by back or a tap outside
+ * then changes nothing but the question.
  */
 @Composable
 fun DSDialog(
@@ -128,6 +140,7 @@ fun DSDialog(
     message: String? = null,
     dismissTitle: String = Word.app("Renunță").written(),
     role: DSButtonRole = DSButtonRole.NORMAL,
+    onDismissButton: () -> Unit = onDismissRequest,
 ) {
     // A question isn't asked under the app lock; it comes back with the app (LockWindow).
     if (!visible || LocalAppCovered.current) return
@@ -154,7 +167,7 @@ fun DSDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest) { DSText(dismissTitle, DSTextStyle.BODY, color = colors.accent) }
+            TextButton(onClick = onDismissButton) { DSText(dismissTitle, DSTextStyle.BODY, color = colors.accent) }
         },
         containerColor = colors.surface,
     )

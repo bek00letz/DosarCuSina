@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.app.graph
 
+import com.ar.dosarcusina.app.drafts.FormDrafts
 import com.ar.dosarcusina.app.phone.PageCopies
 import com.ar.dosarcusina.app.phone.PhoneBoxOrder
 import com.ar.dosarcusina.app.phone.PhoneCodeNotices
@@ -46,6 +47,7 @@ import com.ar.dosarcusina.ui.shell.InboxLanding
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import java.util.UUID
 import java.util.concurrent.Executor
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
@@ -132,8 +134,18 @@ class AppGraph(
     /** What other apps shared, waiting for De verificat: one inbox, written by the share, read by the app. */
     val inbox = ShareInbox(places.inbox)
 
+    /** What forms keep of what the person typed and hasn't saved. */
+    val drafts = FormDrafts(places.drafts, log, clock)
+
     /** De verificat: what waits in [inbox], read for the Adaugă tab and its badge. */
-    val intake = IntakeInbox(inbox, CoroutineScope(SupervisorJob() + Dispatchers.IO), inboxPreviewer, log, clock)
+    val intake = IntakeInbox(
+        inbox = inbox,
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        previewer = inboxPreviewer,
+        log = log,
+        clock = clock,
+        forgetChanges = { item -> drafts.forget(FormDrafts.RecordKind.INBOX_ITEM, item) },
+    )
 
     /** Obligations whose last background action from a reminder or widget could not be saved. */
     val outsideFailures = OutsideActionFailures(File(places.widgets, "outside-failures.json"), log)
@@ -221,7 +233,8 @@ class AppGraph(
     /**
      * Closes the binder and sets it aside, untouched ([BinderAside]: never deleted), keeping the
      * lock files and the repair ledger, then opens a new, empty binder („Pornește cu un dosar gol”).
-     * When the binder can't be set aside, nothing is lost: it opens again as it was.
+     * What forms kept unsaved goes with it, being of its records; what other apps shared stays. When the
+     * binder can't be set aside, nothing is lost: it opens again as it was.
      */
     suspend fun resetBinder(): BinderState = withContext(Dispatchers.IO) {
         val previous = (state.value as? BinderState.Ready)?.binder
@@ -230,6 +243,8 @@ class AppGraph(
         previous?.close()
         try {
             BinderAside.move(places.binder, clock())
+            drafts.removeAll()
+            intake.removeCaptures()
         } catch (error: IOException) {
             log.failed("binder.setAside", error)
         }
@@ -284,7 +299,15 @@ class AppGraph(
         binder.unit.perform(ChangeOrigin.APP) { it.all(Tables.templates).size }
         binder.launch.prepare(clock())
         binder.refreshSnapshot()
+        log.attempt(DRAFTS) { drafts.tidy { kind -> recordsOf(kind, binder.snapshot.value) } }
         binderStarts(binder)
+    }
+
+    /** The records a kept draft may be for, by kind; null for what waits in the inbox when it can't be read now. */
+    private fun recordsOf(kind: FormDrafts.RecordKind, snap: BinderSnapshot): Set<UUID>? = when (kind) {
+        FormDrafts.RecordKind.SECTION -> snap.all(Tables.assets).mapTo(mutableSetOf()) { it.id }
+        FormDrafts.RecordKind.DEADLINE -> snap.all(Tables.obligations).mapTo(mutableSetOf()) { it.id }
+        FormDrafts.RecordKind.INBOX_ITEM -> inbox.waitingItems()?.mapTo(mutableSetOf()) { it.id }
     }
 
     private fun assemble(store: BinderStore): OpenBinder {
@@ -303,6 +326,7 @@ class AppGraph(
         const val OPENING = "Opening the binder"
         const val INBOX_STAGING = "Removing abandoned share staging"
         const val BACKUP_LEFTOVERS = "Removing what backups left"
+        const val DRAFTS = "Tidying what forms kept"
         const val PAGE_COPIES = "Removing pages' temporary copies"
     }
 }

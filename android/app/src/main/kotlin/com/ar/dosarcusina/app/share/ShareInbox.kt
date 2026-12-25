@@ -27,7 +27,8 @@ import java.util.UUID
 
 /**
  * Something another app sent with Android's share sheet, waiting in the inbox until the person
- * reviews it in Adaugă › De verificat, as the iPhone app's `InboxItem` (ios/Shared/ShareInbox.swift).
+ * reviews it in Adaugă › De verificat, as the iPhone app's `InboxItem` (ios/Shared/ShareInbox.swift);
+ * or a paper captured in the app and not saved ([capture]).
  *
  * On disk: `<inbox>/<uuid>/manifest.json` plus the files. [ShareReceiveActivity] writes it; the app
  * reads it and removes the folder once the item is filed or dismissed. [originalName] is the name the
@@ -43,8 +44,22 @@ data class InboxItem(
     private val sentName: String?,
     /** The share practice's sample invoice, not a real document (the iPhone app's; none on Android yet). */
     val isPractice: Boolean = false,
+    /** Captured in the app and not saved, and what it goes on from; none for what another app sent. */
+    val capture: Capture? = null,
     val version: Int = CURRENT_VERSION,
 ) {
+    /** What the app keeps of a capture of its own, so it goes on from De verificat as it was started. */
+    data class Capture(
+        /** The section it was started from. */
+        val sectionId: UUID? = null,
+        /** It was started from a person's documents, and is filed as one of them. */
+        val filesAsPersonalDocument: Boolean = false,
+        /** The files whose page is already flattened (the camera's pages). */
+        val flattened: List<String> = emptyList(),
+        /** The categories it is headed for, in order; none when they can't be told, which counts as locked. */
+        val headedFor: List<String>? = null,
+    )
+
     /** What the item is made of. [stored] is the iPhone app's raw value. */
     enum class Payload(val stored: String) {
         /** One or more photos, read together as the pages of one document. */
@@ -71,6 +86,10 @@ data class InboxItem(
          * as unreadable rather than guessed at.
          */
         const val CURRENT_VERSION: Int = 2
+
+        /** De verificat's order: what was started in the app and not saved, then what was sent, each newest first. */
+        val INBOX_ORDER: Comparator<InboxItem> =
+            compareBy<InboxItem> { it.capture == null }.thenByDescending { it.receivedAt }
     }
 }
 
@@ -145,7 +164,7 @@ class ShareInbox(val directory: File) {
 
     /** What the inbox holds. */
     data class Contents(
-        /** Items waiting for review, newest first. */
+        /** Items waiting for review, in De verificat's order ([InboxItem.INBOX_ORDER]). */
         val items: List<InboxItem> = emptyList(),
         /** Items that couldn't be opened, newest first. */
         val unreadable: List<UnreadableInboxItem> = emptyList(),
@@ -163,6 +182,22 @@ class ShareInbox(val directory: File) {
     /** Moves a file the share already received into a staging folder under a safe name. */
     fun stage(received: File, into: File, index: Int): String {
         val name = safeName(index, received.extension)
+        move(received, File(into, name))
+        return name
+    }
+
+    /**
+     * Copies [source] (closed here) into a staging folder under a safe name, a piece at a time within the
+     * room left after [sharedSoFar] bytes ([room]). With no [extension] it is named for what its first
+     * bytes say it is, else as a picture.
+     */
+    fun stage(source: InputStream, into: File, index: Int, extension: String? = null, sharedSoFar: Long = 0): String {
+        val received = File(into, safeName(index, extension ?: UNKNOWN_PICTURE))
+        source.use { copyStreaming(it, received, room(sharedSoFar)) }
+        val sniffed = if (extension == null) header(received)?.let { typeBySniffing(it) } else null
+        val ext = sniffed?.let { EXTENSIONS[it] }
+        if (ext == null) return received.name
+        val name = safeName(index, ext)
         move(received, File(into, name))
         return name
     }
@@ -190,8 +225,10 @@ class ShareInbox(val directory: File) {
      * Makes a staged folder visible as an inbox item, in one rename, as [id], then marks each of the
      * share's files it holds ([marking]) as delivered into it ([deliveredInto]). A share run again after
      * Android closed the app between its commits and its kept outcome ([keptOutcome]) delivers only
-     * the files never marked, so none lands twice.
+     * the files never marked, so none lands twice. A [capture] of the app's own written again (more
+     * pages) takes the place of the one before.
      */
+    @Suppress("LongParameterList") // What an item is made of, and what a share marks.
     fun commit(
         staging: File,
         payload: InboxItem.Payload,
@@ -200,6 +237,7 @@ class ShareInbox(val directory: File) {
         receivedAt: Instant = Instant.now(),
         id: UUID = UUID.randomUUID(),
         marking: List<UUID> = emptyList(),
+        capture: InboxItem.Capture? = null,
     ): InboxItem {
         if (files.isEmpty()) {
             staging.deleteRecursively()
@@ -211,9 +249,10 @@ class ShareInbox(val directory: File) {
             payload = payload,
             files = files,
             sentName = originalName,
+            capture = capture,
         )
         writeAtomically(File(staging, MANIFEST_NAME), MachineText.json(encode(item)))
-        move(staging, folder(item.id))
+        replace(folder(item.id), staging)
         for (file in marking) {
             // A mark that can't be written only leaves a rerun as it was: never an error.
             runCatching {
@@ -222,6 +261,27 @@ class ShareInbox(val directory: File) {
             }
         }
         return item
+    }
+
+    /** Puts [staging] where [target] is: what was there leaves first, whole, and comes back if the move fails. */
+    private fun replace(target: File, staging: File) {
+        if (!target.exists()) return move(staging, target)
+        val before = File(directory, STAGING_PREFIX + UUID.randomUUID().toString().lowercase())
+        move(target, before)
+        try {
+            move(staging, target)
+        } catch (error: IOException) {
+            move(before, target)
+            throw error
+        }
+        before.deleteRecursively()
+    }
+
+    /** Keeps where a capture of the app's own is headed now, its files as they are. */
+    fun keep(capture: InboxItem.Capture, item: InboxItem): InboxItem {
+        val moved = item.copy(capture = capture)
+        writeAtomically(File(folder(item.id), MANIFEST_NAME), MachineText.json(encode(moved)))
+        return moved
     }
 
     /**
@@ -265,7 +325,7 @@ class ShareInbox(val directory: File) {
     // Reading (the app)
 
     /**
-     * Every committed item, newest first. A folder that can't be read (a damaged manifest, a missing
+     * Every committed item, in De verificat's order. A folder that can't be read (a damaged manifest, a missing
      * file, a newer format) is moved aside the first time it is seen and listed under
      * [Contents.unreadable], so it is never skipped silently. What a share ended mid-copy left behind
      * goes as the app reads ([removeAbandonedStaging]); a name an earlier build kept whole is written
@@ -283,17 +343,17 @@ class ShareInbox(val directory: File) {
                 }
             }
         }
-        return Contents(items.sortedByDescending { it.receivedAt }, unreadable())
+        return Contents(items.sortedWith(InboxItem.INBOX_ORDER), unreadable())
     }
 
     /**
-     * The items waiting now, newest first, read without changing anything: one that can't be opened
+     * The items waiting now, in De verificat's order, read without changing anything: one that can't be opened
      * is left for the app to set aside. For the share's notice and the coordinator, which only look.
      * None when what waits can't be told just now: never read as nothing waiting.
      */
     fun waitingItems(): List<InboxItem>? {
         val names = folderNames() ?: return null
-        return names.mapNotNull { read(it)?.first }.sortedByDescending { it.receivedAt }
+        return names.mapNotNull { read(it)?.first }.sortedWith(InboxItem.INBOX_ORDER)
     }
 
     /** The item's files in page order. */
@@ -686,7 +746,25 @@ class ShareInbox(val directory: File) {
             put("files", buildJsonArray { item.files.forEach { add(JsonPrimitive(it)) } })
             item.originalName?.let { put("originalName", JsonPrimitive(it)) }
             put("isPractice", JsonPrimitive(item.isPractice))
+            item.capture?.let { put("capture", encode(it)) }
         }
+
+        private fun encode(capture: InboxItem.Capture): JsonObject = buildJsonObject {
+            capture.sectionId?.let { put("sectionID", JsonPrimitive(it.toString().lowercase())) }
+            put("filesAsPersonalDocument", JsonPrimitive(capture.filesAsPersonalDocument))
+            put("flattened", buildJsonArray { capture.flattened.forEach { add(JsonPrimitive(it)) } })
+            capture.headedFor?.let { keys ->
+                put("headedFor", buildJsonArray { keys.forEach { add(JsonPrimitive(it)) } })
+            }
+        }
+
+        /** A capture as it was kept: a value that isn't there reads as its default. */
+        private fun decodeCapture(obj: JsonObject): InboxItem.Capture = InboxItem.Capture(
+            sectionId = obj.text("sectionID")?.let { runCatching { UUID.fromString(it) }.getOrNull() },
+            filesAsPersonalDocument = (obj["filesAsPersonalDocument"] as? JsonPrimitive)?.booleanOrNull == true,
+            flattened = (obj["flattened"] as? JsonArray).orEmpty().mapNotNull { it.textOrNull() },
+            headedFor = (obj["headedFor"] as? JsonArray)?.mapNotNull { it.textOrNull() },
+        )
 
         private fun decode(obj: JsonObject): InboxItem? {
             val id = obj.text("id")?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return null
@@ -701,6 +779,7 @@ class ShareInbox(val directory: File) {
                 files = files.filterNotNull(),
                 sentName = obj.text("originalName"),
                 isPractice = (obj["isPractice"] as? JsonPrimitive)?.booleanOrNull == true,
+                capture = (obj["capture"] as? JsonObject)?.let { decodeCapture(it) },
                 version = (obj["version"] as? JsonPrimitive)?.intOrNull ?: 1,
             )
         }
@@ -761,6 +840,9 @@ class ShareInbox(val directory: File) {
 
         private val HEIC_BRANDS = setOf("heic", "heix", "hevc", "hevx", "heim", "heis")
         private val HEIF_BRANDS = setOf("mif1", "msf1")
+
+        /** The extension of a picture whose first bytes say nothing. */
+        private const val UNKNOWN_PICTURE = "img"
 
         private val EXTENSIONS = mapOf(
             "application/pdf" to "pdf",

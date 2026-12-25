@@ -230,6 +230,13 @@ interface CaptureFilingPort {
      * found counts as locked.
      */
     fun headsForProtectedPlace(review: CaptureReviewState, snap: BinderSnapshot): Boolean
+
+    /**
+     * The categories whose lock covers the paper once [review] is saved where it stands
+     * ([com.ar.dosarcusina.store.capture.CapturePlace.categories]), for a paper that waits in De verificat
+     * until then; none when its place can't be told, which counts as locked.
+     */
+    fun placeCategories(review: CaptureReviewState, snap: BinderSnapshot): Set<String>?
 }
 
 /** A review made ready to file ([CaptureFilingPort.prepare]): the locks it goes through, opened then. */
@@ -412,9 +419,13 @@ class StandaloneCaptureProcessingPort(
 }
 
 /** Standalone [CaptureFilingPort] that routes and files attachments cleanly through [OpenBinder.unit]. */
+@Suppress("TooManyFunctions") // One answer for each question the port asks.
 class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilingPort {
     /** Without the binder's filing rules, every place counts as protected: a page goes only when the person says. */
     override fun headsForProtectedPlace(review: CaptureReviewState, snap: BinderSnapshot): Boolean = true
+
+    /** Nor can it tell where a paper is headed. */
+    override fun placeCategories(review: CaptureReviewState, snap: BinderSnapshot): Set<String>? = null
 
     override fun suggestPlace(
         kind: CaptureDocumentKind,

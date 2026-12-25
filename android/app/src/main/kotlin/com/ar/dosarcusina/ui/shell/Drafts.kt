@@ -14,8 +14,8 @@ import androidx.compose.runtime.retain.retain
  *
  * It is kept in memory only, by Compose's [retain] (behind the activity's view models), never in saved
  * instance state, which Android may write to disk: so a code typed in a draft never leaves the app's
- * memory. When Android closes the app the draft goes with it, until drafts are kept beyond the app's
- * life, which will take over here.
+ * memory. What outlives the app (closed by Android, the lock back over the form) is the form's
+ * [com.ar.dosarcusina.ui.drafts.FormDraft], which never holds a code.
  *
  * [keys] are what the draft is for (a section, a deadline and its cycle), with the open binder beside
  * them, so a draft never crosses into a binder opened again: another key starts from [initial] again,
