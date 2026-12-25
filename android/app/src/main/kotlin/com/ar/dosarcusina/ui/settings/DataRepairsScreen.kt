@@ -16,7 +16,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,8 +37,9 @@ import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -49,7 +49,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun DataRepairsScreen(suggestionsOnly: Boolean = false) {
     val binder = LocalOpenBinder.current
-    val scope = rememberCoroutineScope()
+    val saves = rememberScreenSaves()
     val state by binder.repairs.state.collectAsState()
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -66,18 +66,9 @@ fun DataRepairsScreen(suggestionsOnly: Boolean = false) {
         if (suggestionsOnly) binder.repairs.suggestionGroups else binder.repairs.groups
     }
 
-    fun applyFindings(findings: List<DataRepairFinding>) {
-        scope.launch {
-            runCatching { withContext(Dispatchers.IO) { binder.repairs.apply(findings) } }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
-        }
-    }
-
-    fun dismissFindings(findings: List<DataRepairFinding>) {
-        scope.launch {
-            runCatching { withContext(Dispatchers.IO) { binder.repairs.dismiss(findings) } }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
-        }
+    // Each answer waits for the one before, so quick taps down the list all count.
+    fun answer(save: () -> Unit) = saves.run(SaveKind.IN_ORDER, binder, save) { result ->
+        result.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
     }
 
     if (groups.isEmpty()) {
@@ -93,8 +84,8 @@ fun DataRepairsScreen(suggestionsOnly: Boolean = false) {
                     RepairGroupBlock(
                         group = group,
                         suggestionsOnly = suggestionsOnly,
-                        onApply = ::applyFindings,
-                        onDismiss = ::dismissFindings,
+                        onApply = { found -> answer { binder.repairs.apply(found) } },
+                        onDismiss = { found -> answer { binder.repairs.dismiss(found) } },
                         modifier = Modifier.dsReadableWidth().padding(horizontal = DSSpace.m),
                     )
                 }

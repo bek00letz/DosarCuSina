@@ -18,7 +18,6 @@ enum class OnboardingStartChoice {
 data class OnboardingState(
     val step: OnboardingStep = OnboardingStep.WELCOME,
     val appLockEnabled: Boolean = false,
-    val isApplying: Boolean = false,
     val errorMessage: String? = null,
 ) {
     fun next(): OnboardingState = when (step) {

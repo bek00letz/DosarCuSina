@@ -4,11 +4,11 @@ package com.ar.dosarcusina.ui.ds
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.readings.LowerReadingQuestion
 import com.ar.dosarcusina.core.values.DosarCalendar
@@ -19,9 +19,8 @@ import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.ar.dosarcusina.ui.shell.handled
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
 
 /**
  * Asks „Păstrezi „VW Golf” ca a ta?” when an action threw [ExampleSectionQuestion]. Confirming
@@ -34,8 +33,15 @@ fun DSExamplePrompt(
     onKeep: () -> Unit,
 ) {
     val binder = LocalOpenBinder.current
-    val scope = rememberCoroutineScope()
     var failure by remember { mutableStateOf<String?>(null) }
+    // Kept while Android makes the activity again, so the form shown then goes on with its save; a new
+    // one for each answer, since a form can ask again about another example.
+    var answers by rememberSaveable { mutableIntStateOf(0) }
+    val adopting = rememberFormSaves<Unit>(answers)
+    adopting.Outcome { outcome ->
+        answers += 1
+        outcome.handled(onSaved = { onKeep() }, onRefused = { failure = it })
+    }
 
     DSDialog(
         visible = question != null,
@@ -46,11 +52,7 @@ fun DSExamplePrompt(
         onConfirm = {
             val asked = question ?: return@DSDialog
             onDismiss()
-            scope.launch {
-                val result = runCatching { withContext(Dispatchers.IO) { binder.examples.adopt(asked.sectionId) } }
-                result.onSuccess { onKeep() }
-                    .onFailure { failure = SaveFailureWording.message(it, formKept = true) }
-            }
+            adopting.run(binder, save = { binder.examples.adopt(asked.sectionId) }, keep = {})
         },
         onDismissRequest = onDismiss,
     )

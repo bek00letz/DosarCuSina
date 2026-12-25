@@ -6,37 +6,32 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.v3.FieldValue
-import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.core.readiness.Citizenship
 import com.ar.dosarcusina.core.readiness.ReadinessAction
 import com.ar.dosarcusina.core.readiness.ReadinessTarget
-import com.ar.dosarcusina.core.readiness.ReadinessValue
-import com.ar.dosarcusina.core.readiness.ReadinessValues
 import com.ar.dosarcusina.core.readiness.TravelData
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.schema.keptValues
+import com.ar.dosarcusina.store.sections.SectionEditStart
 import com.ar.dosarcusina.ui.add.DeadlineForm
 import com.ar.dosarcusina.ui.dosar.AddPersonalDocumentFlow
 import com.ar.dosarcusina.ui.ds.DSChoiceList
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
-import com.ar.dosarcusina.ui.ds.DSToast
-import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
+import com.ar.dosarcusina.ui.shell.SaveKind
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 import java.util.UUID
 
 /** Dispatches checklist [ReadinessAction] taps to navigation, sheets, or citizenship picker. */
@@ -47,8 +42,7 @@ fun ReadinessActionsHost(
 ) {
     val router = LocalShellRouter.current
     val binder = LocalOpenBinder.current
-    val toastCenter = LocalToastCenter.current
-    val scope = rememberCoroutineScope()
+    val saves = rememberScreenSaves()
     val (snapshot, _) = rememberBinderView()
 
     // Adding a document comes back when Android closes the app in the background: a file being picked arrives.
@@ -90,9 +84,8 @@ fun ReadinessActionsHost(
         citizenshipHolderId = citizenshipHolderId,
         onDismissCitizenship = { citizenshipHolderId = null },
         onSelectCitizenship = { memberId, key ->
-            val member = snapshot.all(Tables.assets).firstOrNull { it.id == memberId } ?: return@ReadinessActionSheets
-            scope.launch {
-                saveCitizenship(binder, member, key, toastCenter) { errorMessage = it }
+            saves.run(SaveKind.IN_ORDER, binder, { keepCitizenship(binder, memberId, key) }) { result ->
+                result.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
             }
         },
         snapshot = snapshot,
@@ -158,18 +151,7 @@ private fun CitizenshipSheet(
 ) {
     val citizenship = TravelData.builtIn.citizenship
     val member = snapshot.all(Tables.assets).firstOrNull { it.id == memberId }
-    val currentKey = member?.let {
-        val values = ReadinessValues(
-            it.keptValues.value.storage.mapValues { (_, v) ->
-                when (v) {
-                    is FieldValue.Text -> ReadinessValue.Text(v.value)
-                    is FieldValue.Choices -> ReadinessValue.Choices(v.value)
-                    else -> ReadinessValue.Other
-                }
-            },
-        )
-        citizenship.kept(values).firstOrNull()
-    }
+    val currentKey = member?.let { citizenship.kept(ReadinessBinderMapper.values(it)).firstOrNull() }
     val selection = currentKey?.let { key -> citizenship.options.firstOrNull { it.key == key } }
     val prompt = member?.let {
         Word.app("Ce cetățenie are %@? De ea depind actele cu care călătorește.", Word.text(it.name)).written()
@@ -190,27 +172,17 @@ private fun CitizenshipSheet(
     }
 }
 
-private suspend fun saveCitizenship(
-    binder: com.ar.dosarcusina.app.graph.OpenBinder,
-    member: com.ar.dosarcusina.store.schema.Asset,
-    chosenKey: String,
-    toastCenter: com.ar.dosarcusina.ui.ds.DSToastCenter?,
-    onError: (String) -> Unit,
-) {
+/**
+ * Keeps [chosen] among the person's citizenships, beside those kept already, read as the step's turn
+ * comes: a choice made just before it stays. Nothing when they keep it already, or are gone meanwhile.
+ */
+internal fun keepCitizenship(binder: OpenBinder, memberId: UUID, chosen: String) {
+    val member = binder.snapshot.value.all(Tables.assets).firstOrNull { it.id == memberId } ?: return
     val citizenship = TravelData.builtIn.citizenship
-    val fieldKey = TravelData.builtIn.keys.citizenship
-    val current = member.keptValues.value
-    val existing = (current.storage[fieldKey] as? FieldValue.Choices)?.value
-        ?: (current.storage[fieldKey] as? FieldValue.Text)?.value?.let(::listOf).orEmpty()
-    val ordered = citizenship.ordered(existing + chosenKey)
-    val updated = current.with(fieldKey, FieldValue.Choices(ordered))
-    runCatching {
-        withContext(Dispatchers.IO) {
-            binder.assets.update(member, member.name, updated, member.notes)
-        }
-    }.onSuccess {
-        toastCenter?.show(DSToast(Word.app("Cetățenia").written()))
-    }.onFailure {
-        onError(SaveFailureWording.message(it, formKept = false))
-    }
+    val key = TravelData.builtIn.keys.citizenship
+    val stored = member.keptValues.value
+    val kept = FieldValue.Choices(citizenship.ordered(citizenship.kept(ReadinessBinderMapper.values(member)) + chosen))
+    if (stored[key] == kept) return
+    val start = SectionEditStart.of(member)
+    binder.assets.update(member, member.name, stored.with(key, kept), member.notes, startedFrom = start)
 }

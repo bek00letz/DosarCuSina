@@ -3,8 +3,11 @@ package com.ar.dosarcusina.ui.upcoming
 import androidx.compose.runtime.saveable.Saver
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.store.UndoReceipt
+import com.ar.dosarcusina.store.obligations.ObligationActionError
 import com.ar.dosarcusina.store.obligations.ObligationActions
 import com.ar.dosarcusina.store.schema.Obligation
+import com.ar.dosarcusina.ui.ds.DSToast
+import com.ar.dosarcusina.ui.shell.undoToast
 import java.util.UUID
 
 /**
@@ -41,10 +44,37 @@ data class CompletionRequest(val obligationId: UUID, val cycle: CalendarDay) {
  * a step that closes whatever is due may ask for; a screen never does.
  */
 object CompletionEntry {
+    /** What a one-tap „Gata” came to. */
+    sealed interface AtOnce {
+        /** The cycle was closed; [receipt] takes it back. */
+        data class Done(val receipt: UndoReceipt) : AtOnce
+
+        /**
+         * The cycle tapped is no longer open: the second of two quick taps, or a row a reminder closed a
+         * moment before. Nothing was written, and there is nothing to say: Urmează shows what is next.
+         */
+        data object ClosedAlready : AtOnce
+    }
+
     /**
-     * Closes [obligation] at once (a chore's one-tap „Gata”) for [cycle], the due day the row showed.
-     * Throws `CycleClosed` when that cycle was closed meanwhile; nothing is written then.
+     * Closes [obligation] at once (a chore's one-tap „Gata”) for [cycle], the due day the row showed. A
+     * cycle closed meanwhile is an answer, never a failure: a repeating deadline has moved on
+     * (`CycleClosed`), a one-time one is closed (`NotActive`).
      */
-    fun completeAtOnce(obligations: ObligationActions, obligation: Obligation, cycle: CalendarDay): UndoReceipt =
-        obligations.complete(obligation, cycle = cycle).receipt
+    fun completeAtOnce(obligations: ObligationActions, obligation: Obligation, cycle: CalendarDay): AtOnce = try {
+        AtOnce.Done(obligations.complete(obligation, cycle = cycle).receipt)
+    } catch (_: ObligationActionError.CycleClosed) {
+        AtOnce.ClosedAlready
+    } catch (_: ObligationActionError.NotActive) {
+        AtOnce.ClosedAlready
+    }
+
+    /**
+     * The toast for a one-tap „Gata” on the deadline named [title]; none when its cycle was closed
+     * already, so the first tap's stays, with its „Anulează”.
+     */
+    fun toast(title: String, outcome: AtOnce): DSToast? = when (outcome) {
+        is AtOnce.Done -> undoToast(CompletionWording.doneToast(title, null), outcome.receipt)
+        AtOnce.ClosedAlready -> null
+    }
 }

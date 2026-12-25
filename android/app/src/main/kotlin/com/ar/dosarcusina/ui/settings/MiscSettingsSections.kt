@@ -7,37 +7,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.ar.dosarcusina.app.BuildConfig
 import com.ar.dosarcusina.app.PublicPages
-import com.ar.dosarcusina.app.wording.AppFieldFormatter
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
-import com.ar.dosarcusina.store.UndoReceipt
 import com.ar.dosarcusina.ui.capture.AISettingsContent
+import com.ar.dosarcusina.ui.dosar.ExampleRemoval
 import com.ar.dosarcusina.ui.ds.DS
-import com.ar.dosarcusina.ui.ds.DSNotice
-import com.ar.dosarcusina.ui.ds.DSNoticeKind
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSToast
-import com.ar.dosarcusina.ui.ds.DSUndo
 import com.ar.dosarcusina.ui.ds.DSValueAction
 import com.ar.dosarcusina.ui.ds.DSActionValueRow
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.OtherApps
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.SaveKind
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 
 // The way back, kept off until the pages on atelierul.de are proven: the GitHub Pages addresses
 // before the move, which now send a person on to the same pages. Despre reads PublicPages.
@@ -55,22 +49,10 @@ fun AiSettingsSection(onOpenLearned: () -> Unit) {
 @Composable
 fun ExamplesSettingsSection() {
     val binder = LocalOpenBinder.current
-    val toastCenter = LocalToastCenter.current
-    val scope = rememberCoroutineScope()
+    val saves = rememberScreenSaves()
     val (snapshot, _) = rememberBinderView()
     val hasExamples = remember(snapshot) { snapshot.all(Tables.assets).any { it.isExample } }
-    var working by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    fun runExamplesAction(action: () -> Unit) {
-        if (working) return
-        scope.launch {
-            working = true
-            runCatching { withContext(Dispatchers.IO) { action() } }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
-            working = false
-        }
-    }
 
     SettingsSectionBlock(
         header = Word.app("Exemple").written(),
@@ -84,30 +66,25 @@ fun ExamplesSettingsSection() {
                 symbol = DSSymbol.TRASH,
                 tint = DS.colors.status.overdue,
                 showsChevron = false,
-                enabled = !working,
-                onClick = {
-                    runExamplesAction {
-                        val result = binder.examples.removeExamples()
-                        val toast = DSToast.undoDeletion(
-                            removedExamplesToast(result.value),
-                            result.receipt.asDSUndo(),
-                        )
-                        toastCenter?.show(toast)
-                    }
-                },
+                enabled = !saves.isSaving,
+                onClick = { ExampleRemoval.remove(saves, binder) { errorMessage = it } },
             )
         } else {
             SettingsNavigationRow(
                 title = Word.app("Încarcă exemple").written(),
                 symbol = DSSymbol.STAR,
                 showsChevron = false,
-                enabled = !working,
+                enabled = !saves.isSaving,
                 onClick = {
-                    runExamplesAction {
-                        binder.examples.loadExamples()
-                        toastCenter?.show(
-                            DSToast(Word.app("Am pus exemplele. Le ștergi oricând de la capătul dosarului.").written()),
-                        )
+                    saves.run(
+                        SaveKind.ONCE,
+                        binder,
+                        save = { binder.examples.loadExamples() },
+                        toast = {
+                            DSToast(Word.app("Am pus exemplele. Le ștergi oricând de la capătul dosarului.").written())
+                        },
+                    ) { result ->
+                        result.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
                     }
                 },
             )
@@ -181,19 +158,5 @@ fun AboutSettingsSection(onOpenShareProblems: () -> Unit = {}) {
             value = versionSummary,
             action = DSValueAction.COPY,
         )
-    }
-}
-
-private fun removedExamplesToast(keptNames: List<String>): String = if (keptNames.isEmpty()) {
-    Word.app("Am șters exemplele.").written()
-} else {
-    val names = AppFieldFormatter.formatList(keptNames)
-    "${Word.app("Am șters exemplele. Ce ai pus tu în ele a rămas al tău.").written()} ($names)"
-}
-
-private fun UndoReceipt.asDSUndo(): DSUndo = object : DSUndo {
-    override val canUndo: Boolean get() = this@asDSUndo.canUndo
-    override fun undo() {
-        this@asDSUndo.undo()
     }
 }

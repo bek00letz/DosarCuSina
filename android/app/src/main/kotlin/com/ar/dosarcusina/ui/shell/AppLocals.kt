@@ -13,7 +13,6 @@ import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.UndoReceipt
 import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.ui.ds.DSToast
-import com.ar.dosarcusina.ui.ds.DSToastCenter
 import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSUndo
 
@@ -53,17 +52,6 @@ fun UndoReceipt.asDSUndo(): DSUndo = object : DSUndo {
     override val canUndo: Boolean get() = this@asDSUndo.canUndo
 
     override fun undo() = this@asDSUndo.undo()
-}
-
-/** Shows an undoable toast via [DSToastCenter] ([undoToast]). */
-fun DSToastCenter.showUndo(
-    title: String,
-    receipt: UndoReceipt,
-    tone: DSToastTone = DSToastTone.DONE,
-    offer: DSToast.Offer? = null,
-    afterUndo: (() -> Unit)? = null,
-) {
-    show(undoToast(title, receipt, tone, offer, afterUndo))
 }
 
 /**
