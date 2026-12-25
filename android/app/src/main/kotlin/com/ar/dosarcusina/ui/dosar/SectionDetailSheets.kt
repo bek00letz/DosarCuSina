@@ -43,12 +43,12 @@ import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.readings.LowerReadingAsked
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
-import com.ar.dosarcusina.store.schema.keptBehavior
 import com.ar.dosarcusina.store.schema.keptFacts
 import com.ar.dosarcusina.store.schema.keptSections
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.sections.MoveTarget
 import com.ar.dosarcusina.store.sections.SectionPlaces
+import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.ui.codes.CodeValueRow
 import com.ar.dosarcusina.ui.drafts.FormDraft
 import com.ar.dosarcusina.ui.drafts.FormDraftColumn
@@ -260,7 +260,7 @@ private fun rememberSectionEditDraft(
     template: CategoryTemplate?,
     edit: SectionEditDraft,
 ): FormDraft<SectionEditKept> {
-    val isDocument = template?.keptBehavior?.value?.role == Role.PERSONAL_DOCUMENT
+    val isDocument = template?.behavior?.role == Role.PERSONAL_DOCUMENT
     val form = if (isDocument) FormDrafts.Form.DOCUMENT_EDIT else FormDrafts.Form.SECTION_EDIT
     val fields = remember(template) { template?.keptSections?.items.orEmpty().flatMap { it.fields } }
     val kept = rememberFormDraft(FormDrafts.Key(form, asset.id).takeUnless { asset.isExample }, SectionEditKept.codec)

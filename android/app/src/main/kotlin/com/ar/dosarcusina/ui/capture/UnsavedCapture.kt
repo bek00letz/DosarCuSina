@@ -15,7 +15,7 @@ import com.ar.dosarcusina.app.share.InboxItem
 import com.ar.dosarcusina.app.share.ShareInbox
 import com.ar.dosarcusina.core.capture.PhoneOnlyReading
 import com.ar.dosarcusina.store.PersistenceLog
-import com.ar.dosarcusina.store.capture.DocumentDraft
+import com.ar.dosarcusina.store.documents.DocumentDraft
 import com.ar.dosarcusina.ui.add.PickedDocument
 import com.ar.dosarcusina.ui.add.PickedFileStorage
 import com.ar.dosarcusina.ui.shell.LocalAppGraph

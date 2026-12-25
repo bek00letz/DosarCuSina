@@ -89,6 +89,10 @@ fun DeadlineEditSheet(obligationId: UUID, onDismiss: () -> Unit) {
     LoadedDeadlineEditSheet(snap = snap, obligation = obligation, onDismiss = onDismiss)
 }
 
+/** Where the sheet's draft is kept; none for an example's deadline. */
+private fun editDraftKey(obligation: Obligation): FormDrafts.Key? =
+    FormDrafts.Key(FormDrafts.Form.DEADLINE_EDIT, obligation.id).takeUnless { obligation.isExample }
+
 @Composable
 private fun LoadedDeadlineEditSheet(
     snap: BinderSnapshot,
@@ -109,8 +113,7 @@ private fun LoadedDeadlineEditSheet(
     val precision = remember(snap, obligation) { DeadlineCategory.duePrecision(snap, obligation) }
     var draft by rememberDraft(obligation.id) { start }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
-    val key = FormDrafts.Key(FormDrafts.Form.DEADLINE_EDIT, obligation.id).takeUnless { obligation.isExample }
-    val kept = rememberFormDraft(key, DeadlineEditKept.codec)
+    val kept = rememberFormDraft(editDraftKey(obligation), DeadlineEditKept.codec)
     val putBack: (DeadlineEditKept) -> Unit = { back ->
         val over = back.puttingBack(opened = DeadlineEdit.of(snap, obligation, zone))
         start = over.start

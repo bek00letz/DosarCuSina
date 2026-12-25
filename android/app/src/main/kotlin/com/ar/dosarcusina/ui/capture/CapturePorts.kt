@@ -419,6 +419,7 @@ class StandaloneCaptureProcessingPort(
 }
 
 /** Standalone [CaptureFilingPort] that routes and files attachments cleanly through [OpenBinder.unit]. */
+@Suppress("TooManyFunctions") // One answer for each question the port asks.
 class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilingPort {
     /** Without the binder's filing rules, every place counts as protected: a page goes only when the person says. */
     override fun headsForProtectedPlace(review: CaptureReviewState, snap: BinderSnapshot): Boolean = true
