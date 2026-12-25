@@ -225,7 +225,8 @@ struct UnsavedCaptureTests {
             let first = capture(self.intake(), inFront: false)
             first.keep(.images([scanned(1)]), at: try place(review(reading())))
             await first.work?.value
-            item = try #require(inbox.items().first)
+            let kept: InboxItem = try #require(inbox.items().first)
+            item = kept
         }
         let intake = intake()
         let unsaved = capture(intake, item: item)
