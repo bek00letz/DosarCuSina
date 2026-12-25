@@ -23,7 +23,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +36,6 @@ import com.ar.dosarcusina.catalog.BinderBoxID
 import com.ar.dosarcusina.catalog.BoxGrouping
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
-import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSAddBox
 import com.ar.dosarcusina.ui.ds.DSBox
@@ -61,7 +59,6 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSToast
-import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsAtLeastSquare
@@ -77,8 +74,6 @@ import com.ar.dosarcusina.ui.shell.SettingsSection
 import com.ar.dosarcusina.ui.shell.ShellSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.shell.rememberScreenSaves
-import com.ar.dosarcusina.ui.shell.undoToast
-import kotlinx.coroutines.launch
 
 private const val BOX_PHOTO_SIDE = 240
 
@@ -281,19 +276,7 @@ private fun DosarGridContent(
         role = DSButtonRole.DESTRUCTIVE,
         onConfirm = {
             confirmingRemoveExamples = false
-            saves.run(
-                SaveKind.ONCE,
-                binder,
-                save = { binder.examples.removeExamples() },
-                toast = { outcome ->
-                    val msg = if (outcome.value.isNotEmpty()) {
-                        Word.app("Am șters exemplele. Ce ai pus tu în ele a rămas al tău.").written()
-                    } else {
-                        Word.app("Am șters exemplele.").written()
-                    }
-                    undoToast(msg, outcome.receipt, tone = DSToastTone.DELETED)
-                },
-            ) { result -> result.onFailure { onError(SaveFailureWording.message(it, formKept = false)) } }
+            ExampleRemoval.remove(saves, binder, onError)
         },
         onDismissRequest = { confirmingRemoveExamples = false },
     )

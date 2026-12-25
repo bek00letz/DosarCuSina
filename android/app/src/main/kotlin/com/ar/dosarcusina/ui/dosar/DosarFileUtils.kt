@@ -25,6 +25,7 @@ import com.ar.dosarcusina.core.documents.DocumentTypeCatalog
 import com.ar.dosarcusina.core.text.UnicodePattern
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
+import com.ar.dosarcusina.store.StoreFiles
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.locks.isLocked
 import com.ar.dosarcusina.store.schema.Attachment
@@ -235,7 +236,7 @@ object DocumentSharer {
         snap: BinderSnapshot,
         chooserTitle: String,
     ): Outcome = withContext(Dispatchers.IO) {
-        val prepared = prepareShareFiles(context, binder, shareFolder, attachment, snap)
+        val prepared = prepareShareFiles(context, binder.store.files, shareFolder, attachment, snap)
             ?: return@withContext Outcome.FAILED
         withContext(Dispatchers.Main) {
             val (uris, mime) = prepared
@@ -263,7 +264,7 @@ object DocumentSharer {
      */
     private fun prepareShareFiles(
         context: Context,
-        binder: OpenBinder,
+        files: StoreFiles,
         shareFolder: File,
         attachment: Attachment,
         snap: BinderSnapshot,
@@ -279,15 +280,15 @@ object DocumentSharer {
         val written = DocumentShareFiles.write(
             planned = planned,
             folder = shareFolder,
-            draw = { picture -> drawPicture(binder, picture) },
-            read = { digest -> binder.store.files.file(digest).open().use { it.readBytes() } },
+            draw = { picture -> drawPicture(files, picture) },
+            read = { digest -> files.file(digest).open().use { it.readBytes() } },
         ) ?: return null
         return written.files.map { ShareFileProvider.uriFor(context, SHARE_ROOT, it.name) } to written.mime
     }
 
     /** A page drawn as it is shown (cut out, turned) and written as PNG: the picture alone, no details. */
-    private fun drawPicture(binder: OpenBinder, picture: DocumentShareFiles.Source.Picture): ByteArray? {
-        val file = binder.store.files.file(picture.digest)
+    private fun drawPicture(files: StoreFiles, picture: DocumentShareFiles.Source.Picture): ByteArray? {
+        val file = files.file(picture.digest)
         // At its full sharpness, as it is kept: upright, then its framing.
         return PictureDecoding.readable {
             PictureDecoding.upright(file::open, PictureDecoding.WHOLE)?.let { raw ->

@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
-import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.dosar.AddSectionFlow
 import com.ar.dosarcusina.ui.ds.DS
@@ -59,10 +58,10 @@ import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalLockGate
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.handled
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import kotlinx.coroutines.Dispatchers
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Calm first-run onboarding flow: welcome, optional device lock preference, and choosing between
@@ -114,17 +113,14 @@ fun OnboardingFlow(onFinish: () -> Unit) {
         }
     }
 
+    // Kept while Android makes the activity again: the examples go in once, and the steps end after it.
+    val examples = rememberFormSaves<Unit>()
+    examples.Outcome { outcome ->
+        outcome.handled(onSaved = { onFinish() }, onRefused = { state = state.copy(errorMessage = it) })
+    }
     fun loadExamplesAndFinish() {
-        if (state.isApplying) return
-        state = state.copy(isApplying = true, errorMessage = null)
-        scope.launch {
-            val res = runCatching { withContext(Dispatchers.IO) { binder.examples.loadExamples() } }
-            state = state.copy(isApplying = false)
-            res.onSuccess { onFinish() }
-                .onFailure { err ->
-                    state = state.copy(errorMessage = SaveFailureWording.message(err, formKept = true))
-                }
-        }
+        state = state.copy(errorMessage = null)
+        examples.run(binder, save = { binder.examples.loadExamples() }, keep = {})
     }
 
     CompositionLocalProvider(
@@ -144,6 +140,7 @@ fun OnboardingFlow(onFinish: () -> Unit) {
 
             OnboardingScaffold(
                 state = state,
+                isApplying = examples.isSaving,
                 onBack = { state = state.previous() },
                 onNext = { state = state.next() },
                 onSkipToFinish = onFinish,
@@ -161,6 +158,7 @@ fun OnboardingFlow(onFinish: () -> Unit) {
 @Composable
 private fun OnboardingScaffold(
     state: OnboardingState,
+    isApplying: Boolean,
     onBack: () -> Unit,
     onNext: () -> Unit,
     onSkipToFinish: () -> Unit,
@@ -189,7 +187,7 @@ private fun OnboardingScaffold(
                 onSkip = onNext,
             )
             OnboardingStep.START -> StartChoiceStep(
-                isApplying = state.isApplying,
+                isApplying = isApplying,
                 errorMessage = state.errorMessage,
                 modifier = Modifier.fillMaxSize().padding(padding),
                 onLoadExamples = onLoadExamples,
