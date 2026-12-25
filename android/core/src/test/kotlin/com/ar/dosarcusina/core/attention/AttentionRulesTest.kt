@@ -85,4 +85,14 @@ class AttentionRulesTest {
         val notes = AttentionModel.calmNotes(emptyList(), AttentionModel.suggestionNote(2, emptyList()))
         assertEquals(listOf(CalmNote.Suggestions(2, emptyList())), notes)
     }
+
+    @Test
+    fun `a recovery code to note is one note, after the suggestions`() {
+        val suggestions = AttentionModel.suggestionNote(1, emptyList())
+        assertEquals(
+            listOf(CalmNote.Suggestions(1, emptyList()), CalmNote.RecoveryCode),
+            AttentionModel.calmNotes(emptyList(), suggestions, recoveryCode = true),
+        )
+        assertEquals(listOf(CalmNote.RecoveryCode), AttentionModel.calmNotes(emptyList(), null, recoveryCode = true))
+    }
 }

@@ -12,8 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.ar.dosarcusina.app.security.codes.RecoveryStatus
 import com.ar.dosarcusina.core.attention.AttentionEntry
 import com.ar.dosarcusina.core.attention.AttentionSectionGroup
 import com.ar.dosarcusina.core.attention.CalmNote
@@ -23,6 +25,8 @@ import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
 import com.ar.dosarcusina.store.schema.snoozedUntil
+import com.ar.dosarcusina.store.security.BinderCodes
+import com.ar.dosarcusina.ui.codes.rememberVault
 import com.ar.dosarcusina.ui.ds.DSAnimatedVisibility
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSCenteredScroll
@@ -47,12 +51,16 @@ import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
+import com.ar.dosarcusina.ui.locks.LockedWording
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
+import com.ar.dosarcusina.ui.shell.SettingsSection
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -68,8 +76,11 @@ fun UpcomingRoot() {
     val repairState by binder.repairs.state.collectAsState()
     val today = LocalToday.current.day
     val zone = LocalToday.current.zone
-    val state = remember(snap, locks, repairState, today, zone) {
-        UpcomingSnapshotBuilder.build(snap, locks, repairState, today, zone)
+    val vault = rememberVault()
+    val recovery by (vault?.recovery?.status ?: NO_RECOVERY).collectAsState()
+    val state = remember(snap, locks, repairState, today, zone, recovery) {
+        val toNote = vault?.recovery?.waitsToBeNoted(BinderCodes.sealed(snap)) == true
+        UpcomingSnapshotBuilder.build(snap, locks, repairState, today, zone, recoveryCodeToNote = toNote)
     }
     LoadedUpcomingRoot(state = state, isUnlocked = unlockSession.isUnlocked, today = today)
 }
@@ -90,9 +101,11 @@ private fun LoadedUpcomingRoot(
     val unsavedTaps = rememberUnsavedTaps(state)
     val scope = rememberCoroutineScope()
     var expandedGroupKeys by remember { mutableStateOf(emptySet<String>()) }
-    var completeTarget by remember { mutableStateOf<CompletionRequest?>(null) }
+    // „Am rezolvat” open on a row's cycle, kept in the screen's saved state: it comes back open when
+    // Android makes the screen again, with what was typed in it.
+    var completeTarget by rememberSaveable(stateSaver = CompletionRequest.saver) { mutableStateOf(null) }
     var snoozeTarget by remember { mutableStateOf<UpcomingRowMeta?>(null) }
-    var showingNewDeadline by remember { mutableStateOf(false) }
+    var showingNewDeadline by rememberSaveable { mutableStateOf(false) }
     var fullListKind by remember { mutableStateOf<UpcomingListKind?>(null) }
     var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
     val unlockAll: () -> Unit = {
@@ -161,7 +174,11 @@ private val CalmNote.route: AppRoute
     get() = when (this) {
         is CalmNote.MissingBill -> AppRoute.Asset(sectionId)
         is CalmNote.Suggestions -> AppRoute.Suggestions
+        CalmNote.RecoveryCode -> AppRoute.Settings(SettingsSection.RECOVERY_CODE)
     }
+
+/** Where the binder seals no code with a vault: no recovery code to note. */
+private val NO_RECOVERY: StateFlow<RecoveryStatus> = MutableStateFlow(RecoveryStatus.NoCodeYet)
 
 /** Urmează with nothing in it: what to add for it to fill. */
 @Composable
@@ -328,13 +345,9 @@ private fun SoonSection(
             count = groups.sumOf { it.entries.size },
         )
         groups.forEach { group ->
-            val key = group.sectionId?.toString() ?: group.sectionName.orEmpty()
+            val key = group.id
             val hasMasked = group.entries.any { rowsById[it.id]?.isMasked(isUnlocked) == true }
-            val title = if (hasMasked) {
-                Word.app("Secțiune protejată").written()
-            } else {
-                group.sectionName ?: Word.app("Pentru toată casa").written()
-            }
+            val title = LockedWording.place(group.sectionName, group.sectionIsGone, isLocked = hasMasked)
             val expanded = key in expandedGroupKeys
             val firstEntry = group.entries.firstOrNull()
             DSCard {

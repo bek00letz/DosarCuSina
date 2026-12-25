@@ -7,26 +7,26 @@ struct CaptureFlowInput: Identifiable {
     let id = UUID()
     var payload: CaptureRequest.Payload
     var inboxItem: InboxItem?
-    /// The section the person started from (its page's "Adaugă un document", a person's documents).
-    var preferredAssetID: UUID?
-    /// The person started from a household member's documents (`AddPersonalDocumentFlow`), and
-    /// how what is read is filed there; nil when they started anywhere else.
-    var fromPersonsDocuments: HolderDocumentFiling?
-    /// Whatever is read becomes one of that member's documents, even when it isn't an
-    /// identity card. From their page's „Adaugă un document”, capture decides instead.
-    var filesAsPersonalDocument: Bool { fromPersonsDocuments == .personalDocument }
+    /// Where the person started, which every reading's review and the question before sending follow.
+    let start: CaptureStart
     /// The reading and its pages. It lives as long as this input: when the screen that
     /// presents the capture lets go of it (the sheet closed or swiped down), any reading
     /// still running stops and the pages are let go.
     let session: CaptureSession
+    /// What is kept of it until it is saved, in case the app stops: it waits in De verificat.
+    let unsaved: UnsavedCapture
 
+    /// - Parameter keepsUnsaved: false keeps nothing (the App Store's screenshots).
     @MainActor
-    init(payload: CaptureRequest.Payload, inboxItem: InboxItem? = nil, preferredAssetID: UUID? = nil, fromPersonsDocuments: HolderDocumentFiling? = nil) {
+    init(payload: CaptureRequest.Payload, inboxItem: InboxItem? = nil, preferredAssetID: UUID? = nil, fromPersonsDocuments: HolderDocumentFiling? = nil,
+         keepsUnsaved: Bool = true) {
         self.payload = payload
         self.inboxItem = inboxItem
-        self.preferredAssetID = preferredAssetID
-        self.fromPersonsDocuments = fromPersonsDocuments
-        self.session = CaptureSession(payload: payload, ownerID: preferredAssetID)
+        let start = CaptureStart(sectionID: preferredAssetID, personsDocuments: fromPersonsDocuments)
+        self.start = start
+        self.unsaved = UnsavedCapture(item: inboxItem, start: start, keeps: keepsUnsaved)
+        self.session = CaptureSession(payload: payload, ownerID: preferredAssetID,
+                                      sending: { start.sending($0, in: PersistenceController.shared.container?.mainContext) })
     }
 }
 
@@ -132,56 +132,21 @@ struct CaptureFlowView: View {
         // Starts once; a sheet SwiftUI rebuilds finds the reading already running.
         .task {
             guard session.phase == .idle else { return }
-            session.destination = CaptureSession.Destination(isProtected: headsForProtectedPlace, staysOnPhone: startsOnPhoneOnlyDocument)
             session.read()
         }
     }
 
-    /// The capture started from a document read only on the phone (a bank card's own page,
-    /// "Adaugă poza actului"): the AI provider never reads it (`PhoneOnlyReading`).
-    private var startsOnPhoneOnlyDocument: Bool {
-        guard let id = input.preferredAssetID, let asset = assets.first(where: { $0.id == id }) else { return false }
-        return PhoneOnlyReading.holdsOne(asset.values)
-    }
-
-    /// The capture started from a person's documents or a locked section.
-    private var headsForProtectedPlace: Bool {
-        guard input.fromPersonsDocuments == nil else { return true }
-        guard let id = input.preferredAssetID, let asset = assets.first(where: { $0.id == id }) else { return false }
-        let templates = (try? TemplateStore(context: context).templatesByKey()) ?? [:]
-        var current: Asset? = asset
-        while let node = current {
-            if node.isSensitive(among: templates) { return true }
-            current = node.parent
-        }
-        return false
-    }
-
     @ViewBuilder private func content(for result: CaptureResult) -> some View {
-        let review = review(for: result)
-        if review.duplicateAttachmentID == nil, case .asset(let id) = review.destination,
-           result.kind.profile.opensVisit(into: visitKind(of: id)) {
-            AddVisitFlow(assetID: id, prefill: result) { toast in
+        let review = input.start.review(of: result, assets: assets, context: context)
+        if let id = CaptureStart.visitSection(for: review, assets: assets) {
+            let place = UnsavedCapture.Place(review, assets: assets, context: context)
+            AddVisitFlow(assetID: id, prefill: result, draftKey: place.mayWait ? input.unsaved.draftKey(.capturedVisit) : nil) { toast in
                 finish(toast.map { .visitSaved(toast: $0) } ?? .dismissed)
             }
+            .onChange(of: place, initial: true) { _, place in keepUnsaved(at: place) }
         } else {
             reviewView(review)
         }
-    }
-
-    /// What visits the section's category logs (`CategoryBehavior.visit`).
-    private func visitKind(of assetID: UUID) -> VisitKind {
-        guard let asset = assets.first(where: { $0.id == assetID }),
-              let template = try? TemplateStore(context: context).template(forKey: asset.templateKey) else { return .none }
-        return template.behavior.visit
-    }
-
-    private func review(for result: CaptureResult) -> CaptureReview {
-        var review = CaptureReview(result: result, assets: assets, context: context)
-        if let preferred = input.preferredAssetID { review.destination = .asset(preferred) }
-        review.filesAsPersonalDocument = input.filesAsPersonalDocument
-        review.staysOnPhone = session.destination.staysOnPhone
-        return review
     }
 
     private func reviewView(_ review: CaptureReview) -> some View {
@@ -204,8 +169,17 @@ struct CaptureFlowView: View {
             asksToSendToProvider: session.asksToSendToProvider,
             onAnswerSending: { session.answerSending($0) },
             onRemoveFromInbox: removeFromInbox,
+            start: input.start,
+            draftKey: input.unsaved.draftKey(.captureReview),
+            isWaiting: input.unsaved.isWaiting,
+            onPlace: { keepUnsaved(at: $0) },
             onClose: { finish($0) }
         )
+    }
+
+    /// Keeps the document as it is now, headed for `place`, until it is saved or closed.
+    private func keepUnsaved(at place: UnsavedCapture.Place) {
+        input.unsaved.keep(session.payload ?? input.payload, at: place)
     }
 
     /// Photos and scans can take more pages; a PDF or pasted text can't.
@@ -225,13 +199,14 @@ struct CaptureFlowView: View {
     private func inboxDismissal(of item: InboxItem) -> DSToast {
         let inbox = IntakeInbox.shared
         // The person opened it, so it is unlocked here whatever its category.
-        let title = inbox.row(for: item, lockedCategories: [], isSessionUnlocked: true).title
-        return inbox.dismissal(of: item, title: title)
+        let name = inbox.row(for: item, lockedCategories: [], isSessionUnlocked: true).name
+        return inbox.dismissal(of: item, title: name)
     }
 
     private func finish(_ result: CaptureFlowResult) {
         // Saved or not, this capture is over: nothing keeps reading, its pages are let go.
         session.close()
+        input.unsaved.end()
         // Something shared from another app waits in De verificat while "Anulează" can bring it back.
         onClose(input.inboxItem.map { result.leaving($0, inbox: .shared) } ?? result)
     }

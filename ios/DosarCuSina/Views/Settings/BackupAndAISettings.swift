@@ -59,7 +59,7 @@ private struct BackupSection: View {
         } header: {
             Text("Copie de siguranță", comment: "Settings section.")
         } footer: {
-            Text("Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete nu intră în copie.", comment: "Footer of the backup section.")
+            Text("Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete intră doar într-o copie cu parolă.", comment: "Footer of the backup section.")
         }
     }
 
@@ -154,7 +154,7 @@ private struct BackupSection: View {
             }
             Button(role: .cancel) { flow.discard(pending.url) } label: { Text("Nu acum", comment: "Cancels an optional action.") }
         } message: { pending in
-            Text(verbatim: BackupWording.summary(pending.summary) + " " + BackupWording.replaceWarning(everyDevice: flow.replacingReachesEveryDevice))
+            Text(verbatim: BackupWording.summary(pending.summary) + " " + BackupWording.replaceWarning(everyDevice: flow.replacingReachesEveryDevice, codesGoing: pending.codesGoing))
         }
     }
 
@@ -189,7 +189,7 @@ private struct BackupPasswordSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.Space.l) {
                     Label {
-                        Text("Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea.", comment: "What a backup contains, said before every backup.")
+                        Text("Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și cele secrete intră doar într-o copie cu parolă.", comment: "What a backup contains, said before every backup: the codes go only into one with a password.")
                     } icon: {
                         Image(systemName: "doc.on.doc.fill").foregroundStyle(DS.Palette.secondaryLabel)
                     }
@@ -257,13 +257,17 @@ private struct ShareItem: Identifiable {
 /// Plain-language lines for the backup screen.
 enum BackupWording {
     /// What „Înlocuiește tot” does, said before it is chosen: on every device when the binder
-    /// syncs, else on this phone; that a copy of the binder is kept first, and where.
-    static func replaceWarning(everyDevice: Bool) -> String {
-        everyDevice
-            ? String(localized: "Dacă alegi „Înlocuiește”, ce ai acum se șterge de pe toate dispozitivele tale și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân.",
+    /// syncs, else on this phone; that a copy of the binder is kept first, and where; and how many
+    /// codes go with the sections the backup doesn't have (the kept copy still holds them).
+    static func replaceWarning(everyDevice: Bool, codesGoing: Int = 0) -> String {
+        let warning = everyDevice
+            ? String(localized: "Dacă alegi „Înlocuiește”, ce ai acum se șterge de pe toate dispozitivele tale și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță.",
                      comment: "Warning before replacing everything with a backup while the binder syncs with iCloud.")
-            : String(localized: "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân.",
+            : String(localized: "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță.",
                      comment: "Warning before replacing everything with a backup.")
+        guard codesGoing > 0 else { return warning }
+        return warning + " " + String(localized: "\(codesGoing) coduri sunt în secțiuni pe care copia nu le are; rămân doar în copia păstrată acum.", locale: .dosarDefault,
+                                      comment: "Before replacing everything with a backup: codes kept in sections the backup lacks, with Romanian plural forms.")
     }
 
     static func summary(_ summary: ArchiveSummary, locale: Locale = .dosarDefault) -> String {
@@ -277,8 +281,15 @@ enum BackupWording {
 
     static func result(_ result: ArchiveImportResult) -> String {
         let done = String(localized: "Copia e pusă înapoi. Noi: \(result.inserted). Actualizate: \(result.updated).", locale: .dosarDefault, comment: "After importing a backup.")
-        guard result.movedToTop > 0 else { return done }
-        return done + " " + String(localized: "\(result.movedToTop) secțiuni nu și-au găsit locul din copie și sunt acum direct în dosar.", locale: .dosarDefault, comment: "After importing a backup: sections whose parent couldn't be used, with Romanian plural forms.")
+        var lines = [done]
+        if result.movedToTop > 0 {
+            lines.append(String(localized: "\(result.movedToTop) secțiuni nu și-au găsit locul din copie și sunt acum direct în dosar.", locale: .dosarDefault, comment: "After importing a backup: sections whose parent couldn't be used, with Romanian plural forms."))
+        }
+        if result.codesNotBack > 0 {
+            lines.append(String(localized: "\(result.codesNotBack) coduri din copie nu au intrat în dosar; ce aveai pe telefon a rămas.", locale: .dosarDefault,
+                                comment: "After importing a backup: codes it carried that didn't come back (another device's key, or a section that isn't there); the phone's own stayed. Romanian plural forms."))
+        }
+        return lines.joined(separator: " ")
     }
 }
 

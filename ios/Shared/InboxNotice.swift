@@ -34,9 +34,10 @@ public enum InboxNotice {
     }
 
     /// The notice for what waits now, or nil when nothing real waits (only the practice).
-    /// It counts documents, not files: photos shared together are one.
+    /// It counts documents, not files: photos shared together are one; never a capture of the
+    /// app's own, which nobody sent.
     public static func content(waiting: [InboxItem]) -> Content? {
-        let real = waiting.filter { !$0.isPractice }
+        let real = waiting.filter { !$0.isPractice && $0.capture == nil }
         guard !real.isEmpty else { return nil }
         return Content(title: receivedTitle(real.count), body: body(real.count), itemIDs: real.map(\.id))
     }

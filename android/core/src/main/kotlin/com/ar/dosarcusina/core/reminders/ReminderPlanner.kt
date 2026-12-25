@@ -240,6 +240,8 @@ object ReminderPlanner {
             isTimeSensitive = lastDays && deadline.reminders.consequence.allowsTimeSensitiveReminders,
             isProtected = deadline.isSensitive,
             closesInTheApp = deadline.closesInTheApp,
+            duePrecision = deadline.duePrecision,
+            travelCutoff = deadline.urgencyRule.travelCutoff(deadline.dueDay),
         )
     }
 

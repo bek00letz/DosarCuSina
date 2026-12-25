@@ -44,18 +44,21 @@ import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSTopBar
-import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.readiness.SituationsCard
 import com.ar.dosarcusina.ui.shell.AddSectionRequest
+import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSDialog
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
+import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.ScreenSaves
 import com.ar.dosarcusina.ui.shell.ShellRouter
 import com.ar.dosarcusina.ui.shell.ShellSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import com.ar.dosarcusina.ui.shell.showUndo
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
+import com.ar.dosarcusina.ui.shell.undoToast
 import com.ar.dosarcusina.ui.upcoming.HistoryNoteSheet
 import java.util.UUID
 
@@ -127,7 +130,8 @@ sealed interface SectionSheetState {
 @Composable
 fun SectionScreen(assetId: UUID) {
     val router = LocalShellRouter.current
-    val (snap, binderLocks) = rememberBinderView()
+    val saves = rememberScreenSaves()
+    val (snap, binderLocks) = rememberBinderView(holding = saves.holdsWhatItShowed)
     val templates = remember(snap) { DosarSnapshotQueries.templatesByKey(snap) }
     val asset = remember(snap, assetId) { DosarSnapshotQueries.assetById(snap, assetId) }
     if (asset == null) {
@@ -142,9 +146,9 @@ fun SectionScreen(assetId: UUID) {
     }
     val template = templates[asset.templateKey]
     if (template?.behavior?.role == Role.PERSONAL_DOCUMENT) {
-        PersonalDocumentPage(asset, template, snap, binderLocks)
+        PersonalDocumentPage(asset, template, snap, binderLocks, saves)
     } else {
-        StandardSectionPage(asset, template, snap, binderLocks)
+        StandardSectionPage(asset, template, snap, binderLocks, saves)
     }
 }
 
@@ -155,10 +159,10 @@ private fun StandardSectionPage(
     template: CategoryTemplate?,
     snap: BinderSnapshot,
     locks: BinderLocks,
+    saves: ScreenSaves,
 ) {
     val binder = LocalOpenBinder.current
     val router = LocalShellRouter.current
-    val toasts = LocalToastCenter.current
     val fields = remember(snap, asset) { DosarSnapshotQueries.categoryFields(snap, asset) }
     val hasChildren = remember(snap, asset) { DosarSnapshotQueries.childrenOf(snap, asset).isNotEmpty() }
     val canMove = remember(snap, asset) { SectionPlaces.canMove(snap, asset) }
@@ -168,7 +172,7 @@ private fun StandardSectionPage(
     // The edit sheet and the page's own sheets come back with the page when Android closes the app in
     // the background, so a photo or a contact being picked there still arrives (SectionSheetState.saver).
     var isEditing by rememberSaveable { mutableStateOf(false) }
-    var isMoving by remember { mutableStateOf(false) }
+    var isMoving by rememberSaveable { mutableStateOf(false) }
     var activeDialog by rememberSaveable(stateSaver = SectionSheetState.saver) { mutableStateOf(null) }
     var confirmingDelete by remember { mutableStateOf(false) }
     var deleteChildrenChoice by remember { mutableStateOf(false) }
@@ -201,16 +205,13 @@ private fun StandardSectionPage(
     fun performDelete(childrenMode: ChildrenOnDelete) {
         confirmingDelete = false
         deleteChildrenChoice = false
-        runCatching { binder.assets.delete(asset, childrenMode) }
-            .onSuccess { receipt ->
-                router.pop()
-                toasts?.showUndo(
-                    Word.app("Șterge").written(),
-                    receipt,
-                    tone = DSToastTone.DELETED,
-                )
-            }
-            .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+        saves.run(
+            SaveKind.ONCE,
+            binder,
+            save = { binder.assets.delete(asset, childrenMode) },
+            ends = AppRoute.Asset(asset.id),
+            toast = { receipt -> undoToast(Word.app("Șterge").written(), receipt, tone = DSToastTone.DELETED) },
+        ) { result -> result.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) } }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {
@@ -219,7 +220,7 @@ private fun StandardSectionPage(
             onBack = router::pop,
             trailing = {
                 DSCompactButton(Word.app("Editează").written(), onClick = { isEditing = true })
-                DSMoreActionsToolbar(toolbarActions)
+                DSMoreActionsToolbar(toolbarActions, enabled = !saves.isSaving)
             },
         )
         Column(
@@ -230,7 +231,7 @@ private fun StandardSectionPage(
                 .padding(DSSpace.m),
             verticalArrangement = Arrangement.spacedBy(DSSpace.xl),
         ) {
-            SectionHero(asset, template, snap, locks)
+            SectionHero(asset, template, snap, locks, saves)
             SecretFieldsCard(asset, fields) { isEditing = true }
             SectionPocketList(
                 asset = asset,

@@ -10,7 +10,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedSecureTextField
@@ -33,7 +32,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import com.ar.dosarcusina.core.text.SealedText
 import com.ar.dosarcusina.core.wording.Word
 
@@ -42,7 +40,12 @@ import com.ar.dosarcusina.core.wording.Word
 // at least 56 dp tall and growing with the text. A field's problem shows once the person leaves it,
 // or at once after a refused save (DSRevealsValidation), which can take the person to it.
 
-/** A field for words: a name, a note, a plate. [singleLine] false for a note that grows. */
+/**
+ * A field for words: a name, a note, a plate. [singleLine] false for a note that grows. Where the
+ * binder keeps the text ([cardNumbers], every field of the binder's) a whole card number in it is
+ * noted, since saving keeps only its last four digits ([textNote]); [type] is the field type of a
+ * section's value, whose own kind of number (an IBAN, a microchip) is kept whole and never noted.
+ */
 @Composable
 fun DSTextField(
     title: String,
@@ -54,9 +57,11 @@ fun DSTextField(
     placeholder: String? = null,
     singleLine: Boolean = true,
     keyboard: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    cardNumbers: DSCardNumbers = DSCardNumbers.LAST_FOUR_KEPT,
+    type: String? = null,
 ) {
     DSOutlinedField(
-        FieldLook(title, validation, footnote, placeholder),
+        FieldLook(title, textNote(value, validation, cardNumbers, type), footnote, placeholder),
         value,
         onValueChange,
         modifier,
@@ -72,6 +77,10 @@ fun DSTextField(
  * and offers „Schimbă”, which empties it for a new code, and „Scoate”, which empties it. A new code
  * is typed with its characters hidden. [value] holds the stored (sealed) text, or what the person
  * typed; saving seals it.
+ *
+ * What it holds ([kind]) decides its keyboard and what it says under the code ([secretNote]): a PIN
+ * is typed on the number pad and one with anything but digits in it is noted, never refused; a code
+ * the binder keeps notes a card number, which saving cuts to its last four digits.
  */
 @Composable
 fun DSSecretField(
@@ -81,6 +90,7 @@ fun DSSecretField(
     modifier: Modifier = Modifier,
     validation: DSValidation = DSValidation.Valid,
     footnote: String? = null,
+    kind: DSSecretKind = DSSecretKind.PASSWORD,
 ) {
     var wantsFocus by remember { mutableStateOf(false) }
     if (SecretFieldShows.of(value) == SecretFieldShows.KEPT) {
@@ -99,7 +109,7 @@ fun DSSecretField(
     var isShown by rememberSaveable { mutableStateOf(false) }
     val toggle = Word.app(if (isShown) "Ascunde" else "Arată").written()
     val chrome = rememberFieldChrome(
-        FieldLook(title, validation, footnote, placeholder = null),
+        FieldLook(title, secretNote(value, validation, kind), footnote, placeholder = null),
         value,
         onValueChange,
         modifier,
@@ -117,7 +127,10 @@ fun DSSecretField(
         supportingText = chrome.supportingText,
         isError = chrome.isError,
         textObfuscationMode = if (isShown) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = kind.keyboard,
+            autoCorrectEnabled = false,
+        ),
         trailingIcon = {
             IconButton(
                 onClick = { isShown = !isShown },
@@ -246,7 +259,9 @@ private fun rememberFieldChrome(
 
 @Composable
 private fun rememberSyncedTextFieldState(value: String, onValueChange: (String) -> Unit): TextFieldState {
-    val state = rememberTextFieldState(value)
+    // The text is its form's ([value]): kept by the form (rememberDraft), in memory only, never in what
+    // Android saves of the screen, which a code typed here must never reach.
+    val state = remember { TextFieldState(value) }
     val latestValue by rememberUpdatedState(value)
     val latestOnChange by rememberUpdatedState(onValueChange)
     LaunchedEffect(value) {

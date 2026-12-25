@@ -15,6 +15,11 @@ import java.io.File
  *   the app's cache, which the phone may empty and a move never brings.
  * - [backups]: kept safety copies and staged imports/exports in cache.
  * - [share]: neutral temporary files prepared for „Trimite”.
+ * - [pageCopies]: the cache folder the temporary copies of pages being worked on are written to
+ *   ([com.ar.dosarcusina.app.phone.PageCopies]), the phone's own cache folder.
+ * - [secrets]: the keys the binder's codes are sealed to (`keys.json`,
+ *   [com.ar.dosarcusina.app.security.codes.KeysFileStore]), beside the binder and never in it, so
+ *   starting the binder again keeps them for the codes the binder set aside still holds.
  */
 data class AppPlaces(
     val binder: File,
@@ -25,6 +30,8 @@ data class AppPlaces(
     val widgets: File = File(binder.parentFile ?: binder, "widgets"),
     val reminders: File = File(binder.parentFile ?: binder, "reminders"),
     val inbox: File = File(binder.parentFile ?: binder, "inbox"),
+    val pageCopies: File = undo.parentFile ?: undo,
+    val secrets: File = File(binder.parentFile ?: binder, "secrets"),
 ) {
     /** The binder's database file, which the lock choices and the repair ledger sit beside. */
     val database: File get() = File(binder, BinderStore.DATABASE_NAME)
@@ -33,8 +40,11 @@ data class AppPlaces(
     val keptCopies: File get() = File(binder.parentFile ?: binder, "kept-copies")
 
     companion object {
-        /** The places under the app's files folder ([files]) and cache folder ([cache]). */
-        fun under(files: File, cache: File): AppPlaces = AppPlaces(
+        /**
+         * The places under the app's files folder ([files]) and cache folder ([cache]), with the pages'
+         * temporary copies in [pageCopies], the phone's cache folder for the app.
+         */
+        fun under(files: File, cache: File, pageCopies: File = cache): AppPlaces = AppPlaces(
             binder = File(files, "binder"),
             preferences = File(files, "preferences.json"),
             undo = File(cache, "Anulare"),
@@ -42,7 +52,9 @@ data class AppPlaces(
             share = File(cache, "share"),
             widgets = File(files, "widgets"),
             reminders = File(files, "reminders"),
+            secrets = File(files, "secrets"),
             inbox = File(files, "inbox"),
+            pageCopies = pageCopies,
         )
     }
 }

@@ -1,11 +1,10 @@
 package com.ar.dosarcusina.app.share
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
-import androidx.core.graphics.scale
+import com.ar.dosarcusina.app.capture.CaptureInput
+import com.ar.dosarcusina.app.media.PictureDecoding
 import com.ar.dosarcusina.core.capture.CaptureDocumentKind
 import com.ar.dosarcusina.core.capture.CaptureFieldKeys
 import com.ar.dosarcusina.core.capture.CaptureResult
@@ -16,7 +15,6 @@ import com.ar.dosarcusina.core.search.SearchPrivacy
 import com.ar.dosarcusina.ui.capture.CapturePortsRegistry
 import com.ar.dosarcusina.ui.capture.InboxPreviewing
 import com.ar.dosarcusina.ui.capture.IntakeInbox
-import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
@@ -30,16 +28,18 @@ import java.io.File
  */
 class CaptureInboxPreviewer(private val context: Context) : InboxPreviewing {
     override suspend fun read(item: InboxItem, files: List<File>): Pair<InboxPreview, ByteArray?>? {
-        // The first page alone, the only one read: enough to say what it is.
-        val first = IntakeInbox.firstPage(item, files)
         val pageCount = when (item.payload) {
             InboxItem.Payload.IMAGES -> files.size
             InboxItem.Payload.PDF -> files.firstOrNull()?.let(::pdfPages) ?: 1
             InboxItem.Payload.TEXT -> 1
         }
+        val unread = InboxPreview(kind = null, title = null, categoryKey = null, pageCount = pageCount) to null
+        // The first page alone, the only one read: enough to say what it is. Text that is too long or
+        // not UTF-8 is not read ([CaptureInput.text]): the row names nothing, and opening it says why.
         val port = CapturePortsRegistry.processingPort
-        val result = runCatching { port.process(context, first) }.getOrNull()
-            ?: return InboxPreview(kind = null, title = null, categoryKey = null, pageCount = pageCount) to null
+        val (first, result) = runCatching { IntakeInbox.firstPage(item, files) }.getOrNull()
+            ?.let { page -> runCatching { port.process(context, page) }.getOrNull()?.let { page to it } }
+            ?: return unread
         result.document?.let(port::release)
         val summary = summary(result)
         val thumbnail = if (mayKeepPicture(result)) port.firstPageJpeg(context, first)?.let(::small) else null
@@ -55,21 +55,7 @@ class CaptureInboxPreviewer(private val context: Context) : InboxPreviewing {
         }
     }.getOrNull()
 
-    private fun small(jpeg: ByteArray): ByteArray? {
-        val decoded = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) ?: return null
-        val longEdge = maxOf(decoded.width, decoded.height)
-        val ratio = minOf(1.0, THUMBNAIL_LONG_EDGE.toDouble() / longEdge)
-        val scaled = if (ratio < 1.0) {
-            val width = (decoded.width * ratio).toInt().coerceAtLeast(1)
-            decoded.scale(width, (decoded.height * ratio).toInt().coerceAtLeast(1))
-        } else {
-            decoded
-        }
-        return ByteArrayOutputStream().use { out ->
-            scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
-            out.toByteArray()
-        }
-    }
+    private fun small(jpeg: ByteArray): ByteArray? = PictureDecoding.jpeg(jpeg, THUMBNAIL_LONG_EDGE, JPEG_QUALITY)
 
     companion object {
         /** The picture's long edge, enough for a row's thumbnail on any screen. */

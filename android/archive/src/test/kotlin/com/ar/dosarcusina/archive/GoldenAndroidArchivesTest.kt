@@ -11,7 +11,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.MethodOrderer
+import org.junit.jupiter.api.Order
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestMethodOrder
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -32,7 +35,11 @@ import java.time.ZoneOffset
  * committed. Bring them up to date with `./gradlew :archive:test -PwriteGoldenArchives`, or copy
  * what a failed run left in `build/golden-archives/` (the Android workflow keeps it as
  * `android-golden-archives`), then review the diff of `expected/` and commit it with both archives.
+ *
+ * The test that writes them runs first: with `-PwriteGoldenArchives` the other one then reads the
+ * archives just made, not the ones made from an earlier iOS household.
  */
+@TestMethodOrder(MethodOrderer.OrderAnnotation::class)
 class GoldenAndroidArchivesTest {
     @TempDir
     lateinit var staging: File
@@ -52,7 +59,7 @@ class GoldenAndroidArchivesTest {
 
     /** Imports into [binder] as the golden household was, at [importedAt] in Bucharest. */
     private fun importer(binder: TestBinder) =
-        DossierArchiveService(binder, Catalog.builtIn, Clock.fixed(importedAt, ZoneOffset.UTC)) { bucharest }
+        DossierArchiveService(binder, Catalog.builtIn, Clock.fixed(importedAt, ZoneOffset.UTC), zone = { bucharest })
 
     /** The iOS golden household, brought into an empty binder. */
     private fun household(): Binder {
@@ -81,6 +88,7 @@ class GoldenAndroidArchivesTest {
     }
 
     @Test
+    @Order(1)
     fun theCommittedAndroidGoldenArchivesAreWhatTheWriterMakesToday() {
         val (plain, protected) = freshArchives()
         val unpacked = Unpacked.of(plain)
@@ -120,6 +128,7 @@ class GoldenAndroidArchivesTest {
      * exactly what the iOS golden household holds: iOS → Android lost nothing on the way out either.
      */
     @ParameterizedTest
+    @Order(2)
     @ValueSource(strings = ["household.dosar", "household-password.dosar"])
     fun bothAndroidGoldenArchivesComeBackWhole(name: String) {
         val password = if (name.contains("password")) GoldenContents.PASSWORD else null

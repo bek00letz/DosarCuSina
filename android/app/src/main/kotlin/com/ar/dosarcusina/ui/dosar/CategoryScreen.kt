@@ -15,10 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.archive.v3.FieldDefinition
-import com.ar.dosarcusina.catalog.BinderLayout
 import com.ar.dosarcusina.catalog.BoxGrouping
 import com.ar.dosarcusina.catalog.Listing
 import com.ar.dosarcusina.catalog.SubscriptionFields
@@ -54,7 +54,9 @@ import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextStyle
+import com.ar.dosarcusina.ui.ds.DSToast
 import com.ar.dosarcusina.ui.ds.DSTopBar
+import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.locks.AppLockGate
@@ -73,6 +75,7 @@ import com.ar.dosarcusina.ui.shell.RouteLock
 import com.ar.dosarcusina.ui.shell.ScreenLock
 import com.ar.dosarcusina.ui.shell.ShellSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 
 /** Category page listing sections grouped by holder, warranty, monthly cost, or plain list. */
 @Composable
@@ -123,10 +126,12 @@ private fun CategoryContent(
     val binder = LocalOpenBinder.current
     val graph = LocalAppGraph.current
     val router = LocalShellRouter.current
+    val toasts = LocalToastCenter.current
+    val saves = rememberScreenSaves()
     val assets = remember(snap, template.key) {
         snap.all(Tables.assets).filter { it.templateKey == template.key }
     }
-    var isEditingCategory by remember { mutableStateOf(false) }
+    var isEditingCategory by rememberSaveable { mutableStateOf(false) }
 
     val currentGrouping = BoxGrouping.of(template.behavior, template.boxGroupingRaw)
     val groupingOffer = BoxGrouping.offer(template.behavior, currentGrouping, assets.size)
@@ -160,12 +165,9 @@ private fun CategoryContent(
                     title = BoxLineWording.groupingActionTitle(offer),
                     actionTitle = BoxLineWording.groupingActionTitle(offer),
                     onAction = {
-                        val members = BinderLayout.sectionBoxes(
-                            template.key,
-                            snap.all(Tables.assets).map(DosarSnapshotQueries::toSectionInfo),
-                        )
-                        binder.templates.setGrouping(template, offer, graph.boxOrder)
-                        graph.boxOrder.keepAround(template.key, members, offer == BoxGrouping.GROUPED)
+                        regroup(saves, binder, template, offer, graph.boxOrder) { message ->
+                            toasts?.show(DSToast.failure(message))
+                        }
                     },
                 )
             }
@@ -302,7 +304,7 @@ private fun SubscriptionsSection(snap: BinderSnapshot, template: CategoryTemplat
         DSCard {
             Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xxs)) {
                 DSText(Word.app("Pe lună, în total").written(), DSTextStyle.FOOTNOTE, color = DS.colors.secondaryLabel)
-                DSText(monthlyTotal.amounts.joinToString(" · ") { it.formatted() }, DSTextStyle.DISPLAY, numeric = true)
+                DSText(monthlyTotal.formatted(), DSTextStyle.DISPLAY, numeric = true)
             }
         }
     }

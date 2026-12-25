@@ -30,7 +30,9 @@ import com.ar.dosarcusina.store.BinderView
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.history.HistoryRecords
 import com.ar.dosarcusina.store.locks.BinderLocks
+import com.ar.dosarcusina.store.locks.RecordLock
 import com.ar.dosarcusina.store.locks.isLocked
+import com.ar.dosarcusina.store.locks.lock
 import com.ar.dosarcusina.store.obligations.DeadlineCategory
 import com.ar.dosarcusina.store.obligations.cycleReminders
 import com.ar.dosarcusina.store.obligations.dueDay
@@ -44,6 +46,8 @@ import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.schema.snoozedUntil
 import com.ar.dosarcusina.store.templates.keys
+import com.ar.dosarcusina.ui.codes.RecoveryWording
+import com.ar.dosarcusina.ui.locks.LockedWording
 import java.time.ZoneId
 import java.util.UUID
 import kotlinx.serialization.json.JsonPrimitive
@@ -51,7 +55,8 @@ import kotlinx.serialization.json.intOrNull
 
 internal enum class UpcomingListKind { LATER, HIDDEN }
 
-internal enum class ObligationModal { COMPLETE, EDIT, SNOOZE, RESCHEDULE }
+/** A sheet of a deadline's page other than „Am rezolvat”, which opens with its cycle ([CompletionRequest]). */
+internal enum class ObligationModal { EDIT, SNOOZE, RESCHEDULE }
 
 internal fun pauseStatusMessage(paused: Boolean, title: String): String =
     Word.app(if (paused) "Am readus %@ în Urmează." else "Pe pauză · %@", Word.text(title)).written()
@@ -78,9 +83,9 @@ data class UpcomingRowMeta(
     fun displayTitle(isUnlocked: Boolean): String =
         UpcomingWording.maskedTitle(isMasked(isUnlocked), obligation.title)
 
-    /** Display section name respecting category lock and [isUnlocked]. */
-    fun displaySectionName(isUnlocked: Boolean): String? =
-        UpcomingWording.maskedSectionName(isMasked(isUnlocked), asset?.name)
+    /** Where it belongs, as its row says it ([LockedWording.place]), respecting its lock and [isUnlocked]. */
+    fun displaySectionName(isUnlocked: Boolean): String =
+        LockedWording.place(asset?.name, snapshot.sectionIsGone, isLocked = isMasked(isUnlocked))
 
     /** Due or travel line shown beneath the row title; hidden while locked. */
     fun displaySubtitle(isUnlocked: Boolean, today: CalendarDay): String? =
@@ -120,13 +125,17 @@ object UpcomingSnapshotBuilder {
         return raw?.let(ReminderClock::clamped) ?: ReminderClock.DEFAULT_MINUTE_OF_DAY
     }
 
-    /** Produces the complete Urmează state for [today] in [zone]. */
+    /**
+     * Produces the complete Urmează state for [today] in [zone]; [recoveryCodeToNote]: the codes' recovery
+     * code waits to be noted, a calm note.
+     */
     fun build(
         view: BinderView,
         locks: BinderLocks,
         repairs: DataRepairCenter.State,
         today: CalendarDay = DosarCalendar.today(),
         zone: ZoneId = DosarCalendar.zone(),
+        recoveryCodeToNote: Boolean = false,
     ): UpcomingState {
         val templates = view.all(Tables.templates)
         val assetsByPk = view.all(Tables.assets).associateBy { it.pk }
@@ -138,7 +147,7 @@ object UpcomingSnapshotBuilder {
         val snapshots = metas.map { it.snapshot }
         val householdName = Word.app("Pentru toată casa").written()
         val digest = AttentionModel.digest(snapshots, today, householdName)
-        val calmNotes = buildCalmNotes(view, templates, locks, repairs, today, zone)
+        val calmNotes = buildCalmNotes(view, templates, locks, repairs, today, zone, recoveryCodeToNote)
         val paused = metas.filter { it.obligation.status == ObligationStatus.PAUSED }
             .map { AttentionModel.entry(it.snapshot, today) }
         val snoozed = metas.filter {
@@ -191,6 +200,7 @@ object UpcomingSnapshotBuilder {
             estimatedCost = estimatedCost,
             sectionId = asset?.id,
             sectionName = asset?.name,
+            sectionIsGone = obligation.lock(asset) == RecordLock.UnknownSection,
         )
         return UpcomingRowMeta(
             snapshot = snapshot,
@@ -210,6 +220,7 @@ object UpcomingSnapshotBuilder {
         repairs: DataRepairCenter.State,
         today: CalendarDay,
         zone: ZoneId,
+        recoveryCodeToNote: Boolean,
     ): List<CalmNote> {
         val subKeys = templates.keys(Role.SUBSCRIPTION)
         val watches = view.all(Tables.assets)
@@ -218,7 +229,7 @@ object UpcomingSnapshotBuilder {
         val missingBills = MissingBills.find(watches, today)
         val topics = repairs.suggestions.map { topicTitle(it.step) }.distinct()
         val suggestionNote = AttentionModel.suggestionNote(repairs.suggestions.size, topics)
-        return AttentionModel.calmNotes(missingBills, suggestionNote)
+        return AttentionModel.calmNotes(missingBills, suggestionNote, recoveryCodeToNote)
     }
 
     private fun billWatchOf(
@@ -262,22 +273,20 @@ object UpcomingWording {
     fun maskedTitle(isMasked: Boolean, title: String): String =
         if (isMasked) Word.app("Termen protejat").written() else title
 
-    /** Masks a locked section's name until unlocked. */
-    fun maskedSectionName(isMasked: Boolean, sectionName: String?): String? =
-        if (isMasked) Word.app("Secțiune protejată").written() else sectionName
-
     /** Title of a [CalmNote] inside „Din timp”. */
     fun calmTitle(note: CalmNote, sectionNames: Map<UUID, String>, isUnlocked: Boolean = false): String = when (note) {
         is CalmNote.MissingBill -> missingBillTitle(note, sectionNames[note.sectionId].orEmpty(), isUnlocked)
         is CalmNote.Suggestions -> Word.app("%lld sugestii pentru dosar", Word.count(note.count)).written()
+        CalmNote.RecoveryCode -> RecoveryWording.upcomingNote
     }
 
     /** Subtitle of a [CalmNote] inside „Din timp”. */
-    fun calmSubtitle(note: CalmNote): String = when (note) {
+    fun calmSubtitle(note: CalmNote): String? = when (note) {
         is CalmNote.MissingBill ->
             Word.app("De plătit până pe %@.", Word.text(DosarFormat.longDay(note.expectedDay))).written()
         is CalmNote.Suggestions ->
             Word.app("Deschide sugestiile. Alegi tu ce se schimbă.").written()
+        CalmNote.RecoveryCode -> null
     }
 
     /** Header summary for „Mai târziu”. */

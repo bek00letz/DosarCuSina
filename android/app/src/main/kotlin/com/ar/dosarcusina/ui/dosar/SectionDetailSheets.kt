@@ -16,19 +16,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.v3.CustomFact
 import com.ar.dosarcusina.archive.v3.FieldDefinition
 import com.ar.dosarcusina.archive.v3.FieldSection
 import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.archive.v3.FieldValues
+import com.ar.dosarcusina.archive.v3.StoredFile
 import com.ar.dosarcusina.catalog.SectionPocket
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.readings.LowerReadingQuestion
@@ -45,8 +45,8 @@ import com.ar.dosarcusina.store.schema.keptFacts
 import com.ar.dosarcusina.store.schema.keptSections
 import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.store.sections.MoveTarget
-import com.ar.dosarcusina.store.sections.SectionEditStart
 import com.ar.dosarcusina.store.sections.SectionPlaces
+import com.ar.dosarcusina.ui.codes.CodeValueRow
 import com.ar.dosarcusina.ui.ds.Clipboard
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSActionValueRow
@@ -69,7 +69,7 @@ import com.ar.dosarcusina.ui.ds.DSReadingPrompt
 import com.ar.dosarcusina.ui.ds.DSRevealsValidation
 import com.ar.dosarcusina.ui.ds.DSRowSeparator
 import com.ar.dosarcusina.ui.ds.DSSecretField
-import com.ar.dosarcusina.ui.ds.DSSecretValueRow
+import com.ar.dosarcusina.ui.ds.DSSecretKind
 import com.ar.dosarcusina.ui.ds.DSSectionHeader
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSSpace
@@ -80,21 +80,23 @@ import com.ar.dosarcusina.ui.ds.DSToggleField
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.DSValueAction
-import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.OtherAppTask
-import com.ar.dosarcusina.ui.ds.SecretRevealOutcome
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
-import com.ar.dosarcusina.ui.locks.LocalUnlockSession
-import com.ar.dosarcusina.ui.locks.SecretReveal
 import com.ar.dosarcusina.ui.locks.SectionRowGate
 import com.ar.dosarcusina.ui.shell.AppRoute
+import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
-import com.ar.dosarcusina.ui.shell.showUndo
+import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.ScreenSaves
+import com.ar.dosarcusina.ui.shell.handled
+import com.ar.dosarcusina.ui.shell.rememberDraft
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
+import com.ar.dosarcusina.ui.shell.undoToast
 import java.util.UUID
-import kotlinx.coroutines.launch
 
 private const val TYPE_TOGGLE = "toggle"
 private const val TYPE_DATE = "date"
@@ -110,18 +112,13 @@ fun KeyFactsRowsList(
     copyKind: Clipboard.Kind,
     onEditFact: (FactRow) -> Unit,
 ) {
-    val binder = LocalOpenBinder.current
-    val session = LocalUnlockSession.current
     rows.forEachIndexed { idx, row ->
         if (idx > 0) DSRowSeparator()
         if (row.isSecret) {
-            DSSecretValueRow(
+            CodeValueRow(
                 title = row.label,
-                isSet = !row.sealed.isNullOrEmpty(),
-                onOpen = {
-                    val sealed = row.sealed ?: return@DSSecretValueRow SecretRevealOutcome.NotAuthenticated
-                    SecretReveal(session, binder.sealer).open(sealed, Word.app("Cod secret").written())
-                },
+                sealed = row.sealed,
+                reason = Word.app("Cod secret").written(),
                 modifier = Modifier.padding(horizontal = DSSpace.m, vertical = DSSpace.s),
             )
         } else {
@@ -144,8 +141,6 @@ fun KeyFactsRowsList(
 fun SecretFieldsCard(asset: Asset, fields: List<FieldDefinition>, onEdit: () -> Unit) {
     val secretFields = remember(fields) { fields.filter { it.isSecret && it.applies(asset.keptValues.value) } }
     if (secretFields.isEmpty()) return
-    val binder = LocalOpenBinder.current
-    val session = LocalUnlockSession.current
     val values = asset.keptValues.value
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
         DSSectionHeader(Word.app("Coduri PIN").written())
@@ -153,14 +148,10 @@ fun SecretFieldsCard(asset: Asset, fields: List<FieldDefinition>, onEdit: () -> 
             secretFields.forEachIndexed { idx, field ->
                 if (idx > 0) DSRowSeparator()
                 val raw = values[field.key]?.textValue
-                DSSecretValueRow(
+                CodeValueRow(
                     title = field.label,
-                    isSet = !raw.isNullOrEmpty(),
-                    onOpen = {
-                        val sealed = raw?.takeIf { it.isNotEmpty() }
-                            ?: return@DSSecretValueRow SecretRevealOutcome.NotAuthenticated
-                        SecretReveal(session, binder.sealer).open(sealed, field.label)
-                    },
+                    sealed = raw,
+                    reason = field.label,
                     footnote = if (raw.isNullOrEmpty()) {
                         Word.app("Detaliile le completezi oricând din pagina secțiunii, cu Editează.").written()
                     } else {
@@ -181,73 +172,74 @@ fun AssetEditSheet(
     onDismiss: () -> Unit,
 ) {
     val binder = LocalOpenBinder.current
+    val saves = rememberScreenSaves()
+    val edits = rememberFormSaves<Unit>(asset.id)
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val start = remember(asset) { SectionEditStart.of(asset) }
+    // The edit keeps the section as it opened, the person's draft and what the sheet said after a save.
+    val edit by rememberDraft(asset.id) { SectionEditDraft(asset) }
     val sections = remember(template, snap, asset) { template?.keptSections?.items ?: emptyList() }
-    var name by remember(asset) { mutableStateOf(asset.name) }
-    var notes by remember(asset) { mutableStateOf(asset.notes.orEmpty()) }
-    val valueMap = remember(asset) {
-        mutableStateMapOf<String, FieldValue>().apply { putAll(asset.keptValues.value.storage) }
-    }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
-    var readingPrompt by remember { mutableStateOf<LowerReadingQuestion?>(null) }
-    var examplePrompt by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var readingPrompt by rememberDraft<LowerReadingQuestion?>(asset.id) { null }
+    var examplePrompt by rememberDraft<ExampleSectionQuestion?>(asset.id) { null }
+    var errorMessage by rememberDraft<String?>(asset.id) { null }
+    val isSaving = saves.isSaving || edits.isSaving
+    edits.Outcome { outcome ->
+        val err = (outcome as? FormOutcome.Refused)?.reason ?: return@Outcome onDismiss()
+        when (err) {
+            is LowerReadingAsked -> readingPrompt = err.question
+            is ExampleSectionQuestion -> examplePrompt = err
+            else -> errorMessage = SaveFailureWording.message(err, formKept = true)
+        }
+    }
 
     val photoPicker = rememberOtherAppLauncher(OtherAppTask.PHOTOS, ActivityResultContracts.PickVisualMedia()) { uri ->
         uri ?: return@rememberOtherAppLauncher
-        scope.launch {
-            val file = DocumentMedia.readPickedPhoto(context, uri) ?: return@launch
-            runCatching { binder.assets.setPhoto(asset, file) }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
-        }
+        // The picked photo is read away from the main thread too, as the step's first part.
+        setPhoto(saves, binder, asset, { DocumentMedia.readPickedPhoto(context, uri) }) { errorMessage = it }
     }
 
-    val currentValues = FieldValues(valueMap.toMap())
-    DSDiscardGuard(
-        hasChanges = name.trim() != start.name ||
-            notes.trim() != start.notes.orEmpty() ||
-            currentValues != start.values,
-    )
-    fun save(lowerAnswer: LowerReadingAnswer? = null) {
-        if (name.isBlank()) {
-            reveal = reveal.revealed()
-            return
-        }
-        runCatching {
+    val currentValues = edit.current
+    DSDiscardGuard(hasChanges = !isSaving && edit.hasChanges)
+    /** Saves the edit; [adopting] makes the example the person's own first, when they said so. */
+    fun save(lowerAnswer: LowerReadingAnswer? = null, adopting: UUID? = null) {
+        // Nothing is saved without a name: the sheet shows where it is missing.
+        if (edit.name.isBlank()) return run { reveal = reveal.revealed() }
+        val trimmedName = edit.name.trim()
+        val trimmedNotes = edit.notes.trim().takeIf { it.isNotEmpty() }
+        val start = edit.start
+        edits.run(binder, save = {
+            adopting?.let(binder.examples::adopt)
             binder.assets.update(
-                asset = asset, name = name.trim(), values = currentValues,
-                notes = notes.trim().takeIf { it.isNotEmpty() }, startedFrom = start, lowerReading = lowerAnswer,
+                asset = asset, name = trimmedName, values = currentValues,
+                notes = trimmedNotes, startedFrom = start, lowerReading = lowerAnswer,
             )
-        }.onSuccess { onDismiss() }.onFailure { err ->
-            when (err) {
-                is LowerReadingAsked -> readingPrompt = err.question
-                is ExampleSectionQuestion -> examplePrompt = err
-                else -> errorMessage = SaveFailureWording.message(err, formKept = true)
-            }
-        }
+        }, keep = {})
     }
     DSRevealsValidation(reveal) {
         DSPinnedActionScaffold(
             action = {
-                DSPrimaryButton(Word.app("Salvează").written(), onClick = { save() }, enabled = name.isNotBlank())
+                DSPrimaryButton(
+                    Word.app("Salvează").written(),
+                    onClick = { save() },
+                    enabled = edit.name.isNotBlank() && !isSaving,
+                )
             },
+            saving = isSaving,
         ) { clearOfBar ->
             AssetEditFormBody(
                 clearOfBar = clearOfBar,
-                name, notes, asset.photoData != null, sections, valueMap, currentValues, errorMessage,
-                { name = it }, { notes = it },
+                edit.name, edit.notes, asset.photoData != null, sections, edit.values, currentValues, errorMessage,
+                { edit.name = it }, { edit.notes = it },
                 { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                { binder.assets.setPhoto(asset, null) },
+                { setPhoto(saves, binder, asset, { null }) { errorMessage = it } },
             )
         }
     }
     DSReadingPrompt(readingPrompt, onDismiss = { readingPrompt = null }) { ans -> readingPrompt = null; save(ans) }
     DSExamplePrompt(examplePrompt, onDismiss = { examplePrompt = null }) {
-        examplePrompt?.let { binder.examples.adopt(it.sectionId) }
+        val adopting = examplePrompt?.sectionId
         examplePrompt = null
-        save()
+        save(adopting = adopting)
     }
 }
 
@@ -389,6 +381,7 @@ private fun DynamicFieldInput(field: FieldDefinition, value: FieldValue?, onChan
             value = (value as? FieldValue.Text)?.value.orEmpty(),
             onValueChange = { onChange(it.takeIf { s -> s.isNotEmpty() }?.let(FieldValue::Text)) },
             footnote = field.footnote,
+            kind = DSSecretKind.PIN,
         )
         else -> DSTextField(
             title = field.label,
@@ -396,6 +389,7 @@ private fun DynamicFieldInput(field: FieldDefinition, value: FieldValue?, onChan
             onValueChange = { onChange(it.takeIf { s -> s.isNotEmpty() }?.let(FieldValue::Text)) },
             placeholder = field.placeholder,
             footnote = field.footnote,
+            type = field.type,
         )
     }
 }
@@ -434,21 +428,22 @@ private fun DynamicChoiceInput(field: FieldDefinition, value: FieldValue?, onCha
 @Composable
 fun MoveAssetSheet(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
     val binder = LocalOpenBinder.current
-    val toasts = LocalToastCenter.current
+    val saves = rememberFormSaves<Unit>(asset.id)
     val destinations = remember(snap, asset) { SectionPlaces.moveDestinations(snap, asset) }
     val offersNewMember = remember(snap, asset) { SectionPlaces.offersNewMember(snap, asset) }
     val offersStandalone = remember(snap, asset) { SectionPlaces.offersStandalone(snap, asset) }
-    var selectedTarget by remember { mutableStateOf<MoveTarget?>(null) }
-    var newMemberName by remember { mutableStateOf("") }
-    var renameDoc by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var selectedTarget by rememberDraft<MoveTarget?>(asset.id) { null }
+    var newMemberName by rememberDraft(asset.id) { "" }
+    var renameDoc by rememberDraft(asset.id) { true }
+    var errorMessage by rememberDraft<String?>(asset.id) { null }
+    saves.Outcome { it.handled({ onDismiss() }) { err -> errorMessage = err } }
     val canConfirm = selectedTarget != null && (selectedTarget !is MoveTarget.NewMember || newMemberName.isNotBlank())
 
     DSPinnedActionScaffold(
         action = {
             DSPrimaryButton(
                 title = Word.app("Mută aici").written(),
-                enabled = canConfirm,
+                enabled = canConfirm && !saves.isSaving,
                 onClick = {
                     executeMove(
                         snap = snap,
@@ -457,16 +452,18 @@ fun MoveAssetSheet(asset: Asset, snap: BinderSnapshot, onDismiss: () -> Unit) {
                         newMemberName = newMemberName,
                         renameDoc = renameDoc,
                         destinations = destinations,
-                        onRun = { target, renamed -> binder.assets.move(asset, target, renamed) },
-                        onSuccess = { receipt ->
-                            toasts?.showUndo(Word.app("Acte mutate").written(), receipt)
-                            onDismiss()
-                        },
-                        onError = { errorMessage = SaveFailureWording.message(it, formKept = true) },
-                    )
+                    ) { target, renamed ->
+                        saves.run(
+                            binder,
+                            save = { binder.assets.move(asset, target, renamed) },
+                            toast = { receipt -> undoToast(Word.app("Acte mutate").written(), receipt) },
+                            keep = {},
+                        )
+                    }
                 },
             )
         },
+        saving = saves.isSaving,
     ) { clearOfBar ->
         MoveAssetBody(
             clearOfBar = clearOfBar,
@@ -492,9 +489,7 @@ private fun executeMove(
     newMemberName: String,
     renameDoc: Boolean,
     destinations: List<Asset>,
-    onRun: (MoveTarget, String?) -> com.ar.dosarcusina.store.UndoReceipt,
-    onSuccess: (com.ar.dosarcusina.store.UndoReceipt) -> Unit,
-    onError: (Throwable) -> Unit,
+    onRun: (MoveTarget, String?) -> Unit,
 ) {
     chosen ?: return
     val finalTarget = if (chosen is MoveTarget.NewMember) MoveTarget.NewMember(newMemberName.trim()) else chosen
@@ -504,7 +499,7 @@ private fun executeMove(
         MoveTarget.Standalone -> null
     }
     val renamed = if (renameDoc && targetName != null) SectionPlaces.renamedForHolder(snap, asset, targetName) else null
-    runCatching { onRun(finalTarget, renamed) }.onSuccess(onSuccess).onFailure(onError)
+    onRun(finalTarget, renamed)
 }
 
 @Suppress("LongParameterList")
@@ -581,31 +576,39 @@ private fun MoveAssetBody(
 @Composable
 fun KeyFactEditorSheet(asset: Asset, editingFactId: UUID?, onDismiss: () -> Unit) {
     val binder = LocalOpenBinder.current
-    val toasts = LocalToastCenter.current
-    val existing = remember(asset, editingFactId) {
-        editingFactId?.let { id -> asset.keptFacts.items.firstOrNull { it.id == id } }
+    val saves = rememberFormSaves<Unit>(asset.id, editingFactId)
+    // The rows as the sheet opened, and the one being written (a code included), stay in memory with it:
+    // the save lays the person's change over the rows stored then, never over ones they didn't see.
+    val opened by rememberDraft(asset.id, editingFactId) { asset.keptFacts.items }
+    val existing = editingFactId?.let { id -> opened.firstOrNull { it.id == id } }
+    val draft by rememberDraft(asset.id, editingFactId) { KeyFactDraft(existing) }
+    var errorMessage by rememberDraft<String?>(asset.id, editingFactId) { null }
+    saves.Outcome { it.handled({ onDismiss() }) { err -> errorMessage = err } }
+
+    /** Keeps [updated] as the section's rows, over the rows as opened, said as [title] with „Anulează”. */
+    fun keep(updated: List<CustomFact>, title: String) {
+        saves.run(
+            binder,
+            save = { binder.assets.setCustomFacts(asset, updated, startedFrom = opened) },
+            toast = { receipt -> undoToast(title, receipt) },
+            keep = {},
+        )
     }
-    val draft = remember(existing) { KeyFactDraft(existing) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     DSPinnedActionScaffold(
         action = {
             DSPrimaryButton(
                 title = Word.app("Salvează").written(),
-                enabled = draft.canSave,
+                enabled = draft.canSave && !saves.isSaving,
                 onClick = {
-                    val current = asset.keptFacts.items
                     val made = draft.made()
-                    val updated = if (existing == null) current + made else current.map { if (it.id == existing.id) made else it }
-                    runCatching { binder.assets.setCustomFacts(asset, updated, current) }
-                        .onSuccess { receipt ->
-                            toasts?.showUndo(Word.app("Date importante").written(), receipt)
-                            onDismiss()
-                        }
-                        .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
+                    val updated = existing?.let { row -> opened.map { if (it.id == row.id) made else it } }
+                        ?: (opened + made)
+                    keep(updated, Word.app("Date importante").written())
                 },
             )
         },
+        saving = saves.isSaving,
     ) { clearOfBar ->
         KeyFactEditorBody(
             clearOfBar = clearOfBar,
@@ -619,16 +622,7 @@ fun KeyFactEditorSheet(asset: Asset, editingFactId: UUID?, onDismiss: () -> Unit
             onValueChange = { draft.value = it },
             onSecretToggle = draft::chooseSecret,
             onSensitiveToggle = { draft.isSensitive = it },
-            onDelete = {
-                val current = asset.keptFacts.items
-                val updated = current.filterNot { it.id == existing?.id }
-                runCatching { binder.assets.setCustomFacts(asset, updated, current) }
-                    .onSuccess { receipt ->
-                        toasts?.showUndo(Word.app("Șterge rândul").written(), receipt)
-                        onDismiss()
-                    }
-                    .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
-            },
+            onDelete = { keep(opened.filterNot { it.id == existing?.id }, Word.app("Șterge rândul").written()) },
         )
     }
 }
@@ -664,7 +658,13 @@ private fun KeyFactEditorBody(
                     placeholder = Word.app("Număr contract, cod alarmă, parolă Wi-Fi").written(),
                 )
                 if (isSecret) {
-                    DSSecretField(title = Word.app("Codul").written(), value = value, onValueChange = onValueChange)
+                    DSSecretField(
+                        title = Word.app("Codul").written(),
+                        value = value,
+                        onValueChange = onValueChange,
+                        footnote = Word.app("Îl vezi sau îl copiezi doar după Face ID.").written(),
+                        kind = DSSecretKind.CODE,
+                    )
                 } else {
                     DSTextField(title = Word.app("Valoarea").written(), value = value, onValueChange = onValueChange)
                 }
@@ -672,7 +672,7 @@ private fun KeyFactEditorBody(
                     title = Word.app("Cod secret").written(),
                     isOn = isSecret,
                     onToggle = onSecretToggle,
-                    footnote = Word.app("Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.").written(),
+                    footnote = Word.app("Ascuns ca un PIN. Nu intră în căutare, iar într-o copie de siguranță intră doar dacă are parolă.").written(),
                 )
                 if (!isSecret) {
                     DSToggleField(title = Word.app("Nu arăta în căutare").written(), isOn = isSensitive, onToggle = onSensitiveToggle)
@@ -805,5 +805,24 @@ private fun PocketChildrenFullCard(pocket: PagePocket, asset: Asset, snap: Binde
                 ChildAssetRow(child, fields) { onDismiss(); router.push(AppRoute.Asset(child.id)) }
             }
         }
+    }
+}
+
+/**
+ * A section's photo set from what [photo] gives (the photo the person picked, read as the step
+ * starts), or taken away with none: saved at once, away from the main thread, through the sheet's
+ * saves in the order the person chose ([SaveKind.IN_ORDER]). The edit's „Salvează” has its own save,
+ * which lays only what the person changed in the form over what is stored then, so whichever ends
+ * first, the other keeps it.
+ */
+private fun setPhoto(
+    saves: ScreenSaves,
+    binder: OpenBinder,
+    asset: Asset,
+    photo: () -> StoredFile?,
+    onError: (String) -> Unit,
+) {
+    saves.run(SaveKind.IN_ORDER, binder, save = { binder.assets.setPhoto(asset, photo()) }) { result ->
+        result.onFailure { onError(SaveFailureWording.message(it, formKept = true)) }
     }
 }

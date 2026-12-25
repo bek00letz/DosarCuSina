@@ -12,7 +12,10 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -21,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.ui.codes.RecoveryCodeOffer
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSControl
 import com.ar.dosarcusina.ui.ds.DSIcon
@@ -31,6 +35,7 @@ import com.ar.dosarcusina.ui.ds.DSToastCenter
 import com.ar.dosarcusina.ui.ds.DSToastHost
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.countText
+import com.ar.dosarcusina.ui.locks.LocalAppCovered
 import com.ar.dosarcusina.ui.settings.DataRepairPrompt
 
 /** The shell's router, for a screen that opens or pushes a route; provided by [AppShell]. */
@@ -60,7 +65,12 @@ fun AppShell(
     modifier: Modifier = Modifier,
     inboxCount: Int = 0,
 ) {
-    val toasts = remember { DSToastCenter() }
+    val saves = LocalAppGraph.current.saves
+    val toasts = remember(saves) { DSToastCenter(saves.undo) }
+    DisposableEffect(saves, toasts) {
+        saves.toasts.showing(toasts)
+        onDispose { saves.toasts.gone(toasts) }
+    }
     LaunchedEffect(navigator, router) {
         snapshotFlow { navigator.pendingRoute.takeIf { !navigator.isLocked } }
             .collect { if (it != null) navigator.consume()?.let(router::open) }
@@ -83,12 +93,24 @@ fun AppShell(
             }
         }
         ShellSheetHost(router.sheets)
-        DataRepairPrompt(
-            LocalOpenBinder.current.repairs,
-            router,
-            isAllowed = !router.sheets.isBusy && !navigator.isLocked,
-        )
+        ShellPrompts(router, navigator)
     }
+}
+
+/**
+ * What the shell offers by itself once nothing is up (no sheet, no lock, no cover), one at a time: the repair
+ * prompt first, then the recovery code's sheet once that prompt was answered, never both in one frame.
+ */
+@Composable
+private fun ShellPrompts(router: ShellRouter, navigator: AppNavigator) {
+    val repairs = LocalOpenBinder.current.repairs
+    val repairState by repairs.state.collectAsState()
+    val quiet = !router.sheets.isBusy && !navigator.isLocked
+    DataRepairPrompt(repairs, router, isAllowed = quiet)
+    RecoveryCodeOffer(
+        LocalAppGraph.current.recoveryPrompt,
+        canShow = quiet && !LocalAppCovered.current && repairState.announcement.isEmpty(),
+    )
 }
 
 /** The tab bar: Android's navigation bar, each tab with its symbol and its name. */

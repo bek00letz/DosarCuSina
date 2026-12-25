@@ -6,7 +6,41 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ---
 
+## 2026-12-24
+
+### A visit, „Am rezolvat” and a document being read come back too
+- **Decided:** a visit and „Am rezolvat” keep a draft like the other forms, with the pages of their paper beside it. A visit opened from a document that waits in De verificat leaves its paper there, and „Continuă” takes it from the item, read again. A photo kept only on request stays out until the person asks for it; after „Continuă” the form says to add it again.
+- **Decided:** a document being read waits in De verificat if the app stops before it is saved, as a row that says when it was started. It opens again from where it was started, is read again, and its review offers what the person had changed. *Why:* the paper is what is hard to get back; its values are read again in a moment, so only the person's own changes need keeping.
+- **Decided (owner, 22 December):** its row comes first, above what other apps sent, and its title starts with „Nesalvat” („Nesalvat · Factură ENGIE Romania S.A.”); a tap goes on from where it was, and „Renunță” takes it out, with *Anulează* in the toast. „Renunță” is in the row's menu, among VoiceOver's actions and, from iOS 27, on a swipe: before it, only a `List`'s rows can be swiped, and Adaugă isn't one. What other apps sent keeps „Șterge”, in the same places.
+- **Decided:** it is there only when the app stopped. Saving the document, closing it or going elsewhere in the app takes it away, so De verificat never fills with what the person chose to leave.
+- **Decided:** a document whose photo is kept only on request, or that may be one read only on the phone, never waits there. One headed for a locked category, or for a place that can't be found, shows only „Document protejat” while the lock is closed.
+- **Decided:** a draft kept before an update still opens after it: a value a form gains is read with a default, and one of each form is pinned in the tests as its first version wrote it.
+- **Builds on:** "What a form held and didn't save comes back" (2026-12-22).
+
+### The automatic reading goes by the place the review proposes
+- **Decided:** with "Citește automat când nu sunt sigur" on, whether a page is headed for a protected place is read off the review its reading makes, the one the person sees, just before anything is sent: the section it proposes and what that is under, a new section's category, the category it is filed in under a person or a home, the section that already keeps the same paper, and the suggested categories while no place is chosen. A protected place asks once ("Trimit poza la Gemini?"), as before; an open one is read by itself. *Why:* the place is only known once the document is read, and one answer for the review and the question can't drift apart.
+- **Decided:** a paper read where no review shows (the visit form, "Am rezolvat") is read on the phone: those screens have no place to ask, or to show a second reading.
+- **Extends:** "with "Citește automat când nu sunt sigur" on, a page is sent by itself only when the phone is sure it is not an identity document", whose rule stays.
+
 ## 2026-12-22
+
+### Codes go into a backup with a password (owner)
+- **Decided (owner):** a backup with a password carries the codes (an electronic identity card's PINs, secret rows such as an alarm code) as `data/secrets.json`, the code itself, encrypted with the whole archive; a backup without a password leaves them out and says so before it is made. *Why:* people keep their codes: a backup restored on a new phone, or after the phone's key is gone, should bring them back, not leave them to be found missing later.
+- **Decided (owner):** the key stays as it is (synced through iCloud Keychain, the app asking before it shows a code).
+- **Decided:** making a backup that carries codes asks for Face ID or the passcode, whether or not a lock is on.
+- **Decided:** the copy kept before „Înlocuiește tot” and before an account change carries the codes as the phone keeps them, sealed; such a copy is only ever brought back on the phone. „Înlocuiește tot” says how many codes are in sections the backup doesn't have, since those stay only in the kept copy.
+- **Decided:** a code goes with its record, by the rule every record follows: with „Înlocuiește tot” the backup's code, when adding the newer record's. A backup never clears a code: where it carries none, the phone's own stays. A code in the backup the phone can't open (sealed with a key it doesn't have), or for a section or field that isn't there, stays out and the phone's own stays; the person is told how many codes didn't come back (agreed with the Android port).
+- **Decided:** when adding keeps the phone's copy of a section, a code of it that none of the phone's keys opens takes the backup's code if both copies are the same version (the same change time); if the phone's is newer, its code stays, since another device may still open it, and counts as not back. A field with no code on the phone stays empty. *Why:* someone whose key is gone gets their codes back from „Adaugă” too, without a backup's older code ever replacing a newer change.
+- **Decided:** the archive's version stays 3: a reader from before checks the new file and leaves it out, so it restores everything but the codes.
+- **Replaces:** the rule that secrets never leave the phone in a backup.
+
+### What a form held and didn't save comes back (owner)
+- **Decided (owner):** a form keeps what the person typed and hasn't saved, so closing the app, the lock coming back over it or the phone stopping the app never loses it. Opened again, the form says so at its top („Ai început asta pe 21 decembrie, la 14:30, și nu ai salvat.”) with „Continuă” and „Renunță”; it blocks nothing, and nothing new is kept until the person answers. „Continuă” after they typed asks first („Înlocuiești ce ai scris acum cu ciorna?”: „Înlocuiește” or „Păstrează ce am scris”, which drops the draft). The same on both phones.
+- **Decided:** a draft is on this phone only: never synced, never in a backup, out of the phone's own backups, readable only while the phone is unlocked (written as it locks). It never holds a code (a PIN, an alarm or Wi-Fi code): after „Continuă” the form says a code must be typed again. Card numbers are masked as on any save. An edit's draft keeps what the form started from, so it still saves only the person's changes over what is stored then.
+- **Decided:** a draft lasts seven days from its last change, and goes when it is saved, given up („Renunță la modificări”), when its section or deadline is deleted, and with „Pornește cu un dosar gol”. A draft still waiting for its answer goes only with an answer: saving or giving up what was typed meanwhile leaves it. One this version can't read goes without a word; one the phone can't read just now (locked) stays as it is.
+- **Decided:** first on a section's and a document's „Editează”, a deadline's „Editează” and a new deadline. A visit, „Am rezolvat” and a document being read also hold a paper, whose pages a draft must keep too; they follow, with a capture left unsaved shown as a row in De verificat.
+- **Why:** people lose what they typed when the phone interrupts them, and a long form is the one they least want to type again.
+- **Alternative not taken:** asking before the app goes to the background, or saving half-filled records. The first can't be done (the phone doesn't wait), the second would put records nobody finished into the binder and onto every device.
 
 ### A push to main skips an iPhone check that already passed on the same files (owner)
 - **Decided (owner):** on a push to `main`, `build-and-test` and `release-build` are skipped when that same job really passed on another commit and nothing the iPhone's checks read differs between the two; Android's checks and the Linux checks still run, and pull requests run as before. *Why:* most merges leave `main` with exactly the files their pull request's head had, and `main`'s runs were about a fifth of the Mac time.

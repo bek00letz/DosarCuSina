@@ -99,12 +99,13 @@ extension DossierArchiveReader {
 
 @MainActor
 extension DossierArchiveService {
-    /// The plain archive, written to a temporary file the app's way and read back.
-    func exportData(appVersion: String = Bundle.main.shortVersion, exportedAt: Date = Date()) throws -> Data {
+    /// The archive, written to a temporary file the app's way and read back: plain, or with
+    /// `password`; the codes as the app carries them unless `codes` says otherwise.
+    func exportData(password: String? = nil, codes: BinderCodes.Carrying? = nil, appVersion: String = Bundle.main.shortVersion, exportedAt: Date = Date()) throws -> Data {
         let folder = URL.temporaryDirectory.appending(path: "export-test-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        return try Data(contentsOf: try exportFile(to: folder, appVersion: appVersion, exportedAt: exportedAt))
+        return try Data(contentsOf: try exportFile(to: folder, password: password, codes: codes, appVersion: appVersion, exportedAt: exportedAt))
     }
 
     func inspect(_ data: Data, password: String? = nil) throws -> ArchiveSummary {

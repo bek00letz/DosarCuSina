@@ -10,6 +10,7 @@ import com.ar.dosarcusina.core.subscriptions.BillReminders
 import com.ar.dosarcusina.core.text.SealedText
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.KeptObject
+import com.ar.dosarcusina.store.ChangeOrigin
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.TestBinderStore
 import com.ar.dosarcusina.store.bucharest
@@ -246,6 +247,40 @@ class AssetActionsTest {
         assertEquals("0000", ReversibleSealer.open(rows[1].value))
     }
 
+    @Test
+    fun aFormOpenedOnACodeBeforeItMovedAndLeftAsItWasKeepsTheMovedCode() {
+        val electronic = FieldValues(
+            mapOf(
+                "document.type" to FieldValue.Text(idCard),
+                "document.variant" to FieldValue.Text("documentVariant.idCard.electronic"),
+                "document.pinAuthentication" to FieldValue.Text("0000"),
+            ),
+        )
+        val card = make("Carte de identitate", BuiltInTemplates.Key.DOCUMENTS, electronic)
+        val rowId = UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa03")
+        val alarm = CustomFact(rowId, "Cod alarmă", "0000", isSecret = true)
+        actions.setCustomFacts(card, listOf(alarm))
+        val opened = SectionEditStart.of(binder.stored(card))
+        val openedRows = binder.stored(card).keptFacts.items
+        val before = opened.values["document.pinAuthentication"]?.textValue.orEmpty()
+        val rowBefore = openedRows.single().value
+        // Meanwhile, the app moves both codes to another form.
+        binder.unit.perform(ChangeOrigin.APP) { step ->
+            val row = requireNotNull(step.row(Tables.assets, card.pk))
+            step.update(
+                row.copy(
+                    valuesData = row.valuesData?.replace(before, MOVED),
+                    customFactsData = row.customFactsData?.replace(rowBefore, MOVED_ROW),
+                ),
+            )
+        }
+        actions.update(card, card.name, opened.values, opened.notes, startedFrom = opened)
+        actions.setCustomFacts(card, openedRows, startedFrom = openedRows)
+        val stored = binder.stored(card)
+        assertEquals(MOVED, stored.keptValues.value["document.pinAuthentication"]?.textValue)
+        assertEquals(MOVED_ROW, stored.keptFacts.items.single().value)
+    }
+
     // Deleting and filing
 
     @Test
@@ -267,5 +302,10 @@ class AssetActionsTest {
         val tenancy = make("Chiriaș etaj 2", BuiltInTemplates.Key.TENANCY, parent = flat)
         assertThrows(AssetActionError.WouldCreateLoop::class.java) { actions.setParent(flat, tenancy) }
         assertThrows(AssetActionError.WouldCreateLoop::class.java) { actions.setParent(flat, flat) }
+    }
+
+    private companion object {
+        val MOVED = SealedText.V2_PREFIX + "UElOLW11dGF0"
+        val MOVED_ROW = SealedText.V2_PREFIX + "Uk9XLW11dGF0"
     }
 }

@@ -40,7 +40,7 @@ android {
         // Android 11, the one level the pure Kotlin modules are held to as well (Animal Sniffer).
         minSdk = libs.versions.android.min.sdk.get().toInt()
         targetSdk = 37
-        versionCode = 2
+        versionCode = 3
         // The iPhone app's version (MARKETING_VERSION).
         versionName = "1.0"
         // Tests on a phone or emulator (src/androidTest), run by the android-launch job.
@@ -395,6 +395,7 @@ dependencies {
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.runtime.retain)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.animation)
@@ -425,6 +426,12 @@ dependencies {
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    // Forms made again with the screen (FormsComeBackTest): Compose's own test rule finds them on the
+    // app's own activity, so no test activity (ui-test-manifest) is added; Espresso-Intents stands in
+    // for the file picker.
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.espresso.intents)
 
     addProvider(traceReferencesTool.name, libs.r8)
 }

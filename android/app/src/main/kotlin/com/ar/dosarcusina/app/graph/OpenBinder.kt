@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.app.graph
 
+import com.ar.dosarcusina.app.security.codes.SealerPhoneCodes
 import com.ar.dosarcusina.app.wording.AppSearchWording
 import com.ar.dosarcusina.archive.DossierArchiveService
 import com.ar.dosarcusina.catalog.Catalog
@@ -88,8 +89,9 @@ class OpenBinder(
     /** Where a backup is brought in, with the repair list it looks at again. */
     val archive = RoomArchiveTarget(unit, repairs)
 
-    /** Backup export, inspection and import over the Room store. */
-    val archiveService = DossierArchiveService(archive, Catalog.builtIn, zone = DosarCalendar::zone)
+    /** Backup export, inspection and import over the Room store, a backup's codes sealed as this phone seals them. */
+    val archiveService =
+        DossierArchiveService(archive, Catalog.builtIn, zone = DosarCalendar::zone, codes = SealerPhoneCodes(sealer))
 
     /** What the app does to the binder at every start. */
     val launch = LaunchData(unit, repairs)

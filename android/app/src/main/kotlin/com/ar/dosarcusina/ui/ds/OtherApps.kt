@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import com.ar.dosarcusina.core.wording.Word
@@ -47,7 +48,41 @@ enum class OtherAppTask {
 
     /** Ask for a permission: notifications, the camera. */
     PERMISSION,
+    ;
+
+    /**
+     * Whether it is a picker the app waits on, whose answer comes back to the screen that opened it:
+     * time in one isn't time away from the app ([PickerStay]), as on the iPhone, where pickers open
+     * inside the app. Anything else (a call, a page, the share sheet) is leaving it.
+     */
+    val isPicker: Boolean
+        get() = when (this) {
+            CAMERA, PHOTOS, FILES, CONTACTS, PERMISSION -> true
+            CALL, MESSAGE, WEB_PAGE, SHARE, CALENDAR, PHONE_SETTINGS -> false
+        }
 }
+
+/**
+ * Told when a picker the app opened ([OtherAppTask.isPicker]) starts and when it answers, so the
+ * locks don't count the time in it as time away. Provided by the app's root ([LocalPickerStay]).
+ */
+interface PickerStay {
+    fun opened()
+
+    fun answered()
+
+    companion object {
+        /** Tells no one: outside the app's root, where no lock counts time away. */
+        val NONE: PickerStay = object : PickerStay {
+            override fun opened() = Unit
+
+            override fun answered() = Unit
+        }
+    }
+}
+
+/** Where a picker says it started and answered: the unlock session, from the app's root. */
+val LocalPickerStay = staticCompositionLocalOf { PickerStay.NONE }
 
 /**
  * What the app says when the device has no app for an [OtherAppTask]: what happened and what to do
@@ -243,12 +278,20 @@ fun <I, O> rememberOtherAppLauncher(
     contract: ActivityResultContract<I, O>,
     onResult: (O) -> Unit,
 ): OtherAppLauncher<I> {
-    val launcher = rememberLauncherForActivityResult(contract, onResult)
+    val stay = if (task.isPicker) LocalPickerStay.current else PickerStay.NONE
+    val launcher = rememberLauncherForActivityResult(contract) { result ->
+        stay.answered()
+        onResult(result)
+    }
     val context = LocalContext.current
     val toasts = LocalToastCenter.current
-    return remember(task, launcher, context, toasts) {
+    return remember(task, launcher, context, toasts, stay) {
         OtherAppLauncher(
-            start = { input -> launcher.launch(input) },
+            // Told once it has started: a picker the device has no app for was never opened.
+            start = { input ->
+                launcher.launch(input)
+                stay.opened()
+            },
             noApp = { OtherApps.sayNoApp(context, toasts, task) },
         )
     }

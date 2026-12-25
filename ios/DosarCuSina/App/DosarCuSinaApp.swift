@@ -95,7 +95,12 @@ struct DosarCuSinaApp: App {
         case .waitingForUnlock:
             StoreWaitingView()
         case .failed(let failure):
-            StoreRecoveryView(failure: failure, retry: persistence.retry, startFresh: persistence.startFresh)
+            StoreRecoveryView(failure: failure, retry: persistence.retry) {
+                // An empty binder keeps nothing of the old one, its unsaved forms and documents included.
+                FormDrafts.standard.removeAll()
+                IntakeInbox.shared.removeCaptures()
+                persistence.startFresh()
+            }
         }
     }
 
@@ -121,6 +126,8 @@ struct DosarCuSinaApp: App {
         DocumentShareFiles.removeLeftovers()
         // Pictures an earlier run kept for an undo it can no longer offer.
         UndoFiles.removeLeftovers()
+        // Unsaved forms past their seven days, or whose record is gone.
+        FormDrafts.standard.tidy(in: container.mainContext)
         // Copies a share ended mid-copy left in the inbox, which no share owns any more.
         ShareInbox.shared()?.removeAbandonedStaging()
         // Started where the store opened (`follow`); the screens show its permission and outcome.

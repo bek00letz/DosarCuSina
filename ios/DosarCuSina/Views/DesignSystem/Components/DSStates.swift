@@ -108,8 +108,9 @@ struct DSNotice: View {
     var message: Text?
     var actionTitle: Text?
     var action: (() -> Void)?
+    /// A second answer beside the first („Renunță” beside „Continuă”).
     var secondaryTitle: Text?
-    var secondaryAction: (() -> Void)?
+    var secondary: (() -> Void)?
     /// A symbol of its own in place of its kind's (a key for a code).
     var systemImage: String?
 
@@ -129,7 +130,7 @@ struct DSNotice: View {
 
     /// For words that are already localized (a wording type's).
     init(_ kind: Kind, systemImage: String? = nil, title: Text, message: Text? = nil, actionTitle: Text? = nil, action: (() -> Void)? = nil,
-         secondaryTitle: Text? = nil, secondaryAction: (() -> Void)? = nil) {
+         secondaryTitle: Text? = nil, secondary: (() -> Void)? = nil) {
         self.kind = kind
         self.systemImage = systemImage
         self.title = title
@@ -137,11 +138,11 @@ struct DSNotice: View {
         self.actionTitle = actionTitle
         self.action = action
         self.secondaryTitle = secondaryTitle
-        self.secondaryAction = secondaryAction
+        self.secondary = secondary
     }
 
     private var hasActions: Bool {
-        (actionTitle != nil && action != nil) || (secondaryTitle != nil && secondaryAction != nil)
+        (actionTitle != nil && action != nil) || (secondaryTitle != nil && secondary != nil)
     }
 
     var body: some View {
@@ -154,15 +155,15 @@ struct DSNotice: View {
                 if let message {
                     message.dsFont(.subheadline)
                 }
-                if let secondaryTitle, let secondaryAction {
+                if hasActions {
                     DSAdaptiveStack(spacing: DS.Space.l, stackedSpacing: 0) {
                         if let actionTitle, let action {
                             DSLinkButton(title: actionTitle.font(.subheadline.weight(.semibold)), action: action)
                         }
-                        DSLinkButton(title: secondaryTitle.font(.subheadline), action: secondaryAction)
+                        if let secondaryTitle, let secondary {
+                            DSLinkButton(title: secondaryTitle.font(.subheadline), action: secondary)
+                        }
                     }
-                } else if let actionTitle, let action {
-                    DSLinkButton(title: actionTitle.font(.subheadline.weight(.semibold)), action: action)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

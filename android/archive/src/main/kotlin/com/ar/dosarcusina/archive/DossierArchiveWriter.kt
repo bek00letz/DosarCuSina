@@ -24,10 +24,11 @@ import java.util.UUID
  *
  * Records are written as the archive's v3 records ([ArchiveRecords]): JSON as [MachineText]
  * writes it for an archive (indented, keys sorted, moments in UTC to the second), pages and
- * thumbnails named `.heic` or `.jpg` by their bytes, no secret and nothing that stays on the
- * phone. Every file is checked against the limits its reader reads before it is written, so a
- * backup this writes is one the app can put back; one that isn't leaves no file behind and says
- * which part was too much.
+ * thumbnails named `.heic` or `.jpg` by their bytes, no secret among a section's values and nothing
+ * that stays on the phone. The codes go apart, in `data/secrets.json`, only as [CodeCarrying] says:
+ * opened inside a password, as kept in a copy kept on the phone, else not at all. Every file is
+ * checked against the limits its reader reads before it is written, so a backup this writes is
+ * one the app can put back; one that isn't leaves no file behind and says which part was too much.
  */
 class DossierArchiveWriter(
     private val appVersion: String,
@@ -40,17 +41,18 @@ class DossierArchiveWriter(
 ) {
     /**
      * Writes [binder] to [file], which must not exist yet, sealed with [password] when there is
-     * one. On any failure nothing is left at [file].
+     * one, its codes as [codes] says. On any failure nothing is left at [file].
      */
-    fun write(binder: Binder, file: File, password: String? = null) {
+    fun write(binder: Binder, file: File, password: String? = null, codes: CodeCarrying = CodeCarrying.LeftOut) {
         val partial = File(file.parentFile, ".${UUID.randomUUID()}$UNFINISHED_SUFFIX")
         try {
             ArchiveFileSink(partial).use { sink ->
                 if (password == null) {
-                    write(binder, sink)
+                    // The codes themselves go only inside a password: without one, at most as kept.
+                    write(binder, sink, if (codes is CodeCarrying.Opened) CodeCarrying.LeftOut else codes)
                 } else {
                     val sealed = ArchiveEncryption.EncryptingSink(sink, password)
-                    write(binder, sealed)
+                    write(binder, sealed, codes)
                     sealed.finish()
                 }
             }
@@ -60,8 +62,8 @@ class DossierArchiveWriter(
         }
     }
 
-    /** The plain archive, file by file, into [sink]. */
-    fun write(binder: Binder, sink: ArchiveByteSink) {
+    /** The plain archive, file by file, into [sink], its codes as [codes] says. */
+    fun write(binder: Binder, sink: ArchiveByteSink, codes: CodeCarrying = CodeCarrying.LeftOut) {
         refuseWhatIsTooLarge(binder)
         val contents = ArchiveRecords.of(binder, zone)
         val zip = DosarZipEngine.Writer(sink, limits, zone)
@@ -89,6 +91,9 @@ class DossierArchiveWriter(
         data(DossierV3.Path.MEASUREMENTS, contents.measurements.map { it.toJson() })
         data(DossierV3.Path.ATTACHMENTS, contents.attachments.map { it.toJson() })
         data(DossierV3.Path.ISSUER_LESSONS, contents.issuerLessons.map { it.toJson() })
+        // Only when there are codes to carry: a backup without them has no such file.
+        val secrets = binder.assets.sortedBy { it.createdAt }.flatMap { SectionCodes.entries(it, codes) }
+        if (secrets.isNotEmpty()) data(DossierV3.Path.SECRETS, secrets.map { it.toJson() })
 
         val manifest = Manifest(
             format = DossierV3.FORMAT,
@@ -102,6 +107,7 @@ class DossierArchiveWriter(
                 serviceItems = contents.serviceItems.size, providers = contents.providers.size,
                 measurements = contents.measurements.size, attachments = contents.attachments.size,
                 issuerLessons = contents.issuerLessons.size,
+                secrets = secrets.size.takeIf { it > 0 },
             ),
             checksums = checksums,
         )

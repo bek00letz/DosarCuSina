@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.ui.dosar.AddSectionFlow
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSDelayedProgress
@@ -48,7 +50,6 @@ import com.ar.dosarcusina.ui.ds.DSToggleField
 import com.ar.dosarcusina.ui.ds.DSTopBar
 import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
-import com.ar.dosarcusina.ui.dosar.AddSectionFlow
 import com.ar.dosarcusina.ui.locks.AppLockChoice
 import com.ar.dosarcusina.ui.locks.AppLockGate
 import com.ar.dosarcusina.ui.locks.LocalUnlockSession
@@ -77,7 +78,11 @@ fun OnboardingFlow(onFinish: () -> Unit) {
     val (snap, _) = rememberBinderView()
     val lockGen by binder.locks.choices.generation.collectAsState()
     val lockGate = remember(binder, session) { AppLockGate(binder, session) }
-    val toasts = remember { DSToastCenter() }
+    val toasts = remember(graph.saves) { DSToastCenter(graph.saves.undo) }
+    DisposableEffect(graph.saves, toasts) {
+        graph.saves.toasts.showing(toasts)
+        onDispose { graph.saves.toasts.gone(toasts) }
+    }
     lockGate.syncState(snap, lockGen)
 
     // The switch starts as the lock is kept: on, if a preferences file that can't be read keeps it on.
@@ -86,18 +91,26 @@ fun OnboardingFlow(onFinish: () -> Unit) {
     }
     var showAddSection by remember { mutableStateOf(false) }
 
+    // One change of the lock at a time, as in Setări: a flip while one is asked or kept does nothing.
+    var changingLock by remember { mutableStateOf(false) }
     fun toggleAppLock(enable: Boolean) {
+        if (changingLock) return
+        changingLock = true
         scope.launch {
-            val choice = AppLockChoice(graph.preferences, session)
-            val message = when (val outcome = choice.set(enable, Word.app("Confirmă că ești tu.").written())) {
-                AppLockChoice.Outcome.Kept -> null
-                is AppLockChoice.Outcome.NotConfirmed -> outcome.result?.let {
-                    Word.app("Nu te-am recunoscut. Încearcă din nou sau folosește codul telefonului.").written()
+            try {
+                val choice = AppLockChoice(graph.preferences, session)
+                val message = when (val outcome = choice.set(enable, Word.app("Confirmă că ești tu.").written())) {
+                    AppLockChoice.Outcome.Kept -> null
+                    is AppLockChoice.Outcome.NotConfirmed -> outcome.result?.let {
+                        Word.app("Nu te-am recunoscut. Încearcă din nou sau folosește codul telefonului.").written()
+                    }
+                    is AppLockChoice.Outcome.NotKept -> outcome.message
                 }
-                is AppLockChoice.Outcome.NotKept -> outcome.message
+                // The switch shows the lock as kept, whatever happened.
+                state = state.copy(appLockEnabled = choice.isOn, errorMessage = message)
+            } finally {
+                changingLock = false
             }
-            // The switch shows the lock as kept, whatever happened.
-            state = state.copy(appLockEnabled = choice.isOn, errorMessage = message)
         }
     }
 

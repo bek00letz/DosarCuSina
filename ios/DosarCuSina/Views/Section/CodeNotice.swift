@@ -46,7 +46,7 @@ struct CodeNotice: View {
             actionTitle: canKeep ? Text(verbatim: words.keep) : nil,
             action: canKeep ? { keep(shown: shown, toast: words.kept) } : nil,
             secondaryTitle: Text(verbatim: words.notACode),
-            secondaryAction: putItAway
+            secondary: putItAway
         )
     }
 

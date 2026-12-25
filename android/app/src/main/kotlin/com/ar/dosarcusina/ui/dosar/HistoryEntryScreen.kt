@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.SaveFailureWording
@@ -67,8 +68,12 @@ import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.RouteLockGate
+import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.ScreenSaves
 import com.ar.dosarcusina.ui.shell.UnnamedLock
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.rememberChosenValue
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 import com.ar.dosarcusina.ui.upcoming.HistoryNoteSheet
 import java.util.UUID
 
@@ -78,7 +83,8 @@ private const val BULLET = " · "
 @Composable
 fun HistoryEntryScreen(entryId: UUID) {
     val router = LocalShellRouter.current
-    val (snap, binderLocks) = rememberBinderView()
+    val saves = rememberScreenSaves()
+    val (snap, binderLocks) = rememberBinderView(holding = saves.holdsWhatItShowed)
     val entry = remember(snap, entryId) { snap.all(Tables.history).firstOrNull { it.id == entryId } }
     if (entry == null) {
         Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {
@@ -95,7 +101,7 @@ fun HistoryEntryScreen(entryId: UUID) {
     // anything of the binder is; a household deadline's record is open.
     val lock = remember(snap, entry) { DosarSnapshotQueries.routeLockFor(entry, snap) }
     RouteLockGate(lock, unnamed = UnnamedLock.SECTION) {
-        HistoryEntryContent(entry, asset, snap, binderLocks)
+        HistoryEntryContent(entry, asset, snap, binderLocks, saves)
     }
 }
 
@@ -106,6 +112,7 @@ private fun HistoryEntryContent(
     asset: Asset?,
     snap: BinderSnapshot,
     locks: BinderLocks,
+    saves: ScreenSaves,
 ) {
     val binder = LocalOpenBinder.current
     val router = LocalShellRouter.current
@@ -116,7 +123,7 @@ private fun HistoryEntryContent(
     val papers = remember(snap, entry) { DosarSnapshotQueries.attachmentsForEntry(snap, entry) }
     val unit = remember(snap, asset) { asset?.let { HeroMetric.unit(DosarSnapshotQueries.categoryFields(snap, it)) } }
     val cost = remember(snap, entry) { DosarSnapshotQueries.effectiveEntryCost(snap, entry) }
-    var editingNote by remember { mutableStateOf(false) }
+    var editingNote by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -133,10 +140,7 @@ private fun HistoryEntryContent(
             HistoryHeaderCard(entry, asset, unit, shape, cost)
             HistoryItemsCard(shape, items)
             HistoryProvidersCard(shape, snap, people, locks) { router.push(AppRoute.Provider(it.id)) }
-            HistoryRatingCard(entry, shape, people) { stars ->
-                runCatching { binder.history.rate(entry, stars) }
-                    .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
-            }
+            HistoryRatingCard(entry, shape, people, saves) { errorMessage = it }
             HistoryNoteSection(entry.note) { editingNote = true }
             HistoryPapersCard(papers) { router.push(AppRoute.Document(it.id)) }
             DSSecondaryButton(
@@ -154,9 +158,12 @@ private fun HistoryEntryContent(
         onDismissNote = { editingNote = false },
         onConfirmDelete = {
             confirmingDelete = false
-            runCatching { binder.history.delete(entry) }
-                .onSuccess { router.pop() }
-                .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
+            saves.run(
+                SaveKind.ONCE,
+                binder,
+                save = { binder.history.delete(entry) },
+                ends = AppRoute.HistoryEntry(entry.id),
+            ) { result -> result.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) } }
         },
         onDismissDelete = { confirmingDelete = false },
         onDismissError = { errorMessage = null },
@@ -285,14 +292,23 @@ private fun HistoryRatingCard(
     entry: HistoryEntry,
     shape: HistoryEntryShape,
     people: List<Provider>,
-    onRate: (Int?) -> Unit,
+    saves: ScreenSaves,
+    onError: (String) -> Unit,
 ) {
     if (!shape.asksRating(entry.obligation != null, people.isNotEmpty())) return
+    val binder = LocalOpenBinder.current
+    // The stars chosen show at once and save in order; a failed save puts the stored ones back.
+    val stars = rememberChosenValue(entry.rating)
+    val onRate = { chosen: Int? ->
+        stars.choose(saves, binder, chosen, save = { binder.history.rate(entry, it) }) {
+            onError(SaveFailureWording.message(it, formKept = false))
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
         DSSectionHeader(HistoryEntryWording.ratingHeader(shape))
         DSCard {
             Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
-                DSStarRating(rating = entry.rating?.toDouble(), onRate = onRate)
+                DSStarRating(rating = stars.shown?.toDouble(), onRate = onRate)
                 if (people.isNotEmpty()) {
                     DSText(
                         Word.app("Nota intră în stelele celui care a lucrat.").written(),

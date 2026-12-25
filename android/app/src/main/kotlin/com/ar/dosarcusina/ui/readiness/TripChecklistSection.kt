@@ -27,11 +27,11 @@ import com.ar.dosarcusina.core.readiness.TripPlan
 import com.ar.dosarcusina.core.readiness.TripRegion
 import com.ar.dosarcusina.core.readiness.TripTraveller
 import com.ar.dosarcusina.core.values.CalendarDay
-import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSButtonRole
 import com.ar.dosarcusina.ui.ds.DSCard
+import com.ar.dosarcusina.ui.ds.DSCardNumbers
 import com.ar.dosarcusina.ui.ds.DSCheckRow
 import com.ar.dosarcusina.ui.ds.DSDateField
 import com.ar.dosarcusina.ui.ds.DSEmptyState
@@ -49,7 +49,6 @@ import com.ar.dosarcusina.ui.ds.DSSymbol
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
-import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
@@ -400,19 +399,7 @@ private fun TripDatesAndRegionForm(draft: TripDraft, onDraftChange: (TripDraft) 
                     day = draft.end,
                     onDayChange = { onDraftChange(draft.copy(end = it)) },
                     isRequired = true,
-                    validator = { end ->
-                        val start = draft.start
-                        if (start != null && end < start) {
-                            DSValidation.Invalid(
-                                Word.app(
-                                    "Întoarcerea e înainte de plecare. Alege o zi de după %@.",
-                                    Word.text(DosarFormat.dayMonth(start)),
-                                ).written(),
-                            )
-                        } else {
-                            DSValidation.Valid
-                        }
-                    },
+                    validator = draft::returnDayValidation,
                 )
             }
         }
@@ -438,6 +425,8 @@ private fun TripDatesAndRegionForm(draft: TripDraft, onDraftChange: (TripDraft) 
                     onValueChange = { onDraftChange(draft.copy(destination = it)) },
                     placeholder = Word.app("Grecia").written(),
                     footnote = Word.app("Doar pentru tine, ca să recunoști călătoria.").written(),
+                    // The phone forgets a destination that holds a card number, so nothing is said about one.
+                    cardNumbers = DSCardNumbers.NOT_KEPT,
                 )
             }
         }

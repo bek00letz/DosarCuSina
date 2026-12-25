@@ -17,6 +17,8 @@
 # run in a folder of its own, but a phone's reminders would still be planned for the made-up
 # household. The status bar reads 9:41 with a full battery and full Wi-Fi (the system's demo mode).
 set -euo pipefail
+# shellcheck source=scripts/android-emulator.sh
+source "$(dirname "${BASH_SOURCE[0]}")/android-emulator.sh"
 
 APP_ID="com.ar.dosarcusina.app"
 ACTIVITY="$APP_ID/.MainActivity"
@@ -52,6 +54,9 @@ if [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != "1" && "$(adb shell 
   echo "This takes screenshots on an emulator only." >&2
   exit 2
 fi
+
+# No system message covers the app; whether it stops responding is read from the log (app_responds).
+hide_system_messages
 
 adb uninstall "$APP_ID" >/dev/null 2>&1 || true
 adb install "$APK" >/dev/null
@@ -103,8 +108,21 @@ shows() {
   return 1
 }
 
+# Whether the app has kept responding, read from the log before it is cleared; said once when it hasn't.
+app_stopped=0
+app_responds() {
+  ((app_stopped)) && return 1
+  if stopped_responding "$APP_ID"; then
+    echo "The app stopped responding; the log is in $LOGS/logcat.txt." >&2
+    adb logcat -d > "$LOGS/logcat.txt" || true
+    app_stopped=1
+    return 1
+  fi
+}
+
 # Opens the app at scene $1 and waits for the stage to say it opened.
 open_scene() {
+  app_responds || missing=1
   adb shell am force-stop "$APP_ID"
   adb logcat -c
   adb shell am start -W -n "$ACTIVITY" --es dosar.screenshots.scene "$1" >/dev/null
@@ -144,13 +162,13 @@ for appearance in light dark; do
     read -r order scene words <<<"$entry"
     name="$order-$scene-$appearance"
     if ! open_scene "$scene"; then
-      echo "$name: the app didn't open the scene." >&2
+      echo "$name: the app didn't open the scene; in front: $(front_window)." >&2
       missing=1
       continue
     fi
     [[ $scene == search ]] && shows "Caută" && search_golf
     if ! shows "$words"; then
-      echo "$name: the screen never showed „$words”." >&2
+      echo "$name: the screen never showed „$words”; in front: $(front_window)." >&2
       screen_text > "$LOGS/$name.xml"
       adb exec-out screencap -p > "$LOGS/$name.png"
       missing=1
@@ -162,7 +180,8 @@ for appearance in light dark; do
     echo "$name"
   done
 done
-adb logcat -d > "$LOGS/logcat.txt" || true
+app_responds || missing=1
+((app_stopped)) || adb logcat -d > "$LOGS/logcat.txt" || true
 
 # The listing's icon, drawn by the app from its launcher icon.
 if open_scene icon; then
@@ -173,7 +192,9 @@ else
   missing=1
 fi
 
+app_responds || missing=1
 demo exit
+show_system_messages
 adb shell cmd uimode night no >/dev/null
 adb shell am force-stop "$APP_ID"
 adb shell run-as "$APP_ID" rm -f files/screenshot-run

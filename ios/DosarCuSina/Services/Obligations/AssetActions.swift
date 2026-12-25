@@ -257,7 +257,7 @@ public final class AssetActions {
 
     /// What an edit of a section started from: its name, values and notes as the form read them
     /// when it opened. Saving writes only what changed from these (`update`).
-    public struct SectionEditStart: Equatable, Sendable {
+    public struct SectionEditStart: Equatable, Sendable, Codable {
         public let name: String
         public let values: FieldValues
         public let notes: String?
@@ -266,6 +266,13 @@ public final class AssetActions {
             name = asset.name
             values = asset.values
             notes = asset.notes
+        }
+
+        /// A start as a form's draft keeps it (`SectionEditDraft`).
+        init(name: String, values: FieldValues, notes: String?) {
+            self.name = name
+            self.values = values
+            self.notes = notes
         }
 
         /// The edit's values laid over the section's values as stored now: every field the edit

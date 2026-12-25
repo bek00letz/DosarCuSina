@@ -3,7 +3,6 @@
 package com.ar.dosarcusina.ui.capture
 
 import android.content.Context
-import android.graphics.BitmapFactory
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,15 +25,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -42,10 +44,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ar.dosarcusina.app.ai.AIProvider
 import com.ar.dosarcusina.app.ai.AISettingsStore
-import com.ar.dosarcusina.app.wording.SaveFailureWording
+import com.ar.dosarcusina.app.media.PictureDecoding
 import com.ar.dosarcusina.catalog.Role
 import com.ar.dosarcusina.core.capture.CaptureAlternative
 import com.ar.dosarcusina.core.capture.CaptureAlternativeSource
+import com.ar.dosarcusina.core.capture.CaptureCardMask
 import com.ar.dosarcusina.core.capture.CaptureDocumentKind
 import com.ar.dosarcusina.core.capture.CaptureFieldKeys
 import com.ar.dosarcusina.core.capture.CaptureNotice
@@ -54,20 +57,18 @@ import com.ar.dosarcusina.core.capture.CaptureValue
 import com.ar.dosarcusina.core.capture.ModelFieldFormat
 import com.ar.dosarcusina.core.capture.ModelQuestions
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
-import com.ar.dosarcusina.core.readings.LowerReadingQuestion
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
-import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
-import com.ar.dosarcusina.store.readings.LowerReadingAsked
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.store.templates.byKey
 import com.ar.dosarcusina.ui.add.PickedFileStorage
+import com.ar.dosarcusina.ui.dosar.DocumentMedia
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSAdaptiveStack
 import com.ar.dosarcusina.ui.ds.DSAnimatedVisibility
@@ -117,9 +118,12 @@ import com.ar.dosarcusina.ui.locks.UnlockResult
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.attempting
 import com.ar.dosarcusina.ui.shell.rememberBinderView
 import com.ar.dosarcusina.ui.upcoming.ReminderPermissionExplanation
 import com.ar.dosarcusina.ui.upcoming.rememberReminderPermissionGate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -167,15 +171,10 @@ private sealed interface ReviewNotice {
 @Suppress("CyclomaticComplexMethod")
 @Composable
 fun CaptureReviewView(
+    draft: CaptureReviewDraft,
     review: CaptureReviewState,
-    onReviewChange: (CaptureReviewState) -> Unit,
-    payload: CapturePayload,
     previewPages: List<ByteArray>,
-    processingPort: CaptureProcessingPort,
-    filingPort: CaptureFilingPort,
-    aiSettings: AISettingsStore,
     onReadWithCloud: (() -> Unit)?,
-    onAddPages: ((CapturePayload) -> Unit)?,
     rereading: CaptureReread?,
     readAgainError: String?,
     cloudFailureMessage: String?,
@@ -184,9 +183,13 @@ fun CaptureReviewView(
     onRemoveFromInbox: (() -> Unit)?,
     onClose: (CaptureFlowResult) -> Unit,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val (snap, _) = rememberBinderView()
+    val onReviewChange = draft::change
+    val processingPort = draft.processingPort
+    val filingPort = draft.filingPort
+    val aiSettings = draft.aiSettings
+    val canAddPages = draft.addsPages
     val session = LocalUnlockSession.current
     val templatesByKey = remember(snap) { snap.all(Tables.templates).byKey() }
     val assets = remember(snap) { snap.all(Tables.assets) }
@@ -196,60 +199,46 @@ fun CaptureReviewView(
     var isPickingDestination by remember { mutableStateOf(false) }
     var isShowingPages by remember { mutableStateOf(false) }
     var isPickingBackCamera by remember { mutableStateOf(false) }
-    var isSaving by remember { mutableStateOf(false) }
-    var saveError by remember { mutableStateOf<String?>(null) }
-    var backError by remember { mutableStateOf<String?>(null) }
+    // This screen's step before the save (Face ID): made again meanwhile, the new screen starts without it.
+    var preparing by remember { mutableStateOf(false) }
+    val isSaving = preparing || draft.saves.isSaving
     var showsEveryNotice by remember { mutableStateOf(false) }
-    var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
-    var readingQuestion by remember { mutableStateOf<LowerReadingQuestion?>(null) }
+    draft.saves.Outcome { outcome -> draft.took(outcome, onClose) }
 
     val scrollState = rememberScrollState()
     val backPhotosLauncher = rememberOtherAppLauncher(
         OtherAppTask.PHOTOS,
         ActivityResultContracts.GetMultipleContents(),
-    ) { uris ->
-        if (uris.isEmpty()) return@rememberOtherAppLauncher
-        scope.launch {
-            runCatching {
-                uris.mapNotNull { uri ->
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?.let { CapturePayload.Images.Page(it) }
-                }
-            }.onSuccess { pages ->
-                if (pages.isNotEmpty()) {
-                    backError = null
-                    onAddPages?.invoke(CapturePayload.Images(pages))
-                } else {
-                    backError = CaptureReviewWording.photoDidNotOpen
-                }
-            }.onFailure {
-                backError = CaptureReviewWording.photoDidNotOpen
-            }
-        }
-    }
+    ) { uris -> draft.addPicked(uris) }
 
+    /**
+     * „Salvează”: first, while this screen is here, the locks the filing goes through, opened with Face
+     * ID; made again meanwhile, that step stops, says nothing, and the review can save. Then the filing
+     * itself, once, kept through the activity being made again ([CaptureReviewDraft.file]).
+     */
     fun performSave(lowerReading: LowerReadingAnswer? = null) {
         if (isSaving) return
-        saveError = null
-        isSaving = true
-        scope.launch {
-            runCatching {
-                filingPort.save(context, review, payload, lowerReading) {
-                    session.isUnlocked || withContext(Dispatchers.Main) {
-                        session.unlock(CaptureReviewWording.openToSave)
-                    } == UnlockResult.SUCCESS
+        preparing = true
+        val tapped = review
+        // Started at once, so the tapped review's pages are the save's before anything else can run.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            draft.startSaving(tapped)
+            val payload = draft.coordinator.currentPayload ?: draft.input.payload
+            val prepared = try {
+                attempting {
+                    filingPort.prepare(tapped, payload) {
+                        session.isUnlocked || withContext(Dispatchers.Main) {
+                            session.unlock(CaptureReviewWording.openToSave)
+                        } == UnlockResult.SUCCESS
+                    }
                 }
-            }.onSuccess { outcome ->
-                isSaving = false
-                onClose(CaptureFlowResult.filing(outcome.assetName, outcome.assetId, outcome.receipt))
-            }.onFailure { err ->
-                isSaving = false
-                when (err) {
-                    is ExampleSectionQuestion -> exampleQuestion = err
-                    is LowerReadingAsked -> readingQuestion = err.question
-                    else -> saveError = SaveFailureWording.message(err, formKept = true)
-                }
+            } catch (gone: CancellationException) {
+                // The screen went (made again, closed): the pages go back to the review.
+                draft.notSaved()
+                throw gone
             }
+            preparing = false
+            prepared.onSuccess { draft.file(it, lowerReading) }.onFailure(draft::notSaved)
         }
     }
 
@@ -260,8 +249,16 @@ fun CaptureReviewView(
         hasChanges = review.hasPersonsChanges && !isSaving,
         message = if (onRemoveFromInbox != null) CaptureReviewWording.discardFromInbox else null,
     )
-    DSExamplePrompt(question = exampleQuestion, onDismiss = { exampleQuestion = null }, onKeep = { performSave() })
-    DSReadingPrompt(question = readingQuestion, onDismiss = { readingQuestion = null }, onAnswer = { performSave(it) })
+    DSExamplePrompt(
+        question = draft.exampleQuestion,
+        onDismiss = { draft.exampleQuestion = null },
+        onKeep = { performSave() },
+    )
+    DSReadingPrompt(
+        question = draft.readingQuestion,
+        onDismiss = { draft.readingQuestion = null },
+        onAnswer = { performSave(it) },
+    )
 
     Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {
         DSSheetTopBar(
@@ -289,7 +286,7 @@ fun CaptureReviewView(
                     onClick = { permissionGate.beforeSaving(reminds = plan.schedulesReminder) { performSave() } },
                 )
             },
-            note = saveError?.let { msg ->
+            note = draft.saveError?.let { msg ->
                 { DSNotice(DSNoticeKind.ERROR, CaptureReviewWording.notSaved, message = msg) }
             },
         ) { innerPadding ->
@@ -327,7 +324,7 @@ fun CaptureReviewView(
                     asksToSend = asksToSendToProvider && onAnswerSending != null,
                     asksForBackPage = review.asksForBackPage,
                     readingBackPage = rereading == CaptureReread.PAGES,
-                    backPageError = backError ?: if (rereading == null) readAgainError else null,
+                    backPageError = draft.backError ?: if (rereading == null) readAgainError else null,
                     notices = review.result.notices,
                     cloudMessage = cloudFailureMessage,
                 )
@@ -336,7 +333,7 @@ fun CaptureReviewView(
                         notices = notices,
                         cloudProvider = aiSettings.provider,
                         showsAll = showsEveryNotice,
-                        canAddPages = onAddPages != null,
+                        canAddPages = canAddPages,
                         onExpandAll = { showsEveryNotice = true },
                         onAnswerSending = onAnswerSending,
                         onCameraBack = { isPickingBackCamera = true },
@@ -394,15 +391,14 @@ fun CaptureReviewView(
         CapturePortsRegistry.cameraPreviewSlot.Content(
             onPagesCaptured = { captured ->
                 isPickingBackCamera = false
-                if (captured.isNotEmpty()) {
-                    backError = null
-                    onAddPages?.invoke(CapturePayload.Images(captured.map { CapturePayload.Images.Page(it, true) }))
+                if (captured.isNotEmpty() && canAddPages) {
+                    draft.addPages(CapturePayload.Images(captured.map { CapturePayload.Images.Page(it, true) }))
                 }
             },
             onCancel = { isPickingBackCamera = false },
             onError = { msg ->
                 isPickingBackCamera = false
-                backError = msg
+                draft.backError = msg
             },
         )
     }
@@ -426,11 +422,8 @@ private fun ReviewSummaryCard(
     onScrollToDeadline: () -> Unit,
 ) {
     var kindMenuOpen by remember { mutableStateOf(false) }
-    val thumbBitmap = remember(previewPages.firstOrNull()) {
-        previewPages.firstOrNull()?.let { bytes ->
-            runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
-        }
-    }
+    val thumbEdge = with(LocalDensity.current) { maxOf(THUMB_WIDTH, THUMB_HEIGHT).roundToPx() }
+    val thumb = rememberPagePicture(previewPages.firstOrNull(), thumbEdge)
 
     DSCard {
         Column(verticalArrangement = Arrangement.spacedBy(DSSpace.m)) {
@@ -447,15 +440,17 @@ private fun ReviewSummaryCard(
                         .semantics { contentDescription = CaptureReviewWording.seeLarge },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (thumbBitmap != null) {
-                        Image(
-                            bitmap = thumbBitmap,
+                    when (thumb) {
+                        is PagePicture.Shown -> Image(
+                            bitmap = thumb.bitmap,
                             contentDescription = CaptureReviewWording.seeLarge,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
-                    } else {
-                        DSIcon(DSSymbol.DOCUMENT, DS.colors.secondaryLabel, size = DSIconSize.large)
+                        PagePicture.Unreadable ->
+                            DSIcon(DSSymbol.DOCUMENT, DS.colors.secondaryLabel, size = DSIconSize.large)
+                        // Its place is held, filled, until the picture arrives.
+                        PagePicture.Reading -> Unit
                     }
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DSSpace.xxs)) {
@@ -1150,9 +1145,7 @@ private fun CapturePagesPreviewSheet(
 ) {
     var pageIndex by remember { mutableIntStateOf(0) }
     val currentBytes = pages.getOrNull(pageIndex)
-    val bitmap = remember(currentBytes) {
-        currentBytes?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
-    }
+    val picture = rememberPagePicture(currentBytes, DocumentMedia.PAGE_SIDE)
     Column(modifier = Modifier.fillMaxSize()) {
         DSSheetTopBar(title = CaptureReviewWording.seeLarge, cancelTitle = CaptureReviewWording.close)
         Column(
@@ -1171,15 +1164,17 @@ private fun CapturePagesPreviewSheet(
                     .background(DS.colors.fill),
                 contentAlignment = Alignment.Center,
             ) {
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap,
+                when (picture) {
+                    is PagePicture.Shown -> Image(
+                        bitmap = picture.bitmap,
                         contentDescription = CaptureReviewWording.seeLarge,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
-                } else {
-                    DSIcon(DSSymbol.DOCUMENT, DS.colors.secondaryLabel, size = DSIconSize.hero)
+                    PagePicture.Unreadable ->
+                        DSIcon(DSSymbol.DOCUMENT, DS.colors.secondaryLabel, size = DSIconSize.hero)
+                    // The page before stays until the next one arrives; the first holds its place, filled.
+                    PagePicture.Reading -> Unit
                 }
             }
             if (pages.size > 1) {
@@ -1237,6 +1232,7 @@ private fun CaptureTypedFieldEditor(
                 val trimmed = raw.trim()
                 onFieldChange(field.confirmed(if (trimmed.isEmpty()) null else CaptureValue.Text(trimmed)))
             },
+            type = CaptureCardMask.typeKeptWhole(field.key),
         )
     }
 }
@@ -1291,4 +1287,30 @@ private fun CaptureNumericFieldEditor(
         unit = unit,
         fractionDigits = 0..3,
     )
+}
+
+/** A review's page picture: being read, shown, or not one the phone could open. */
+private sealed interface PagePicture {
+    data object Reading : PagePicture
+
+    data class Shown(val bitmap: ImageBitmap) : PagePicture
+
+    data object Unreadable : PagePicture
+}
+
+/**
+ * [bytes] drawn upright at [longEdge], read away from the main thread ([PictureDecoding]): reading
+ * until it arrives, and the picture before kept meanwhile when [bytes] change.
+ */
+@Composable
+private fun rememberPagePicture(bytes: ByteArray?, longEdge: Int): PagePicture {
+    val picture by produceState<PagePicture>(
+        if (bytes == null) PagePicture.Unreadable else PagePicture.Reading,
+        bytes,
+        longEdge,
+    ) {
+        val shown = bytes?.let { withContext(Dispatchers.IO) { PictureDecoding.shown(it, longEdge) } }
+        value = shown?.let { PagePicture.Shown(it.asImageBitmap()) } ?: PagePicture.Unreadable
+    }
+    return picture
 }

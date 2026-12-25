@@ -24,6 +24,12 @@
 -keep class com.ar.dosarcusina.ui.settings.BackupOperations { *; }
 -keep class com.ar.dosarcusina.ui.shell.** { *; }
 -keep class kotlinx.serialization.json.** { *; }
+-keep class com.ar.dosarcusina.app.security.codes.** { *; }
+-keep class com.ar.dosarcusina.app.security.KeystoreSecretSealer { *; }
+-keep class com.ar.dosarcusina.core.text.SealedText { *; }
+-keep class com.ar.dosarcusina.store.PersistenceLog { *; }
+-keep class com.ar.dosarcusina.store.PersistenceLog$* { *; }
+-keep class com.ar.dosarcusina.ui.locks.** { *; }
 # The Kotlin and coroutines code the tests share with the app (the test APK has no copy of its own).
 -keep class kotlin.** { *; }
 -keep class kotlinx.coroutines.** { *; }

@@ -19,8 +19,17 @@ public struct ObligationSnapshot: Hashable, Sendable, Identifiable {
     /// general time from Settings (`AppPreferences.reminderMinuteOfDay`).
     public var reminderMinuteOfDay: Int?
     public var estimatedCost: Money?
+    /// The section it belongs to, while that section is here; nil for one of the whole household's
+    /// and for one whose section is gone (`sectionIsGone`).
     public var assetId: UUID?
     public var assetName: String?
+    /// It names a section that can't be found: another device deleted it (`ParentLinks`), until the
+    /// repair list keeps it in „Recuperate”. Never one of the whole household's, which names none
+    /// (`Obligation.isTheHouseholds`): Urmează lists it apart, as „Rămase fără secțiune”. Said only
+    /// once the account's first download has finished on this phone
+    /// (`CloudArrival.firstDownloadFinished`): before, its section may be on its way, and it keeps
+    /// the household's place. Its lock doesn't wait (`Obligation.lock`).
+    public var sectionIsGone: Bool
     public var templateKey: String?
     public var symbol: String
     public var tint: TemplateTint
@@ -47,6 +56,7 @@ public struct ObligationSnapshot: Hashable, Sendable, Identifiable {
         estimatedCost: Money? = nil,
         assetId: UUID? = nil,
         assetName: String? = nil,
+        sectionIsGone: Bool = false,
         templateKey: String? = nil,
         symbol: String = "checklist",
         tint: TemplateTint = .gray,
@@ -66,6 +76,7 @@ public struct ObligationSnapshot: Hashable, Sendable, Identifiable {
         self.estimatedCost = estimatedCost
         self.assetId = assetId
         self.assetName = assetName
+        self.sectionIsGone = sectionIsGone
         self.templateKey = templateKey
         self.symbol = symbol
         self.tint = tint
@@ -114,6 +125,10 @@ extension ObligationSnapshot {
             sortBy: [Obligation.byDueDay]
         ))
         let templates = try TemplateStore(context: context).templatesByKey()
+        // A deadline whose section can't be found has lost it only once the account's first download
+        // has finished on this phone: before, its section may still be on its way. A later download,
+        // or a launch still asking iCloud, doesn't move it in and out of its group.
+        let firstDownloadFinished = CloudArrival.of(context.container).firstDownloadFinished
         // The whole binder's locks, read once and only for a deadline whose section can't be found.
         var binder: BinderLocks?
         let binderLocks: () -> BinderLocks = {
@@ -137,6 +152,7 @@ extension ObligationSnapshot {
                 estimatedCost: obligation.estimatedCost,
                 assetId: asset?.id,
                 assetName: asset?.name,
+                sectionIsGone: obligation.lock == .unknownSection && firstDownloadFinished,
                 templateKey: asset?.templateKey,
                 symbol: asset?.symbolOverride ?? template?.symbol ?? "checklist",
                 tint: asset?.tintOverride ?? template?.tint ?? .gray,

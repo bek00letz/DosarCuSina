@@ -126,7 +126,15 @@ enum CaptureInput {
             guard let url = files.first, let data = try? Data(contentsOf: url), !data.isEmpty else { throw InputError.unreadable }
             return .pdf(data)
         case .images:
-            return try payload(photos: files.compactMap { try? Data(contentsOf: $0) })
+            let flattened = Set(item.capture?.flattened ?? [])
+            guard !flattened.isEmpty else { return try payload(photos: files.compactMap { try? Data(contentsOf: $0) }) }
+            // The app's own capture: the scanner's pages stay as it flattened them.
+            let pages = files.compactMap { url -> CaptureImage? in
+                guard let data = try? Data(contentsOf: url), let picture = Self.image(from: data) else { return nil }
+                return flattened.contains(url.lastPathComponent) ? CaptureImage(image: picture, isPerspectiveCorrected: true) : CaptureImage(image: picture, sourceData: data)
+            }
+            guard !pages.isEmpty else { throw InputError.unreadable }
+            return .images(pages)
         case .text:
             return .text(try text(of: files))
         }

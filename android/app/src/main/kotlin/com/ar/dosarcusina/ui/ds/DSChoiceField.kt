@@ -20,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -137,7 +136,8 @@ fun <T> DSChoiceList(
     message: String? = null,
     allowsNone: Boolean = false,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
+    // What was typed lasts as long as its sheet, in memory only.
+    var query by remember { mutableStateOf("") }
     val needle = RomanianText.fold(query.trim())
     val matches = if (needle.isEmpty()) {
         options
@@ -150,7 +150,7 @@ fun <T> DSChoiceList(
     ) {
         DSText(title, DSTextStyle.HEADLINE)
         message?.takeIf { query.isEmpty() }?.let { DSText(it, DSTextStyle.SUBHEADLINE) }
-        DSTextField(Word.app("Caută").written(), query, { query = it })
+        DSTextField(Word.app("Caută").written(), query, { query = it }, cardNumbers = DSCardNumbers.NOT_KEPT)
         LazyColumn {
             if (allowsNone && query.isEmpty()) {
                 item { ListOption(Word.app("Niciuna").written(), selection == null) { onChoose(null) } }

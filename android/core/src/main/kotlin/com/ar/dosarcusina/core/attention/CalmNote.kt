@@ -46,6 +46,14 @@ sealed interface CalmNote {
         override val expectedDay: CalendarDay? get() = null
     }
 
+    /**
+     * The codes have a recovery code the person hasn't noted yet (Android's own: its codes open on another
+     * phone with a recovery code); tapping it opens the recovery code's page.
+     */
+    data object RecoveryCode : CalmNote {
+        override val expectedDay: CalendarDay? get() = null
+    }
+
     companion object {
         /** Whether a bill that comes every [cycle] comes every week. */
         fun isWeekly(cycle: RecurrenceInterval): Boolean =
@@ -65,12 +73,14 @@ sealed interface CalmNote {
 /**
  * The calm notes of „Din timp”, in the order they show: the bills that haven't come, oldest
  * expected first ([missingBills], as [com.ar.dosarcusina.core.subscriptions.MissingBills.find]
- * gives them, the one count of them), then the suggestions.
+ * gives them, the one count of them), then the suggestions, then the recovery code to note ([recoveryCode]).
  */
 fun AttentionModel.calmNotes(
     missingBills: List<MissingBillNote>,
     suggestions: CalmNote.Suggestions?,
-): List<CalmNote> = missingBills.map(CalmNote::MissingBill) + listOfNotNull(suggestions)
+    recoveryCode: Boolean = false,
+): List<CalmNote> = missingBills.map(CalmNote::MissingBill) +
+    listOfNotNull(suggestions, CalmNote.RecoveryCode.takeIf { recoveryCode })
 
 /** One note for every suggestion waiting: how many, and what they are about. Null with none. */
 fun AttentionModel.suggestionNote(count: Int, topics: List<String>): CalmNote.Suggestions? =

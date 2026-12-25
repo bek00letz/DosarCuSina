@@ -14,27 +14,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.ar.dosarcusina.app.ai.AISettingsStore
-import com.ar.dosarcusina.app.ai.CloudCaptureExtractor
-import com.ar.dosarcusina.core.capture.PhoneOnlyReading
 import com.ar.dosarcusina.core.wording.Word
-import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.UndoReceipt
-import com.ar.dosarcusina.store.locks.BinderLocks
-import com.ar.dosarcusina.store.schema.keptValues
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSContinuousShape
@@ -48,10 +35,7 @@ import com.ar.dosarcusina.ui.ds.DSTextStyle
 import com.ar.dosarcusina.ui.ds.DSToast
 import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
-import com.ar.dosarcusina.ui.shell.LocalAppGraph
-import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.asDSUndo
-import com.ar.dosarcusina.ui.shell.rememberBinderView
 import java.util.UUID
 
 private val SKELETON_THUMB_W = 64.dp
@@ -65,6 +49,7 @@ private const val SKELETON_ROWS = 4
 
 /** Outcome returned when [CaptureFlowView] closes. */
 sealed interface CaptureFlowResult {
+    /** Filed: its [toast] is already on the shell, shown as its save ended. */
     data class Filed(val toast: DSToast, val assetId: UUID?) : CaptureFlowResult
     data class VisitSaved(val toast: DSToast) : CaptureFlowResult
     data class RemovedFromInbox(val toast: DSToast) : CaptureFlowResult
@@ -84,86 +69,54 @@ sealed interface CaptureFlowResult {
     }
 }
 
-/** Input passed to [CaptureFlowView]. */
+/** Where a capture's page came from when it waits in De verificat. */
+sealed interface CaptureOrigin {
+    /** Shared from another app, waiting in De verificat ([IntakeInbox]). */
+    data class Shared(val itemId: UUID) : CaptureOrigin
+
+    /**
+     * A document an earlier version kept unfiled ([LegacyAttachmentInbox], whose list is switched off,
+     * kept as the way back). If that list is turned on again, its review should file this same
+     * document (`StoreDocumentRef.Kept`), moving it, rather than a copy of its bytes.
+     */
+    data class Unfiled(val attachmentId: UUID) : CaptureOrigin
+}
+
+/**
+ * What a capture opens with: kept in memory beside its review while Android makes the activity again
+ * ([rememberCaptureReview]); it holds a page's bytes or a link to it, so it is never saved state.
+ */
 data class CaptureFlowInput(
     val id: UUID = UUID.randomUUID(),
     val payload: CapturePayload,
     val preferredAssetId: UUID? = null,
     val filesAsPersonalDocument: Boolean = false,
     val inboxItemTitle: String? = null,
-    val onRemoveFromInbox: (() -> CaptureFlowResult)? = null,
+    val origin: CaptureOrigin? = null,
 )
 
 /**
  * Full capture pipeline sheet: delayed progress / skeleton while OCR + interpretation run,
- * then [CaptureReviewView] (or [DSErrorState] with retry on failure).
+ * then [CaptureReviewView] (or [DSErrorState] with retry on failure). The capture is kept through the
+ * activity being made again ([rememberCaptureReview]): it reads once, and comes back as the person
+ * left it. [onRemoveUnfiled] takes an earlier version's unfiled document out of De verificat.
  */
 @Composable
 fun CaptureFlowView(
     input: CaptureFlowInput,
+    onRemoveUnfiled: (UUID) -> Unit = {},
     onClose: (CaptureFlowResult) -> Unit,
 ) {
-    val context = LocalContext.current
-    val graph = LocalAppGraph.current
-    val binder = LocalOpenBinder.current
-    val scope = rememberCoroutineScope()
-    val (snap, binderLocks) = rememberBinderView()
-
-    val aiSettings = remember(context, graph.preferences) {
-        AISettingsStore.forGraph(context, graph.preferences)
-    }
-    val lessonBook = remember(snap, binderLocks) { binder.issuerLessons.book(snap, binderLocks) }
-    val processingPort = remember { CapturePortsRegistry.processingPort }
-    val filingPort = remember(binder) { CapturePortsRegistry.filingPortFactory(binder) }
-    val cloudExtractor = remember(aiSettings) { CloudCaptureExtractor(aiSettings) }
-
-    val coordinator = remember(input.id) {
-        CaptureCoordinator(
-            context = context,
-            scope = scope,
-            processingPort = processingPort,
-            aiSettings = aiSettings,
-            cloudExtractor = cloudExtractor,
-            ownerId = input.preferredAssetId,
-            lessons = lessonBook,
-        )
-    }
-
-    DisposableEffect(coordinator) {
-        onDispose { coordinator.close() }
-    }
-
-    val startsOnPhoneOnly = remember(snap, input.preferredAssetId) {
-        val asset = input.preferredAssetId?.let { id -> snap.all(Tables.assets).firstOrNull { it.id == id } }
-        val texts = asset?.keptValues?.value?.storage
-            ?.mapNotNull { (k, v) -> v.textValue?.let { k to it } }
-            ?.toMap()
-            .orEmpty()
-        PhoneOnlyReading.holdsOne(texts)
-    }
-
-    val headsForProtected = remember(snap, binderLocks, input.preferredAssetId, input.filesAsPersonalDocument) {
-        input.filesAsPersonalDocument ||
-            headsForLocked(
-                input.preferredAssetId?.let { CaptureDestination.ExistingAsset(it) } ?: CaptureDestination.None,
-                snap,
-                binderLocks,
-            )
-    }
-
-    LaunchedEffect(input.id) {
-        coordinator.destinationProtected = headsForProtected
-        coordinator.destinationStaysOnPhone = startsOnPhoneOnly
-        coordinator.start(input.payload)
-    }
-
+    val draft = rememberCaptureReview(input)
+    val coordinator = draft.coordinator
     val phase by coordinator.phase.collectAsState()
+    val review = draft.review
 
     when (val currentPhase = phase) {
         CapturePhase.Idle, CapturePhase.Reading -> {
             CaptureReadingSkeleton(onClose = { onClose(CaptureFlowResult.Dismissed) })
         }
-        CapturePhase.Failed -> {
+        is CapturePhase.Failed -> {
             Column(modifier = Modifier.fillMaxSize().background(DS.colors.background)) {
                 DSSheetTopBar(
                     title = Word.app("Citesc documentul").written(),
@@ -171,133 +124,56 @@ fun CaptureFlowView(
                 )
                 DSErrorState(
                     title = Word.app("Nu am putut citi documentul").written(),
-                    message = Word.app(
+                    message = currentPhase.refusal ?: Word.app(
                         "Încearcă din nou. Dacă tot nu merge, fă o poză mai clară, cu documentul întins și fără umbre.",
                     ).written(),
-                    onRetry = { coordinator.start(input.payload) },
+                    // What was refused for what it is stays refused: trying again is offered only otherwise.
+                    onRetry = if (currentPhase.refusal == null) ({ coordinator.start(input.payload) }) else null,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
         }
-        is CapturePhase.Read -> {
-            CaptureFlowReadPhase(
-                result = currentPhase.result,
-                input = input,
-                coordinator = coordinator,
-                snap = snap,
-                processingPort = processingPort,
-                filingPort = filingPort,
-                aiSettings = aiSettings,
-                startsOnPhoneOnly = startsOnPhoneOnly,
-                headsForProtected = headsForProtected,
-                binderLocks = binderLocks,
-                onClose = onClose,
-            )
+        is CapturePhase.Read -> if (review == null) {
+            CaptureReadingSkeleton(onClose = { onClose(CaptureFlowResult.Dismissed) })
+        } else {
+            CaptureFlowReadPhase(draft, review, onRemoveUnfiled, onClose)
         }
     }
 }
 
-/**
- * Whether [destination] is a locked section, or under one, or a new section of a locked category:
- * what reading with the AI provider asks about first, by the one lock rule ([BinderLocks]).
- */
-private fun headsForLocked(
-    destination: CaptureDestination,
-    snap: com.ar.dosarcusina.store.BinderSnapshot,
-    binderLocks: BinderLocks,
-): Boolean = when (destination) {
-    CaptureDestination.None -> false
-    is CaptureDestination.NewAsset -> binderLocks.isLocked(destination.templateKey)
-    is CaptureDestination.ExistingAsset -> {
-        val assets = snap.all(Tables.assets)
-        generateSequence(assets.firstOrNull { it.id == destination.assetId }) { node ->
-            node.parent?.let { parentPk -> assets.firstOrNull { it.pk == parentPk } }
-        }.any { binderLocks.isLocked(it.templateKey) }
-    }
-}
-
-@Suppress("LongParameterList")
 @Composable
 private fun CaptureFlowReadPhase(
-    result: com.ar.dosarcusina.core.capture.CaptureResult,
-    input: CaptureFlowInput,
-    coordinator: CaptureCoordinator,
-    snap: com.ar.dosarcusina.store.BinderSnapshot,
-    processingPort: CaptureProcessingPort,
-    filingPort: CaptureFilingPort,
-    aiSettings: AISettingsStore,
-    startsOnPhoneOnly: Boolean,
-    headsForProtected: Boolean,
-    binderLocks: BinderLocks,
+    draft: CaptureReviewDraft,
+    review: CaptureReviewState,
+    onRemoveUnfiled: (UUID) -> Unit,
     onClose: (CaptureFlowResult) -> Unit,
 ) {
+    val coordinator = draft.coordinator
     val rereading by coordinator.rereading.collectAsState()
-    val rereadResult by coordinator.rereadResult.collectAsState()
     val readAgainError by coordinator.readAgainError.collectAsState()
     val cloudFailureMessage by coordinator.cloudFailureMessage.collectAsState()
     val asksToSend by coordinator.asksToSendToProvider.collectAsState()
     val previewPages by coordinator.previewPages.collectAsState()
-
-    var review by remember(result.id) {
-        mutableStateOf(
-            CaptureReviewState.fromResult(
-                result = result,
-                filingPort = filingPort,
-                snap = snap,
-                preferredAssetId = input.preferredAssetId,
-                filesAsPersonalDocument = input.filesAsPersonalDocument,
-                staysOnPhone = startsOnPhoneOnly,
-            ),
-        )
-    }
-    LaunchedEffect(rereadResult?.id) {
-        val freshResult = rereadResult ?: return@LaunchedEffect
-        if (freshResult.id != review.result.id || freshResult.readWithCloudModel != review.usedCloudModel) {
-            val freshReview = CaptureReviewState.fromResult(
-                result = freshResult,
-                filingPort = filingPort,
-                snap = snap,
-                preferredAssetId = input.preferredAssetId,
-                filesAsPersonalDocument = input.filesAsPersonalDocument,
-                staysOnPhone = startsOnPhoneOnly,
-            )
-            review = freshReview.carryingEdits(previous = review, filingPort = filingPort, snap = snap)
-        }
-    }
-    // Reading with the AI provider asks about the section the person chose in the review, not only
-    // the one the capture started from.
-    val chosenIsProtected = remember(review.destination, snap, binderLocks) {
-        headsForLocked(review.destination, snap, binderLocks)
-    }
-    LaunchedEffect(chosenIsProtected, headsForProtected) {
-        coordinator.destinationProtected = headsForProtected || chosenIsProtected
+    val removes: (() -> Unit)? = when (val origin = draft.input.origin) {
+        is CaptureOrigin.Shared -> ({ onClose(draft.removeFromInbox()) })
+        is CaptureOrigin.Unfiled -> ({
+            onRemoveUnfiled(origin.attachmentId)
+            onClose(CaptureFlowResult.Dismissed)
+        })
+        null -> null
     }
     CaptureReviewView(
+        draft = draft,
         review = review,
-        onReviewChange = { review = it },
-        payload = coordinator.currentPayload ?: input.payload,
         previewPages = previewPages,
-        processingPort = processingPort,
-        filingPort = filingPort,
-        aiSettings = aiSettings,
         onReadWithCloud = { coordinator.readWithCloud(sensitiveConfirmed = false) },
-        onAddPages = if (input.payload is CapturePayload.Images) {
-            { added -> coordinator.addPages(added) }
-        } else {
-            null
-        },
         rereading = rereading,
         readAgainError = readAgainError,
         cloudFailureMessage = cloudFailureMessage,
         asksToSendToProvider = asksToSend,
         onAnswerSending = { coordinator.answerSending(it) },
-        onRemoveFromInbox = input.onRemoveFromInbox?.let { remove ->
-            { onClose(remove()) }
-        },
-        onClose = { flowResult ->
-            coordinator.close()
-            onClose(flowResult)
-        },
+        onRemoveFromInbox = removes,
+        onClose = onClose,
     )
 }
 

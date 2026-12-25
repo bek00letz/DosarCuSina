@@ -13,8 +13,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.wording.AppSearchWording
-import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
+import com.ar.dosarcusina.store.providers.ProviderActions
 import com.ar.dosarcusina.store.providers.ProviderDetails
 import com.ar.dosarcusina.store.providers.ProviderTrade
 import com.ar.dosarcusina.store.schema.Asset
@@ -38,6 +38,9 @@ import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
+import com.ar.dosarcusina.ui.shell.handled
+import com.ar.dosarcusina.ui.shell.rememberDraft
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
 
 @Suppress("LongMethod")
 @Composable
@@ -47,18 +50,21 @@ fun ProviderEditSheet(
     onDismiss: () -> Unit,
 ) {
     val binder = LocalOpenBinder.current
-    val initial = remember(provider) { provider?.let(ProviderDetails::of) }
-    var name by remember(provider) { mutableStateOf(provider?.name.orEmpty()) }
-    var selectedTrades by remember(provider) {
-        mutableStateOf(provider?.trades?.mapNotNull(ProviderTrade::of)?.toSet().orEmpty())
+    val saves = rememberFormSaves<Unit>(provider?.id, linkTo?.id)
+    // The firm as the sheet opened, what the person typed and why a save didn't work stay with the sheet.
+    val initial by rememberDraft(provider?.id, linkTo?.id) { provider?.let(ProviderDetails::of) }
+    var name by rememberDraft(provider?.id, linkTo?.id) { provider?.name.orEmpty() }
+    var selectedTrades by rememberDraft(provider?.id, linkTo?.id) {
+        provider?.trades?.mapNotNull(ProviderTrade::of)?.toSet().orEmpty()
     }
-    var phone by remember(provider) { mutableStateOf(provider?.phone.orEmpty()) }
-    var email by remember(provider) { mutableStateOf(provider?.email.orEmpty()) }
-    var address by remember(provider) { mutableStateOf(provider?.address.orEmpty()) }
-    var notes by remember(provider) { mutableStateOf(provider?.notes.orEmpty()) }
-    var pickedContact by remember(provider) { mutableStateOf<DSContactValue?>(null) }
+    var phone by rememberDraft(provider?.id, linkTo?.id) { provider?.phone.orEmpty() }
+    var email by rememberDraft(provider?.id, linkTo?.id) { provider?.email.orEmpty() }
+    var address by rememberDraft(provider?.id, linkTo?.id) { provider?.address.orEmpty() }
+    var notes by rememberDraft(provider?.id, linkTo?.id) { provider?.notes.orEmpty() }
+    var pickedContact by rememberDraft<DSContactValue?>(provider?.id, linkTo?.id) { null }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorMessage by rememberDraft<String?>(provider?.id, linkTo?.id) { null }
+    saves.Outcome { it.handled({ onDismiss() }) { err -> errorMessage = err } }
 
     val draft = ProviderDetails(
         name = name,
@@ -69,32 +75,15 @@ fun ProviderEditSheet(
         notes = notes,
         contactIdentifier = pickedContact?.contactIdentifier ?: provider?.contactIdentifier,
     )
-    val dirty = if (initial != null) draft.kept != initial.kept else name.isNotBlank() || phone.isNotBlank()
-    DSDiscardGuard(hasChanges = dirty)
+    DSDiscardGuard(hasChanges = hasChanges(initial, draft) && !saves.isSaving)
 
     fun save() {
         if (name.isBlank()) {
             reveal = reveal.revealed()
             return
         }
-        runCatching {
-            if (provider != null) {
-                binder.providers.update(provider, draft, startedFrom = initial)
-            } else {
-                binder.providers.create(
-                    name = name.trim(),
-                    trades = selectedTrades.toList(),
-                    phone = phone.trim().takeIf { it.isNotEmpty() },
-                    email = email.trim().takeIf { it.isNotEmpty() },
-                    address = address.trim().takeIf { it.isNotEmpty() },
-                    notes = notes.trim().takeIf { it.isNotEmpty() },
-                    contactIdentifier = pickedContact?.contactIdentifier,
-                    linkedTo = listOfNotNull(linkTo),
-                )
-            }
-        }
-            .onSuccess { onDismiss() }
-            .onFailure { errorMessage = SaveFailureWording.message(it, formKept = true) }
+        val work = { saveProvider(binder.providers, provider, initial, draft, selectedTrades.toList(), linkTo) }
+        saves.run(binder, save = work, keep = {})
     }
 
     DSRevealsValidation(reveal) {
@@ -103,9 +92,10 @@ fun ProviderEditSheet(
                 DSPrimaryButton(
                     title = Word.app("Salvează").written(),
                     onClick = ::save,
-                    enabled = name.isNotBlank(),
+                    enabled = name.isNotBlank() && !saves.isSaving,
                 )
             },
+            saving = saves.isSaving,
         ) { clearOfBar ->
             Column(
                 modifier = Modifier
@@ -192,3 +182,36 @@ fun ProviderEditSheet(
         }
     }
 }
+
+/** Whether the sheet holds anything the person would lose: an edit of what was there, or a new card's name or phone. */
+private fun hasChanges(initial: ProviderDetails?, draft: ProviderDetails): Boolean =
+    if (initial != null) draft.kept != initial.kept else draft.name.isNotBlank() || !draft.phone.isNullOrBlank()
+
+/** The sheet's one save: the card laid over what is stored now, or a new one linked to [linkTo]. */
+@Suppress("LongParameterList") // What the sheet holds, handed to the action as it is.
+private fun saveProvider(
+    providers: ProviderActions,
+    provider: Provider?,
+    initial: ProviderDetails?,
+    draft: ProviderDetails,
+    trades: List<ProviderTrade>,
+    linkTo: Asset?,
+) {
+    if (provider != null) {
+        providers.update(provider, draft, startedFrom = initial)
+        return
+    }
+    providers.create(
+        name = draft.name.trim(),
+        trades = trades,
+        phone = draft.phone.typed(),
+        email = draft.email.typed(),
+        address = draft.address.typed(),
+        notes = draft.notes.typed(),
+        contactIdentifier = draft.contactIdentifier,
+        linkedTo = listOfNotNull(linkTo),
+    )
+}
+
+/** What was typed, without the spaces around it; none when nothing was. */
+private fun String?.typed(): String? = this?.trim()?.takeIf { it.isNotEmpty() }

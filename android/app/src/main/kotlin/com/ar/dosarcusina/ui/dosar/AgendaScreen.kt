@@ -29,6 +29,7 @@ import com.ar.dosarcusina.store.schema.Provider
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSCard
 import java.util.UUID
+import com.ar.dosarcusina.ui.ds.DSCardNumbers
 import com.ar.dosarcusina.ui.ds.DSChoiceField
 import com.ar.dosarcusina.ui.ds.DSCompactButton
 import com.ar.dosarcusina.ui.ds.DSEmptyState
@@ -49,6 +50,7 @@ import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.DSSheet
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.rememberTypedSearch
 
 /** Agenda screen listing household service providers grouped by trade or section, with search and add. */
 @Composable
@@ -57,7 +59,8 @@ fun AgendaScreen() {
     val (snap, binderLocks) = rememberBinderView()
     val providers = remember(snap) { snap.all(Tables.providers).sortedBy { it.name } }
     var grouping by rememberSaveable { mutableStateOf(AgendaGrouping.TRADE) }
-    var query by rememberSaveable { mutableStateOf("") }
+    // What was typed stays while the person switches tabs, in memory only.
+    var query by rememberTypedSearch(AppRoute.Agenda)
     // Comes back with the page when Android closes the app in the background: a contact being picked arrives.
     var isAdding by rememberSaveable { mutableStateOf(false) }
 
@@ -143,7 +146,12 @@ private fun AgendaBody(
             )
             return
         }
-        DSTextField(title = Word.app("Caută").written(), value = query, onValueChange = onQueryChange)
+        DSTextField(
+            title = Word.app("Caută").written(),
+            value = query,
+            onValueChange = onQueryChange,
+            cardNumbers = DSCardNumbers.NOT_KEPT,
+        )
         DSChoiceField(
             title = Word.app("Grupează").written(),
             options = AgendaGrouping.entries,

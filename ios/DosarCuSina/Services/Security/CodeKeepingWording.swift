@@ -11,7 +11,7 @@ public enum CodeKeepingWording {
     /// What a „Cod secret” row is: said under the switch that makes a row one and as the second
     /// line of the notice that offers to keep a code as one, one sentence for both.
     public static var whatASecretRowIs: String {
-        String(localized: "Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.", comment: "What a secret row is: under the „Cod secret” switch of a row under Date importante, and under the notice that offers to keep a code typed in a note as one.")
+        String(localized: "Ascuns ca un PIN. Nu intră în căutare, iar într-o copie de siguranță intră doar dacă are parolă.", comment: "What a secret row is: under the „Cod secret” switch of a row under Date importante, and under the notice that offers to keep a code typed in a note as one.")
     }
 
     /// The words of the notice under a saved note or row that holds a code (`CodeNotice`).

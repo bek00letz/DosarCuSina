@@ -26,8 +26,8 @@ It prints `ios=true|false` and `android=true|false`, and each iPhone job's own a
 
 On a push to main both sides run, but an iPhone job is skipped when that same job really passed
 on another commit and nothing the iPhone checks read differs between it and this one: the merged
-pull request's head (when it already held the main commit it was merged onto) or one of main's
-earlier commits. It asks GitHub for those runs with $GH_TOKEN (actions: read), says which pass it
+pull request's head (when it already held the main commit it was merged onto), one of main's
+earlier commits, or the head one of those merged (on the same condition). It asks GitHub for those runs with $GH_TOKEN (actions: read), says which pass it
 stood on in the log and the run's summary, and runs every job whenever anything is in doubt.
 
 The self-test checks the rules against fixtures, and that the list of iPhone files Android reads
@@ -68,6 +68,8 @@ ANDROID = [
     "shared/",
     "scripts/android-words.py",
     "scripts/android-launch-check.sh",
+    # What the launch check and the Play screenshots share on an emulator.
+    "scripts/android-emulator.sh",
     "scripts/android-phone-tests-check.py",
     "scripts/changed-sides.py",
     ".github/workflows/android.yml",
@@ -101,6 +103,14 @@ NOTES = [
 ]
 
 
+# Scripts only a workflow of their own runs (it starts on its own changes), so neither side's checks
+# read them: the Play images' (play-images.yml).
+OWN_WORKFLOW = {
+    "scripts/play-screenshots.sh": ".github/workflows/play-images.yml",
+    "scripts/play-images-check.py": ".github/workflows/play-images.yml",
+}
+
+
 def matches(path, patterns):
     return any(path.startswith(p) if p.endswith("/") else path == p for p in patterns)
 
@@ -109,6 +119,8 @@ def sides(files):
     """The sides a change to `files` needs, as (ios, android)."""
     ios = android = False
     for path in files:
+        if path in OWN_WORKFLOW:
+            continue
         on_ios, on_android = matches(path, IOS), matches(path, ANDROID)
         if not (on_ios or on_android or matches(path, NOTES)):
             return True, True
@@ -180,24 +192,46 @@ def candidates(head, repository=ROOT, depth=MAIN_DEPTH):
     base main had then, and every base it can have had is that commit or an earlier one, so the
     files it tested were the head's own. (GitHub keeps no record of that base once the pull request
     is closed.) A squash merge has no head among its parents; main's earlier commits count with
-    their push runs."""
+    their push runs, and each one that merged a pull request is followed by that pull request's
+    head, on the same condition: its own push run may have skipped the jobs, standing on that
+    head's pass, and a skip never stands on a skip."""
     parents = git_lines(["rev-list", "--parents", "-n", "1", head], repository)[1:]
     if len(parents) > 2:
         raise Doubt(f"{head[:8]} has {len(parents)} parents")
     found, notes = [], []
     if len(parents) == 2:
-        base, merged = parents
-        held = subprocess.run(["git", "merge-base", "--is-ancestor", base, merged], cwd=repository,
-                              capture_output=True).returncode
-        if held == 0:
-            found.append((merged, "pull_request"))
-        elif held == 1:
-            notes.append(f"The merged head {merged[:8]} didn't hold main's {base[:8]}, so its pull request runs tested other files.")
-        else:
-            raise Doubt(f"git couldn't tell whether {merged[:8]} holds {base[:8]}")
+        found += merged_head(*parents, repository, notes)
     if parents:
-        found += [(commit, "push") for commit in git_lines(["rev-list", "--first-parent", f"--max-count={depth}", parents[0]], repository)]
+        for row in git_rows(["rev-list", "--first-parent", "--parents", f"--max-count={depth}", parents[0]], repository):
+            commit, earlier = row[0], row[1:]
+            found.append((commit, "push"))
+            if len(earlier) == 2:
+                found += merged_head(*earlier, repository, notes)
+            elif len(earlier) > 2:
+                raise Doubt(f"{commit[:8]} has {len(earlier)} parents")
     return found, notes
+
+
+def merged_head(base, merged, repository, notes):
+    """The pull request head a merge onto `base` took in, with its pull request runs, when it held
+    `base`; else nothing, and a note says so."""
+    held = subprocess.run(["git", "merge-base", "--is-ancestor", base, merged], cwd=repository,
+                          capture_output=True).returncode
+    if held == 0:
+        return [(merged, "pull_request")]
+    if held == 1:
+        notes.append(f"The merged head {merged[:8]} didn't hold main's {base[:8]}, so its pull request runs tested other files.")
+        return []
+    raise Doubt(f"git couldn't tell whether {merged[:8]} holds {base[:8]}")
+
+
+def git_rows(args, repository):
+    """git's output, line by line, each line's words apart."""
+    try:
+        out = subprocess.run(["git", *args], cwd=repository, capture_output=True, check=True).stdout
+    except (subprocess.CalledProcessError, OSError) as error:
+        raise Doubt(f"git {' '.join(args)} failed") from error
+    return [line.split() for line in out.decode("utf-8", "surrogateescape").splitlines() if line.strip()]
 
 
 def same_for_ios(commit, head, repository=ROOT):
@@ -327,6 +361,13 @@ FIXTURES = [
     (["docs/SOMETHING_NEW.md"], True, True),
     ([".gitignore"], True, True),
     (["docs/HANDOFF.md", ".gitignore"], True, True),
+    # Run only by a workflow of their own: neither side, unless something beside them needs one.
+    (["scripts/play-screenshots.sh"], False, False),
+    (["scripts/play-screenshots.sh", "scripts/play-images-check.py"], False, False),
+    (["scripts/play-screenshots.sh", "android/app/src/debug/kotlin/com/ar/dosarcusina/app/ScreenshotStage.kt"], False, True),
+    ([".github/workflows/play-images.yml"], True, False),
+    # What the launch check shares with them is Android's too, as every script is the iPhone's.
+    (["scripts/android-emulator.sh"], True, True),
     # Nothing changed (a pull request of merges only): nothing to check on either side.
     ([], False, False),
 ]
@@ -503,6 +544,24 @@ def repeat_cases():
     run(as_it_was, "pull_request", build_and_test="success", release_build="success")
     # A note changed after a pass on main itself.
     noted = commit(main, "README.md", "a note")
+    # A pull request's pass that main's merge of it skipped on, then one Android-only merge after
+    # another: the pass stands two merges back, on the head the earlier one took in.
+    passed_earlier = commit(main, "ios/App.swift", "passed in its pull request")
+    run(passed_earlier, "pull_request", build_and_test="success", release_build="success")
+    took_it_in = merge(main, passed_earlier)
+    run(took_it_in, "push", build_and_test="skipped", release_build="skipped")
+    android_after = commit(took_it_in, "android/App.kt", "android after")
+    run(android_after, "pull_request", build_and_test="skipped", release_build="skipped")
+    second_merge = merge(took_it_in, android_after)
+    run(second_merge, "push", build_and_test="skipped", release_build="skipped")
+    android_again = commit(second_merge, "android/App.kt", "android again")
+    # The same, but the head the earlier merge took in hadn't held its base.
+    moved_again = commit(main, "android/App.kt", "main moved again")
+    behind_again = commit(main, "ios/App.swift", "behind again")
+    run(behind_again, "pull_request", build_and_test="success", release_build="success")
+    took_behind = merge(moved_again, behind_again)
+    run(took_behind, "push", build_and_test="skipped", release_build="skipped")
+    android_on_behind = commit(took_behind, "android/App.kt", "android on behind")
 
     both = ("build-and-test", "release-build")
     return folder, runs, [
@@ -516,6 +575,9 @@ def repeat_cases():
         ("one job passed and the other not", merge(main, one), ("release-build",), {"build-and-test": one}),
         ("a push run on another branch", commit(elsewhere, "README.md", "then on main"), both, {}),
         ("a head that didn't hold its base", merge(moved, behind), both, {}),
+        ("a pass on the head an earlier merge took in", merge(took_it_in, android_after), (), {job: passed_earlier for job in both}),
+        ("two Android-only merges after that pass", merge(second_merge, android_again), (), {job: passed_earlier for job in both}),
+        ("an earlier merge's head that didn't hold its base", merge(took_behind, android_on_behind), both, {}),
     ]
 
 
@@ -557,6 +619,16 @@ def self_test():
         got = sides(files)
         if got != (ios, android):
             failures.append(f"{files}: ios={got[0]} android={got[1]}, expected ios={ios} android={android}")
+    for path, workflow in OWN_WORKFLOW.items():
+        readers = sorted(str(found.relative_to(ROOT)) for found in (ROOT / ".github").rglob("*.yml")
+                         if path in found.read_text(encoding="utf-8"))
+        if readers != [workflow]:
+            failures.append(f"{path} is run by {readers}, not only by {workflow}: it is a side's again")
+        for script in (ROOT / "scripts").iterdir():
+            if script.is_file() and script.name not in (Path(path).name, Path(__file__).name) \
+                    and Path(path).name in script.read_text(encoding="utf-8", errors="replace") \
+                    and str(script.relative_to(ROOT)) not in OWN_WORKFLOW:
+                failures.append(f"{path} is run by {script.relative_to(ROOT)} too: it is a side's again")
     for pattern in NOTES:
         if matches(pattern, IOS) or matches(pattern, ANDROID):
             failures.append(f"{pattern} is a note and on a side's list")

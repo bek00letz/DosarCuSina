@@ -41,6 +41,8 @@ data class Manifest(
         val attachments: Int,
         /** Missing in archives from before database version 16. */
         val issuerLessons: Int? = null,
+        /** The codes in `data/secrets.json`; missing when the archive holds none. */
+        val secrets: Int? = null,
     ) {
         fun toJson(): JsonObject = jsonObject {
             put("templates", templates)
@@ -52,6 +54,7 @@ data class Manifest(
             put("measurements", measurements)
             put("attachments", attachments)
             put("issuerLessons", issuerLessons)
+            put("secrets", secrets)
         }
 
         companion object {
@@ -60,6 +63,7 @@ data class Manifest(
                 record.int("serviceItems"), record.int("providers"), record.int("measurements"),
                 record.int("attachments"),
                 record.intOrNull("issuerLessons"),
+                record.intOrNull("secrets"),
             )
         }
     }

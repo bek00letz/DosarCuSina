@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,32 +14,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.ar.dosarcusina.app.phone.PageCopies
 import com.ar.dosarcusina.archive.v3.Digests
 import com.ar.dosarcusina.core.capture.CaptureFieldKeys
 import com.ar.dosarcusina.core.capture.CaptureResult
 import com.ar.dosarcusina.core.capture.CaptureValue
 import com.ar.dosarcusina.core.capture.LessonBook
-import com.ar.dosarcusina.core.capture.photoIsOnRequest
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.MachineText
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.ui.add.PickedDocument
 import com.ar.dosarcusina.ui.add.PickedFileStorage
 import com.ar.dosarcusina.ui.ds.DS
-import com.ar.dosarcusina.ui.ds.DSButtonRole
 import com.ar.dosarcusina.ui.ds.DSCard
-import com.ar.dosarcusina.ui.ds.DSCompactButton
-import com.ar.dosarcusina.ui.ds.DSDelayedProgress
-import com.ar.dosarcusina.ui.ds.DSLinkButton
 import com.ar.dosarcusina.ui.ds.DSListRow
 import com.ar.dosarcusina.ui.ds.DSRowSeparator
-import com.ar.dosarcusina.ui.ds.DSSectionHeader
 import com.ar.dosarcusina.ui.ds.DSSheetTopBar
 import com.ar.dosarcusina.ui.ds.DSSpace
 import com.ar.dosarcusina.ui.ds.DSSymbol
@@ -50,11 +42,10 @@ import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.OtherAppTask
 import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import com.ar.dosarcusina.ui.shell.DSSheet
+import com.ar.dosarcusina.ui.shell.rememberDraft
 import com.ar.dosarcusina.ui.upcoming.CompletionDraft
-import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -159,25 +150,24 @@ fun CaptureCameraSheet(
 }
 
 /**
- * Wraps [CaptureFlowView] inside a routed [DSSheet] and surfaces an undo toast on filing. [shaping]
- * lays what else the ending does over its result before its toast shows (an item of De verificat
- * leaving it: [IntakeInbox.leaving]).
+ * Wraps [CaptureFlowView] inside a routed [DSSheet]. A filing's toast is on the shell already, shown as
+ * its save ended (wherever the review was then); what else the capture ends with is shown here.
+ * [onRemoveUnfiled] takes an earlier version's unfiled document out of De verificat.
  */
 @Composable
 fun CaptureFlowSheet(
     input: CaptureFlowInput?,
     onDismiss: () -> Unit,
     onCompleted: (CaptureFlowResult) -> Unit = {},
-    shaping: (CaptureFlowResult) -> CaptureFlowResult = { it },
+    onRemoveUnfiled: (UUID) -> Unit = {},
 ) {
     val toasts = LocalToastCenter.current
     DSSheet(visible = input != null, onDismissRequest = onDismiss) {
         input?.let { active ->
-            CaptureFlowView(input = active) { ended ->
-                val result = shaping(ended)
+            CaptureFlowView(input = active, onRemoveUnfiled = onRemoveUnfiled) { result ->
                 onDismiss()
                 when (result) {
-                    is CaptureFlowResult.Filed -> toasts?.show(result.toast)
+                    is CaptureFlowResult.Filed -> Unit
                     is CaptureFlowResult.VisitSaved -> toasts?.show(result.toast)
                     is CaptureFlowResult.RemovedFromInbox -> toasts?.show(result.toast)
                     CaptureFlowResult.Dismissed -> Unit
@@ -210,7 +200,11 @@ fun PhotoFirstCaptureHost(
     // taken there still arrives.
     var showSourceSheet by remember { mutableStateOf(false) }
     var showCameraSheet by rememberSaveable { mutableStateOf(false) }
-    var activeInput by remember { mutableStateOf<CaptureFlowInput?>(null) }
+    // The capture being reviewed, kept in memory through the activity being made again with its review
+    // (it holds the page's bytes or a link, never saved state): after Android closes the app, it starts empty.
+    var activeInput by rememberDraft<CaptureFlowInput?>(CAPTURE_DRAFT, preferredAssetId, filesAsPersonalDocument) {
+        null
+    }
 
     val photoPicker = rememberOtherAppLauncher(OtherAppTask.PHOTOS, ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
@@ -283,7 +277,7 @@ object CaptureInlineReading {
         displayName: String = "document.jpg",
         contentType: String = "public.jpeg",
     ): PickedDocument {
-        val temp = File.createTempFile("capture-", ".jpg", context.cacheDir)
+        val temp = PageCopies.create(context.cacheDir, PageCopies.Kind.CAPTURED_PHOTO, ".jpg")
         var ok = false
         try {
             temp.writeBytes(bytes)
@@ -327,121 +321,6 @@ object CaptureInlineReading {
             ownerId = ownerId,
             lessons = lessons,
         )
-    }
-}
-
-/**
- * Convenience host for inline paper attachment on existing forms ([AddVisitFlow], [ObligationCompleteSheet])
- * that prepares a [PickedDocument] and runs local OCR without replacing the form.
- */
-@Composable
-fun InlinePaperCaptureHost(
-    title: String,
-    cameraTitle: String,
-    lessons: LessonBook = LessonBook.EMPTY,
-    ownerId: UUID? = null,
-    onResult: (PickedDocument, CaptureResult?) -> Unit,
-    onError: (String) -> Unit,
-    content: @Composable (openChooser: () -> Unit, isReading: Boolean) -> Unit,
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    // The camera's sheet comes back when Android closes the app in the background, so the photo being
-    // taken there still arrives.
-    var showSourceSheet by remember { mutableStateOf(false) }
-    var showCameraSheet by rememberSaveable { mutableStateOf(false) }
-    var isReading by remember { mutableStateOf(false) }
-    val failedReadingMessage = Word.app("Nu am putut citi documentul").written()
-
-    fun processPrepared(loader: () -> PickedDocument) {
-        if (isReading) return
-        isReading = true
-        scope.launch {
-            runCatching {
-                val doc = withContext(Dispatchers.IO) { loader() }
-                val read = runCatching {
-                    CaptureInlineReading.readDocument(context, doc, lessons = lessons, ownerId = ownerId)
-                }.getOrNull()
-                doc to read
-            }.onSuccess { (doc, read) ->
-                isReading = false
-                onResult(doc, read)
-            }.onFailure { err ->
-                isReading = false
-                onError(err.message ?: failedReadingMessage)
-            }
-        }
-    }
-
-    val photoPicker = rememberOtherAppLauncher(OtherAppTask.PHOTOS, ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null) processPrepared { PickedFileStorage.prepare(context, uri) }
-    }
-    val filePicker = rememberOtherAppLauncher(OtherAppTask.FILES, ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) processPrepared { PickedFileStorage.prepare(context, uri) }
-    }
-
-    CaptureSourceSheet(
-        visible = showSourceSheet,
-        title = title,
-        cameraTitle = cameraTitle,
-        onDismiss = { showSourceSheet = false },
-        onCamera = { showCameraSheet = true },
-        onPhotos = { photoPicker.launch(PickedFileStorage.IMAGE_MIME_TYPE) },
-        onFiles = { filePicker.launch(PickedFileStorage.DOCUMENT_MIME_TYPES) },
-    )
-
-    CaptureCameraSheet(
-        visible = showCameraSheet,
-        onDismiss = { showCameraSheet = false },
-        onPagesCaptured = { pages ->
-            val first = pages.firstOrNull() ?: return@CaptureCameraSheet
-            processPrepared { CaptureInlineReading.documentFromBytes(context, first) }
-        },
-        onError = onError,
-    )
-
-    content({ showSourceSheet = true }, isReading)
-}
-
-@Composable
-internal fun AttachedPaperSection(
-    buttonTitle: String,
-    pickedPaper: PickedDocument?,
-    scannedPaper: CaptureResult?,
-    keepsPaperPhoto: Boolean,
-    isReadingPaper: Boolean,
-    onPickPaper: () -> Unit,
-    onRemovePaper: () -> Unit,
-    onKeepsPaperPhotoChange: (Boolean) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
-        DSSectionHeader(title = Word.app("Document").written())
-        DSCard {
-            if (pickedPaper == null) {
-                DSCompactButton(title = buttonTitle, onClick = onPickPaper, symbol = DSSymbol.CAMERA)
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    DSText(text = pickedPaper.displayName, style = DSTextStyle.BODY, modifier = Modifier.weight(1f))
-                    DSLinkButton(
-                        title = Word.app("Scoate poza").written(),
-                        onClick = onRemovePaper,
-                        role = DSButtonRole.DESTRUCTIVE,
-                    )
-                }
-            }
-        }
-        if (isReadingPaper) DSDelayedProgress(label = Word.app("Citesc documentul…").written())
-        if (pickedPaper != null && scannedPaper != null && scannedPaper.photoIsOnRequest()) {
-            KeepPhotoChoice(
-                keepsPhoto = keepsPaperPhoto,
-                onKeepsPhotoChange = onKeepsPaperPhotoChange,
-                kind = scannedPaper.kind,
-            )
-        }
     }
 }
 
@@ -498,3 +377,6 @@ private fun CaptureResult.firstReadingIn(keys: List<String>): Double? =
             (it as? CaptureValue.Metric)?.value?.toDouble() ?: (it as? CaptureValue.NumberValue)?.value?.toDouble()
         }
     }
+
+/** The key the capture being reviewed is kept under while the screen is made again. */
+private const val CAPTURE_DRAFT = "capture"

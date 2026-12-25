@@ -2,6 +2,7 @@ package com.ar.dosarcusina.core.reminders
 
 import com.ar.dosarcusina.core.urgency.Consequence
 import com.ar.dosarcusina.core.urgency.DeadlineSnapshot
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.urgency.ReminderProfile
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.ObligationStatus
@@ -114,5 +115,56 @@ class ReminderCopyTest {
         val contMsg = ReminderCopy.describe(cont, null, zone)
         assertTrue(contMsg.title.contains("Deschide"))
         assertEquals("dosarcusina://upcoming", contMsg.routePath)
+    }
+
+    @Test
+    fun `a reminder whose deadline can't be read says its day by its month, or by its last day for travel`() {
+        val id = UUID.fromString("33333333-3333-3333-3333-333333333333")
+        val fireDay = CalendarDay(2026, 11, 13)
+        val byMonth = sampleReminder(id, CalendarDay(2026, 12, 31), fireDay).copy(duePrecision = DuePrecision.MONTH)
+        assertEquals("Ai un termen luna viitoare", ReminderCopy.withoutItsDeadline(byMonth, zone).title)
+        val byDay = sampleReminder(id, CalendarDay(2026, 12, 31), fireDay)
+        assertEquals(ReminderCopy.genericTitle(48, fireDay), ReminderCopy.withoutItsDeadline(byDay, zone).title)
+        val travel = sampleReminder(id, CalendarDay(2027, 5, 15), fireDay)
+            .copy(travelCutoff = CalendarDay(2026, 11, 15))
+        assertEquals("Un act e bun de călătorit încă 2 zile", ReminderCopy.withoutItsDeadline(travel, zone).title)
+        val pastTheCutoff = travel.copy(travelCutoff = CalendarDay(2026, 11, 10))
+        assertFalse(ReminderCopy.withoutItsDeadline(pastTheCutoff, zone).title.contains("călătorit"))
+    }
+
+    @Test
+    fun `the plan carries how its deadline's day is said, for the alarm to say it without the binder`() {
+        val now = CalendarDay(2026, 11, 1).startOfDay(zone)
+        val kit = DeadlineSnapshot(
+            id = UUID.fromString("44444444-4444-4444-4444-444444444444"),
+            status = ObligationStatus.ACTIVE,
+            dueDay = CalendarDay(2027, 5, 31),
+            reminders = ReminderProfile(
+                graceDays = 0,
+                leadDays = listOf(30),
+                consequence = Consequence.LEGAL,
+                duePrecision = DuePrecision.MONTH,
+            ),
+            title = "Trusă medicală",
+        )
+        val passport = DeadlineSnapshot(
+            id = UUID.fromString("55555555-5555-5555-5555-555555555555"),
+            status = ObligationStatus.ACTIVE,
+            dueDay = CalendarDay(2027, 11, 15),
+            reminders = ReminderProfile(
+                graceDays = 0,
+                leadDays = listOf(30),
+                consequence = Consequence.LEGAL,
+                travelMarginDays = 180,
+            ),
+            title = "Pașaport",
+        )
+        val plan = ReminderPlanner.plan(listOf(kit, passport), now, zone)
+        val kitReminders = plan.filter { it.obligationId == kit.id }
+        val passportReminders = plan.filter { it.obligationId == passport.id }
+        assertTrue(kitReminders.isNotEmpty() && passportReminders.isNotEmpty())
+        assertTrue(kitReminders.all { it.duePrecision == DuePrecision.MONTH && it.travelCutoff == null })
+        val cutoff = passport.urgencyRule.travelCutoff(passport.dueDay)
+        assertTrue(passportReminders.all { it.duePrecision == DuePrecision.DAY && it.travelCutoff == cutoff })
     }
 }

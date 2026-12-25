@@ -2,6 +2,7 @@ package com.ar.dosarcusina.store
 
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
+import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.ar.dosarcusina.store.locks.SectionLocks
 import com.ar.dosarcusina.store.schema.BinderDatabase
@@ -78,6 +79,26 @@ class BinderStore private constructor(
     }
 
     /**
+     * Writes everything the database has kept so far into its file and syncs it, so it survives the
+     * phone losing power, not only the app being stopped: Room keeps commits in its write-ahead log,
+     * synced only at a checkpoint. Whether every page of the log was written (SQLite's own answer to
+     * a full checkpoint: not busy, all of the log written back); none of it is ever lost by asking
+     * again. Waits for the unit under way; never from inside a unit or a read.
+     */
+    fun writtenThrough(): Boolean = runBlocking {
+        check(openScope.get() == null) { "A store is written through outside its units" }
+        writing.withLock {
+            reading { database ->
+                database.useWriterConnection { connection ->
+                    connection.usePrepared(FULL_CHECKPOINT) { result ->
+                        result.step() && result.getLong(0) == 0L && result.getLong(1) == result.getLong(2)
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * Closes the store once nothing uses it: the unit under way, if one is, saves first, then the
      * reads under way end ([reading]); none starts after ([BinderClosed]). Then Room closes the
      * database. Closing it again does nothing. Never from inside a unit or a read, which would wait
@@ -104,6 +125,9 @@ class BinderStore private constructor(
 
         /** The folder of the files it names, in a store's folder. */
         const val FILES_FOLDER = "files"
+
+        /** A checkpoint that writes the whole log back and syncs the file: busy, pages in the log, pages written. */
+        private const val FULL_CHECKPOINT = "PRAGMA wal_checkpoint(FULL)"
 
         /**
          * The store kept in [folder]: made there the first time, brought to the current version after.

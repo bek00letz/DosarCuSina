@@ -719,6 +719,35 @@
         }
       }
     },
+    "%lld coduri din copie nu au intrat în dosar; ce aveai pe telefon a rămas." : {
+      "comment" : "After importing a backup: codes it carried that didn't come back (another device's key, or a section that isn't there); the phone's own stayed. Romanian plural forms.",
+      "localizations" : {
+        "ro" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld coduri din copie nu au intrat în dosar; ce aveai pe telefon a rămas."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Un cod din copie nu a intrat în dosar; ce aveai pe telefon a rămas."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de coduri din copie nu au intrat în dosar; ce aveai pe telefon a rămas."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld coduri într-o notă. Scoate-le din notă: aici nu pot fi păstrate ca secrete." : {
       "comment" : "Suggestion that can't be applied: a household deadline's or a firm's note holds codes, which only a section can keep, with Romanian plural forms (one: un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret.; other: 20 de coduri într-o notă…). Written after the record's name, or on its own with a capital first letter.",
       "localizations" : {
@@ -741,6 +770,35 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld de coduri într-o notă. Scoate-le din notă: aici nu pot fi păstrate ca secrete."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld coduri sunt în secțiuni pe care copia nu le are; rămân doar în copia păstrată acum." : {
+      "comment" : "Before replacing everything with a backup: codes kept in sections the backup lacks, with Romanian plural forms.",
+      "localizations" : {
+        "ro" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld coduri sunt în secțiuni pe care copia nu le are; rămân doar în copia păstrată acum."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Un cod e într-o secțiune pe care copia nu o are; rămâne doar în copia păstrată acum."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de coduri sunt în secțiuni pe care copia nu le are; rămân doar în copia păstrată acum."
                 }
               }
             }
@@ -1620,6 +1678,9 @@
     "Ai avut o daună" : {
       "comment" : "Situation: an accident or damage to report to the insurer."
     },
+    "Ai început asta pe %@, la %@, și nu ai salvat." : {
+      "comment" : "Top of a form: a draft of it was kept and not saved. The arguments are the day („21 decembrie”) and the time („14:30”) it was started."
+    },
     "Ai mai adăugat poza asta" : {
       "comment" : "Capture review: the same photo was added before."
     },
@@ -2383,7 +2444,7 @@
     "Ascuns" : {
       "comment" : "VoiceOver label of a hidden secret code."
     },
-    "Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță." : {
+    "Ascuns ca un PIN. Nu intră în căutare, iar într-o copie de siguranță intră doar dacă are parolă." : {
       "comment" : "What a secret row is: under the „Cod secret” switch of a row under Date importante, and under the notice that offers to keep a code typed in a note as one."
     },
     "Asigurare" : {
@@ -3012,6 +3073,9 @@
     "Ce ai schimbat nu se salvează. Documentul rămâne în De verificat." : {
       "comment" : "Closing the review of something shared, after changes."
     },
+    "Ce ai trimis din alte aplicații și ce ai început aici, dar n-ai salvat." : {
+      "comment" : "Under „De verificat”, when a document captured in the app and not saved waits there too."
+    },
     "Ce ai trimis din alte aplicații." : {
 
     },
@@ -3426,6 +3490,9 @@
     "Codul telefonului" : {
 
     },
+    "Codul trebuie scris din nou: codurile nu se păstrează în ciornă." : {
+      "comment" : "After a draft is put back: a code typed in it wasn't kept and must be typed again."
+    },
     "Coduri" : {
 
     },
@@ -3546,8 +3613,8 @@
     "Copia are parolă" : {
       "comment" : "Title of the prompt for a backup's password."
     },
-    "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea." : {
-      "comment" : "What a backup contains, said before every backup."
+    "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și cele secrete intră doar într-o copie cu parolă." : {
+      "comment" : "What a backup contains, said before every backup: the codes go only into one with a password."
     },
     "Copia de siguranță" : {
       "comment" : "Title of the system's progress while a backup step runs in the background."
@@ -3613,7 +3680,7 @@
         }
       }
     },
-    "Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete nu intră în copie." : {
+    "Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete intră doar într-o copie cu parolă." : {
       "comment" : "Footer of the backup section."
     },
     "Copia nu a ajuns întreagă: fișierul se oprește înainte de capăt. Ia-l din nou de unde l-ai păstrat și încearcă iar." : {
@@ -3796,10 +3863,10 @@
     "Dacă ai plătit ceva." : {
       "comment" : "Under a visit's optional cost."
     },
-    "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân." : {
+    "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță." : {
       "comment" : "Warning before replacing everything with a backup."
     },
-    "Dacă alegi „Înlocuiește”, ce ai acum se șterge de pe toate dispozitivele tale și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță. Codurile PIN de pe acest telefon rămân." : {
+    "Dacă alegi „Înlocuiește”, ce ai acum se șterge de pe toate dispozitivele tale și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță." : {
       "comment" : "Warning before replacing everything with a backup while the binder syncs with iCloud."
     },
     "Dacă e un contor nou, cele vechi rămân în istoric." : {
@@ -4091,6 +4158,9 @@
     },
     "Deschide ca să verifici și să salvezi." : {
 
+    },
+    "Deschide ce ai început" : {
+      "comment" : "Face ID reason: open a document captured in the app and not saved, which belongs to a locked section."
     },
     "Deschide ce ai trimis" : {
       "comment" : "Face ID reason: open something shared that belongs to a locked section."
@@ -5487,8 +5557,17 @@
     "Începe fără să aștept" : {
 
     },
+    "Început azi la %@" : {
+      "comment" : "De verificat: when a document captured in the app and not saved was started."
+    },
     "Început contract" : {
 
+    },
+    "Început ieri la %@" : {
+      "comment" : "De verificat: when a document captured in the app and not saved was started."
+    },
+    "Început pe %@" : {
+      "comment" : "De verificat: the day a document captured in the app and not saved was started."
     },
     "Încerc din nou singur. Ce schimbi rămâne pe telefon între timp." : {
       "comment" : "iCloud sync status detail: iCloud busy; what happens."
@@ -5556,6 +5635,9 @@
     "Îngrijire" : {
 
     },
+    "Înlocuiește" : {
+      "comment" : "The kept draft replaces what was typed."
+    },
     "Înlocuiește tot ce e aici" : {
       "comment" : "Import mode: replace."
     },
@@ -5564,6 +5646,9 @@
     },
     "Înlocuiește tot după ce s-a adus tot dosarul, ca să nu rămână nimic pe jumătate. Deschide copia din nou peste câteva minute." : {
       "comment" : "Replacing everything with a backup waits until the binder has arrived from iCloud."
+    },
+    "Înlocuiești ce ai scris acum cu ciorna?" : {
+      "comment" : "Asked when a kept draft would replace what the person typed since the form opened."
     },
     "Instalații sanitare" : {
 
@@ -6287,6 +6372,9 @@
     },
     "Mutat la „%@”" : {
       "comment" : "Toast after moving something under another parent."
+    },
+    "Nesalvat · %@" : {
+      "comment" : "De verificat: the title of a document captured in the app and not saved; what it is follows."
     },
     "Nescris" : {
       "comment" : "A secret field with no code kept."
@@ -7200,6 +7288,9 @@
     "Păstrează ca secrete" : {
       "comment" : "Applies the suggestion: keeps the codes typed into a section's notes as secret rows under Date importante."
     },
+    "Păstrează ce am scris" : {
+      "comment" : "Keeps what was typed; the kept draft goes."
+    },
     "Păstrează ce era" : {
 
     },
@@ -7659,6 +7750,9 @@
     "Poza lui „%@”" : {
       "comment" : "VoiceOver label of a section photo."
     },
+    "Poza nu e în ciornă. Dacă vrei să o păstrezi, adaug-o din nou." : {
+      "comment" : "After a draft is put back: the photo of its paper wasn't kept and must be added again."
+    },
     "Poza nu s-a putut deschide. Încearcă din nou." : {
 
     },
@@ -7813,7 +7907,7 @@
       "comment" : "Footer: recent searches are kept on device."
     },
     "Rămase fără secțiune" : {
-      "comment" : "Repair group: records whose section was deleted on another device."
+      "comment" : "Repair group, and Urmează's group: records whose section was deleted on another device."
     },
     "Rând nou" : {
       "comment" : "Title when adding a bill line."
@@ -7899,7 +7993,7 @@
 
     },
     "Renunță" : {
-      "comment" : "Button that closes an editing sheet without saving.\nCancel button of the Face ID prompt.\nCancels a choice.\nCloses the backup sheet without making a backup.\nCloses the question without starting fresh.\nCloses the share choices without sending anything."
+      "comment" : "Button that closes an editing sheet without saving.\nCancel button of the Face ID prompt.\nCancels a choice.\nCloses the backup sheet without making a backup.\nCloses the question without starting fresh.\nCloses the share choices without sending anything.\nTakes a document captured in the app and not saved out of De verificat.\nTakes away a kept draft; the form stays as it opened."
     },
     "Renunță la modificări" : {
       "comment" : "Destructive button that closes the sheet and drops unsaved changes."

@@ -1,9 +1,14 @@
 package com.ar.dosarcusina.app.graph
 
+import com.ar.dosarcusina.app.phone.PageCopies
 import com.ar.dosarcusina.app.phone.PhoneBoxOrder
 import com.ar.dosarcusina.app.phone.PhonePreferences
 import com.ar.dosarcusina.app.phone.PhoneRecentSearches
 import com.ar.dosarcusina.app.phone.PhoneTrips
+import com.ar.dosarcusina.app.saving.BinderSaves
+import com.ar.dosarcusina.app.saving.MainThreadSaves
+import com.ar.dosarcusina.app.security.codes.CodeVault
+import com.ar.dosarcusina.app.security.codes.RecoveryPrompt
 import com.ar.dosarcusina.app.share.InboxNoticeCenter
 import com.ar.dosarcusina.app.share.ShareInbox
 import com.ar.dosarcusina.app.sideeffects.InMemoryNotificationClient
@@ -36,6 +41,11 @@ import com.ar.dosarcusina.ui.capture.IntakeInbox
 import com.ar.dosarcusina.ui.locks.AppLockChoice
 import com.ar.dosarcusina.ui.settings.BackupLeftovers
 import com.ar.dosarcusina.ui.shell.InboxLanding
+import java.io.File
+import java.io.IOException
+import java.time.Instant
+import java.util.concurrent.Executor
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,11 +57,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import java.time.Instant
-import java.util.concurrent.Executor
-import kotlin.coroutines.CoroutineContext
 
 /** Where the binder stands as the app starts: what a screen shows before it can read anything. */
 sealed interface BinderState {
@@ -84,9 +89,10 @@ class AppGraph(
     /** Where this phone's preferences are written, one at a time. */
     preferencesWriter: Executor,
     /**
-     * Seals and opens device-bound PINs and secret codes: the phone's keystore in [DosarApplication]
-     * (`KeystoreSecretSealer.android()`). No default, so nothing can make the app with a sealer that
-     * forgets its key when the process ends; tests pass `KeystoreSecretSealer.ephemeral()` themselves.
+     * Seals and opens device-bound PINs and secret codes: in [DosarApplication], the binder's codes on
+     * this phone (`CodeVault`, its keys readied once the binder is open, sealing as
+     * `KeystoreSecretSealer.android()` until then). No default, so nothing can make the app with a sealer
+     * that forgets its key when the process ends; tests pass `KeystoreSecretSealer.ephemeral()` themselves.
      */
     private val sealer: SecretSealer,
     /** Platform notification & alarm surface, replaced by Android's client in [DosarApplication]. */
@@ -99,9 +105,19 @@ class AppGraph(
     inboxPreviewer: InboxPreviewing = InboxPreviewing.NONE,
     /** The next midnight's pass ([AndroidMidnightAlarm] in [DosarApplication]); none in tests. */
     midnightAlarm: MidnightAlarm = MidnightAlarm.NONE,
-    /** The moment a step saves when it has no clock of its own. */
+    /** What says a step runs on the main thread ([MainThreadSaves.android] in [DosarApplication]); none in tests. */
+    private val mainThread: MainThreadSaves = MainThreadSaves.NONE,
+    /**
+     * What happens as each binder starts, before anything of this run can hold one of its records (a
+     * form, an undo): in [DosarApplication], the codes' key of before let go of once no code needs it.
+     */
+    private val binderStarts: (OpenBinder) -> Unit = {},
+    /** The moment a step saves when it has no clock of its own; last, so a test can pass it as a trailing lambda. */
     private val clock: () -> Instant = Instant::now,
 ) {
+    /** Where the person's saves run, off the main thread ([BinderSaves]). */
+    val saves = BinderSaves(log = log)
+
     /** This phone's own small things, in one file. */
     val preferences = PhonePreferences(
         places.preferences,
@@ -153,6 +169,9 @@ class AppGraph(
 
     /** Opening the app with something new from another app lands on De verificat, once. */
     val inboxLanding = InboxLanding(preferences)
+
+    /** When the recovery code's sheet is offered after the person saved a code ([RecoveryPrompt]). */
+    val recoveryPrompt = RecoveryPrompt(status = { (sealer as? CodeVault)?.recovery?.status?.value })
 
     /** The words a record of history is titled with. */
     val wording: HistoryWording = AppHistoryWording
@@ -226,6 +245,9 @@ class AppGraph(
     internal fun open(): BinderState {
         UndoFiles.removeLeftovers(places.undo)
         places.share.deleteRecursively()
+        // Copies of pages an earlier run was working on (a file picked for a form, a capture), before
+        // any form of this run holds one: nothing kept names them.
+        log.attempt(PAGE_COPIES) { PageCopies.removeLeftovers(places.pageCopies) }
         // What a share ended mid-copy left behind (the system stopped it, the phone restarted).
         log.attempt(INBOX_STAGING) { inbox.removeAbandonedStaging(clock()) }
         // What a backup step of an earlier run left: copies being brought in or written, and copies of
@@ -257,13 +279,15 @@ class AppGraph(
         binder.unit.perform(ChangeOrigin.APP) { it.all(Tables.templates).size }
         binder.launch.prepare(clock())
         binder.refreshSnapshot()
+        binderStarts(binder)
     }
 
     private fun assemble(store: BinderStore): OpenBinder {
         val locks = CategoryLocks(store.locks, Catalog.builtIn)
-        val unit = UnitOfWork(store, locks, log, clock, places.undo)
+        val unit = UnitOfWork(store, locks, log, clock, places.undo, mainThread::check)
         val repairs = DataRepairCenter(DataRepairs(unit, DataRepairLedger.forStore(places.database)))
         val initial = runBlocking { store.reading(BinderSnapshot::read) }
+        unit.onCodeSaved(recoveryPrompt::codeSaved)
         return OpenBinder(store, unit, locks, repairs, wording, initial, log, clock, sealer)
     }
 
@@ -271,5 +295,6 @@ class AppGraph(
         const val OPENING = "Opening the binder"
         const val INBOX_STAGING = "Removing abandoned share staging"
         const val BACKUP_LEFTOVERS = "Removing what backups left"
+        const val PAGE_COPIES = "Removing pages' temporary copies"
     }
 }

@@ -568,9 +568,12 @@ private struct GalleryStates: View {
             DSNotice(.error, title: galleryWords("Nu am putut salva"), message: galleryWords("Spațiul de pe telefon e plin. Eliberează puțin spațiu și încearcă din nou."))
             DSNotice(.success, title: galleryWords("Copia de siguranță e gata"))
             DSNotice(.info, systemImage: "key.fill", title: Text(galleryWords("Nota pare să aibă un cod: „Parola Wi-Fi”.")),
-                     message: Text(galleryWords("Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.")),
+                     message: Text(galleryWords("Ascuns ca un PIN. Nu intră în căutare, iar într-o copie de siguranță intră doar dacă are parolă.")),
                      actionTitle: Text(galleryWords("Păstrează-l ca cod secret")), action: {},
-                     secondaryTitle: Text(galleryWords("Nu e un cod")), secondaryAction: {})
+                     secondaryTitle: Text(galleryWords("Nu e un cod")), secondary: {})
+            DSNotice(.info, title: Text(verbatim: "Ai început asta pe 21 decembrie, la 14:30, și nu ai salvat."),
+                     actionTitle: Text(verbatim: "Continuă"), action: {},
+                     secondaryTitle: Text(verbatim: "Renunță"), secondary: {})
             GallerySection(title: "Factura e deja în dosar", note: "DSFiledPaperNotice: în verificare, în formularul vizitei și la „Am rezolvat”. „E altă factură” apare doar când potrivirea nu e sigură.") {
                 DSFiledPaperNotice(filed: Self.filed(.number), paper: .bill, onOpen: {}, onAnother: {})
                 DSFiledPaperNotice(filed: Self.filed(.numberOnly), paper: .invoice, onOpen: {}, onAnother: {})

@@ -3,7 +3,7 @@ title: "Privacy policy – Dosar cu Șină"
 heading: "Privacy policy"
 description: "What Dosar cu Șină does with your data, on iPhone and Android: everything stays on your phone, with no account, no ads and no tracking."
 lead: "Dosar cu Șină keeps a household’s documents, deadlines and bills, on iPhone and on Android. Everything you put in it stays with you: on your phone and, on iPhone if you want, in your own iCloud."
-updated: 2026-12-21
+updated: 2026-12-25
 ---
 
 <div class="summary">
@@ -30,7 +30,7 @@ Sections, deadlines, documents, photos and notes are kept in the app’s own spa
 Secret codes, such as an electronic identity card’s PINs or an alarm code, are encrypted before they are saved:
 
 - **On iPhone,** their key is kept where the iPhone keeps passwords (the Keychain), and a copy goes to iCloud Keychain if you use it, so the codes open on your other Apple devices too.
-- **On Android,** their key is kept in the phone’s own key store (Android Keystore) and never leaves the phone. After a transfer to a new phone, you type the codes again.
+- **On Android,** their key stays on the phone, locked. Only your phone opens it, through its own key store (Android Keystore), or the recovery code the app shows you, in <span class="path">Setări › Protecție</span>. After a transfer to a new phone, you open the codes with the recovery code.
 
 ## What the app doesn’t do
 
@@ -63,9 +63,9 @@ From a bank card, the app keeps only the last four digits. A whole card number, 
 
 ## Backups
 
-A backup is a file you make yourself, whenever you want, and put wherever you choose: in Files, in an email, in a folder of your own. You can protect it with a password; then the whole file is encrypted, and a forgotten password can’t be recovered. Secret codes and AI keys are never written to a backup. A backup made on one phone opens on the other kind too.
+A backup is a file you make yourself, whenever you want, and put wherever you choose: in Files, in an email, in a folder of your own. You can protect it with a password; then the whole file is encrypted, and a forgotten password can’t be recovered. AI keys are never written to a backup. On Android, secret codes go only into a backup with a password; on iPhone, they don’t. An iPhone that opens a backup from Android leaves the codes out. A backup made on one phone opens on the other kind too.
 
-Before “Înlocuiește tot” (replace everything) puts a backup in place of the binder, the app keeps a copy of the binder as it was, inside its own space on the phone, so you can go back.
+Before “Înlocuiește tot” (replace everything) puts a backup in place of the binder, the app keeps a copy of the binder as it was, inside its own space on the phone, so you can go back. On Android, that copy keeps the codes too, encrypted as on the phone.
 
 ## When you send a document
 

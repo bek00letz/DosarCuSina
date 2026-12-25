@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +24,7 @@ import com.ar.dosarcusina.core.wording.DueWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.UndoReceipt
 import com.ar.dosarcusina.store.examples.ExampleSectionQuestion
 import com.ar.dosarcusina.store.obligations.DeadlineCategory
 import com.ar.dosarcusina.store.obligations.DeadlineChoice
@@ -55,20 +55,18 @@ import com.ar.dosarcusina.ui.ds.DSStepsStepper
 import com.ar.dosarcusina.ui.ds.DSText
 import com.ar.dosarcusina.ui.ds.DSTextField
 import com.ar.dosarcusina.ui.ds.DSTextStyle
-import com.ar.dosarcusina.ui.ds.DSToastTone
 import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
-import com.ar.dosarcusina.ui.ds.LocalToastCenter
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.RepeatChoice
+import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.rememberBinderView
-import com.ar.dosarcusina.ui.shell.showUndo
+import com.ar.dosarcusina.ui.shell.rememberDraft
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
+import com.ar.dosarcusina.ui.shell.undoToast
 import java.util.UUID
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private const val DEFAULT_CUSTOM_LEAD_DAYS = 10
 
@@ -93,51 +91,48 @@ private fun LoadedDeadlineEditSheet(
 ) {
     val binder = LocalOpenBinder.current
     val graph = LocalAppGraph.current
-    val toastCenter = LocalToastCenter.current
     val zone = LocalToday.current.zone
     val usualMinute = remember(graph) { UpcomingSnapshotBuilder.usualReminderMinute(graph.preferences) }
 
     // What the sheet opened with, kept as long as it is up, like the draft: a save elsewhere meanwhile
     // (another device, a reminder) never moves it, so only what the person changed here is written
     // (`ObligationActions.edit` lays each changed part over what is stored then).
-    val start = remember(obligation.id) { DeadlineEdit.of(snap, obligation, zone) }
+    val start by rememberDraft(obligation.id) { DeadlineEdit.of(snap, obligation, zone) }
     val restorable = remember(snap, obligation) { DeadlineReminders.restorable(snap, obligation) }
     // How exactly its day is known: a month-only one (a first-aid kit) is picked and said as its month.
     val precision = remember(snap, obligation) { DeadlineCategory.duePrecision(snap, obligation) }
-    var draft by remember(obligation.id) { mutableStateOf(start) }
+    var draft by rememberDraft(obligation.id) { start }
     var reveal by remember { mutableStateOf(DSValidationReveal()) }
-    var isSaving by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<String?>(null) }
-    var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
-    val scope = rememberCoroutineScope()
+    val saves = rememberFormSaves<Unit>(obligation.id)
+    // What the form says after a save (a question, why it failed) comes back with it too.
+    var failure by rememberDraft<String?>(obligation.id) { null }
+    var exampleQuestion by rememberDraft<ExampleSectionQuestion?>(obligation.id) { null }
+    val isSaving = saves.isSaving
 
-    val permissionGate = rememberReminderPermissionGate()
-    val commit: () -> Unit = commit@{
-        // Set before the work starts, so a second tap while it runs saves nothing twice.
-        if (isSaving) return@commit
-        isSaving = true
-        scope.launch {
-            failure = null
-            val result = saveDeadlineEdit(binder.obligations, obligation, draft, start)
-            isSaving = false
-            result.onSuccess { receipt ->
-                if (receipt != null) {
-                    val msg = if (draft.dueDay != start.dueDay) {
-                        DueWording.rescheduled(draft.dueDay, precision)
-                    } else {
-                        Word.app("Am salvat „%@”.", Word.text(draft.title.trim())).written()
-                    }
-                    toastCenter?.showUndo(msg, receipt, DSToastTone.DONE)
-                }
-                onDismiss()
-            }.onFailure { err ->
-                if (err is ExampleSectionQuestion) exampleQuestion = err
-                else failure = SaveFailureWording.message(err, formKept = true)
-            }
+    saves.Outcome { outcome ->
+        when (val err = (outcome as? FormOutcome.Refused)?.reason) {
+            null -> onDismiss()
+            is ExampleSectionQuestion -> exampleQuestion = err
+            else -> failure = SaveFailureWording.message(err, formKept = true)
         }
     }
+
+    val permissionGate = rememberReminderPermissionGate()
+    // Saves the edit as the sheet shows it now: once, away from the main thread.
+    val commit: () -> Unit = commit@{
+        if (saves.isSaving) return@commit
+        failure = null
+        val edited = draft
+        val from = start
+        saves.run(
+            binder,
+            save = { EditSaved(binder.obligations.edit(obligation, edited, from)) },
+            toast = { saved -> saved.receipt?.let { undoToast(editedToast(edited, from, precision), it) } },
+            keep = {},
+        )
+    }
     val saveEdit: () -> Unit = saveEdit@{
-        if (isSaving) return@saveEdit
+        if (saves.isSaving) return@saveEdit
         if (!draft.canSave) {
             reveal = reveal.revealed()
         } else {
@@ -359,14 +354,16 @@ private fun updatingProfile(
     travelMarginDays = profile.travelMarginDays,
 )
 
-private suspend fun saveDeadlineEdit(
-    obligations: ObligationActions,
-    obligation: Obligation,
-    edited: DeadlineEdit,
-    startedFrom: DeadlineEdit,
-) = withContext(Dispatchers.IO) {
-    runCatching { obligations.edit(obligation, edited, startedFrom) }
-}
+/** What an edit's save gave: its undo, none when nothing changed. */
+private class EditSaved(val receipt: UndoReceipt?)
+
+/** The toast after an edit: the new day when it moved, else the deadline's name. */
+private fun editedToast(edited: DeadlineEdit, start: DeadlineEdit, precision: DuePrecision): String =
+    if (edited.dueDay != start.dueDay) {
+        DueWording.rescheduled(edited.dueDay, precision)
+    } else {
+        Word.app("Am salvat „%@”.", Word.text(edited.title.trim())).written()
+    }
 
 internal fun deadlineImportanceTitle(importance: DeadlineChoice.Importance): String = when (importance) {
     DeadlineChoice.Importance.LEGAL -> Word.app("Obligatoriu prin lege").written()

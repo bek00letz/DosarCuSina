@@ -42,6 +42,7 @@ fun attentionDeadline(json: JsonObject): DeadlineSnapshot = DeadlineSnapshot(
     estimatedCost = json["estimatedCost"].money(),
     sectionId = json.optionalUuid("sectionId"),
     sectionName = json.textOrNull("sectionName"),
+    sectionIsGone = json.bool("sectionIsGone"),
 )
 
 /** An entry as the iOS cases write one. */

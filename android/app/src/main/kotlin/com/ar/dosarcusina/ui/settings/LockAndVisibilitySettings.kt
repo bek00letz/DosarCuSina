@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +33,7 @@ import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.wording.DosarFormat
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.locks.LockLowering
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.store.templates.byKey
@@ -39,6 +41,7 @@ import com.ar.dosarcusina.store.templates.groupingOffer
 import com.ar.dosarcusina.store.templates.groupsSections
 import com.ar.dosarcusina.store.templates.switches
 import com.ar.dosarcusina.ui.add.CustomCategoryForm
+import com.ar.dosarcusina.ui.codes.RecoveryCodeRow
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSLinkButton
 import com.ar.dosarcusina.ui.ds.DSNotice
@@ -61,7 +64,10 @@ import com.ar.dosarcusina.ui.shell.LocalAppGraph
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ASKED
 import com.ar.dosarcusina.ui.shell.PREF_NOTIFICATIONS_ON
+import com.ar.dosarcusina.ui.shell.SaveKind
+import com.ar.dosarcusina.ui.shell.ScreenSaves
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.rememberScreenSaves
 import com.ar.dosarcusina.ui.upcoming.LocalReminderPermission
 import com.ar.dosarcusina.ui.upcoming.ReminderAuthorization
 import com.ar.dosarcusina.ui.upcoming.StayActiveHolder
@@ -69,9 +75,7 @@ import com.ar.dosarcusina.ui.upcoming.StayActiveRow
 import com.ar.dosarcusina.ui.upcoming.openNotificationSettings
 import com.ar.dosarcusina.ui.upcoming.rememberAppStaysActive
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
@@ -253,6 +257,7 @@ private class ProtectionController(
     private val binder: OpenBinder,
     private val unlockSession: UnlockSession,
     private val scope: CoroutineScope,
+    private val saves: ScreenSaves,
 ) {
     var errorMessage by mutableStateOf<String?>(null)
     var isConfirming by mutableStateOf(false)
@@ -276,42 +281,41 @@ private class ProtectionController(
 
     fun toggleCategoryLock(template: CategoryTemplate, next: Boolean, waiting: Boolean) {
         if (isConfirming || waiting) return
-        scope.launch {
-            isConfirming = true
-            try {
-                val lowering = if (!next && binder.locks.isSensitive(template)) {
-                    unlockSession.confirmLowering(confirmReason) ?: return@launch
-                } else {
-                    null
-                }
-                withContext(Dispatchers.IO) { binder.templates.setSensitive(template, next, lowering) }
-            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                errorMessage = SaveFailureWording.message(error, formKept = false)
-            } finally {
-                isConfirming = false
-            }
-        }
+        val asks = !next && binder.locks.isSensitive(template)
+        confirmThenSave(asks) { lowering -> binder.templates.setSensitive(template, next, lowering) }
     }
 
     fun keepLocksAsTheyAre() {
         if (isConfirming) return
+        confirmThenSave(asks = true) { lowering -> binder.templates.keepLocksAsTheyAre(lowering) }
+    }
+
+    /**
+     * Asks for the person's confirmation on the main thread when [asks] (a lock lowered), then saves
+     * through the screen's saves; the switches wait until the save has ended.
+     */
+    private fun confirmThenSave(asks: Boolean, save: (LockLowering?) -> Unit) {
+        isConfirming = true
         scope.launch {
-            isConfirming = true
-            try {
-                val lowering = unlockSession.confirmLowering(confirmReason) ?: return@launch
-                withContext(Dispatchers.IO) { binder.templates.keepLocksAsTheyAre(lowering) }
+            val lowering = try {
+                if (asks) unlockSession.confirmLowering(confirmReason) ?: return@launch ended(null) else null
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                errorMessage = SaveFailureWording.message(error, formKept = false)
-            } finally {
-                isConfirming = false
+                return@launch ended(error)
             }
+            saves.run(SaveKind.IN_ORDER, binder, { save(lowering) }) { result -> ended(result.exceptionOrNull()) }
         }
+    }
+
+    /** The change ended: the switches take taps again, and [failure], if any, is said. */
+    private fun ended(failure: Throwable?) {
+        isConfirming = false
+        failure?.let { errorMessage = SaveFailureWording.message(it, formKept = false) }
     }
 }
 
 /** Security / Protecție settings page: app lock + per-category locks behind UnlockSession lowering checks. */
 @Composable
-fun ProtectionSettingsSection() {
+fun ProtectionSettingsSection(onOpenRecovery: () -> Unit) {
     val graph = LocalAppGraph.current
     val binder = LocalOpenBinder.current
     val unlockSession = LocalUnlockSession.current
@@ -320,7 +324,8 @@ fun ProtectionSettingsSection() {
     val (snapshot, _) = rememberBinderView()
     val lockGeneration by binder.locks.choices.generation.collectAsState()
 
-    val controller = remember(binder) { ProtectionController(graph, binder, unlockSession, scope) }
+    val saves = rememberScreenSaves()
+    val controller = remember(binder, saves) { ProtectionController(graph, binder, unlockSession, scope, saves) }
     val appLockOn = AppLockChoice.isOn(prefs)
     val waiting = remember(lockGeneration) { binder.locks.choices.needsChoosingAgain }
     val templates = remember(snapshot, lockGeneration) {
@@ -360,6 +365,7 @@ fun ProtectionSettingsSection() {
                 )
             }
         }
+        RecoveryCodeRow(onOpenRecovery)
     }
 
     DSDialog(
@@ -399,12 +405,16 @@ private fun LocksNotReadSection(unlockName: String, onKeepLocks: () -> Unit) {
 fun DosarScreenSettingsSection() {
     val graph = LocalAppGraph.current
     val binder = LocalOpenBinder.current
-    val scope = rememberCoroutineScope()
     val (snapshot, _) = rememberBinderView()
     val boxOrder by graph.boxOrder.changes.collectAsState(initial = graph.boxOrder.saved)
 
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var editingCustomKey by remember { mutableStateOf<String?>(null) }
+    var editingCustomKey by rememberSaveable { mutableStateOf<String?>(null) }
+    // Each switch's change is saved in the order flipped, so the last flip is the one kept.
+    val saves = rememberScreenSaves()
+    fun inOrder(save: () -> Unit) = saves.run(SaveKind.IN_ORDER, binder, save) { result ->
+        result.exceptionOrNull()?.let { errorMessage = SaveFailureWording.message(it, formKept = false) }
+    }
 
     val allTemplates = remember(snapshot) { snapshot.all(Tables.templates).byKey().values.sortedBy { it.homeOrder } }
     val visibleInHomeSettings = remember(allTemplates) { allTemplates.filter { it.behavior.box != Box.INSIDE_OTHER } }
@@ -416,19 +426,10 @@ fun DosarScreenSettingsSection() {
             templates = visibleInHomeSettings,
             assetCounts = assetCounts,
             hasCustomOrder = boxOrder.isNotEmpty(),
-            onSetOnHome = { template, isOn ->
-                scope.launch {
-                    runCatching { withContext(Dispatchers.IO) { binder.templates.setOnHome(template, isOn) } }
-                        .onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
-                }
-            },
+            onSetOnHome = { template, isOn -> inOrder { binder.templates.setOnHome(template, isOn) } },
             onSetGrouping = { template, grouped ->
                 val next = if (grouped) BoxGrouping.GROUPED else BoxGrouping.SEPARATE
-                scope.launch {
-                    runCatching {
-                        withContext(Dispatchers.IO) { binder.templates.setGrouping(template, next, graph.boxOrder) }
-                    }.onFailure { errorMessage = SaveFailureWording.message(it, formKept = false) }
-                }
+                inOrder { binder.templates.setGrouping(template, next, graph.boxOrder) }
             },
             onResetOrder = { graph.boxOrder.reset() },
         )

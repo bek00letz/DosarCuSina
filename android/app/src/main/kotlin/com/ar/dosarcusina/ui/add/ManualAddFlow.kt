@@ -58,6 +58,19 @@ enum class ManualAddMode {
     PERSONAL_DOCUMENT,
     ADD_SECTION,
     CUSTOM_CATEGORY,
+    ;
+
+    companion object {
+        /**
+         * The step shown for [chosen]: a form for a section only while its section is there ([template]
+         * is its category's, null when it isn't) and takes it, else the list it is chosen from.
+         */
+        fun shown(chosen: ManualAddMode, template: CategoryTemplate?): ManualAddMode = when {
+            chosen == DEADLINE_FORM && template == null -> PICK_SECTION_FOR_DEADLINE
+            chosen == VISIT_FORM && template?.let(VisitForm::of) == null -> PICK_SECTION_FOR_VISIT
+            else -> chosen
+        }
+    }
 }
 
 /**
@@ -70,9 +83,17 @@ fun ManualAddFlow(
     onDone: () -> Unit,
 ) {
     val (snap, _) = rememberBinderView()
-    var mode by rememberSaveable(initialMode) { mutableStateOf(initialMode) }
-    var selectedAsset by remember { mutableStateOf<Asset?>(null) }
+    var chosenMode by rememberSaveable(initialMode) { mutableStateOf(initialMode) }
+    // The section a form is for, by its id in the sheet's saved state, so the form comes back when
+    // Android makes the screen again; read from the binder as it is now.
+    var selectedAssetId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedAsset = remember(snap, selectedAssetId) {
+        selectedAssetId?.let { id -> snap.all(Tables.assets).firstOrNull { it.id.toString() == id } }
+    }
     val templatesByKey = remember(snap) { snap.all(Tables.templates).associateBy { it.key } }
+    // A form whose section isn't there (deleted, or not known after Android closed the app) goes back
+    // to choosing one: never an empty page.
+    val mode = ManualAddMode.shown(chosenMode, selectedAsset?.let { templatesByKey[it.templateKey] })
 
     when (mode) {
         ManualAddMode.ADD_SECTION -> AddSectionFlow(request = AddSectionRequest(), onAdded = { _, _ -> onDone() })
@@ -86,8 +107,8 @@ fun ManualAddFlow(
             templatesByKey = templatesByKey,
             selectedAsset = selectedAsset,
             onNavigate = { next, asset ->
-                if (asset != null) selectedAsset = asset
-                mode = next
+                if (asset != null) selectedAssetId = asset.id.toString()
+                chosenMode = next
             },
             onDone = onDone,
         )

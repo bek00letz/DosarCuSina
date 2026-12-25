@@ -5,7 +5,6 @@ package com.ar.dosarcusina.ui.capture
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -19,9 +18,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
+import com.ar.dosarcusina.app.ai.AIClient
 import com.ar.dosarcusina.app.ai.CloudCaptureExtractor
 import com.ar.dosarcusina.app.graph.OpenBinder
+import com.ar.dosarcusina.app.media.PictureDecoding
+import com.ar.dosarcusina.app.phone.PageCopies
 import com.ar.dosarcusina.archive.v3.FieldDefinition
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.catalog.Behavior
@@ -54,6 +55,7 @@ import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
 import com.ar.dosarcusina.store.UndoReceipt
 import com.ar.dosarcusina.store.capture.CaptureFilingError
+import com.ar.dosarcusina.store.locks.RecordLock
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.schema.keptBlueprints
@@ -74,7 +76,6 @@ import com.ar.dosarcusina.ui.ds.rememberOtherAppLauncher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.time.Instant
 import java.util.UUID
 
@@ -197,18 +198,46 @@ interface CaptureFilingPort {
     ): CaptureFilingPlanSummary
 
     /**
-     * Files [review]. When the filing writes into a locked section that exists, or moves a kept
-     * document out of one, [opensLocked] is asked first (the unlock session); nothing is written and it
-     * throws [com.ar.dosarcusina.store.capture.CaptureFilingError.Locked] when it isn't opened.
+     * The first part of saving [review], while its screen is there: the locks the filing goes through
+     * now, and the person asked to open them ([opensLocked], the unlock session) when there are any.
+     * Throws [com.ar.dosarcusina.store.capture.CaptureFilingError.Locked] when they aren't opened;
+     * nothing is written either way.
      */
-    suspend fun save(
-        context: Context,
+    suspend fun prepare(
         review: CaptureReviewState,
         payload: CapturePayload,
-        lowerReading: LowerReadingAnswer? = null,
         opensLocked: suspend () -> Boolean = { false },
+    ): PreparedFiling
+
+    /**
+     * Files what [prepare] made ready, at once and off the main thread (a form's save): its pages kept,
+     * its values written, in one undoable step. The locks are worked out again from the binder as it
+     * is now; one not opened as it was prepared (a category locked meanwhile, a policy that now reaches
+     * another person) refuses it with [com.ar.dosarcusina.store.capture.CaptureFilingError.Locked].
+     * What the step asks (an example, a lower counter) it throws before writing anything, to be saved
+     * again with the answer ([lowerReading]).
+     */
+    fun file(
+        context: Context,
+        prepared: PreparedFiling,
+        lowerReading: LowerReadingAnswer? = null,
     ): CaptureFilingOutcome
+
+    /**
+     * Whether saving [review] puts its paper behind a lock, or takes it from there, read from the binder
+     * as it is in [snap]: asked just before a page goes to the AI provider by itself. The place is the
+     * one the review proposes, with the category the paper is filed in there; a section that can't be
+     * found counts as locked.
+     */
+    fun headsForProtectedPlace(review: CaptureReviewState, snap: BinderSnapshot): Boolean
 }
+
+/** A review made ready to file ([CaptureFilingPort.prepare]): the locks it goes through, opened then. */
+data class PreparedFiling(
+    val review: CaptureReviewState,
+    val payload: CapturePayload,
+    val opened: Set<RecordLock>,
+)
 
 /**
  * Slot for Wave 5-B2's CameraX document scanner preview (`CaptureCameraPreviewSlot`).
@@ -228,6 +257,10 @@ fun interface CaptureCameraPreviewSlot {
 object CapturePortsRegistry {
     @Volatile
     var processingPort: CaptureProcessingPort = StandaloneCaptureProcessingPort()
+
+    /** How a review reaches the person's AI provider: the network, or a test's answers without it. */
+    @Volatile
+    var aiClient: AIClient = AIClient()
 
     @Volatile
     var filingPortFactory: (OpenBinder) -> CaptureFilingPort = { binder -> StandaloneCaptureFilingPort(binder) }
@@ -303,7 +336,8 @@ class StandaloneCaptureProcessingPort(
                 is CapturePayload.Pdf -> renderPdfPages(context, resolved.bytes, maxPages = 1).firstOrNull()
                 is CapturePayload.Text, is CapturePayload.ContentUri -> null
             } ?: return@withContext null
-            scaleToJpeg(rawBytes, CloudCaptureExtractor.SENT_LONG_EDGE)
+            // Upright, at the size sent and never decoded whole (PictureDecoding).
+            PictureDecoding.jpeg(rawBytes, CloudCaptureExtractor.SENT_LONG_EDGE, JPEG_QUALITY)
         }
 
     override suspend fun previewPages(context: Context, payload: CapturePayload): List<ByteArray> =
@@ -344,7 +378,7 @@ class StandaloneCaptureProcessingPort(
 
     private fun renderPdfPages(context: Context, pdfBytes: ByteArray, maxPages: Int): List<ByteArray> {
         if (pdfBytes.isEmpty()) return emptyList()
-        val temp = File.createTempFile("capture-pdf-", ".pdf", context.cacheDir)
+        val temp = PageCopies.create(context.cacheDir, PageCopies.Kind.CAPTURED_PDF, ".pdf")
         return try {
             temp.writeBytes(pdfBytes)
             ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
@@ -371,41 +405,6 @@ class StandaloneCaptureProcessingPort(
         }
     }
 
-    private fun scaleToJpeg(raw: ByteArray, maxLongEdge: Int): ByteArray? {
-        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(raw, 0, raw.size, opts)
-        val width = opts.outWidth
-        val height = opts.outHeight
-        if (width <= 0 || height <= 0) return raw
-        val longEdge = maxOf(width, height)
-        var sampleSize = 1
-        while (longEdge / (sampleSize * 2) >= maxLongEdge) sampleSize *= 2
-        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        val decoded = BitmapFactory.decodeByteArray(raw, 0, raw.size, decodeOpts)
-        return decoded?.let { compressScaledJpeg(it, maxLongEdge) }
-    }
-
-    private fun compressScaledJpeg(decoded: Bitmap, maxLongEdge: Int): ByteArray =
-        try {
-            val currentLong = maxOf(decoded.width, decoded.height)
-            val scaled = if (currentLong > maxLongEdge) {
-                val ratio = maxLongEdge.toFloat() / currentLong.toFloat()
-                decoded.scale(
-                    (decoded.width * ratio).toInt().coerceAtLeast(1),
-                    (decoded.height * ratio).toInt().coerceAtLeast(1),
-                )
-            } else {
-                decoded
-            }
-            ByteArrayOutputStream().use { out ->
-                scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
-                if (scaled !== decoded) scaled.recycle()
-                out.toByteArray()
-            }
-        } finally {
-            decoded.recycle()
-        }
-
     private companion object {
         const val PREVIEW_PDF_LIMIT = 8
         const val JPEG_QUALITY = 85
@@ -414,6 +413,9 @@ class StandaloneCaptureProcessingPort(
 
 /** Standalone [CaptureFilingPort] that routes and files attachments cleanly through [OpenBinder.unit]. */
 class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilingPort {
+    /** Without the binder's filing rules, every place counts as protected: a page goes only when the person says. */
+    override fun headsForProtectedPlace(review: CaptureReviewState, snap: BinderSnapshot): Boolean = true
+
     override fun suggestPlace(
         kind: CaptureDocumentKind,
         suggestions: List<CaptureSuggestion>,
@@ -528,7 +530,7 @@ class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilin
         suggestions: List<CaptureSuggestion>,
         candidates: List<Asset>,
     ): CaptureDestination {
-        val templateKey = suggestedTemplateKeys(suggestions).firstOrNull() ?: kind.profile.templateKey
+        val templateKey = CaptureSuggestion.templateKeys(suggestions).firstOrNull() ?: kind.profile.templateKey
             ?: return CaptureDestination.None
         val createsNew = suggestions.any { it.destination is CaptureSuggestion.Destination.NewAsset }
         val sameKind = candidates.filter { it.templateKey == templateKey }
@@ -566,27 +568,35 @@ class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilin
         )
     }
 
-    override suspend fun save(
-        context: Context,
+    override suspend fun prepare(
         review: CaptureReviewState,
         payload: CapturePayload,
-        lowerReading: LowerReadingAnswer?,
         opensLocked: suspend () -> Boolean,
-    ): CaptureFilingOutcome = withContext(Dispatchers.IO) {
+    ): PreparedFiling {
+        // A locked section that exists is opened before anything is written into it.
+        val locks = withContext(Dispatchers.IO) {
+            val snap = binder.snapshot.value
+            sectionLocks(review.destination, snap, binder.binderLocks(snap))
+        }
+        if (locks.isNotEmpty() && !opensLocked()) throw CaptureFilingError.Locked()
+        return PreparedFiling(review, payload, locks)
+    }
+
+    override fun file(
+        context: Context,
+        prepared: PreparedFiling,
+        lowerReading: LowerReadingAnswer?,
+    ): CaptureFilingOutcome {
+        val review = prepared.review
+        val payload = prepared.payload
         val now = Instant.now()
         val snap = binder.snapshot.value
         val templates = snap.all(Tables.templates).byKey()
-        // A locked section that exists is opened before anything is written into it.
-        val locks = binder.binderLocks(snap)
-        val destination = (review.destination as? CaptureDestination.ExistingAsset)
-            ?.let { chosen -> snap.all(Tables.assets).firstOrNull { it.id == chosen.assetId } }
-        val writesIntoLocked = generateSequence(destination) { node ->
-            node.parent?.let { parent -> snap.row(Tables.assets, parent) }
-        }.any { locks.isLocked(it.templateKey) }
-        if (writesIntoLocked && !opensLocked()) throw CaptureFilingError.Locked()
+        val locked = sectionLocks(review.destination, snap, binder.binderLocks(snap))
+        if (!prepared.opened.containsAll(locked)) throw CaptureFilingError.Locked()
         val picked = preparePickedDocument(context, review, payload)
         var targetAsset: Asset? = null
-        try {
+        return try {
             val undoable = binder.unit.performUndoable(now) { step ->
                 val resolvedAsset = resolveOrCreateAsset(step, snap, templates, review, now)
                 targetAsset = resolvedAsset
@@ -664,7 +674,7 @@ class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilin
             }
             is CapturePayload.Text, is CapturePayload.ContentUri -> return null
         }
-        val temp = File.createTempFile("capture-save-", ".part", context.cacheDir)
+        val temp = PageCopies.create(context.cacheDir, PageCopies.Kind.CAPTURE_SAVE, ".part")
         temp.writeBytes(bytes)
         val hasher = com.ar.dosarcusina.archive.v3.Digests.hasher()
         hasher.update(bytes)
@@ -676,16 +686,6 @@ class StandaloneCaptureFilingPort(private val binder: OpenBinder) : CaptureFilin
             sha256 = com.ar.dosarcusina.core.values.MachineText.hex(hasher.digest()),
         )
     }
-
-    private fun suggestedTemplateKeys(suggestions: List<CaptureSuggestion>): List<String> =
-        suggestions.mapNotNull { s ->
-            when (val d = s.destination) {
-                is CaptureSuggestion.Destination.NewAsset -> d.templateKey
-                is CaptureSuggestion.Destination.Obligation -> d.templateKey
-                is CaptureSuggestion.Destination.HistoryEntry -> d.templateKey
-                else -> null
-            }
-        }
 }
 
 private val FieldValues.texts: Map<String, String>

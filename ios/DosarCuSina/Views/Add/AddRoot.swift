@@ -38,6 +38,7 @@ struct AddRoot: View {
             .padding(DS.Space.m)
             .dsReadableWidth()
         }
+        .dsSwipeActionsContainer()
         .background(DS.Palette.background)
         .navigationTitle("Adaugă")
         .dsAnimation(value: pending.map(\.id))
@@ -160,7 +161,7 @@ struct AddRoot: View {
 
     private var reviewSection: some View {
         VStack(alignment: .leading, spacing: DS.Space.s) {
-            DSSectionHeader("De verificat", subtitle: "Ce ai trimis din alte aplicații.", count: pending.count + inbox.unreadable.count)
+            DSSectionHeader("De verificat", subtitle: LocalizedStringKey(InboxWording.subtitle(for: pending)), count: pending.count + inbox.unreadable.count)
             DSCard {
                 VStack(alignment: .leading, spacing: DS.Space.xs) {
                     ForEach(Array(pending.enumerated()), id: \.element.id) { index, item in
@@ -180,7 +181,7 @@ struct AddRoot: View {
     /// The categories behind Face ID, by key: the binder's one answer, asked too for the category
     /// a waiting item was read as, whether or not its record is here (`BinderLocks`).
     private var lockedCategories: Set<String> {
-        BinderLocks(templates: templates, naming: inbox.previews.values.compactMap(\.categoryKey), in: context.container).lockedKeys
+        BinderLocks(templates: templates, naming: inbox.previews.values.compactMap(\.categoryKey) + pending.flatMap { $0.capture?.headedFor ?? [] }, in: context.container).lockedKeys
     }
 
     private func row(_ item: InboxItem) -> InboxWording.Row {
@@ -189,6 +190,7 @@ struct AddRoot: View {
 
     private func inboxRow(_ item: InboxItem) -> some View {
         let row = row(item)
+        let removal = InboxWording.removal(of: item)
         let picture = row.showsThumbnail ? inbox.thumbnails[item.id].map { Image(uiImage: $0) } : nil
         return Button { open(item) } label: {
             DSListRow(
@@ -204,9 +206,12 @@ struct AddRoot: View {
         .buttonStyle(.plain)
         .contextMenu {
             Button("Verifică", systemImage: "doc.text.magnifyingglass") { open(item) }
-            Button("Șterge", systemImage: "trash", role: .destructive) { dismiss(item) }
+            Button(removal, systemImage: "trash", role: .destructive) { dismiss(item) }
         }
-        .accessibilityAction(named: Text("Șterge")) { dismiss(item) }
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button(removal, systemImage: "trash", role: .destructive) { dismiss(item) }
+        }
+        .accessibilityAction(named: Text(verbatim: removal)) { dismiss(item) }
         .accessibilityHint(row.isProtected ? Text("Deschide după deblocare, ca să verifici și să salvezi.") : Text("Deschide ca să verifici și să salvezi."))
     }
 
@@ -234,7 +239,7 @@ struct AddRoot: View {
         } else if row(item).isProtected {
             // It belongs to a locked category: what it is shows only after unlocking.
             Task {
-                guard await vault.unlock(reason: String(localized: "Deschide ce ai trimis", comment: "Face ID reason: open something shared that belongs to a locked section.")) == .success else { return }
+                guard await vault.unlock(reason: InboxWording.unlockReason(for: item)) == .success else { return }
                 read(item)
             }
         } else {
@@ -251,7 +256,9 @@ struct AddRoot: View {
     private func read(_ item: InboxItem) {
         do {
             let payload = try CaptureInput.payload(inboxItem: item, files: inbox.fileURLs(of: item))
-            flow = CaptureFlowInput(payload: payload, inboxItem: item)
+            // A capture of the app's own goes on from where it was started.
+            let start = CaptureStart(item.capture, in: context)
+            flow = CaptureFlowInput(payload: payload, inboxItem: item, preferredAssetID: start.sectionID, fromPersonsDocuments: start.personsDocuments)
         } catch {
             toast = UpcomingActions.failureToast(error)
         }
@@ -259,7 +266,7 @@ struct AddRoot: View {
 
     /// Hides the item at once and removes it for good once its toast is gone.
     private func dismiss(_ item: InboxItem) {
-        toast = inbox.dismissal(of: item, title: row(item).title)
+        toast = inbox.dismissal(of: item, title: row(item).name)
     }
 
     private func show(_ result: CaptureFlowResult) {

@@ -14,7 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ar.dosarcusina.app.graph.OpenBinder
@@ -53,15 +52,15 @@ import com.ar.dosarcusina.ui.ds.DSValidation
 import com.ar.dosarcusina.ui.ds.DSValidationReveal
 import com.ar.dosarcusina.ui.ds.LocalToday
 import com.ar.dosarcusina.ui.ds.dsReadableWidth
+import com.ar.dosarcusina.ui.shell.FormOutcome
 import com.ar.dosarcusina.ui.shell.LocalOpenBinder
 import com.ar.dosarcusina.ui.shell.LocalScreenSheet
 import com.ar.dosarcusina.ui.shell.rememberBinderView
+import com.ar.dosarcusina.ui.shell.rememberDraft
+import com.ar.dosarcusina.ui.shell.rememberFormSaves
 import com.ar.dosarcusina.ui.upcoming.ReminderPermissionExplanation
 import com.ar.dosarcusina.ui.upcoming.rememberReminderPermissionGate
 import java.util.UUID
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private sealed interface DeadlineChoiceOption {
     data class FromBlueprint(val blueprint: ObligationBlueprint) : DeadlineChoiceOption
@@ -117,36 +116,36 @@ internal fun DeadlineFormContent(
 ) {
     val binder = LocalOpenBinder.current
     val (snap, _) = rememberBinderView()
-    val scope = rememberCoroutineScope()
+    val saves = rememberFormSaves<Unit>(asset.id)
     val today = LocalToday.current.day
     val values = asset.keptValues.value
     val available = remember(asset.pk, template, snap) { DeadlineDraft.availableBlueprints(snap, asset, template) }
-    var draft by remember(asset.id) { mutableStateOf(DeadlineDraft.initial(available, values, today)) }
+    var draft by rememberDraft(asset.id) { DeadlineDraft.initial(available, values, today) }
     var revealAttempt by remember { mutableIntStateOf(0) }
-    var isSaving by remember { mutableStateOf(false) }
-    var saveError by remember { mutableStateOf<String?>(null) }
-    var exampleQuestion by remember { mutableStateOf<ExampleSectionQuestion?>(null) }
+    // What the form says after a save (a question, why it failed) comes back with it too.
+    var saveError by rememberDraft<String?>(asset.id) { null }
+    var exampleQuestion by rememberDraft<ExampleSectionQuestion?>(asset.id) { null }
 
     LaunchedEffect(draft) { onHasChanges(draft.hasChanges()) }
     val selectedBlueprint = available.firstOrNull { it.key == draft.blueprintKey }
 
     val permissionGate = rememberReminderPermissionGate()
 
-    fun performSave() {
-        if (isSaving) return
-        isSaving = true
-        saveError = null
-        scope.launch {
-            val result = runCatching {
-                withContext(Dispatchers.IO) { saveDeadline(binder, asset, draft, selectedBlueprint) }
-            }
-            isSaving = false
-            result.onSuccess { onSaved() }
-                .onFailure { error ->
-                    if (error is ExampleSectionQuestion) exampleQuestion = error
-                    else saveError = SaveFailureWording.message(error, formKept = true)
-                }
+    saves.Outcome { outcome ->
+        when (val error = (outcome as? FormOutcome.Refused)?.reason) {
+            null -> onSaved()
+            is ExampleSectionQuestion -> exampleQuestion = error
+            else -> saveError = SaveFailureWording.message(error, formKept = true)
         }
+    }
+
+    // Files the deadline as the form shows it now: once, away from the main thread.
+    fun performSave() {
+        if (saves.isSaving) return
+        saveError = null
+        val shown = draft
+        val blueprint = selectedBlueprint
+        saves.run(binder, save = { saveDeadline(binder, asset, shown, blueprint) }, keep = {})
     }
 
     // A deadline reminds: the first one saved explains the notification question first.
@@ -155,7 +154,7 @@ internal fun DeadlineFormContent(
             revealAttempt += 1
             return
         }
-        if (isSaving) return
+        if (saves.isSaving) return
         permissionGate.beforeSaving { performSave() }
     }
 
@@ -164,7 +163,7 @@ internal fun DeadlineFormContent(
     DeadlineScaffold(
         modifier = modifier,
         revealAttempt = revealAttempt,
-        isSaving = isSaving,
+        isSaving = saves.isSaving,
         saveError = saveError,
         available = available,
         selectedBlueprint = selectedBlueprint,
