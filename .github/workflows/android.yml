@@ -100,7 +100,8 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Build the app and run the tests
-        run: ./gradlew --stacktrace assembleDebug assembleRelease test
+        # --continue runs every module's tests past a failing one, so one run reports them all; the job still fails.
+        run: ./gradlew --stacktrace --continue assembleDebug assembleRelease test
 
       # Android's golden archives made afresh when the committed ones are out of date
       # (GoldenAndroidArchivesTest): copy them over shared/fixtures/golden/android/.

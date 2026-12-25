@@ -7,6 +7,7 @@ import com.ar.dosarcusina.app.graph.OpenBinder
 import com.ar.dosarcusina.app.graph.PhoneLog
 import com.ar.dosarcusina.app.security.KeystoreSecretSealer
 import com.ar.dosarcusina.archive.ArchiveImportMode
+import com.ar.dosarcusina.archive.ArchiveImportResult
 import com.ar.dosarcusina.core.readiness.ReadinessScenario
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
@@ -26,6 +27,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -152,5 +154,24 @@ class WaveBIntegrationTest {
         val warning = BackupWording.replaceWarning()
         assertTrue(warning.contains("Setări › Copie de siguranță"))
         assertFalse(warning.contains("iCloud"))
+    }
+
+    @Test
+    fun `the backup's words count the codes that go and those that didn't come in`() {
+        assertFalse(BackupWording.replaceWarning(codesGoing = 0).contains("coduri"))
+        assertTrue(BackupWording.replaceWarning(codesGoing = 2).endsWith("rămân doar în copia păstrată acum."))
+        assertTrue(BackupWording.replaceWarning(codesGoing = 2).contains("2 coduri"))
+        val result = BackupWording.result(ArchiveImportResult(inserted = 1, codesNotBack = 3))
+        assertTrue(result.contains("3 coduri din copie nu au intrat în dosar"))
+        assertFalse(BackupWording.result(ArchiveImportResult(inserted = 1)).contains("coduri"))
+    }
+
+    @Test
+    fun `the password sheet says how many codes are closed on this phone, and nothing when none are`() {
+        assertNull(BackupWording.closedHere(0))
+        assertTrue(BackupWording.closedHere(1)!!.startsWith("Un cod e închis pe acest telefon"))
+        val two = BackupWording.closedHere(2)!!
+        assertTrue(two.startsWith("2 coduri sunt închise"))
+        assertTrue(two.endsWith("din Setări › Protecție."))
     }
 }

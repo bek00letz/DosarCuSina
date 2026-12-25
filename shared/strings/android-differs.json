@@ -21,18 +21,6 @@
     },
     {
       "book": "app",
-      "key": "Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete intră doar într-o copie cu parolă.",
-      "android": "Copia e un singur fișier cu tot dosarul, inclusiv documentele. Păstreaz-o în Fișiere sau pe iCloud Drive. Codurile PIN și rândurile secrete nu intră în copie.",
-      "why": "Android doesn't write the codes into a backup yet (its codes pull request reads and writes data/secrets.json and removes this entry), so a backup there still leaves them out."
-    },
-    {
-      "book": "app",
-      "key": "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și cele secrete intră doar într-o copie cu parolă.",
-      "android": "Copia conține tot dosarul, inclusiv actele de identitate și pozele lor. Codurile PIN și codurile secrete nu intră în ea.",
-      "why": "Android doesn't carry the codes in a backup yet, so it keeps saying they stay out; its codes pull request takes this entry out."
-    },
-    {
-      "book": "app",
       "key": "Copiat. Se șterge singur din memorie într-un minut.",
       "android": "Copiat. Se șterge din memorie când revii în aplicație.",
       "why": "Android can't give a copy an expiry, and lets an app read the clipboard only while it is in front: the app takes the copy off when the person comes back to it (or after a minute while they stay), only if the clipboard still holds it (PersonalCopies)."
@@ -40,8 +28,8 @@
     {
       "book": "app",
       "key": "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › iCloud și copii de siguranță.",
-      "android": "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › Copie de siguranță. Codurile PIN de pe acest telefon rămân.",
-      "why": "Android has no iCloud sync (DECISIONS, 25 November 2026); the backup page in Setări is called „Copie de siguranță”. Android doesn't bring codes in from a backup yet, so the phone's own stay whatever the backup holds (its codes pull request takes the last sentence out)."
+      "android": "Dacă alegi „Înlocuiește”, ce ai acum pe telefon se șterge și rămâne doar ce e în copie. Înainte păstrez o copie a dosarului de acum, în Setări › Copie de siguranță.",
+      "why": "Android has no iCloud sync (DECISIONS, 25 November 2026); the backup page in Setări is called „Copie de siguranță”."
     },
     {
       "book": "app",
@@ -156,12 +144,6 @@
       "key": "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.",
       "android": "Merge doar o adresă https://, și pe rețeaua de acasă.",
       "why": "Android connects only over https (its default for the whole app since Android 9), a server on the home network included, so the iPhone's promise of http:// at home isn't true here."
-    },
-    {
-      "book": "app",
-      "key": "Ascuns ca un PIN. Nu intră în căutare, iar într-o copie de siguranță intră doar dacă are parolă.",
-      "android": "Ascuns ca un PIN. Nu intră în căutare și nici în copia de siguranță.",
-      "why": "Android doesn't carry the codes in a backup yet, so it keeps saying they stay out; its codes pull request takes this entry out."
     },
     {
       "book": "app",
@@ -491,6 +473,17 @@
       "android": "Codurile secrete au fost salvate de o versiune mai nouă a aplicației. Actualizează aplicația ca să le deschizi.",
       "own": true,
       "why": "The codes' keys on this phone were written by a newer version of the Android app; said on the recovery page, when a code is shown or copied and when a save is refused. The iPhone keeps its keys in its own Keychain and has no such state."
+    },
+    {
+      "book": "app",
+      "key": "%lld coduri sunt închise pe acest telefon și nu se vor deschide pe altul. Deschide-le întâi cu codul de recuperare, din Setări › Protecție.",
+      "android": {
+        "one": "Un cod e închis pe acest telefon și nu se va deschide pe altul. Deschide-l întâi cu codul de recuperare, din Setări › Protecție.",
+        "few": "%lld coduri sunt închise pe acest telefon și nu se vor deschide pe altul. Deschide-le întâi cu codul de recuperare, din Setări › Protecție.",
+        "other": "%lld de coduri sunt închise pe acest telefon și nu se vor deschide pe altul. Deschide-le întâi cu codul de recuperare, din Setări › Protecție."
+      },
+      "own": true,
+      "why": "Only Android's codes can wait on the recovery code (its keys stay on the phone), and a backup carries those closed: no other phone opens them."
     }
   ]
 }
