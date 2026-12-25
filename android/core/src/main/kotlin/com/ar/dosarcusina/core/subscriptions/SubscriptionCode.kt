@@ -2,6 +2,7 @@ package com.ar.dosarcusina.core.subscriptions
 
 import com.ar.dosarcusina.core.values.RomanianText
 import com.ar.dosarcusina.core.values.TextRules
+import com.ar.dosarcusina.core.wording.Word
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -51,6 +52,25 @@ data class SubscriptionCode(
         /** A phone number in its national form: "+40 7…" and "0040 7…" are "07…". */
         NATIONAL_PHONE_NUMBER("nationalPhoneNumber"),
     }
+
+    /**
+     * What it is called wherever it is said, as the iOS app's `SubscriptionCode.label`; a code the catalog
+     * names and this list doesn't goes by its own name (`SecretRowVectorsTest` fails for one).
+     */
+    val label: String
+        get() {
+            val key = when (name) {
+                "clientCode" -> "Cod client"
+                "contractNumber" -> "Număr contract"
+                "account" -> "Cont de facturare"
+                "pod" -> "Cod loc de consum (POD)"
+                "clc" -> "Cod loc de consum gaze (CLC)"
+                "placeCode" -> "Cod loc de consum"
+                "phoneNumber" -> "Număr de telefon"
+                else -> return name
+            }
+            return Word.app(key).written()
+        }
 
     /** [text] as it is compared with another value of this code. */
     fun normalized(text: String): String = when (comparison) {

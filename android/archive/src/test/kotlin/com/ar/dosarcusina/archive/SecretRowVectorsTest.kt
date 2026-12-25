@@ -5,7 +5,6 @@ import com.ar.dosarcusina.core.values.MachineText
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
-import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -14,19 +13,13 @@ import java.io.File
 
 /**
  * Which names make a row under Date importante start as „Cod secret”: the iOS app writes them
- * (SecretRowVectorsTests, from its `CustomFact`) and Android reads them, so both apps decide alike.
+ * (SecretRowVectorsTests, from its `CustomFact`) and Android reads them, so both apps decide alike. The
+ * words themselves are core's (`CodeWords`, its own `SecretRowVectorsTest`).
  */
 class SecretRowVectorsTest {
     private val vectors = MachineText.parse(
         File(sharedFolder, "test-vectors/secret-rows/looks-like-code.json").readText(),
     ) as JsonObject
-
-    @Test
-    fun `the code words are the iPhone's`() {
-        val words = (vectors.getValue("codeWords") as JsonArray).map { it.jsonPrimitive.content }
-        assertEquals(words, CustomFact.CODE_WORDS)
-        assertEquals(vectors.getValue("codeWordStemFrom").jsonPrimitive.int, CustomFact.CODE_WORD_STEM_FROM)
-    }
 
     @Test
     fun `a row named as a code starts hidden, and an ordinary identifier doesn't`() {
