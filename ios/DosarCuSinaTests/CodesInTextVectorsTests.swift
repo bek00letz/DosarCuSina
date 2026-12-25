@@ -220,7 +220,8 @@ struct CodesInTextVectorsTests {
         for (text, _) in Self.holding {
             for code in CodesInText.find(in: text) {
                 #expect(CodeWords.namesACode(code.label), "\(code.label)")
-                #expect(!code.label.contains(where: \.isNumber), "\(code.label) holds no digit, which may be part of a code")
+                let hasDigit = code.label.contains(where: \.isNumber)
+                #expect(!hasDigit, "\(code.label) holds no digit, which may be part of a code")
             }
         }
     }

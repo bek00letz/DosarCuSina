@@ -127,7 +127,8 @@ struct CodesKeptAsSecretsTests {
         let receipt = try actions.keepCodes(from: .sectionNote(house), shown: CodePlace.sectionNote(house).reading)
         #expect(house.customFacts.map(\.label) == ["Parola", "Wi-Fi", "PIN"])
         for row in house.customFacts {
-            #expect(!row.label.contains(where: \.isNumber), "\(row.label): no digit of a code in a name that shows")
+            let hasDigit = row.label.contains(where: \.isNumber)
+            #expect(!hasDigit, "\(row.label): no digit of a code in a name that shows")
         }
         #expect(try house.customFacts.map { try sealer.open($0.value) } == ["1234", "5678", "0000"])
         try receipt.undo()
