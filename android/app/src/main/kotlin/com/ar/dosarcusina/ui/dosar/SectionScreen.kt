@@ -27,6 +27,7 @@ import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.sections.ChildrenOnDelete
+import com.ar.dosarcusina.store.sections.CodePlace
 import com.ar.dosarcusina.store.sections.SectionPlaces
 import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.ui.add.DeadlineForm
@@ -254,7 +255,10 @@ private fun StandardSectionPage(
                 DSCard {
                     Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
                         DSText(Word.app("Note").written(), DSTextStyle.FOOTNOTE, color = DS.colors.secondaryLabel)
-                        DSText(noteText, DSTextStyle.BODY)
+                        Column {
+                            DSText(noteText, DSTextStyle.BODY)
+                            CodeNotice(CodePlace.SectionNote(asset), Modifier.padding(top = DSSpace.s))
+                        }
                     }
                 }
             }

@@ -2,6 +2,7 @@ package com.ar.dosarcusina.app.graph
 
 import com.ar.dosarcusina.app.phone.PageCopies
 import com.ar.dosarcusina.app.phone.PhoneBoxOrder
+import com.ar.dosarcusina.app.phone.PhoneCodeNotices
 import com.ar.dosarcusina.app.phone.PhonePreferences
 import com.ar.dosarcusina.app.phone.PhoneRecentSearches
 import com.ar.dosarcusina.app.phone.PhoneTrips
@@ -35,6 +36,7 @@ import com.ar.dosarcusina.store.locks.CategoryLocks
 import com.ar.dosarcusina.store.repairs.DataRepairCenter
 import com.ar.dosarcusina.store.repairs.DataRepairLedger
 import com.ar.dosarcusina.store.repairs.DataRepairs
+import com.ar.dosarcusina.store.repairs.NotedCodes
 import com.ar.dosarcusina.store.security.SecretSealer
 import com.ar.dosarcusina.ui.capture.InboxPreviewing
 import com.ar.dosarcusina.ui.capture.IntakeInbox
@@ -167,6 +169,9 @@ class AppGraph(
     /** The last few searches, on this phone only. */
     val recentSearches = PhoneRecentSearches(preferences)
 
+    /** The notices about a code in a note the person put away on this phone („Nu e un cod”). */
+    val codeNotices = PhoneCodeNotices(preferences)
+
     /** Opening the app with something new from another app lands on De verificat, once. */
     val inboxLanding = InboxLanding(preferences)
 
@@ -285,7 +290,10 @@ class AppGraph(
     private fun assemble(store: BinderStore): OpenBinder {
         val locks = CategoryLocks(store.locks, Catalog.builtIn)
         val unit = UnitOfWork(store, locks, log, clock, places.undo, mainThread::check)
-        val repairs = DataRepairCenter(DataRepairs(unit, DataRepairLedger.forStore(places.database)))
+        val notedCodes = NotedCodes(sealer, codeNotices::isPutAway)
+        val repairs = DataRepairCenter(
+            DataRepairs(unit, DataRepairLedger.forStore(places.database), notedCodes = notedCodes),
+        )
         val initial = runBlocking { store.reading(BinderSnapshot::read) }
         unit.onCodeSaved(recoveryPrompt::codeSaved)
         return OpenBinder(store, unit, locks, repairs, wording, initial, log, clock, sealer)

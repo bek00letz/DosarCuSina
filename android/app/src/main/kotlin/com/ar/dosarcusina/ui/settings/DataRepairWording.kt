@@ -17,6 +17,7 @@ import com.ar.dosarcusina.store.repairs.DataRepairs
 import com.ar.dosarcusina.store.repairs.DayYearsStep
 import com.ar.dosarcusina.store.repairs.HomePolicySetsStep
 import com.ar.dosarcusina.store.repairs.LostRecordsStep
+import com.ar.dosarcusina.ui.dosar.CodeKeepingWording
 import com.ar.dosarcusina.ui.locks.LockedWording
 
 /** Romanian wording for every [DataRepairGroup], [ApplyVerb], and [DataRepairSubject], matching iOS `DataRepairs`. */
@@ -62,7 +63,12 @@ object DataRepairWording {
         DataRepairGroup.LOST_RECORDS -> null
         DataRepairGroup.DECIMAL_DOUBLES -> "Numere cu zecimale"
         DataRepairGroup.KIT_AND_EXTINGUISHER -> "Trusa medicală și stingătorul"
+        DataRepairGroup.CODES_IN_NOTES -> "Coduri în note"
     }
+
+    /** What a group's changes leave as it was, said under it; none for most. */
+    fun footnote(group: DataRepairGroup): String? =
+        if (group == DataRepairGroup.CODES_IN_NOTES) CodeKeepingWording.suggestionFootnote else null
 
     fun applyTitle(finding: DataRepairFinding): String {
         val key = when (DataRepairs.step(finding.step).applyVerb) {
@@ -71,6 +77,7 @@ object DataRepairWording {
             ApplyVerb.FORGET_LABEL -> "Uită eticheta"
             ApplyVerb.KEEP -> "Păstrează"
             ApplyVerb.ADD -> "Adaugă"
+            ApplyVerb.KEEP_SECRET -> "Păstrează ca secrete"
         }
         return Word.app(key).written()
     }
@@ -118,12 +125,7 @@ object DataRepairWording {
         is DataRepairSubject.CascoInRca, is DataRepairSubject.HomePolicyDeadline, is DataRepairSubject.HomePolicySet,
         is DataRepairSubject.PolicyNumberParts,
         -> policyMessage(subject)
-        is DataRepairSubject.ReadingEstimate -> Word.app(
-            "La „%@”, factura din %@ spune că indexul %@ e estimat. Îl marchez ca estimare?",
-            Word.text(subject.section),
-            Word.text(DosarFormat.day(subject.day)),
-            Word.text(UnitWording.written(subject.value, subject.unit, 0, 2)),
-        ).written()
+        is DataRepairSubject.ReadingEstimate -> readingEstimateMessage(subject)
         is DataRepairSubject.SubscriptionCodeMove -> Word.app(
             "La „%@”, „%@” e păstrat la „%@”, dar documentele lui din dosar îl numesc „%@”. Îl mut acolo?",
             Word.text(subject.subscription),
@@ -133,7 +135,16 @@ object DataRepairWording {
         ).written()
         is DataRepairSubject.Citizenships -> citizenshipsMessage(subject)
         is DataRepairSubject.KitAndExtinguisher -> kitAndExtinguisherMessage(subject)
+        is DataRepairSubject.CodesInNotes -> CodeKeepingWording.suggestion(subject.section, subject.count)
+        is DataRepairSubject.CodeWithoutSection -> CodeKeepingWording.nowhereSuggestion(subject.name, subject.count)
     }
+
+    private fun readingEstimateMessage(subject: DataRepairSubject.ReadingEstimate): String = Word.app(
+        "La „%@”, factura din %@ spune că indexul %@ e estimat. Îl marchez ca estimare?",
+        Word.text(subject.section),
+        Word.text(DosarFormat.day(subject.day)),
+        Word.text(UnitWording.written(subject.value, subject.unit, 0, 2)),
+    ).written()
 
     @Suppress("MaxLineLength") // One sentence, as the catalog keeps it.
     private fun kitAndExtinguisherMessage(subject: DataRepairSubject.KitAndExtinguisher): String = Word.app(
@@ -196,19 +207,8 @@ object DataRepairWording {
     private fun countryName(key: String): String = TravelData.builtIn.citizenship.country(key)?.label ?: key
 
     /** A subscription code's name by the field that keeps it, as its edit form names it. */
-    private fun codeLabel(field: String): String {
-        val key = when (SubscriptionCode.all.firstOrNull { it.fieldKey == field }?.name) {
-            "clientCode" -> "Cod client"
-            "contractNumber" -> "Număr contract"
-            "account" -> "Cont de facturare"
-            "pod" -> "Cod loc de consum (POD)"
-            "clc" -> "Cod loc de consum gaze (CLC)"
-            "placeCode" -> "Cod loc de consum"
-            "phoneNumber" -> "Număr de telefon"
-            else -> return field
-        }
-        return Word.app(key).written()
-    }
+    private fun codeLabel(field: String): String =
+        SubscriptionCode.all.firstOrNull { it.fieldKey == field }?.label ?: field
 
     @Suppress("MaxLineLength")
     private fun visitAndAgendaMessage(subject: DataRepairSubject): String = when (subject) {

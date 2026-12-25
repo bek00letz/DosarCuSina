@@ -42,6 +42,8 @@ class DataRepairs(
     private val builtIns: BuiltIns = Catalog.builtIn,
     /** The time zone the app counts days in (`Calendar.dosar`). */
     private val zone: () -> ZoneId = DosarCalendar::zone,
+    /** What seals a code kept from a note, and which notices about one the person put away on this phone. */
+    private val notedCodes: NotedCodes = NotedCodes(),
 ) {
     /**
      * Runs the steps that change nothing anyone sees, in one app-made unit, then lists what waits for
@@ -79,7 +81,7 @@ class DataRepairs(
         ledger.dismiss(findings.map { it.id })
     }
 
-    private fun context() = DataRepairContext(zone(), unit.clock(), builtIns, unit.locks)
+    private fun context() = DataRepairContext(zone(), unit.clock(), builtIns, unit.locks, notedCodes)
 
     companion object {
         /**
@@ -121,6 +123,7 @@ class DataRepairs(
             LostRecordsStep,
             DecimalDoublesStep,
             KitAndExtinguisherStep,
+            CodesInNotesStep,
         )
 
         private val byId: Map<DataRepairStepId, DataRepairStep> = steps.associateBy { it.id }
@@ -174,6 +177,7 @@ enum class DataRepairStepId(val raw: String) {
     LOST_RECORDS("lost-records"),
     DECIMAL_DOUBLES("decimal-doubles"),
     KIT_AND_EXTINGUISHER("kit-and-extinguisher"),
+    CODES_IN_NOTES("codes-in-notes"),
 }
 
 /**
@@ -276,6 +280,9 @@ enum class DataRepairGroup {
 
     /** A car's one deadline for its first-aid kit and extinguisher, now two. */
     KIT_AND_EXTINGUISHER,
+
+    /** Codes typed into notes or ordinary rows, offered to keep as secret rows. */
+    CODES_IN_NOTES,
 }
 
 /** What applying one finding says on its button, as the iOS steps' `applyTitle`. */
@@ -294,6 +301,9 @@ enum class ApplyVerb {
 
     /** "Adaugă": a suggestion that adds the extinguisher's own deadline to a car. */
     ADD,
+
+    /** "Păstrează ca secrete": a suggestion that keeps the codes in a section's notes as secret rows. */
+    KEEP_SECRET,
 }
 
 /** One thing a repair would change, with what applying it needs and what the list says of it. */
@@ -354,6 +364,8 @@ class DataRepairContext(
     val now: Instant,
     val builtIns: BuiltIns,
     val locks: DeviceLocks,
+    /** What [CodesInNotesStep] keeps codes with and leaves out. */
+    val notedCodes: NotedCodes = NotedCodes(),
 )
 
 /**

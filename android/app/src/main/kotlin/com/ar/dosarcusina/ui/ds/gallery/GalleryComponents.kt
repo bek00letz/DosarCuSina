@@ -102,6 +102,16 @@ private fun Notices() {
                 onAction = {},
             )
         }
+        DSNotice(
+            DSNoticeKind.INFO,
+            GallerySamples.STATUS_LINE,
+            message = GallerySamples.NOTE,
+            actionTitle = Word.app("Păstrează-l ca cod secret").written(),
+            onAction = {},
+            secondaryTitle = Word.app("Nu e un cod").written(),
+            onSecondary = {},
+            symbol = DSSymbol.KEY,
+        )
     }
 }
 

@@ -228,6 +228,11 @@ class PocketContents(
     val asset: Asset,
     val template: CategoryTemplate?,
     val templates: Map<String, CategoryTemplate>,
+    /**
+     * Whether the notice about a code in the section's own note shows in Date importante ([CodeNotice]):
+     * the card is there for it alone, and folds away once it is put away.
+     */
+    val holdsNoteNotice: Boolean = false,
 ) {
     private val role: Role? = template?.behavior?.role
     private val isHolder: Boolean = role == Role.HOLDER
@@ -269,7 +274,7 @@ class PocketContents(
             SectionPocket.MONEY ->
                 if (MoneyPocket.facts(snap, asset, fields, now).isEmpty()) PocketFill.EMPTY else PocketFill.FILLED
             SectionPocket.KEY_FACTS ->
-                if (DocumentPageFacts.keyFactRows(snap, asset, template).isEmpty()) {
+                if (!holdsNoteNotice && DocumentPageFacts.keyFactRows(snap, asset, template).isEmpty()) {
                     PocketFill.EMPTY
                 } else {
                     PocketFill.FILLED

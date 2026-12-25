@@ -229,6 +229,7 @@ fun PersonalDocumentPage(
                                 row.id.let { raw -> runCatching { UUID.fromString(raw) }.getOrNull() },
                             )
                         },
+                        noticesNote = true,
                     )
                 }
                 OlderPicturesCard(olderPictures) { att -> router.push(AppRoute.Document(att.id)) }

@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.values.CalendarDay
@@ -36,6 +37,7 @@ import com.ar.dosarcusina.store.providers.ProviderDetails
 import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.HistoryEntry
 import com.ar.dosarcusina.store.schema.Provider
+import com.ar.dosarcusina.store.sections.CodePlace
 import com.ar.dosarcusina.ui.ds.Clipboard
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSButtonRole
@@ -134,6 +136,10 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot, saves: Scr
     DisposableEffect(provider.id) {
         onDispose { sendNotes(typed.text) }
     }
+    // The notice about a code in the notes waits until the field is left and shows what is saved, so it
+    // never comes and goes while the person types.
+    var isWritingNotes by remember(provider.id) { mutableStateOf(false) }
+    val notesAreSaved = typed.text.trim() == provider.notes.orEmpty().trim()
     val manualStars = rememberChosenValue(provider.manualRating)
     val callAgain = rememberChosenValue(provider.wouldCallAgain ?: false)
     val failed = { error: Throwable -> errorMessage = SaveFailureWording.message(error, formKept = false) }
@@ -191,9 +197,16 @@ private fun ProviderContent(provider: Provider, snap: BinderSnapshot, saves: Scr
                         title = Word.app("Note").written(),
                         value = typed.text,
                         onValueChange = { typed.text = it },
+                        modifier = Modifier.onFocusChanged { isWritingNotes = it.hasFocus },
                         placeholder = Word.app("Program, prețuri, cum ajungi la el").written(),
                         footnote = Word.app("Se salvează pe măsură ce scrii.").written(),
                         singleLine = false,
+                    )
+                    // A firm has no section to keep a code in: the notice only says so.
+                    CodeNotice(
+                        CodePlace.FirmNote(provider),
+                        Modifier.padding(top = DSSpace.s),
+                        isShown = !isWritingNotes && notesAreSaved,
                     )
                 }
             }

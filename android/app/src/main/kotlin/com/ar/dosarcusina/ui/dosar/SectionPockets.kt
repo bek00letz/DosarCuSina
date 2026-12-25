@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +37,7 @@ import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.schema.documentDay
 import com.ar.dosarcusina.store.schema.keptComponents
 import com.ar.dosarcusina.store.schema.validUntil
+import com.ar.dosarcusina.store.sections.CodePlace
 import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSCard
@@ -56,9 +58,14 @@ import com.ar.dosarcusina.ui.locks.SectionRowGate
 import com.ar.dosarcusina.ui.shell.AppRoute
 import com.ar.dosarcusina.ui.shell.LocalShellRouter
 import java.time.Instant
+import java.util.UUID
 
 private const val POCKET_LIMIT = 3
 
+/**
+ * A page's pockets. [noticesNote] when the page doesn't draw the section's own note (a document's page): a
+ * code in it is then said in Date importante, where it would be kept ([CodeNotice]).
+ */
 @Suppress("LongParameterList")
 @Composable
 fun SectionPocketList(
@@ -71,10 +78,12 @@ fun SectionPocketList(
     onAddition: (PocketAddition) -> Unit,
     onSeeAll: (PagePocket) -> Unit,
     onEditFact: (FactRow) -> Unit,
+    noticesNote: Boolean = false,
 ) {
+    val holdsNoteNotice = rememberCodeOffer(CodePlace.SectionNote(asset)) != null && noticesNote
     val templates = remember(snap) { DosarSnapshotQueries.templatesByKey(snap) }
-    val contents = remember(snap, asset, template, templates) {
-        PocketContents(snap, asset, template, templates)
+    val contents = remember(snap, asset, template, templates, holdsNoteNotice) {
+        PocketContents(snap, asset, template, templates, holdsNoteNotice)
     }
     val layout = remember(contents, pockets, revealed) { contents.layout(pockets, revealed) }
 
@@ -82,11 +91,9 @@ fun SectionPocketList(
         for (pocket in layout.shown) {
             PocketCard(
                 pocket = pocket,
-                asset = asset,
-                template = template,
-                snap = snap,
+                contents = contents,
                 locks = locks,
-                templates = templates,
+                noticesNote = noticesNote,
                 onAdd = { contents.addition(pocket)?.let(onAddition) },
                 onSeeAll = { onSeeAll(pocket) },
                 onEditFact = onEditFact,
@@ -102,15 +109,17 @@ fun SectionPocketList(
 @Composable
 private fun PocketCard(
     pocket: PagePocket,
-    asset: Asset,
-    template: CategoryTemplate?,
-    snap: BinderSnapshot,
+    contents: PocketContents,
     locks: BinderLocks,
-    templates: Map<String, CategoryTemplate>,
+    noticesNote: Boolean,
     onAdd: () -> Unit,
     onSeeAll: () -> Unit,
     onEditFact: (FactRow) -> Unit,
 ) {
+    val snap = contents.snap
+    val asset = contents.asset
+    val template = contents.template
+    val templates = contents.templates
     val visit = template?.behavior?.visit ?: VisitKind.NONE
     val paperNouns = CategoryPaperNouns.forCategory(template?.behavior?.role)
     val emptyText = when (pocket) {
@@ -145,12 +154,13 @@ private fun PocketCard(
                     SectionPocket.HISTORY -> HistoryPocketBody(snap, asset, template, emptyText, onSeeAll)
                     SectionPocket.PEOPLE -> PeoplePocketBody(snap, asset, locks, emptyText, onSeeAll)
                     SectionPocket.MONEY -> MoneyPocketBody(snap, asset, emptyText)
-                    SectionPocket.KEY_FACTS -> KeyFactsPocketBody(snap, asset, template, locks, emptyText, onEditFact)
+                    SectionPocket.KEY_FACTS ->
+                        KeyFactsPocketBody(contents, locks, noticesNote, emptyText, onEditFact)
                 }
                 is PagePocket.Category -> ChildrenPocketBody(snap, asset, pocket, templates, emptyText, onSeeAll)
             }
             if (pocket !is PagePocket.Listed || pocket.pocket != SectionPocket.MONEY) {
-                PocketContents(snap, asset, template, templates).addition(pocket)?.let { add ->
+                contents.addition(pocket)?.let { add ->
                     DSRowSeparator()
                     DSListRow(
                         title = add.title(),
@@ -332,25 +342,35 @@ private fun MoneyPocketBody(snap: BinderSnapshot, asset: Asset, emptyText: Strin
 
 @Composable
 private fun KeyFactsPocketBody(
-    snap: BinderSnapshot,
-    asset: Asset,
-    template: CategoryTemplate?,
+    contents: PocketContents,
     locks: BinderLocks,
+    noticesNote: Boolean,
     emptyText: String,
     onEditFact: (FactRow) -> Unit,
 ) {
-    val rows = remember(snap, asset, template) { DocumentPageFacts.keyFactRows(snap, asset, template) }
+    val asset = contents.asset
+    val template = contents.template
+    val rows = remember(contents) { DocumentPageFacts.keyFactRows(contents.snap, asset, template) }
     val isLockedCategory = locks.isLocked(asset.templateKey)
     val copyKind = DocumentPageFacts.copyKind(
         isPersonalDocument = template?.behavior?.role == Role.PERSONAL_DOCUMENT,
         isLockedCategory = isLockedCategory,
     )
-    if (rows.isEmpty()) {
+    val aroundNotice = Modifier.padding(horizontal = DSSpace.s, vertical = DSSpace.xs)
+    if (rows.isNotEmpty()) {
+        KeyFactsRowsList(rows, copyKind, onEditFact) { row ->
+            // By its row, so a notice that leaves never passes its words to the next row's.
+            row.customId()?.let { id -> key(id) { CodeNotice(CodePlace.Row(asset, id), aroundNotice) } }
+        }
+    } else if (!contents.holdsNoteNotice) {
         PocketEmptyRow(emptyText)
-        return
     }
-    KeyFactsRowsList(rows, copyKind, onEditFact)
+    if (noticesNote) CodeNotice(CodePlace.SectionNote(asset), aroundNotice)
 }
+
+/** The id of a row of the person's own; none for a field's, which isn't one. */
+private fun FactRow.customId(): UUID? =
+    if (isCustom) runCatching { UUID.fromString(id) }.getOrNull() else null
 
 @Composable
 private fun SectionAddMenuCard(additions: List<PocketAddition>, onAdd: (PocketAddition) -> Unit) {

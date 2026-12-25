@@ -167,6 +167,21 @@ sealed interface DataRepairSubject {
     ) : DataRepairSubject
 
     /**
+     * A section whose notes or ordinary rows hold [count] codes, offered to keep them as secret rows: „[section]”:
+     * 2 coduri de păstrat ca secrete. With no [section] it isn't named (it is locked, or its name holds a
+     * code): Secțiune protejată: 2 coduri de păstrat ca secrete. [read] is what its places read when offered,
+     * in memory only.
+     */
+    data class CodesInNotes(val sectionId: UUID, val read: Int, val section: String?, val count: Int) :
+        DataRepairSubject
+
+    /**
+     * A note on something no section holds (a household deadline, a firm) holds [count] codes, which only the
+     * person can take out: „[name]”: un cod într-o notă. Scoate-l din notă…, or without a name on its own.
+     */
+    data class CodeWithoutSection(val recordId: UUID, val name: String?, val count: Int) : DataRepairSubject
+
+    /**
      * A record whose section was deleted on another device is kept in „Recuperate”, worded by its kind
      * alone (the section's lock isn't known, so nothing of it is named): Un termen a rămas fără
      * secțiune…, Un document…, O înregistrare din Istoric…, O citire de contor….
