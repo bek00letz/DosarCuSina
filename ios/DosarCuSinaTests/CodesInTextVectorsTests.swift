@@ -75,13 +75,6 @@ struct CodesInTextVectorsTests {
         ("PIN 120527", [("PIN", "120527")]),
         ("PUK: 12345678", [("PUK", "12345678")]),
         ("Cod alarmă 01012027", [("Cod alarmă", "01012027")]),
-        ("Seif: 12-34-56", [("Seif", "12-34-56")]),
-        ("Seiful 12-34-56, cheia e la vecini", [("Seiful", "12-34-56")]),
-        ("Parola: Exemplu@2024", [("Parola", "Exemplu@2024")]),
-        ("Parola soare@mare", [("Parola", "soare@mare")]),
-        ("Parola: soare@mare.", [("Parola", "soare@mare")]),
-        ("Acces www.exemplu.ro, PIN 0000", [("PIN", "0000")]),
-        ("acces@exemplu.ro\nPIN: 0000", [("PIN", "0000")]),
     ]
 
     /// Texts that hold no code: a code's word alone or with words that aren't one, a day, a time,
@@ -142,18 +135,6 @@ struct CodesInTextVectorsTests {
         "Parola: Wi-Fi",
         "Alarmă revizie mai 2027",
         "Alarmă schimbată mai 2027",
-        "Alarmă revizie: 12-05-2027",
-        "Alarmă revizie: 2027.05.12",
-        "Acces: nume@exemplu.ro",
-        "Acces nume@exemplu.ro",
-        "Parola: trimisă pe nume@exemplu.ro",
-        "Parola e la nume.exemplu@exemplu.com.",
-        "Acces: www.exemplu.ro",
-        "Acces: exemplu.ro/cont2",
-        "Acces: https://exemplu.ro/cont2",
-        "Acces https://exemplu.ro/cont2",
-        "Acces: „www.exemplu.ro”, contul meu",
-        "Parola: acces@exemplu.ro",
     ]
 
     /// What a row named as a code's may hold and still be offered as one, and what it may not.
@@ -163,8 +144,7 @@ struct CodesInTextVectorsTests {
         ("12.05.2027", false), ("12 mai 2027", false), ("10:30", false),
         ("1200 lei", false), ("1500 de lei", false), ("350€", false),
         ("0700000000", false), (" 0700 000 000 ", false), ("+40700000000", false),
-        ("(cod secret)", false), ("12-34-56", true), ("2027.05.12", false),
-        ("Exemplu@2024", true), ("nume@exemplu.ro", false), ("www.exemplu.ro", false), ("https://exemplu.ro/cont2", false),
+        ("(cod secret)", false),
     ]
 
     @Test("shared/test-vectors/secret-rows/codes-in-text.json is up to date with CodesInText")
@@ -255,7 +235,7 @@ struct CodesInTextVectorsTests {
             value after it on its line. The text is read in words apart by whitespace, each with its \
             line; mark, wherever it stands, is part of one word with what stands against it; a word with \
             ":" or "=" inside is cut after the first one that has something after it, \
-            unless digits stand on both sides or "//" follows it. A word that is an address names no code. The name starts at that word, with the word before it \
+            unless digits stand on both sides. The name starts at that word, with the word before it \
             when that is one of leads (compared folded, letters and digits only); further words that \
             name a code go on with it, and so do up to mostWordsBetween other words, joiners at its end \
             left out. A word looks like a code when, without the quotes before it and the punctuation \
@@ -268,11 +248,8 @@ struct CodesInTextVectorsTests {
             digit and is the last on its line, or has , ; or . after it. When it is neither, or when it \
             is a word of two characters or more ending in ":", or names a code and has no digit, that \
             name has no value. Without a separator the first word that looks like a code is the value. Never \
-            a value, with a separator or without: an address (all of it, compared without case: \
-            http://, https:// or www. and what follows, or an optional name with "@", then names of \
-            letters, digits and - each with a "." after it, then one of addressEndings, alone or with \
-            "/", "?" or "#" and what follows), a day the calendar has (d.m.y or y.m.d with . / or -, or \
-            any part of a day written in the line, in words too), a time (h:mm), a year 19xx or 20xx after one of \
+            a value, with a separator or without: a day (d.m.y with . / or -, or any part of a day \
+            written in the line, in words too), a time (h:mm), a year 19xx or 20xx after one of \
             beforeAYear or monthNames (the word before it, compared folded), a number followed by one of moneyWords, against it or as the next word, "de" \
             between them left out, any part of a phone number written in the line, one that starts with \
             + or 0. Four to eight digits with nothing between them are never a day or a phone number on \
@@ -288,8 +265,8 @@ struct CodesInTextVectorsTests {
             digit (a code's word with digits glued to it keeps the letters before them), and a find \
             whose label, compared letters and digits only, holds its value is left out. wholeValues: \
             a row named as a code's is one whatever its value looks like, unless all of the value, \
-            trimmed, is mark, an address, a day, a time, an amount with its currency or a phone number, \
-            read the same way.
+            trimmed, is mark, a day, a time, an amount with its currency or a phone number, read the \
+            same way.
             """,
             "source": "ios/DosarCuSina/Services/Security/CodesInText.swift (CodesInText.find)",
             "writtenBy": "ios/DosarCuSinaTests/CodesInTextVectorsTests.swift",
@@ -300,7 +277,6 @@ struct CodesInTextVectorsTests {
             "moneyWords": .array(RomanianNumber.moneyWords.map(JSONValue.string)),
             "monthNames": .array(RomanianFieldExtractor.monthNames.map { .string($0.0) }),
             "beforeAYear": .array(CodesInText.beforeAYear.map(JSONValue.string)),
-            "addressEndings": .array(CodesInText.addressEndings.map(JSONValue.string)),
             "separators": .array(CodesInText.separators.map(JSONValue.string)),
             "valueSymbols": .string(CodesInText.valueSymbols),
             "mostWordsBetween": .int(CodesInText.mostWordsBetween),

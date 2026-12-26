@@ -63,7 +63,6 @@ class SecretRowVectorsTest {
         assertEquals(rule.texts("leads"), CodesInText.leads)
         assertEquals(rule.texts("joiners"), CodesInText.joiners)
         assertEquals(rule.texts("beforeAYear"), CodesInText.beforeAYear)
-        assertEquals(rule.texts("addressEndings"), CodesInText.addressEndings)
         assertEquals(rule.texts("separators"), CodesInText.separators)
         assertEquals(rule.text("valueSymbols"), CodesInText.VALUE_SYMBOLS)
         assertEquals(rule.int("mostWordsBetween"), CodesInText.MOST_WORDS_BETWEEN)

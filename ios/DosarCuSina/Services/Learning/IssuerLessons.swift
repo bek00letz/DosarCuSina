@@ -24,12 +24,10 @@ struct IssuerLessons {
         LessonBook(Self.inOrder(try records()).compactMap(\.lesson))
     }
 
-    /// The records in the order they were learned (`createdAt`, never the change time, which moves
-    /// with the issuer's name), which says which of two that contradict each other stands
-    /// (`LessonBook.outranked`). Two learned at the same moment go by their ids, so every device
-    /// puts the same ones in the same order.
+    /// The records in the order they were learned (`LessonBook.inOrder`): by `createdAt`, never the
+    /// change time, which moves with the issuer's name.
     nonisolated static func inOrder(_ records: [IssuerLesson]) -> [IssuerLesson] {
-        records.sorted { $0.createdAt != $1.createdAt ? $0.createdAt < $1.createdAt : $0.id.uuidString < $1.id.uuidString }
+        LessonBook.inOrder(records, learnedAt: \.createdAt, id: \.id)
     }
 
     /// The lessons of the binder the app runs on, for a capture about to read. A binder that

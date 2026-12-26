@@ -145,12 +145,11 @@ class IssuerLessons(
 
     companion object {
         /**
-         * The rows in the order they were learned (`createdAt`, never the change time, which moves with the issuer's
-         * name), which says which of two that contradict each other stands ([LessonBook.outranked]). Two learned at
-         * the same moment go by their ids, so every phone puts them in the same order.
+         * The rows in the order they were learned ([LessonBook.inOrder]): by `createdAt`, never the change time,
+         * which moves with the issuer's name.
          */
         fun inOrder(rows: Collection<IssuerLesson>): List<IssuerLesson> =
-            rows.sortedWith(compareBy({ it.createdAt }, { it.id.toString() }))
+            LessonBook.inOrder(rows, learnedAt = { it.createdAt }, id = { it.id })
 
         /** The lesson [row] keeps; none for a kind of paper this build doesn't read. */
         fun lesson(row: IssuerLesson): CaptureLesson? = CaptureDocumentKind.ofRaw(row.kindRaw)

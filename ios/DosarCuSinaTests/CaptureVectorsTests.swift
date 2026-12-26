@@ -522,11 +522,19 @@ struct CaptureVectorsTests {
             name: "lessons-and-arbiter",
             rule: "CaptureLesson deterministic UUID, IssuerKey, CaptureLessonLearner and ReadingArbiter",
             source: "CaptureLessons.swift, CaptureLessonLearner.swift, ReadingArbiter.swift",
-            shape: "{ lessonId, learned, issuer, secondOpinionFields, secondOpinionAlternatives, admitsLearnedOverOwnLabel }",
+            shape: "{ lessonId, learned, issuer, secondOpinionFields, secondOpinionAlternatives, admitsLearnedOverOwnLabel, "
+                + "standing: [{ id, kept: [{ id, field, label, learnedOn }], standing }], "
+                + "papers: [{ id, text, known, saved: { field: day }, learned, forgotten }], "
+                + "issuers: [{ id, kind, text, issuer }], checked: [{ field, text, value }], "
+                + "readings: [{ field, label, text, value }], labels: [{ label, isLabel }], customers: [{ id, text, names }] }",
             cases: [
                 .object([
                     "admitsLearnedOverOwnLabel": .bool(admitted),
+                    "checked": checkedAnswers(),
+                    "customers": customerAnswers(),
                     "issuer": optionalString(outcome?.issuer.rawValue),
+                    "issuers": issuerAnswers(),
+                    "labels": labelAnswers(),
                     "learned": .array((outcome?.learned ?? []).map { l in
                         .object([
                             "field": .string(l.field.rawValue),
@@ -537,13 +545,163 @@ struct CaptureVectorsTests {
                         ])
                     }),
                     "lessonId": .string(lesson.id.uuidString.lowercased()),
+                    "papers": paperAnswers(bill: bill),
+                    "readings": readingAnswers(),
                     "secondOpinionAlternatives": .array(secondOpinion.alternatives.map { alt in
                         .object(["key": .string(alt.key.rawValue), "value": encodeValue(alt.alternative.value)])
                     }),
                     "secondOpinionFields": .array(secondOpinion.fields.sorted { $0.key.rawValue < $1.key.rawValue }.map(encodeField)),
+                    "standing": standingAnswers(),
                 ]),
             ]
         )
+    }
+
+    // MARK: What lessons answer
+
+    /// The bills' issuer in the lessons' answers.
+    private static let issuer = IssuerKey(rawValue: "cui:12345674")
+
+    private static func lesson(_ field: CaptureFieldKey, _ label: String) -> CaptureLesson {
+        CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: field, label: label)
+    }
+
+    private static func named(_ lessons: [CaptureLesson]) -> JSONValue {
+        .array(lessons.map { JSONValue.object(["field": .string($0.field.rawValue), "label": .string($0.label)]) })
+    }
+
+    /// Lessons kept, in no order, each with the day it was learned: those that stand, the oldest first
+    /// (`LessonBook.inOrder`, `standing`). Of two learned the same day, the one whose id comes later stands.
+    private static func standingAnswers() -> JSONValue {
+        typealias Kept = (field: CaptureFieldKey, label: String, learnedOn: String)
+        let samples: [(id: String, kept: [Kept])] = [
+            ("the-later-paper", [(.dueDate, "Emisă pe", "2026-12-02"), (.total, "Suma datorată", "2026-11-10"), (.issueDate, "Emisă pe", "2026-11-02")]),
+            ("the-first-learned-again", [(.dueDate, "Emisă pe", "2026-12-02"), (.issueDate, "Emisă pe", "2027-01-02")]),
+            ("the-same-day", [(.dueDate, "Emisă pe", "2026-12-02"), (.issueDate, "Emisă pe", "2026-12-02")]),
+            ("the-same-day-the-other-way-round", [(.issueDate, "Emisă pe", "2026-12-02"), (.dueDate, "Emisă pe", "2026-12-02")]),
+            ("written-another-way", [(.issueDate, "EMISĂ PE", "2026-12-02"), (.dueDate, "Emisa pe", "2026-11-02")]),
+        ]
+        return .array(samples.map { sample -> JSONValue in
+            let ordered = LessonBook.inOrder(sample.kept, learnedAt: { CalendarDay($0.learnedOn).noonDate(in: calendar) },
+                                             id: { lesson($0.field, $0.label).id })
+            let book = LessonBook(ordered.map { lesson($0.field, $0.label) })
+            return .object([
+                "id": .string(sample.id),
+                "kept": .array(sample.kept.map { row -> JSONValue in
+                    .object([
+                        "field": .string(row.field.rawValue),
+                        "id": .string(lesson(row.field, row.label).id.uuidString.lowercased()),
+                        "label": .string(row.label),
+                        "learnedOn": .string(row.learnedOn),
+                    ])
+                }),
+                "standing": named(book.standing(for: issuer, kind: .utilityInvoice)),
+            ])
+        })
+    }
+
+    /// What a bill teaches from the days saved, with the lesson known before it.
+    private static func paperAnswers(bill: String) -> JSONValue {
+        func printing(_ label: String, in page: String) -> String { page.replacingOccurrences(of: "Ultima zi de plată:", with: label + ":") }
+        let bill = bill.replacingOccurrences(of: "\nData emiterii", with: "\nSeria EXM nr. 0000001\nData emiterii")
+        let one = printing("Reper", in: bill)
+        let two = one.replacingOccurrences(of: "Data emiterii:", with: "Reper:")
+        let name = printing("Termen Exempluescu", in: bill)
+        let customer = name.replacingOccurrences(of: "NATURALE", with: "NATURALE\nclient: ion exempluescu\nnume@adresaexemplu.ro")
+        let due: [CaptureFieldKey: String] = [.dueDate: "2026-12-15"]
+        let both: [CaptureFieldKey: String] = [.dueDate: "2026-12-15", .issueDate: "2026-11-01"]
+        let samples: [(id: String, text: String, known: [CaptureLesson], saved: [CaptureFieldKey: String])] = [
+            ("a-label-over-one-value", one, [], both),
+            ("a-label-over-two-values", two, [], both),
+            ("a-label-an-earlier-paper-taught-for-another-value", bill, [lesson(.issueDate, "Ultima zi de plată")], both),
+            ("a-lesson-that-reads-nothing-here", bill, [lesson(.dueDate, "Termen achitare")], due),
+            ("a-lesson-that-reads-another-value-here", bill, [lesson(.dueDate, "Următoarea citire")], due),
+            ("a-label-with-a-raised-digit", printing("Reper m²", in: bill), [], due),
+            ("a-label-with-a-name", name, [], due),
+            ("a-label-with-the-customers-name", customer, [], due),
+        ]
+        return .array(samples.map { sample -> JSONValue in
+            let source = CaptureReadingSource(text: sample.text, pages: [], barcodes: [], referenceDate: todayDate, modelFields: [],
+                                              aiFields: nil, isSinglePhoto: false, lessons: LessonBook(sample.known))
+            let saved = CaptureLessonLearner.Saved(kind: .utilityInvoice, values: sample.saved.mapValues { CaptureValue.day(CalendarDay($0)) })
+            let outcome = CaptureLessonLearner.lessons(from: source, saved: saved, analyzer: .standard())
+            return .object([
+                "forgotten": named(outcome?.forgotten ?? []),
+                "id": .string(sample.id),
+                "known": named(sample.known),
+                "learned": named(outcome?.learned ?? []),
+                "saved": .object(Dictionary(sample.saved.map { ($0.key.rawValue, JSONValue.string($0.value)) }, uniquingKeysWith: { first, _ in first })),
+                "text": .string(sample.text),
+            ])
+        })
+    }
+
+    /// Who issued a paper: a provider's name among a receipt's products names no one, on a bill it does.
+    private static func issuerAnswers() -> JSONValue {
+        func receipt(_ shop: String) -> String { "\(shop)\nBON FISCAL\nFANTA ORANGE 7,50\nTOTAL 7,50 lei" }
+        let samples: [(id: String, kind: CaptureDocumentKind, text: String)] = [
+            ("a-provider-among-the-products", .fiscalReceipt, receipt("Magazin Exemplu S.R.L.")),
+            ("the-providers-own-shop", .fiscalReceipt, receipt("Orange Romania S.A.")),
+            ("a-providers-bill", .utilityInvoice, "Factura ta Orange\nTotal de plată: 40,00 lei"),
+        ]
+        return .array(samples.map { id, kind, text -> JSONValue in
+            .object([
+                "id": .string(id), "issuer": optionalString(IssuerKey.read(in: CaptureText(text), kind: kind)?.rawValue),
+                "kind": .string(kind.rawValue), "text": .string(text),
+            ])
+        })
+    }
+
+    /// A text as its field keeps it, or none when it isn't one (`CaptureFieldKey.checked`).
+    private static func checkedAnswers() -> JSONValue {
+        let samples: [(field: CaptureFieldKey, text: String)] = [
+            (.phoneNumber, "0700000000"), (.phoneNumber, "vezi contractul"),
+            (.supplyAddress, "Strada Exemplu nr. 1, Exempluville"), (.supplyAddress, "conform contractului"),
+            (.directDebit, "se achită prin debit direct"), (.directDebit, "prin card online"),
+        ]
+        return .array(samples.map { field, text -> JSONValue in
+            .object(["field": .string(field.rawValue), "text": .string(text), "value": optionalString(field.checked(text))])
+        })
+    }
+
+    /// What is read at a learned label, held to the same check.
+    private static func readingAnswers() -> JSONValue {
+        let samples: [(field: CaptureFieldKey, label: String, printed: String)] = [
+            (.phoneNumber, "Contact abonat", "0700000000"), (.phoneNumber, "Contact abonat", "vezi contractul"),
+            (.supplyAddress, "Unde livrăm", "conform contractului"),
+        ]
+        return .array(samples.map { field, label, printed -> JSONValue in
+            let text = "ENGIE Romania S.A.\nCUI: RO12345674\nFACTURĂ GAZE NATURALE\nData emiterii: 01.11.2026\n\(label): \(printed)"
+            let read = CaptureAnalyzer.standard().learning(LessonBook([lesson(field, label)]))
+                .analyze(text: text, referenceDate: todayDate, as: .utilityInvoice)
+            return .object([
+                "field": .string(field.rawValue), "label": .string(label), "text": .string(text),
+                "value": optionalString(read.learnedValues[field]?.text),
+            ])
+        })
+    }
+
+    /// Whether a text is shaped like a label a lesson may keep (`CaptureLessonLearner.isLabelShaped`).
+    private static func labelAnswers() -> JSONValue {
+        let samples = [
+            "Ultima zi de plată", "Suprafață mp", "Suprafață m²", "Nivel Ⅳ", "Termen 30 zile", "Index 1.8.0",
+            "nume@exemplu", "nume@exemplu.ro", "Trimis la nume@exemplu", "Data la care trebuie plătită factura", "S", "",
+        ]
+        return .array(samples.map { label -> JSONValue in
+            .object(["isLabel": .bool(CaptureLessonLearner.isLabelShaped(label)), "label": .string(label)])
+        })
+    }
+
+    /// The customer's names as a bill prints them, up to the first number after „client:”.
+    private static func customerAnswers() -> JSONValue {
+        let samples: [(id: String, text: String)] = [
+            ("written-small-with-an-email-address", "client: ion exempluescu m² suprafata\nnume@adresaexemplu.ro"),
+            ("a-label-after-the-customers-code", "Cod client: 1000000000 termen achitare: 15.12.2026"),
+        ]
+        return .array(samples.map { id, text -> JSONValue in
+            let names = CaptureLessonLearner.buyerBlockNames(in: CaptureText(text), kind: .utilityInvoice)
+            return .object(["id": .string(id), "names": .array(names.sorted().map(JSONValue.string)), "text": .string(text)])
+        })
     }
 
     // MARK: - Analyzer & ModelAnswerMapper

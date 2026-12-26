@@ -245,31 +245,11 @@ struct CaptureLearnsTests {
         #expect(CaptureLessonLearner.lessons(from: source, saved: saved) == nil)
     }
 
-    @Test("A label two papers give two different values means what the newer paper says, and the earlier lesson goes")
-    func aContradictedLabelGoes() throws {
-        let issuer = IssuerKey(rawValue: "cui:12345674")
-        let earlier = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .issueDate, label: "Ultima zi de plată")
-        let source = Self.source(Self.firstBill, on: "2026-11-02", lessons: LessonBook([earlier]))
-        let saved = CaptureLessonLearner.Saved(kind: .utilityInvoice, values: [
-            .issueDate: .day(CalendarDay("2026-11-01")), .dueDate: .day(CalendarDay("2026-12-15")),
-        ])
-        let outcome = try #require(CaptureLessonLearner.lessons(from: source, saved: saved))
-        #expect(outcome.learned == [CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .dueDate, label: "Ultima zi de plată")])
-        #expect(outcome.forgotten == [earlier])
-    }
-
-    @Test("Of the lessons that contradict each other the one learned last stands, on every device alike")
-    func theNewerLessonStands() throws {
+    @Test("A lesson learned again from a later paper is as new as that paper, and the one it contradicts goes")
+    func aLessonLearnedAgainIsNew() throws {
         let issuer = IssuerKey(rawValue: "cui:12345674")
         let issued = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .issueDate, label: "Emisă pe")
         let due = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .dueDate, label: "Emisă pe")
-        let total = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .total, label: "Suma datorată")
-        #expect(LessonBook.outranked([issued, total, due]) == [issued])
-        #expect(LessonBook.outranked([due, total, issued]) == [due])
-        #expect(LessonBook.disputed([issued, total, due]) == [issued, due], "Found on one paper, neither is told apart")
-        #expect(LessonBook([issued, total, due]).standing(for: issuer, kind: .utilityInvoice) == [total, due])
-
-        // Learned again from a later paper, a lesson is as new as that paper.
         let context = try makeContext()
         func learn(_ lesson: CaptureLesson, on iso: String) throws {
             let date = noon(iso)
@@ -287,35 +267,6 @@ struct CaptureLearnsTests {
         #expect(try context.fetch(FetchDescriptor<IssuerLesson>()).map(\.lesson) == [issued])
     }
 
-    @Test("A label one paper prints over two of the values saved teaches neither")
-    func aLabelOverTwoValuesTeachesNothing() throws {
-        let one = Self.firstBill.replacingOccurrences(of: "Ultima zi de plată:", with: "Reper:")
-        let saved = CaptureLessonLearner.Saved(kind: .utilityInvoice, values: [
-            .issueDate: .day(CalendarDay("2026-11-01")), .dueDate: .day(CalendarDay("2026-12-15")),
-        ])
-        #expect(CaptureLessonLearner.lessons(from: Self.source(one, on: "2026-11-02"), saved: saved)?.learned.map(\.label) == ["Reper"])
-        let two = one.replacingOccurrences(of: "Data emiterii:", with: "Reper:")
-        #expect(CaptureLessonLearner.lessons(from: Self.source(two, on: "2026-11-02"), saved: saved) == nil)
-    }
-
-    @Test("A lesson goes only when it read the wrong value itself, never for what another reader read")
-    func onlyALessonThatReadWrongGoes() throws {
-        let issuer = IssuerKey(rawValue: "cui:12345674")
-        func lesson(_ label: String) -> CaptureLesson { CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .dueDate, label: label) }
-        let saved = CaptureLessonLearner.Saved(kind: .utilityInvoice, values: [.dueDate: .day(CalendarDay("2026-12-15"))])
-        func outcome(knowing known: CaptureLesson) throws -> CaptureLessonLearner.Outcome {
-            try #require(CaptureLessonLearner.lessons(from: Self.source(Self.firstBill, on: "2026-11-02", lessons: LessonBook([known])), saved: saved))
-        }
-        // The label isn't on this page: the lesson read nothing, the phone's own guess was wrong.
-        let elsewhere = try outcome(knowing: lesson("Termen achitare"))
-        #expect(elsewhere.learned == [lesson("Ultima zi de plată")])
-        #expect(elsewhere.forgotten.isEmpty)
-        // Its label prints the next reading's day here: that lesson was wrong.
-        let wrong = try outcome(knowing: lesson("Următoarea citire"))
-        #expect(wrong.learned == [lesson("Ultima zi de plată")])
-        #expect(wrong.forgotten == [lesson("Următoarea citire")])
-    }
-
     @Test("A label with digits, or longer than four words, is never a lesson")
     func labelsWithDigitsAreRefused() throws {
         let text = Self.firstBill.replacingOccurrences(of: "Ultima zi de plată:", with: "Termen 30 zile:")
@@ -330,8 +281,6 @@ struct CaptureLearnsTests {
         #expect(!CaptureLessonLearner.accepts("Card 4111 1111 1111 1111", value: day, personal: []))
         #expect(!CaptureLessonLearner.accepts("CNP 1800101990006", value: day, personal: []))
         #expect(!CaptureLessonLearner.accepts("Data la care trebuie plătită factura", value: day, personal: []))
-        #expect(!CaptureLessonLearner.isLabelShaped("nume@exemplu.ro"), "An email address is someone's, never a label")
-        #expect(!CaptureLessonLearner.isLabelShaped("Trimis la nume@exemplu"))
     }
 
     @Test("A label holding a value of the person's is never a lesson")
@@ -390,14 +339,6 @@ struct CaptureLearnsTests {
         let names = CaptureLessonLearner.buyerBlockNames(in: CaptureText(withBuyer), kind: .utilityInvoice)
         #expect(names.isSuperset(of: ["ion", "exempluescu"]))
         #expect(!names.contains("client") && !names.contains("emiterii"), "A label's words are no one's name")
-
-        // Written small, and an email address on the line after.
-        let small = labelled.replacingOccurrences(of: "FACTURĂ GAZE NATURALE", with: "FACTURĂ GAZE NATURALE\nclient: ion exempluescu\nnume@adresaexemplu.ro")
-        #expect(CaptureLessonLearner.lessons(from: Self.source(small, on: "2026-11-02"), saved: saved) == nil)
-        #expect(CaptureLessonLearner.buyerBlockNames(in: CaptureText(small), kind: .utilityInvoice).isSuperset(of: ["ion", "exempluescu", "adresaexemplu"]))
-        // A label after the buyer's code on its line is the issuer's.
-        let beside = CaptureText("Cod client: 1000000000 termen achitare: 15.12.2026")
-        #expect(CaptureLessonLearner.buyerBlockNames(in: beside, kind: .utilityInvoice).isDisjoint(with: ["termen", "achitare"]))
     }
 
     @Test("A personal document teaches nothing")
@@ -452,35 +393,6 @@ struct CaptureLearnsTests {
         #expect(ReadingArbiter.admitsLearned(learned, over: guess, ownLabels: own), "A guess without the kind's label is weighed as any reading")
     }
 
-    @Test("A value under a learned label is held to its field's own check, as any reader's is")
-    func learnedValuesAreChecked() {
-        let issuer = IssuerKey(rawValue: "cui:12345674")
-        func read(_ field: CaptureFieldKey, _ label: String, _ printed: String) -> CaptureValue? {
-            let book = LessonBook([CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: field, label: label)])
-            let page = "ENGIE Romania S.A.\nCUI: RO12345674\nFACTURĂ GAZE NATURALE\nData emiterii: 01.12.2026\n\(label): \(printed)"
-            return CaptureAnalyzer.standard().learning(book).analyze(text: page, referenceDate: noon("2026-12-02"), as: .utilityInvoice)
-                .learnedValues[field]
-        }
-        #expect(read(.phoneNumber, "Contact abonat", "0700000000") == .text("0700 000 000"))
-        #expect(read(.phoneNumber, "Contact abonat", "vezi contractul") == nil)
-        #expect(read(.supplyAddress, "Unde livrăm", "Strada Exemplu nr. 1, Exempluville") != nil)
-        #expect(read(.supplyAddress, "Unde livrăm", "conform contractului") == nil)
-        #expect(read(.directDebit, "Cum plătești", "se achită prin debit direct") != nil)
-        #expect(read(.directDebit, "Cum plătești", "prin card online") == nil)
-    }
-
-    @Test("A provider's name among a receipt's products isn't who issued it; on a bill it is, and a shop that is that provider keeps its name")
-    func aReceiptsIssuerIsItsCompany() throws {
-        func receipt(_ shop: String) -> CaptureText { CaptureText("\(shop)\nBON FISCAL\nFANTA ORANGE 7,50\nTOTAL 7,50 lei") }
-        let first = IssuerKey.read(in: receipt("Magazin Exemplu S.R.L."), kind: .fiscalReceipt)
-        let second = IssuerKey.read(in: receipt("Chioșc Exemplu S.R.L."), kind: .fiscalReceipt)
-        #expect(first == IssuerKey.byName("Magazin Exemplu S.R.L."))
-        #expect(second == IssuerKey.byName("Chioșc Exemplu S.R.L."))
-        let provider = try #require(IssuerKey.byName("Orange Romania"))
-        #expect(IssuerKey.read(in: receipt("Orange Romania S.A."), kind: .fiscalReceipt) == provider)
-        #expect(IssuerKey.read(in: CaptureText("Factura ta Orange\nTotal de plată: 40,00 lei"), kind: .utilityInvoice) == provider)
-    }
-
     @Test func aLessonHasTheSameIDOnEveryDevice() {
         let issuer = IssuerKey(rawValue: "cui:12345674")
         let due = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .dueDate, label: "Ultima zi de plată")
@@ -520,6 +432,37 @@ struct CaptureLearnsTests {
         // Joining again changes nothing, the same on every device.
         #expect(try !RecordsMeet.join(in: context))
         #expect(try !IssuerLessons.settle(in: context))
+    }
+
+    @Test("Two copies of a lesson meet: when it was last learned stays, though the other copy's name is newer")
+    func whenItWasLearnedNeverGoesBack() throws {
+        let issuer = IssuerKey(rawValue: "cui:12345674")
+        let due = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .dueDate, label: "Emisă pe")
+        let issued = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .issueDate, label: "Emisă pe")
+        for renamedStays in [true, false] {
+            let context = try makeContext()
+            // Learned here on 1 November, the issuer renamed on 5 December; learned again on
+            // another device on 3 December, after a paper of 2 December said otherwise.
+            let renamed = IssuerLesson(due, issuerName: "ENGIE Romania S.A.")
+            let again = IssuerLesson(due, issuerName: "ENGIE")
+            let between = IssuerLesson(issued, issuerName: "ENGIE")
+            for record in [renamed, again, between] { context.insert(record) }
+            renamed.copyID = UUID(uuidString: renamedStays ? "00000000-0000-4000-8000-000000000001" : "FFFFFFFF-0000-4000-8000-000000000002")
+            again.copyID = UUID(uuidString: renamedStays ? "FFFFFFFF-0000-4000-8000-000000000002" : "00000000-0000-4000-8000-000000000001")
+            try context.save()
+            (renamed.createdAt, renamed.updatedAt) = (noon("2026-11-01"), noon("2026-12-05"))
+            (again.createdAt, again.updatedAt) = (noon("2026-12-03"), noon("2026-12-03"))
+            (between.createdAt, between.updatedAt) = (noon("2026-12-02"), noon("2026-12-02"))
+            try context.save()
+
+            #expect(try RecordsMeet.join(in: context))
+            try IssuerLessons.settle(in: context)
+
+            let kept = try context.fetch(FetchDescriptor<IssuerLesson>())
+            #expect(kept.map(\.lesson) == [due])
+            #expect(kept.first?.createdAt == noon("2026-12-03"), "The later of the two")
+            #expect(kept.first?.issuerName == "ENGIE Romania S.A.", "The newer copy's name")
+        }
     }
 
     // MARK: Settings

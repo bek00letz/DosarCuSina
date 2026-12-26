@@ -297,6 +297,41 @@ class ImportRulesTest {
         )
     }
 
+    /** A lesson that gives one label to [field], learned on one day and changed on another. */
+    private fun lessonOf(field: String, name: String, learned: String, changed: String): String {
+        val id = if (field == "dueDate") 1 else 2
+        return """{"id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd$id", "issuerKey": "cui:12345674",
+            "issuerName": "$name", "kind": "utilityInvoice", "field": "$field", "label": "Emisă pe",
+            "createdAt": "${learned}T10:00:00Z", "updatedAt": "${changed}T10:00:00Z"}"""
+    }
+
+    @Test
+    fun addingABackupKeepsWhenALessonWasLastLearnedWhicheverCopyStays() {
+        val renamed = lessonOf("dueDate", "ENGIE Romania S.A.", learned = "2025-11-01", changed = "2025-12-05")
+        val again = lessonOf("dueDate", "ENGIE", learned = "2025-12-03", changed = "2025-12-03")
+        val between = lessonOf("issueDate", "ENGIE", learned = "2025-12-02", changed = "2025-12-02")
+        // First the binder's copy is the one that stays, then the backup's.
+        for ((here, backup) in listOf(renamed to again, again to renamed)) {
+            val first = testBinder()
+            import(first, pack(lessons = "[$here]"), ArchiveImportMode.REPLACE)
+            val other = testBinder()
+            import(other, pack(lessons = "[$between]"), ArchiveImportMode.REPLACE)
+            val binder = testBinder(
+                first.binder.copy(issuerLessons = first.binder.issuerLessons + other.binder.issuerLessons),
+            )
+            import(binder, pack(lessons = "[$backup]"), ArchiveImportMode.MERGE)
+            val kept = binder.binder.issuerLessons.single()
+            assertEquals("dueDate", kept.field, "Learned last, so it stands over the one between")
+            assertEquals("ENGIE Romania S.A.", kept.issuerName, "The newer copy's name")
+            assertEquals(moment("2025-12-03T10:00:00Z"), kept.createdAt)
+            assertEquals(moment("2025-12-05T10:00:00Z"), kept.updatedAt)
+
+            import(binder, pack(lessons = "[$renamed]"), ArchiveImportMode.REPLACE)
+            val replaced = binder.binder.issuerLessons.single()
+            assertEquals(moment("2025-11-01T10:00:00Z"), replaced.createdAt, "Everything as the backup has it")
+        }
+    }
+
     @Test
     fun aCategoryOfOnesOwnTakesItsOwnNameForItsSections() {
         val own = """[{"key": "custom.eeeeeeee-eeee-4eee-8eee-eeeeeeeeee01", "name": "Bărci", "symbol": "sailboat", "tint": "teal",
