@@ -215,6 +215,35 @@ struct CaptureLearnsTests {
         #expect(lesson.categoryKey == nil)
     }
 
+    @Test("A paper that lost its own section leaves the category unknown, though its deadline's section is here and locked")
+    func aLostPaperOfALockedSectionLeavesTheCategoryUnknown() throws {
+        let context = try makeContext()
+        let health = Asset(name: "Ana Exemplu", templateKey: BuiltInTemplates.Key.health)
+        let check = Obligation(title: "Control", kind: .routine, dueDay: CalendarDay("2027-03-01"))
+        let firm = Provider(name: "Clinica Exemplu SRL")
+        let paper = DosarCuSina.Attachment(fileName: "analize.pdf", contentType: "application/pdf", data: Data([1]), kind: .other)
+        let lesson = IssuerLesson(CaptureLesson(issuer: IssuerKey(rawValue: "name:CLINICAEXEMPLUSRL"), kind: .medicalResult, field: .total, label: "Suma achitată"),
+                                  issuerName: "Clinica Exemplu SRL")
+        context.insert(health)
+        context.insert(check)
+        context.insert(firm)
+        context.insert(paper)
+        context.insert(lesson)
+        check.asset = health
+        paper.obligation = check
+        paper.provider = firm
+        paper.assetID = UUID()   // its section, deleted on another device
+        try context.save()
+        #expect(health.isSensitive(template: nil), "Locked, as the catalog says")
+        #expect(try LessonCategoriesStep().migrate(in: context) == 0)
+        #expect(lesson.categoryKey == nil)
+
+        paper.assetID = nil
+        try context.save()
+        #expect(try LessonCategoriesStep().migrate(in: context) == 1, "With no section lost, there is one answer")
+        #expect(lesson.categoryKey == BuiltInTemplates.Key.health)
+    }
+
     @Test("Anulează takes a filing's lessons back with it")
     func undoTakesTheLessonsBack() async throws {
         let context = try household()

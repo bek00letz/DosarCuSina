@@ -434,14 +434,19 @@ extension Attachment {
     func lock(among templates: [String: CategoryTemplate]) -> RouteLock {
         let sections = sections
         if let locked = sections.first(where: { $0.isSensitive(among: templates) }) { return .section(locked.id) }
-        // A section it lost (another device deleted it, `ParentLinks`) can't be read: it is
-        // locked while anything of the binder is.
-        if asset == nil, assetID != nil { return .unknownSection }
-        if let first = sections.first { return .section(first.id) }
-        // The whole household's only when what holds it is (a household deadline, its record):
-        // a deadline or a record that lost its section doesn't open its papers.
+        if hasUnknownSection { return .unknownSection }
+        return sections.first.map { .section($0.id) } ?? .open
+    }
+
+    /// Whether a section it belongs to can't be found, whatever is locked on this device: its own,
+    /// lost when another device deleted it (`ParentLinks`: its id still names it), or, with no
+    /// section at all, what holds it isn't the whole household's (a household deadline, its record):
+    /// a deadline or a record that lost its section doesn't open its papers.
+    var hasUnknownSection: Bool {
+        if asset == nil, assetID != nil { return true }
+        guard sections.isEmpty else { return false }
         let holders = [obligation?.lock, historyEntry?.lock].compactMap { $0 }
-        return !holders.isEmpty && holders.allSatisfy { $0 == .open } ? .open : .unknownSection
+        return holders.isEmpty || holders.contains { $0 != .open }
     }
 
     /// Whether the document is behind Face ID on this device where it is named away from its page

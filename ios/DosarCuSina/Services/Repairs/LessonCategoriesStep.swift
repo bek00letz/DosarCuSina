@@ -62,7 +62,7 @@ struct LessonCategoriesStep: DataRepairStep {
                 if let section = entry.asset ?? entry.obligation?.asset { found.insert(section.templateKey) }
             }
             for paper in firm.attachments ?? [] {
-                if paper.lock(among: [:]) == .unknownSection { return nil }
+                if paper.hasUnknownSection { return nil }
                 found.formUnion(paper.sections.map(\.templateKey))
             }
         }
