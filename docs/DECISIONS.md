@@ -6,6 +6,14 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ---
 
+## 2026-12-26
+
+### A lock is compared with a lock, never one device's clock with another's
+- **Decided:** each device keeps, beside its choice for a category, the newest lock it knew of when it chose, and the category is locked again only by a lock newer than that one. A new lock is always later than the one before it, whatever the clock of the device that makes it. *Why:* devices whose clocks differ by a few minutes still agree on what is locked. *Alternative not taken:* comparing the times with a few minutes allowed either way, which only moves the edge.
+- **Kept (owner, 21 December):** a clock set back keeps what is locked locked. A phone whose clock says it is more than ten minutes before the category was last locked doesn't open it, even with Face ID, and the switch says why instead of staying where it is without a word.
+- **Follows from it:** opening a category before a lock made on another device has arrived doesn't count against that lock: the category locks when the lock arrives, and Face ID opens it again. A choice kept by an earlier version counts by when it was made, until the next choice.
+- **Changes:** "Locking travels, opening stays on the device" (2026-11-25), only in how a lock and a choice are put in order.
+
 ## 2026-12-25
 
 ### A code typed in a note is offered a place of its own

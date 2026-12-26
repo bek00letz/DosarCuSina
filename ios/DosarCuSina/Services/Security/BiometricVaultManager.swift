@@ -68,6 +68,16 @@ public struct LockLowering: Sendable {
                    comment: "Shown when a lock was about to be turned off without Face ID.")
         }
     }
+
+    /// The phone's clock says it is well before the category was last locked
+    /// (`SectionLocks.isBehind`): set back, the clock keeps what is locked locked, even with Face
+    /// ID, and this says why the switch stays where it is.
+    public struct ClockIsBehind: LocalizedError, Equatable {
+        public var errorDescription: String? {
+            String(localized: "Categoria a rămas protejată: ceasul arată o oră de dinainte să o blochezi. Pune data și ora pe automat în Configurări, apoi încearcă din nou.",
+                   comment: "Shown when a category's lock can't be turned off because the phone's clock is set earlier than when it was locked. Configurări is the iPhone's Settings app.")
+        }
+    }
 }
 
 /// The clock every lock timing counts on: how long the app was away, for the relock.

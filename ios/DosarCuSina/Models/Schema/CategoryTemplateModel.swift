@@ -201,13 +201,15 @@ extension DosarSchemaV19 {
 
         /// Locks or opens the category on this device. Opening one that is locked now takes the
         /// person's Face ID first, every time (`lowering`, from `BiometricVaultManager.confirmLowering`);
-        /// without it, it throws `LockLowering.Needed` and nothing changes. Throws too when the choice
-        /// can't be kept (`SectionLocks`). A category not saved yet only remembers the lock it is
-        /// made with.
+        /// without it, it throws `LockLowering.Needed` and nothing changes. With a clock set back to
+        /// well before it was locked, it stays locked and throws `LockLowering.ClockIsBehind`.
+        /// Throws too when the choice can't be kept (`SectionLocks`). A category not saved yet only
+        /// remembers the lock it is made with.
         ///
         /// Locking one that is open here locks it on every device too: when is written on its
-        /// record (`lockedEverywhereAt`), which the caller's unit saves and iCloud carries. Opening
-        /// one, or keeping a lock that is already on, stays on this device.
+        /// record (`lockedEverywhereAt`, always later than the lock before it), which the caller's
+        /// unit saves and iCloud carries. Opening one, or keeping a lock that is already on, stays
+        /// on this device.
         func setLock(_ locked: Bool, lowering: LockLowering? = nil, now: Date = Date()) throws {
             guard let container = modelContext?.container else {
                 lockBeforeSaved = locked
@@ -215,8 +217,10 @@ extension DosarSchemaV19 {
             }
             let wasLocked = isSensitive
             if !locked, lowering == nil, wasLocked { throw LockLowering.Needed() }
-            try SectionLocks.of(container).set(locked, for: key, at: now)
-            if locked, !wasLocked { lockedEverywhereAt = now }
+            if !locked, wasLocked, SectionLocks.isBehind(now, lock: lockedEverywhereAt) { throw LockLowering.ClockIsBehind() }
+            let lock = locked && !wasLocked ? SectionLocks.lockTime(now, after: lockedEverywhereAt) : lockedEverywhereAt
+            try SectionLocks.of(container).set(locked, for: key, knowing: lock)
+            if lockedEverywhereAt != lock { lockedEverywhereAt = lock }
             // The choice made now wins over the one asked for before saving.
             lockBeforeSaved = nil
         }
@@ -230,7 +234,7 @@ extension DosarSchemaV19 {
             try SectionLocks.of(container).adopt([key: lock])
             // A category of one's own made locked is locked on every device; a built-in's lock is
             // the catalog's, the same everywhere already.
-            if lock, !isBuiltIn, lockedEverywhereAt == nil { lockedEverywhereAt = Date() }
+            if lock, !isBuiltIn, lockedEverywhereAt == nil { lockedEverywhereAt = SectionLocks.lockTime(Date(), after: nil) }
         }
 
         /// The plain definition, as archives and the catalog describe it.
