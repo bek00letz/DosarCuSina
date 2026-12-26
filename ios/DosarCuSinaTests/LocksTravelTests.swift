@@ -160,18 +160,26 @@ struct LocksTravelTests {
         #expect(try #require(template.lockedEverywhereAt) > second)
     }
 
-    @Test func aClockSetBackKeepsACategoryLockedAndSaysWhy() async throws {
+    /// The phone's clock is set to days before the category was locked.
+    @Test func faceIDOpensACategoryWhateverTheClockSays() async throws {
         let context = try makeContext()
         let template = try TemplateStore(context: context).createCustom(name: "Colecție", symbol: "star", pockets: [.documents])
         try template.setLock(true, now: later)
-        let lowering = try await faceIDConfirmed()
-        #expect(throws: LockLowering.ClockIsBehind.self) { try template.setLock(false, lowering: lowering, now: earlier) }
-        #expect(template.isSensitive, "Still locked, though Face ID agreed")
-        let words = SaveFailure.message(for: LockLowering.ClockIsBehind(), formKept: false)
-        #expect(words.hasPrefix("Categoria a rămas protejată"), "The screen says why the switch didn't move")
+        let lockedAt = try #require(template.lockedEverywhereAt)
 
-        try template.setLock(false, lowering: lowering, now: later.addingTimeInterval(-SectionLocks.clockDifference))
-        #expect(!template.isSensitive, "A few minutes behind is only a clock of its own")
+        #expect(throws: LockLowering.Needed.self, "Moving the clock alone opens nothing") { try template.setLock(false, now: earlier) }
+        #expect(template.isSensitive)
+
+        try template.setLock(false, lowering: try await faceIDConfirmed(), now: earlier)
+        #expect(!template.isSensitive, "Face ID opens it on this phone")
+        #expect(template.lockedEverywhereAt == lockedAt, "Only on this phone: its last lock stays on its record")
+        // iCloud brings the same lock again.
+        template.lockedEverywhereAt = lockedAt
+        #expect(!template.isSensitive, "It stays open")
+
+        // Locked later on another device, whose clock is behind too.
+        template.lockedEverywhereAt = SectionLocks.lockTime(earlier, after: lockedAt)
+        #expect(template.isSensitive, "A lock made since still locks it")
     }
 
     @Test func aCategoryOfOnesOwnMadeLockedIsLockedEverywhere() throws {

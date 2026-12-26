@@ -99,15 +99,6 @@ final class SectionLocks: Observable, @unchecked Sendable {
         return Date(timeIntervalSinceReferenceDate: last.map { max(now, second($0) + 1) } ?? now)
     }
 
-    /// How far apart the clocks of a person's devices may be without it meaning anything.
-    static let clockDifference: TimeInterval = 10 * 60
-
-    /// Whether the clock (`now`) says it is before a category was last locked, by more than devices'
-    /// clocks differ on their own: a clock set back opens nothing (`LockLowering.ClockIsBehind`).
-    static func isBehind(_ now: Date, lock: Date?) -> Bool {
-        lock.map { $0.timeIntervalSince(now) > clockDifference } ?? false
-    }
-
     /// Whether `lock` was made after `known`, in whole seconds, as a moment is kept beside the
     /// choices and as iCloud brings it back.
     private static func isNewer(_ lock: Date, than known: Date?) -> Bool {

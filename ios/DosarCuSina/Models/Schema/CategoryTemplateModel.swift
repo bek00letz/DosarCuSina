@@ -201,8 +201,8 @@ extension DosarSchemaV19 {
 
         /// Locks or opens the category on this device. Opening one that is locked now takes the
         /// person's Face ID first, every time (`lowering`, from `BiometricVaultManager.confirmLowering`);
-        /// without it, it throws `LockLowering.Needed` and nothing changes. With a clock set back to
-        /// well before it was locked, it stays locked and throws `LockLowering.ClockIsBehind`.
+        /// without it, it throws `LockLowering.Needed` and nothing changes. With it, the category
+        /// opens whatever the phone's clock says: the clock (`now`) only dates a new lock.
         /// Throws too when the choice can't be kept (`SectionLocks`). A category not saved yet only
         /// remembers the lock it is made with.
         ///
@@ -217,7 +217,6 @@ extension DosarSchemaV19 {
             }
             let wasLocked = isSensitive
             if !locked, lowering == nil, wasLocked { throw LockLowering.Needed() }
-            if !locked, wasLocked, SectionLocks.isBehind(now, lock: lockedEverywhereAt) { throw LockLowering.ClockIsBehind() }
             let lock = locked && !wasLocked ? SectionLocks.lockTime(now, after: lockedEverywhereAt) : lockedEverywhereAt
             try SectionLocks.of(container).set(locked, for: key, knowing: lock)
             if lockedEverywhereAt != lock { lockedEverywhereAt = lock }

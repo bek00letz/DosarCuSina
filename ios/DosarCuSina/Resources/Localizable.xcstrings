@@ -2942,9 +2942,6 @@
     "Câte un rând pentru fiecare tratament. Prețul e opțional." : {
       "comment" : "Vet visit form: rows, with no checklist."
     },
-    "Categoria a rămas protejată: ceasul arată o oră de dinainte să o blochezi. Pune data și ora pe automat în Configurări, apoi încearcă din nou." : {
-      "comment" : "Shown when a category's lock can't be turned off because the phone's clock is set earlier than when it was locked. Configurări is the iPhone's Settings app."
-    },
     "Categoria Acte lipsește. Închide aplicația și deschide-o din nou." : {
       "comment" : "Error when the documents category is missing."
     },
