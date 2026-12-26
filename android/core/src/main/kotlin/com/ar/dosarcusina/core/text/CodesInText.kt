@@ -1,7 +1,6 @@
 package com.ar.dosarcusina.core.text
 
 import com.ar.dosarcusina.core.capture.RomanianFieldExtractor
-import com.ar.dosarcusina.core.capture.printedCalendarDay
 import com.ar.dosarcusina.core.subscriptions.SubscriptionCode
 import com.ar.dosarcusina.core.values.RomanianNumber
 import com.ar.dosarcusina.core.values.RomanianText
@@ -28,19 +27,17 @@ import com.ar.dosarcusina.core.wording.Word
  *    any other word counts too when it stands alone: the last on its line, or before „,” „;” or „.” („Parola:
  *    casa”, never „Alarmă: instalată de firmă”). A word there that ends in „:”, or that names a code itself
  *    and has no digit, starts a name of its own („Parole:”, then „Wi-Fi: Soare2024”).
- * 3. **Never** an email or a web address, whole („nume@exemplu.ro”, „www.exemplu.ro”; a password may have an
- *    „@” in it), a day the calendar has („12.05.2024”, „12 mai 2027”, never „12-34-56”), a time („10:30”), a
- *    year after „în” or a month („revizie mai 2027”), an amount with its currency („1200 lei”, „1500 de lei”)
- *    or a phone number, by the app's own readers ([RomanianFieldExtractor], [RomanianNumber.statesMoney]).
- *    Four to eight digits with nothing between them are never read as a day or a phone („PIN 120527”).
+ * 3. **Never** a day („12.05.2024”, „12 mai 2027”), a time („10:30”), a year after „în” or a month
+ *    („revizie mai 2027”), an amount with its currency („1200 lei”, „1500 de lei”) or a phone number, by the
+ *    app's own readers ([RomanianFieldExtractor], [RomanianNumber.statesMoney]). Four to eight digits with
+ *    nothing between them are never read as a day or a phone („PIN 120527”).
  * 4. **Nothing** when the name's line ends in a sentence, or when more than [MOST_WORDS_BETWEEN] words come
  *    first.
  *
  * The [mark] left where a kept code stood is never a value nor part of a name: a name it stands after is done
  * („Parola Wi-Fi: (cod secret)”).
  *
- * A word with „:” or „=” inside is two words there („PIN:1234”), unless digits stand on both sides („10:30”)
- * or „//” follows („https://exemplu.ro”).
+ * A word with „:” or „=” inside is two words there („PIN:1234”), unless digits stand on both sides („10:30”).
  * Quotes and a pair of brackets around the value, and „,” „;” „.” „)” after it, stay in the text. The name
  * never holds a digit, which may be part of a code, and a name that would hold the value finds nothing. A
  * value an identifier's name stands before is the identifier's („PIN și cod client: 12345678”,
@@ -79,11 +76,6 @@ object CodesInText {
     /** Symbols that make a word among letters look like a code („Casa#1”, „soare!mare”). */
     const val VALUE_SYMBOLS = "!@#$%^&*_+?~"
 
-    /** What an address without „www.” ends in („exemplu.ro”, „nume@exemplu.com”). */
-    val addressEndings: List<String> = listOf(
-        "ro", "md", "eu", "com", "net", "org", "info", "biz", "edu", "gov", "io", "app", "dev", "online", "shop",
-    )
-
     /** How many words other than a code's may stand between its word and the value. */
     const val MOST_WORDS_BETWEEN = 3
 
@@ -100,14 +92,9 @@ object CodesInText {
         identifierNames.map { RomanianText.Keyword(it, RomanianText.WordMatch.WORD) }
     }
 
-    private val yearFirst = UnicodePattern.compile("""(\d{4})[./\-](\d{1,2})[./\-](\d{1,2})""")
+    private val day = UnicodePattern.compile("""\d{1,4}[./\-]\d{1,2}[./\-]\d{1,4}""")
     private val time = UnicodePattern.compile("""\d{1,2}:\d{2}""")
     private val year = UnicodePattern.compile("""(19|20)\d\d""")
-    private val address = UnicodePattern.compile(
-        """(?:(?:https?://|www\.)\S+|(?:[^\s@/]+@)?(?:[a-z0-9-]+\.)+(?:""" + addressEndings.joinToString("|") +
-            """)(?:[/?#]\S*)?)""",
-        caseInsensitive = true,
-    )
     private val unbroken = UnicodePattern.compile("""\d{4,8}""")
 
     /** Where a value stands: its word, its characters, and where its name ends (the word after its last). */
@@ -147,14 +134,14 @@ object CodesInText {
 
     /**
      * Whether [value], all that a row named as a code's holds, can be one: not a day, a time, an amount with its
-     * currency, a phone number or an address, nor the [mark] of a code kept before.
+     * currency or a phone number, nor the [mark] of a code kept before.
      */
     fun canBeACode(value: String): Boolean {
         val whole = TextRules.trimming(value, TextRules::isWhitespaceOrNewline)
         val words = Token.words(whole)
         val isWithDe = words.size > 2 && RomanianText.fold(words[words.lastIndex - 1]) == "de"
         val amount = if (isWithDe) words.dropLast(2) + words.last() else words
-        val isSomethingElse = whole == mark || isADayOrATime(whole) || isAnAddress(whole) ||
+        val isSomethingElse = whole == mark || isADayOrATime(whole) ||
             RomanianNumber.statesMoney(amount.joinToString(" ")) || whole.indices in daysAndPhones(whole)
         return !isSomethingElse
     }
@@ -254,12 +241,11 @@ object CodesInText {
     }
 
     /**
-     * Whether [piece], in the word at [index], says something other than a code wherever it stands: an
-     * address, a day, a time, a year after a word that makes it one, an amount with its currency, a phone
-     * number, or a part of one of them.
+     * Whether [piece], in the word at [index], says something other than a code wherever it stands: a day, a
+     * time, a year after a word that makes it one, an amount with its currency, a phone number, or a part of
+     * one of them.
      */
     private fun isSomethingElse(piece: Piece, index: Int, tokens: List<Token>): Boolean {
-        if (isAnAddress(piece.text)) return true
         if (piece.characters.none(TextRules::isNumber)) return false
         return isAMoment(piece.text, tokens[index - 1]) ||
             statesMoney(piece, index, tokens) ||
@@ -294,19 +280,8 @@ object CodesInText {
         return (days + phones).filterNot { unbroken.matcher(line.substring(it)).matches() }
     }
 
-    /**
-     * „2024.05.12” or „10:30”, and nothing else. A day written the other way round, or in words, is the date
-     * reader's to find ([daysAndPhones]); one the calendar doesn't have is none.
-     */
-    private fun isADayOrATime(text: String): Boolean {
-        if (time.matcher(text).matches()) return true
-        val parts = yearFirst.matcher(text).takeIf { it.matches() } ?: return false
-        val (year, month, day) = List(parts.groupCount()) { parts.group(it + 1).orEmpty().toInt() }
-        return printedCalendarDay(year, month, day) != null
-    }
-
-    /** A whole email or web address („nume@exemplu.ro”, „https://exemplu.ro/cont”). */
-    private fun isAnAddress(text: String): Boolean = '.' in text && address.matcher(text).matches()
+    /** „12.05.2024” or „10:30”, and nothing else. */
+    private fun isADayOrATime(text: String): Boolean = day.matcher(text).matches() || time.matcher(text).matches()
 
     /** A day, a time, or a year after a word or a month that makes it one („în 2024”, „mai 2027”). */
     private fun isAMoment(text: String, previous: Token): Boolean {
@@ -363,11 +338,7 @@ object CodesInText {
         val text: String = characters.joinToString("")
         val end: Int = start + text.length
         val holdsTheMark: Boolean by lazy { mark in text }
-
-        /** Whether it names a code: never an address, whatever word is in it („acces@exemplu.ro”). */
-        val namesACode: Boolean by lazy {
-            CodeWords.namesACode(text) && value?.let { isAnAddress(it.text) } != true
-        }
+        val namesACode: Boolean by lazy { CodeWords.namesACode(text) }
 
         /** The letters it starts with, or its first character when that is none: „lei” of „lei/lună”, „€”. */
         val firstLetters: String
@@ -451,13 +422,9 @@ object CodesInText {
                 }
             }
 
-            /** Whether the „:” at [index] is followed by „//”, as in „https://”. */
-            private fun isAnAddressStart(word: List<String>, index: Int): Boolean =
-                word.drop(index).joinToString("").startsWith("://")
-
             /**
              * The word [characters] that ends at [end], cut after its first „:” or „=” that has something after
-             * it, unless digits stand on both sides or it is an address's „://”.
+             * it, unless digits stand on both sides.
              */
             private fun parts(end: Int, characters: List<String>, line: Line): List<Token> {
                 if (characters.isEmpty()) return emptyList()
@@ -465,8 +432,7 @@ object CodesInText {
                 val word = characters.toList()
                 val cut = (0 until word.lastIndex).firstOrNull { index ->
                     val before = word.getOrNull(index - 1).orEmpty()
-                    word[index] in PARTS_A_WORD && !isAnAddressStart(word, index) &&
-                        !(TextRules.isNumber(before) && TextRules.isNumber(word[index + 1]))
+                    word[index] in PARTS_A_WORD && !(TextRules.isNumber(before) && TextRules.isNumber(word[index + 1]))
                 } ?: return listOf(Token(start, word, line))
                 val name = word.take(cut + 1)
                 return listOf(
