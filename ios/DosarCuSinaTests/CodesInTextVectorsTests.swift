@@ -31,7 +31,9 @@ struct CodesInTextVectorsTests {
     /// Texts that hold a code, with the row each one offers: a separator or none, the name's
     /// other words, a joining word, a value on the next line, quotes and punctuation around it,
     /// two in one note; a plain word only where it stands alone after its separator; a number with no
-    /// currency, or beside a phone number that is one; what comes after a code kept before.
+    /// currency, or beside a phone number that is one; what comes after a code kept before; three
+    /// groups of digits that are no day; a word with an „@” or a dot that is no address, and a value
+    /// beside an address or a card number the app masked.
     static let holding: [(text: String, rows: [(label: String, value: String)])] = [
         ("Parola Wi-Fi: Soare2024", [("Parola Wi-Fi", "Soare2024")]),
         ("parola wifi e Soare2024", [("Parola wifi", "Soare2024")]),
@@ -75,13 +77,30 @@ struct CodesInTextVectorsTests {
         ("PIN 120527", [("PIN", "120527")]),
         ("PUK: 12345678", [("PUK", "12345678")]),
         ("Cod alarmă 01012027", [("Cod alarmă", "01012027")]),
+        ("Seif: 12-34-56", [("Seif", "12-34-56")]),
+        ("Seif 12-34-56", [("Seif", "12-34-56")]),
+        ("Cod alarmă 12.34.56", [("Cod alarmă", "12.34.56")]),
+        ("Seif: 31-02-2027", [("Seif", "31-02-2027")]),
+        ("Parola: soare@mare", [("Parola", "soare@mare")]),
+        ("Parola: soare.mare", [("Parola", "soare.mare")]),
+        ("Parola: p@rola.2024", [("Parola", "p@rola.2024")]),
+        ("Parola nume@exemplu.ro: Soare2024", [("Parola nume@exemplu.ro", "Soare2024")]),
+        ("Parola pe https://exemplu.ro e Soare2024", [("Parola pe https://exemplu.ro", "Soare2024")]),
+        ("Cont nume@exemplu.ro, parola Soare2024", [("Parola", "Soare2024")]),
+        ("Parola Wi-Fi: Soare2024, www.exemplu.ro", [("Parola Wi-Fi", "Soare2024")]),
+        ("PIN card •••• 1111: 0000", [("PIN card", "0000")]),
+        ("PIN card •••• 1111 0000", [("PIN card", "0000")]),
+        ("PIN de la card •••• 1111: 0000", [("PIN de la card", "0000")]),
+        ("Card •••• 1111, PIN 0000", [("PIN", "0000")]),
+        ("PIN card 0000", [("PIN card", "0000")]),
     ]
 
     /// Texts that hold no code: a code's word alone or with words that aren't one, a day, a time,
     /// a year after „în”, a short number, a sentence that ends first, a name that would hold the
     /// value, a value an identifier's name stands before, identifiers („Cod client”, „Cod POD”);
     /// after a separator, a word that goes on into a sentence; an amount, a day or a phone number,
-    /// with a separator or without; a name whose code was kept already.
+    /// with a separator or without; a name whose code was kept already; a day written with dashes or
+    /// the year first, a card number as the app keeps it, a web or email address.
     static let without = [
         "Schimbă parola",
         "parola expiră lunar",
@@ -135,6 +154,23 @@ struct CodesInTextVectorsTests {
         "Parola: Wi-Fi",
         "Alarmă revizie mai 2027",
         "Alarmă schimbată mai 2027",
+        "Alarmă revizie: 12-05-2027",
+        "Alarmă revizie: 12.05.27",
+        "Alarmă revizie: 2027/05/12",
+        "Alarma: 021-000-0000",
+        "PIN card: •••• 1111",
+        "Parola: nume@exemplu.ro",
+        "Acces: <nume@exemplu.ro>",
+        "Parola Wi-Fi: www.exemplu.ro",
+        "Acces: https://exemplu.ro/Cont1",
+        "Acces https://exemplu.ro/cont1",
+        "Acces:https://exemplu.ro",
+        "PIN card •••• 1111",
+        "PIN card - •••• 1111",
+        "PIN card:\n•••• 1111",
+        "PIN card ••••-1111",
+        "PIN: ••••1111",
+        "PIN card •••• •••• •••• 1111",
     ]
 
     /// What a row named as a code's may hold and still be offered as one, and what it may not.
@@ -145,6 +181,10 @@ struct CodesInTextVectorsTests {
         ("1200 lei", false), ("1500 de lei", false), ("350€", false),
         ("0700000000", false), (" 0700 000 000 ", false), ("+40700000000", false),
         ("(cod secret)", false),
+        ("12-34-56", true), ("31-02-2027", true), ("soare@mare", true),
+        ("12.05.27", false), ("2027/05/12", false),
+        ("nume@exemplu.ro", false), ("www.exemplu.ro", false), ("https://exemplu.ro/cont", false),
+        ("•••• 1111", false), ("•••• •••• •••• 1111", false),
     ]
 
     @Test("shared/test-vectors/secret-rows/codes-in-text.json is up to date with CodesInText")
@@ -235,7 +275,8 @@ struct CodesInTextVectorsTests {
             value after it on its line. The text is read in words apart by whitespace, each with its \
             line; mark, wherever it stands, is part of one word with what stands against it; a word with \
             ":" or "=" inside is cut after the first one that has something after it, \
-            unless digits stand on both sides. The name starts at that word, with the word before it \
+            unless digits stand on both sides or the word is an address (all of it, without the quotes \
+            and punctuation around it, matches addressPattern, in any case). The name starts at that word, with the word before it \
             when that is one of leads (compared folded, letters and digits only); further words that \
             name a code go on with it, and so do up to mostWordsBetween other words, joiners at its end \
             left out. A word looks like a code when, without the quotes before it and the punctuation \
@@ -248,8 +289,10 @@ struct CodesInTextVectorsTests {
             digit and is the last on its line, or has , ; or . after it. When it is neither, or when it \
             is a word of two characters or more ending in ":", or names a code and has no digit, that \
             name has no value. Without a separator the first word that looks like a code is the value. Never \
-            a value, with a separator or without: a day (d.m.y with . / or -, or any part of a day \
-            written in the line, in words too), a time (h:mm), a year 19xx or 20xx after one of \
+            a value, with a separator or without: any part of a masked card number (a match of \
+            maskedCardNumberPattern in the text, over the spaces between words), an address, a day (d.m.y or y.m.d with . / or -, only \
+            one the calendar has, in a year from 1900 to 2200, so 12-34-56 is a code; or any part of a \
+            day written in the line, in words too), a time (h:mm), a year 19xx or 20xx after one of \
             beforeAYear or monthNames (the word before it, compared folded), a number followed by one of moneyWords, against it or as the next word, "de" \
             between them left out, any part of a phone number written in the line, one that starts with \
             + or 0. Four to eight digits with nothing between them are never a day or a phone number on \
@@ -261,15 +304,18 @@ struct CodesInTextVectorsTests {
             without one, or when more than mostWordsBetween other words come first. The label is the \
             text from the name's first word to its last, the punctuation at its end left out, its \
             first letter a capital; the value the text where it stands. Reading goes on after the \
-            value, or after the code's word when none was found. The label ends before its first \
-            digit (a code's word with digits glued to it keeps the letters before them), and a find \
+            value, or after the code's word when none was found. A word that is part of a masked card number isn't \
+            counted among the other words. The label ends before its first \
+            digit or masked card number (a code's word with digits glued to it keeps the letters before them), and a find \
             whose label, compared letters and digits only, holds its value is left out. wholeValues: \
             a row named as a code's is one whatever its value looks like, unless all of the value, \
-            trimmed, is mark, a day, a time, an amount with its currency or a phone number, read the \
+            trimmed, is mark, a masked card number, an address, a day, a time, an amount with its currency or a phone number, read the \
             same way.
             """,
             "source": "ios/DosarCuSina/Services/Security/CodesInText.swift (CodesInText.find)",
             "writtenBy": "ios/DosarCuSinaTests/CodesInTextVectorsTests.swift",
+            "addressPattern": .string(CodesInText.addressPattern),
+            "maskedCardNumberPattern": .string(PaymentCardNumbers.maskedPattern),
             "leads": .array(CodesInText.leads.map(JSONValue.string)),
             "identifierNames": .array(CodesInText.identifierNames.map(JSONValue.string)),
             "joiners": .array(CodesInText.joiners.map(JSONValue.string)),

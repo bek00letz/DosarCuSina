@@ -1,6 +1,7 @@
 package com.ar.dosarcusina.core.text
 
 import com.ar.dosarcusina.core.capture.RomanianFieldExtractor
+import com.ar.dosarcusina.core.capture.printedCalendarDay
 import com.ar.dosarcusina.core.subscriptions.SubscriptionCode
 import com.ar.dosarcusina.core.values.RomanianNumber
 import com.ar.dosarcusina.core.values.RomanianText
@@ -27,20 +28,27 @@ import com.ar.dosarcusina.core.wording.Word
  *    any other word counts too when it stands alone: the last on its line, or before „,” „;” or „.” („Parola:
  *    casa”, never „Alarmă: instalată de firmă”). A word there that ends in „:”, or that names a code itself
  *    and has no digit, starts a name of its own („Parole:”, then „Wi-Fi: Soare2024”).
- * 3. **Never** a day („12.05.2024”, „12 mai 2027”), a time („10:30”), a year after „în” or a month
- *    („revizie mai 2027”), an amount with its currency („1200 lei”, „1500 de lei”) or a phone number, by the
- *    app's own readers ([RomanianFieldExtractor], [RomanianNumber.statesMoney]). Four to eight digits with
- *    nothing between them are never read as a day or a phone („PIN 120527”).
+ * 3. **Never** a day the calendar has („12.05.2024”, „12 mai 2027”; „12-34-56” is no day, so it is a code), a
+ *    whole web or email address („www.exemplu.ro”, „nume@exemplu.ro”), a time („10:30”), a year after „în” or
+ *    a month („revizie mai 2027”), an amount with its currency („1200 lei”, „1500 de lei”) or a phone number,
+ *    by the app's own readers ([RomanianFieldExtractor], [RomanianNumber.statesMoney]). Four to eight digits
+ *    with nothing between them are never read as a day or a phone („PIN 120527”).
  * 4. **Nothing** when the name's line ends in a sentence, or when more than [MOST_WORDS_BETWEEN] words come
  *    first.
  *
  * The [mark] left where a kept code stood is never a value nor part of a name: a name it stands after is done
  * („Parola Wi-Fi: (cod secret)”).
  *
- * A word with „:” or „=” inside is two words there („PIN:1234”), unless digits stand on both sides („10:30”).
- * Quotes and a pair of brackets around the value, and „,” „;” „.” „)” after it, stay in the text. The name
- * never holds a digit, which may be part of a code, and a name that would hold the value finds nothing. A
- * value an identifier's name stands before is the identifier's („PIN și cod client: 12345678”,
+ * A word with „:” or „=” inside is two words there („PIN:1234”), unless digits stand on both sides („10:30”)
+ * or the word is an address („https://exemplu.ro”). Quotes and a pair of brackets around the value, and
+ * „,” „;” „.” „)” after it, stay in the text.
+ *
+ * A card number the app masked („•••• 1111”, by the mask's own rule, [PaymentCardNumbers.MASKED_PATTERN]) is
+ * never a value either: its digits are the card's. It is passed over where it says which card a code is for
+ * („PIN card •••• 1111: 0000”): it counts as none of the words before the value, and the name ends before it.
+ *
+ * The name never holds a digit, which may be part of a code, and a name that would hold the value finds
+ * nothing. A value an identifier's name stands before is the identifier's („PIN și cod client: 12345678”,
  * [identifierNames]).
  */
 @Suppress("TooManyFunctions") // One rule, each part of it with a name.
@@ -76,6 +84,15 @@ object CodesInText {
     /** Symbols that make a word among letters look like a code („Casa#1”, „soare!mare”). */
     const val VALUE_SYMBOLS = "!@#$%^&*_+?~"
 
+    /**
+     * All of a web address (one that starts with „www.” or a scheme such as „https:”) or an email address,
+     * whatever its capitals, with „<” and „>” around it and a separator after it left in. A word that only has an
+     * „@” or a dot in it may be a password („soare@mare”, „soare.mare”).
+     */
+    const val ADDRESS_PATTERN = """^<?(?:[a-z0-9._%+\-]+@(?:[a-z0-9\-]+\.)+[a-z]{2,}|""" +
+        """(?:[a-z][a-z0-9+.\-]*://[a-z0-9\-]+(?:\.[a-z0-9\-]+)*|""" +
+        """www\.(?:[a-z0-9\-]+\.)+[a-z]{2,})(?::\d+)?(?:[/?#]\S*)?)>?[:=]?\z"""
+
     /** How many words other than a code's may stand between its word and the value. */
     const val MOST_WORDS_BETWEEN = 3
 
@@ -92,7 +109,7 @@ object CodesInText {
         identifierNames.map { RomanianText.Keyword(it, RomanianText.WordMatch.WORD) }
     }
 
-    private val day = UnicodePattern.compile("""\d{1,4}[./\-]\d{1,2}[./\-]\d{1,4}""")
+    private val threeGroups = UnicodePattern.compile("""(\d{1,4})[./\-](\d{1,2})[./\-](\d{1,4})""")
     private val time = UnicodePattern.compile("""\d{1,2}:\d{2}""")
     private val year = UnicodePattern.compile("""(19|20)\d\d""")
     private val unbroken = UnicodePattern.compile("""\d{4,8}""")
@@ -133,16 +150,17 @@ object CodesInText {
         found.sortedByDescending { it.start }.fold(text) { left, code -> left.replaceRange(code.start, code.end, mark) }
 
     /**
-     * Whether [value], all that a row named as a code's holds, can be one: not a day, a time, an amount with its
-     * currency or a phone number, nor the [mark] of a code kept before.
+     * Whether [value], all that a row named as a code's holds, can be one: not a day, a time, an address, an amount
+     * with its currency, a phone number or a card number the app masked, nor the [mark] of a code kept before.
      */
     fun canBeACode(value: String): Boolean {
         val whole = TextRules.trimming(value, TextRules::isWhitespaceOrNewline)
         val words = Token.words(whole)
         val isWithDe = words.size > 2 && RomanianText.fold(words[words.lastIndex - 1]) == "de"
         val amount = if (isWithDe) words.dropLast(2) + words.last() else words
-        val isSomethingElse = whole == mark || isADayOrATime(whole) ||
-            RomanianNumber.statesMoney(amount.joinToString(" ")) || whole.indices in daysAndPhones(whole)
+        val isSomethingElse = whole == mark || isADayOrATime(whole) || isAnAddress(whole) ||
+            RomanianNumber.statesMoney(amount.joinToString(" ")) || whole.indices in daysAndPhones(whole) ||
+            whole.indices in maskedCardNumbers(whole)
         return !isSomethingElse
     }
 
@@ -174,13 +192,13 @@ object CodesInText {
 
     /**
      * Reads on from the word at [index] for the value of a name that ends before [nameEnd]: [separated] once
-     * a separator stood before it, [between] words that name no code so far. A name that comes to [mark] is
-     * done: its code was kept already.
+     * a separator stood before it, [between] words that name no code so far (a masked card number counts as
+     * none). A name that comes to [mark] is done: its code was kept already.
      */
     private tailrec fun read(index: Int, nameEnd: Int, separated: Boolean, between: Int, tokens: List<Token>): Value? {
         val token = tokens.getOrNull(index)?.takeUnless { it.holdsTheMark } ?: return null
         val names = !separated && token.namesACode
-        val others = if (names) between else between + 1
+        val others = if (names || token.isOfAMaskedCardNumber) between else between + 1
         return when {
             separated -> valueAt(index, tokens, afterSeparator = true)?.let { Value(index, it, nameEnd) }
             token.line != tokens[index - 1].line -> null
@@ -241,16 +259,21 @@ object CodesInText {
     }
 
     /**
-     * Whether [piece], in the word at [index], says something other than a code wherever it stands: a day, a
-     * time, a year after a word that makes it one, an amount with its currency, a phone number, or a part of
-     * one of them.
+     * Whether [piece], in the word at [index], says something other than a code wherever it stands: a masked
+     * card number, an address, a day, a time, a year after a word that makes it one, an amount with its
+     * currency, a phone number, or a part of one of them.
      */
     private fun isSomethingElse(piece: Piece, index: Int, tokens: List<Token>): Boolean {
+        if (tokens[index].isOfAMaskedCardNumber || isAnAddress(piece.text)) return true
         if (piece.characters.none(TextRules::isNumber)) return false
         return isAMoment(piece.text, tokens[index - 1]) ||
             statesMoney(piece, index, tokens) ||
             isPartOfADayOrAPhone(piece, tokens[index])
     }
+
+    /** Where the card numbers the app masked stand in [text], their last digits included. */
+    private fun maskedCardNumbers(text: String): List<IntRange> =
+        TextPattern.matches(PaymentCardNumbers.MASKED_PATTERN, text).map { it.range }
 
     /** „1200 lei”, „1500 de lei”, „350€”: the number and the word after it, „de” between them left out. */
     private fun statesMoney(piece: Piece, index: Int, tokens: List<Token>): Boolean {
@@ -281,7 +304,24 @@ object CodesInText {
     }
 
     /** „12.05.2024” or „10:30”, and nothing else. */
-    private fun isADayOrATime(text: String): Boolean = day.matcher(text).matches() || time.matcher(text).matches()
+    private fun isADayOrATime(text: String): Boolean = isADay(text) || time.matcher(text).matches()
+
+    /**
+     * Whether three groups of digits are a day the calendar has, in a year a document prints: as capture reads
+     * one („12.05.2024”), or with the year first („2024/05/12”). Any others may be a code („12-34-56”).
+     */
+    private fun isADay(text: String): Boolean {
+        val groups = threeGroups.matcher(text).takeIf { it.matches() } ?: return false
+        val (first, month, last) = (1..groups.groupCount()).map { groups.group(it).orEmpty() }
+        return if (first.length == YEAR_DIGITS && last.length <= DAY_DIGITS) {
+            printedCalendarDay(first.toInt(), month.toInt(), last.toInt()) != null
+        } else {
+            RomanianFieldExtractor.dates(text, 0).any { it.range == text.indices }
+        }
+    }
+
+    /** Whether [text] is all of a web or email address ([ADDRESS_PATTERN]). */
+    private fun isAnAddress(text: String): Boolean = TextPattern.first(ADDRESS_PATTERN, text) != null
 
     /** A day, a time, or a year after a word or a month that makes it one („în 2024”, „mai 2027”). */
     private fun isAMoment(text: String, previous: Token): Boolean {
@@ -298,14 +338,18 @@ object CodesInText {
 
     /**
      * The name in the text's words up to the first digit, which may be part of a code („PIN 2: 0000” and
-     * „PIN2: 0000” are both „PIN”).
+     * „PIN2: 0000” are both „PIN”), or to a card number the app masked.
      */
     private fun label(text: String, tokens: List<Token>): String {
-        val name = TextRules.characters(text.substring(tokens.first().start, tokens.last().end))
+        val words = text.substring(tokens.first().start, tokens.last().end)
+        val name = TextRules.characters(words.substringBefore(PaymentCardNumbers.MASK))
             .takeWhile { !TextRules.isNumber(it) }
             .dropLastWhile { it in AFTER_A_NAME || isSpace(it) }
         return name.firstOrNull()?.uppercase().orEmpty() + name.drop(1).joinToString("")
     }
+
+    private const val YEAR_DIGITS = 4
+    private const val DAY_DIGITS = 2
 
     /** What is left out of a name's end. */
     private const val AFTER_A_NAME = ":=,.;-–("
@@ -324,8 +368,8 @@ object CodesInText {
         val end: Int = start + text.length
     }
 
-    /** A line of the [source] text: which it is, and where it starts. */
-    private class Line(val source: String, val number: Int, val start: Int)
+    /** A line of the [source] text: which it is, where it starts, and the text's masked [cardNumbers]. */
+    private class Line(val source: String, val number: Int, val start: Int, val cardNumbers: List<IntRange>)
 
     /**
      * A word of the text, apart from the next by spaces, with the line it is on. The [mark] of a code kept
@@ -338,6 +382,9 @@ object CodesInText {
         val text: String = characters.joinToString("")
         val end: Int = start + text.length
         val holdsTheMark: Boolean by lazy { mark in text }
+
+        /** Whether it is, or holds, a part of a card number the app masked: its dots or its last digits. */
+        val isOfAMaskedCardNumber: Boolean = on.cardNumbers.any { it.first < end && start <= it.last }
         val namesACode: Boolean by lazy { CodeWords.namesACode(text) }
 
         /** The letters it starts with, or its first character when that is none: „lei” of „lei/lună”, „€”. */
@@ -399,13 +446,15 @@ object CodesInText {
             fun split(text: String): List<Token> {
                 val tokens = mutableListOf<Token>()
                 val word = mutableListOf<String>()
-                var line = Line(text, 0, 0)
+                var line = Line(text, 0, 0, maskedCardNumbers(text))
                 var at = 0
                 for (piece in pieces(text)) {
                     if (isSpace(piece)) {
                         tokens += parts(at, word, line)
                         word.clear()
-                        if (piece in lineEnds) line = Line(text, line.number + 1, at + piece.length)
+                        if (piece in lineEnds) {
+                            line = Line(text, line.number + 1, at + piece.length, line.cardNumbers)
+                        }
                     } else {
                         word += TextRules.characters(piece)
                     }
@@ -424,7 +473,7 @@ object CodesInText {
 
             /**
              * The word [characters] that ends at [end], cut after its first „:” or „=” that has something after
-             * it, unless digits stand on both sides.
+             * it, unless digits stand on both sides or the word is an address („https://exemplu.ro”).
              */
             private fun parts(end: Int, characters: List<String>, line: Line): List<Token> {
                 if (characters.isEmpty()) return emptyList()
@@ -433,7 +482,8 @@ object CodesInText {
                 val cut = (0 until word.lastIndex).firstOrNull { index ->
                     val before = word.getOrNull(index - 1).orEmpty()
                     word[index] in PARTS_A_WORD && !(TextRules.isNumber(before) && TextRules.isNumber(word[index + 1]))
-                } ?: return listOf(Token(start, word, line))
+                }?.takeUnless { isAnAddress(Token(start, word, line).value?.text.orEmpty()) }
+                    ?: return listOf(Token(start, word, line))
                 val name = word.take(cut + 1)
                 return listOf(
                     Token(start, name, line),
