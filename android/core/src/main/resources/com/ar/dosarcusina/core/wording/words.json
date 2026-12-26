@@ -1305,6 +1305,7 @@
    "În altă țară": {"name": "app_in_alta_tara_e46fa5", "args": [], "text": "În altă țară"},
    "În codul de jos al documentului scrie: %@": {"name": "app_in_codul_de_jos_al_documentului_6a096c", "args": ["text"], "text": "În codul de jos al documentului scrie: %1$s"},
    "În curând": {"name": "app_in_curand_364eee", "args": [], "text": "În curând"},
+   "În dosar ai deja: %@": {"name": "app_in_dosar_ai_deja_x_e97721", "args": ["text"], "text": "În dosar ai deja: %1$s"},
    "În fiecare an": {"name": "app_in_fiecare_an_6adaf0", "args": [], "text": "În fiecare an"},
    "În fiecare an, %@": {"name": "app_in_fiecare_an_x_1c3b26", "args": ["text"], "text": "În fiecare an, %1$s"},
    "În fiecare lună": {"name": "app_in_fiecare_luna_d39470", "args": [], "text": "În fiecare lună"},

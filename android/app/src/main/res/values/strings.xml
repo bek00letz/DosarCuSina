@@ -1749,6 +1749,8 @@
     <!-- iOS: În codul de jos al documentului scrie: %@ -->
     <string name="app_in_codul_de_jos_al_documentului_6a096c">În codul de jos al documentului scrie: %1$s</string>
     <string name="app_in_curand_364eee">În curând</string>
+    <!-- iOS: În dosar ai deja: %@ -->
+    <string name="app_in_dosar_ai_deja_x_e97721">În dosar ai deja: %1$s</string>
     <string name="app_in_fiecare_an_6adaf0">În fiecare an</string>
     <!-- iOS: În fiecare an, %@ -->
     <string name="app_in_fiecare_an_x_1c3b26">În fiecare an, %1$s</string>
