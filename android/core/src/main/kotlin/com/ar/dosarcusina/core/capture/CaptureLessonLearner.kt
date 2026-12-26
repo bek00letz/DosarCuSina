@@ -171,12 +171,16 @@ object CaptureLessonLearner {
     fun isLabelShaped(label: String): Boolean {
         val words = RomanianText.words(label)
         if (words.size !in 1..LONGEST_LABEL) return false
-        if (label.any(::isNoLabels) || words.none { it.length >= 2 }) return false
+        if (holdsAValue(label) || words.none { it.length >= 2 }) return false
         return !PaymentCardNumbers.containsCardNumber(label) && !SearchPrivacy.containsCnpShaped(label)
     }
 
-    /** Whether a character belongs to a value, never to a label: a digit, or an email address's @. */
-    private fun isNoLabels(character: Char): Boolean = character.isDigit() || character == '@'
+    /** Whether [text] holds what belongs to a value, never to a label: a digit, „²” too, or an email address's @. */
+    private fun holdsAValue(text: String): Boolean =
+        TextRules.characters(text).any { TextRules.isNumber(it) || it == "@" }
+
+    /** Whether [character] is part of a word or a number, as the iPhone app's `isLetter` and `isNumber` read one. */
+    private fun isWordPart(character: String): Boolean = TextRules.isLetter(character) || TextRules.isNumber(character)
 
     fun personalWords(values: Map<String, CaptureValue>): Set<String> =
         words(values.filterKeys { it !in issuerFields }.values.mapNotNull { it.text })
@@ -207,11 +211,14 @@ object CaptureLessonLearner {
             val printed = original.split(notLetters).filter { it.firstOrNull()?.isUpperCase() == true }
             val emails = original.split(spaces).filter { '@' in it }
             val beside = lexicon.buyerLabels.map { "$it:" }.filter { it in folded }
-                .map { label -> folded.substringAfter(label).takeWhile { !it.isDigit() } }
+                .map { label -> upToANumber(folded.substringAfter(label)) }
             words(printed + emails + beside)
         }
         return names - known
     }
+
+    private fun upToANumber(text: String): String =
+        TextRules.characters(text).takeWhile { !TextRules.isNumber(it) }.joinToString("")
 
     fun label(value: CaptureValue, key: String, text: CaptureText, window: DateWindow): String? {
         val found = places(value, key, text, window).mapNotNull { labelAt(it, text) }
@@ -253,7 +260,7 @@ object CaptureLessonLearner {
         }
         val wanted = target.toList()
         if (marks.size < wanted.size) return emptyList()
-        fun standsApart(idx: Int?): Boolean = idx == null || !line[idx].isLetterOrDigit()
+        fun standsApart(idx: Int?): Boolean = idx == null || !isWordPart(line[idx].toString())
         return (0..(marks.size - wanted.size)).mapNotNull { offset ->
             val matches = wanted.indices.all { k -> marks[offset + k].first == wanted[k] }
             if (!matches) return@mapNotNull null
@@ -268,7 +275,7 @@ object CaptureLessonLearner {
     private fun labelAt(place: Place, text: CaptureText): String? {
         val before = text.folded[place.line].substring(0, place.start)
         return when {
-            before.any { it.isLetterOrDigit() } -> printedOn(place.line, place.start, text)
+            TextRules.characters(before).any(::isWordPart) -> printedOn(place.line, place.start, text)
             text.boxes[place.line] == null -> {
                 val aboveIdx = place.line - 1
                 if (aboveIdx >= 0 && text.pages[aboveIdx] == text.pages[place.line]) {
@@ -297,7 +304,7 @@ object CaptureLessonLearner {
         val startIdx = afterLastValue(folded, endIdx)
         val slice = folded.substring(startIdx, endIdx)
         val words = RomanianText.words(slice)
-        if (words.size !in 1..LONGEST_LABEL || slice.any(::isNoLabels)) return null
+        if (words.size !in 1..LONGEST_LABEL || holdsAValue(slice)) return null
         val original = text.original[line]
         val printed = if (original.length == folded.length) {
             original.substring(startIdx, endIdx)
