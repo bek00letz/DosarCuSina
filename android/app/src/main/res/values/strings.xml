@@ -41,6 +41,9 @@
     <string name="app_x_nu_s_a_bifat_d92a8a">„%1$s” nu s-a bifat</string>
     <!-- iOS: „%@” păstrează un număr de card întreg. Păstrez doar ultimele patru cifre? -->
     <string name="app_x_pastreaza_un_numar_de_card_0287da">„%1$s” păstrează un număr de card întreg. Păstrez doar ultimele patru cifre?</string>
+    <!-- iOS: „%@”: %@ -->
+    <string name="app_x_x_fa7429">„%1$s”: %2$s</string>
+    <string name="app_cod_secret_38a642">(cod secret)</string>
     <!-- iOS: %@ -->
     <string name="app_x_ee17b0">%1$s</string>
     <!-- iOS: %@ – %@ -->
@@ -179,11 +182,29 @@
         <item quantity="few">%1$,d categorii ascunse</item>
         <item quantity="other">%1$,d de categorii ascunse</item>
     </plurals>
+    <!-- iOS: %lld coduri -->
+    <plurals name="app_n_coduri_039c08">
+        <item quantity="one">un cod</item>
+        <item quantity="few">%1$,d coduri</item>
+        <item quantity="other">%1$,d de coduri</item>
+    </plurals>
+    <!-- iOS: %lld coduri de păstrat ca secrete -->
+    <plurals name="app_n_coduri_de_pastrat_ca_secrete_e94161">
+        <item quantity="one">un cod de păstrat ca secret</item>
+        <item quantity="few">%1$,d coduri de păstrat ca secrete</item>
+        <item quantity="other">%1$,d de coduri de păstrat ca secrete</item>
+    </plurals>
     <!-- iOS: %lld coduri din copie nu au intrat în dosar; ce aveai pe telefon a rămas. -->
     <plurals name="app_n_coduri_din_copie_nu_au_intrat_e05df9">
         <item quantity="one">Un cod din copie nu a intrat în dosar; ce aveai pe telefon a rămas.</item>
         <item quantity="few">%1$,d coduri din copie nu au intrat în dosar; ce aveai pe telefon a rămas.</item>
         <item quantity="other">%1$,d de coduri din copie nu au intrat în dosar; ce aveai pe telefon a rămas.</item>
+    </plurals>
+    <!-- iOS: %lld coduri într-o notă. Scoate-le din notă: aici nu pot fi păstrate ca secrete. -->
+    <plurals name="app_n_coduri_intr_o_nota_scoate_le_42005c">
+        <item quantity="one">un cod într-o notă. Scoate-l din notă: aici nu poate fi păstrat ca secret.</item>
+        <item quantity="few">%1$,d coduri într-o notă. Scoate-le din notă: aici nu pot fi păstrate ca secrete.</item>
+        <item quantity="other">%1$,d de coduri într-o notă. Scoate-le din notă: aici nu pot fi păstrate ca secrete.</item>
     </plurals>
     <!-- iOS: %lld coduri sunt în secțiuni pe care copia nu le are; rămân doar în copia păstrată acum. -->
     <plurals name="app_n_coduri_sunt_in_sectiuni_pe_354c9d">
@@ -463,7 +484,9 @@
     <string name="app_ai_un_termen_luna_viitoare_d6c6f3">Ai un termen luna viitoare</string>
     <string name="app_ai_un_termen_maine_f5fd88">Ai un termen mâine</string>
     <string name="app_ai_vazut_cum_ajunge_aici_o_788b02">Ai văzut cum ajunge aici o factură. Datele de pe ea nu sunt reale.</string>
+    <string name="app_aici_nu_le_pot_pastra_ca_secrete_11efd3">Aici nu le pot păstra ca secrete: codurile secrete stau în Date importante, într-o secțiune.</string>
     <string name="app_aici_nu_se_noteaza_vizite_564c79">Aici nu se notează vizite</string>
+    <string name="app_aici_nu_l_pot_pastra_ca_secret_723308">Aici nu-l pot păstra ca secret: codurile secrete stau în Date importante, într-o secțiune.</string>
     <string name="app_ajutor_8c80ef">Ajutor</string>
     <string name="app_al_cui_e_e03f7b">Al cui e?</string>
     <string name="app_al_cui_este_e016af">Al cui este</string>
@@ -567,6 +590,8 @@
     <string name="app_am_gasit_ceva_de_corectat_788c1e">Am găsit ceva de corectat</string>
     <string name="app_am_golit_lista_fc0357">Am golit lista.</string>
     <string name="app_am_inteles_d6cd73">Am înțeles</string>
+    <!-- iOS: Am păstrat %@ ca %@, în Date importante. -->
+    <string name="app_am_pastrat_x_ca_x_in_date_a3bd01">Am păstrat %1$s ca %2$s, în Date importante.</string>
     <string name="app_am_pastrat_doar_documentul_fara_48c493">Am păstrat doar documentul, fără ce e în jur.</string>
     <string name="app_am_pastrat_nota_a9feba">Am păstrat nota.</string>
     <!-- iOS: Am pornit din nou „%@”. -->
@@ -1045,6 +1070,7 @@
     <string name="app_cod_loc_de_consum_pod_1a3508">Cod loc de consum (POD)</string>
     <string name="app_cod_loc_de_consum_energie_pod_24013f">Cod loc de consum energie (POD)</string>
     <string name="app_cod_loc_de_consum_gaze_clc_211e1f">Cod loc de consum gaze (CLC)</string>
+    <string name="app_cod_secret_b20a2d">cod secret</string>
     <string name="app_cod_secret_f99a17">Cod secret</string>
     <string name="app_codul_dbba92">Codul</string>
     <!-- iOS: Codul a fost scris pe alt dispozitiv. Deschide aplicația pe el, apoi încearcă din nou aici peste câteva minute. Dacă tot nu se deschide, pornește Parole în iCloud pe ambele, din Configurări. · Android says it differently: Android has no iCloud Keychain sync; a sealed secret from another device can't be opened here and is re-entered in Editează. -->
@@ -1060,7 +1086,9 @@
     <string name="app_codul_trebuie_scris_din_nou_4f43ea">Codul trebuie scris din nou: codurile nu se păstrează în ciornă.</string>
     <string name="app_coduri_be2962">Coduri</string>
     <string name="app_coduri_de_abonament_9709e9">Coduri de abonament</string>
+    <string name="app_coduri_in_note_4b436f">Coduri în note</string>
     <string name="app_coduri_pin_de9850">Coduri PIN</string>
+    <string name="app_coduri_secrete_c7f518">coduri secrete</string>
     <string name="app_coduri_numere_si_tot_ce_cauti_ab3494">Coduri, numere și tot ce cauți des.</string>
     <string name="app_codurile_pin_au_de_obicei_doar_bdedbe">Codurile PIN au de obicei doar cifre.</string>
     <string name="app_combustibil_fa8873">Combustibil</string>
@@ -1130,6 +1158,7 @@
     <string name="app_copiat_se_sterge_singur_din_276487">Copiat. Se șterge din memorie când revii în aplicație.</string>
     <string name="app_copiaza_a35a38">Copiază</string>
     <string name="app_copie_de_siguranta_6b599e">Copie de siguranță</string>
+    <string name="app_copiile_de_siguranta_facute_ba805a">Copiile de siguranță făcute înainte păstrează notele cum erau.</string>
     <string name="app_corecteaza_afc987">Corectează</string>
     <string name="app_corecteaza_citirea_veche_b7c719">Corectează citirea veche</string>
     <string name="app_corecteaza_sau_elimina_randul_3a2982">Corectează sau elimină rândul</string>
@@ -1510,6 +1539,7 @@
     <string name="app_fa_o_copie_de_siguranta_13c483">Fă o copie de siguranță</string>
     <string name="app_fa_o_copie_de_siguranta_a_0cd063">Fă o copie de siguranță a dosarului.</string>
     <string name="app_fa_o_poza_politei_ca_s_o_ai_la_151113">Fă o poză poliței, ca s-o ai la îndemână.</string>
+    <string name="app_fa_l_cod_secret_191f94">Fă-l cod secret</string>
     <string name="app_fa_le_pe_toate_cc7f98">Fă-le pe toate</string>
     <string name="app_fa_o_din_nou_de_aici_d7ee6d">Fă-o din nou de aici.</string>
     <string name="app_factura_3c4b20">factura</string>
@@ -2076,6 +2106,8 @@
     <!-- iOS: Nota %lld din 5 -->
     <string name="app_nota_n_din_5_ebac33">Nota %1$,d din 5</string>
     <string name="app_nota_intra_in_stelele_celui_care_797930">Nota intră în stelele celui care a lucrat.</string>
+    <!-- iOS: Nota pare să aibă %@: %@. -->
+    <string name="app_nota_pare_sa_aiba_x_x_b1cd1b">Nota pare să aibă %1$s: %2$s.</string>
     <!-- iOS: Notat pe %@ -->
     <string name="app_notat_pe_x_533d0e">Notat pe %1$s</string>
     <string name="app_note_d8da2c">Note</string>
@@ -2152,6 +2184,7 @@
     <string name="app_nu_e_in_dosar_fara_rca_valabil_1c7678">Nu e în dosar. Fără RCA valabil nu ai voie să ieși cu mașina.</string>
     <string name="app_nu_e_in_dosar_pentru_drumul_adcdf1">Nu e în dosar. Pentru drumul acesta ai nevoie de pașaport. Adaugă-l cu o poză și verific până când e bun.</string>
     <string name="app_nu_e_inca_in_dosar_9dcfee">Nu e încă în dosar</string>
+    <string name="app_nu_e_un_cod_e5bb85">Nu e un cod</string>
     <string name="app_nu_esti_conectat_la_icloud_27902f">Nu ești conectat la iCloud</string>
     <string name="app_nu_esti_conectat_la_internet_8800aa">Nu ești conectat la internet. Citirea de pe telefon merge în continuare.</string>
     <string name="app_nu_mai_amana_1bb4a0">Nu mai amâna</string>
@@ -2171,6 +2204,7 @@
     <string name="app_nu_stiu_ce_cetatenie_are_6672d2">Nu știu ce cetățenie are titularul. Mută actele la persoana lor și spune-mi ce cetățenie are.</string>
     <string name="app_nu_stiu_pana_cand_e_valabil_cae090">Nu știu până când e valabil. Adaugă data de expirare.</string>
     <string name="app_nu_stiu_pana_cand_e_valabila_8f3113">Nu știu până când e valabilă. Adaugă termenul poliței.</string>
+    <string name="app_nu_sunt_coduri_504e43">Nu sunt coduri</string>
     <!-- iOS: Nu sunt în dosar. Acolo merge oricare, dacă e valabil și la %@ după ce te întorci. Adaugă-l cu o poză și verific. -->
     <string name="app_nu_sunt_in_dosar_acolo_merge_24d3c0">Nu sunt în dosar. Acolo merge oricare, dacă e valabil și la %1$s după ce te întorci. Adaugă-l cu o poză și verific.</string>
     <string name="app_nu_sunt_in_dosar_adauga_unul_327754">Nu sunt în dosar. Adaugă unul dintre ele cu o poză și verific până când e valabil.</string>
@@ -2333,12 +2367,15 @@
     <!-- iOS: Păstrată pe %@, la %@ -->
     <string name="app_pastrata_pe_x_la_x_c68f71">Păstrată pe %1$s, la %2$s</string>
     <string name="app_pastreaza_461a2f">Păstrează</string>
+    <string name="app_pastreaza_ca_secrete_b7b04d">Păstrează ca secrete</string>
     <string name="app_pastreaza_ce_am_scris_f0acae">Păstrează ce am scris</string>
     <string name="app_pastreaza_ce_era_66e8de">Păstrează ce era</string>
     <string name="app_pastreaza_o_copie_si_treci_59bf76">Păstrează o copie și treci</string>
     <string name="app_pastreaza_protectiile_b9d18f">Păstrează protecțiile</string>
     <string name="app_pastreaza_si_poza_cardului_0546f9">Păstrează și poza cardului</string>
     <string name="app_pastreaza_si_poza_documentului_719031">Păstrează și poza documentului</string>
+    <string name="app_pastreaza_l_ca_cod_secret_237bac">Păstrează-l ca cod secret</string>
+    <string name="app_pastreaza_le_ca_coduri_secrete_5765d3">Păstrează-le ca coduri secrete</string>
     <string name="app_pastrez_doar_banca_tipul_3a05c6">Păstrez doar banca, tipul cardului, ultimele 4 cifre și data expirării. Poza și numărul întreg nu se păstrează.</string>
     <!-- iOS: Păstrezi „%@” ca a ta? -->
     <string name="app_pastrezi_x_ca_a_ta_9c2f3a">Păstrezi „%1$s” ca a ta?</string>
@@ -2557,6 +2594,9 @@
     <string name="app_ramase_fara_sectiune_0aac60">Rămase fără secțiune</string>
     <string name="app_rand_nou_d25e71">Rând nou</string>
     <string name="app_randul_de_pe_factura_417151">Rândul de pe factură</string>
+    <!-- iOS: Rândul pare să aibă %@: %@. -->
+    <string name="app_randul_pare_sa_aiba_x_x_7e727e">Rândul pare să aibă %1$s: %2$s.</string>
+    <string name="app_randul_pare_un_cod_90484b">Rândul pare un cod.</string>
     <!-- iOS: Rândurile adună %@. Dacă e totalul, lasă câmpul gol. -->
     <string name="app_randurile_aduna_x_daca_e_totalul_8f50f9">Rândurile adună %1$s. Dacă e totalul, lasă câmpul gol.</string>
     <string name="app_rapel_antitetanos_9392ca">Rapel antitetanos</string>
@@ -2751,6 +2791,8 @@
     <!-- iOS: Secțiune nouă în %@ -->
     <string name="app_sectiune_noua_in_x_ebca07">Secțiune nouă în %1$s</string>
     <string name="app_sectiune_protejata_9c301a">Secțiune protejată</string>
+    <!-- iOS: Secțiune protejată: %@ -->
+    <string name="app_sectiune_protejata_x_95237a">Secțiune protejată: %1$s</string>
     <string name="app_sectiune_stearsa_ebdaac">Secțiune ștearsă</string>
     <string name="app_sectiunea_607eaf">Secțiunea</string>
     <string name="app_sectiunea_aleasa_nu_mai_exista_28c8da">Secțiunea aleasă nu mai există. Alege alta.</string>

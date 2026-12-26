@@ -321,6 +321,23 @@ class AssetActions(
         }.receipt
     }
 
+    /**
+     * Keeps what [place] holds as „Cod secret” rows under its section's Date importante, sealed, in one
+     * undoable step: each code found in the text becomes a row named in the text's words and leaves the
+     * text, a short mark where it stood; a row named as a code's becomes a secret row itself. What the place
+     * holds is read again as the step opens: when it no longer reads as it did when its offer was shown
+     * ([shown], the place's [CodePlace.reading] then), nothing changes ([CodeKeepingError]).
+     */
+    fun keepCodes(place: CodePlace, shown: CodePlace.Reading): UndoReceipt {
+        val view = snapshot()
+        // Every question first, before anything is written (`StepQuestion`).
+        ExampleOwnership.requireReal(view, CodeKeeping.section(place, shown, view), catalog)
+        return unit.performUndoable(now()) { step ->
+            CodeKeeping.section(place, shown, step)
+            CodeKeeping.keep(place, step, sealer)
+        }.receipt
+    }
+
     /** Sets or removes the section's photo (a pet, the car, a box on the binder), kept beside the database. */
     fun setPhoto(asset: Asset, photo: StoredFile?) = unit.perform(now = now()) { step ->
         val digest = photo?.let(step::keep)

@@ -38,7 +38,10 @@ import com.ar.dosarcusina.store.schema.Asset
 import com.ar.dosarcusina.store.schema.Obligation
 import com.ar.dosarcusina.store.schema.reminders
 import com.ar.dosarcusina.store.schema.snoozedUntil
+import com.ar.dosarcusina.store.sections.CodePlace
+import com.ar.dosarcusina.ui.dosar.CodeNotice
 import com.ar.dosarcusina.ui.dosar.DosarSnapshotQueries
+import com.ar.dosarcusina.ui.dosar.rememberCodeOffer
 import com.ar.dosarcusina.ui.ds.DSActionValueRow
 import com.ar.dosarcusina.ui.ds.DSCard
 import com.ar.dosarcusina.ui.ds.DSCenteredScroll
@@ -232,7 +235,7 @@ private fun ObligationDetailSections(
             modifier = Modifier.fillMaxWidth().padding(DSSpace.m),
             verticalArrangement = Arrangement.spacedBy(DSSpace.l),
         ) {
-            ObligationHeaderCard(obligation, dueDay, precision, today, shape)
+            ObligationHeaderCard(obligation, asset, dueDay, precision, today, shape)
             if (showReplacementCard) DocumentReplacementCard(onAddNewDocument = onAddReplacement)
             // How it repeats and when it reminds: while it runs, as on the iPhone.
             if (obligation.status == ObligationStatus.ACTIVE) {
@@ -249,6 +252,7 @@ private fun ObligationDetailSections(
 @Composable
 private fun ObligationHeaderCard(
     obligation: Obligation,
+    asset: Asset?,
     dueDay: CalendarDay,
     precision: DuePrecision,
     today: CalendarDay,
@@ -257,6 +261,9 @@ private fun ObligationHeaderCard(
     val rule = obligation.urgencyRule(LocalToday.current.zone, precision)
     val travelLines = DueWording.travelLines(dueDay, rule, today)
     val snoozedUntil = obligation.snoozedUntil?.takeIf { it > today }
+    val note = obligation.notes?.takeIf { it.isNotBlank() && !shape.replacesDocument }
+    val place = remember(obligation, asset) { CodePlace.DeadlineNote(obligation, asset) }
+    val holdsCode = rememberCodeOffer(place) != null
     DSCard {
         Column(verticalArrangement = Arrangement.spacedBy(DSSpace.s)) {
             ObligationStatusHeaderBadge(obligation, dueDay, precision, today, rule)
@@ -275,8 +282,11 @@ private fun ObligationHeaderCard(
                     Word.app("Amânat. Îți amintesc din nou pe %@.", Word.text(DosarFormat.longDay(until))).written(),
                 )
             }
-            obligation.notes?.takeIf { it.isNotBlank() && !shape.replacesDocument }?.let {
-                DSText(it, DSTextStyle.SUBHEADLINE)
+            if (note != null || holdsCode) {
+                Column {
+                    note?.let { DSText(it, DSTextStyle.SUBHEADLINE) }
+                    CodeNotice(place, Modifier.padding(top = DSSpace.s))
+                }
             }
         }
     }

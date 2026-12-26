@@ -56,6 +56,7 @@ struct DataRepairs {
         LostRecordsStep(),
         DecimalDoublesStep(),
         KitAndExtinguisherStep(),
+        CodesInNotesStep(),
     ]
 
     static func step(_ id: DataRepairStepID) -> any DataRepairStep {
@@ -81,6 +82,13 @@ struct DataRepairs {
         }
         let dismissed = ledger.dismissed
         return found.filter { !dismissed.contains($0.id) }
+    }
+
+    /// What one step finds now, leaving out what the owner chose to leave as it is. Changes nothing.
+    func detect(_ id: DataRepairStepID) throws -> [DataRepairFinding] {
+        var scan = DataRepairScan(context: context, calendar: calendar)
+        let dismissed = ledger.dismissed
+        return try Self.step(id).findings(&scan).filter { !dismissed.contains($0.id) }
     }
 
     /// Makes the approved changes, in one step: all of them, or none.
@@ -139,6 +147,7 @@ enum DataRepairStepID: String, CaseIterable, Sendable, Hashable {
     case lostRecords = "lost-records"
     case decimalDoubles = "decimal-doubles"
     case kitAndExtinguisher = "kit-and-extinguisher"
+    case codesInNotes = "codes-in-notes"
 }
 
 /// One thing a repair would change, in plain words, with what applying it needs.
@@ -206,6 +215,12 @@ struct DataRepairFinding: Identifiable, Hashable, Sendable {
         case lostRecord(LostRecordsStep.Lost)
         /// A car's kit deadline that also stood for its extinguisher: the extinguisher gets its own.
         case kitAndExtinguisher(kitID: UUID)
+        /// A section whose notes or ordinary rows hold codes: they are kept as its „Cod secret” rows.
+        /// `read`: what its places read when offered, in memory only (`CodesInNotesStep.read`).
+        case codesInNotes(sectionID: UUID, read: Int)
+        /// A note with a code on something no section holds (a deadline of the whole household, a
+        /// firm): only said, since there is nowhere to keep it.
+        case codeWithoutSection(recordID: UUID)
     }
 }
 
@@ -223,6 +238,8 @@ protocol DataRepairStep {
     /// What applying one of its findings says on its button: "Corectează", or a suggestion's own
     /// verb ("Mută").
     var applyTitle: String { get }
+    /// Said under its group of findings, when there is something they leave as it was.
+    var footnote: String? { get }
     /// Changes only how something is stored, never what it says: runs without asking.
     var runsByItself: Bool { get }
     func runByItself(in context: ModelContext) throws
@@ -235,6 +252,7 @@ protocol DataRepairStep {
 extension DataRepairStep {
     var isSuggestion: Bool { false }
     var applyTitle: String { String(localized: "Corectează", comment: "Applies one repair from the repair list.") }
+    var footnote: String? { nil }
     var runsByItself: Bool { false }
     func runByItself(in context: ModelContext) throws {}
     func findings(_ scan: inout DataRepairScan) throws -> [DataRepairFinding] { [] }

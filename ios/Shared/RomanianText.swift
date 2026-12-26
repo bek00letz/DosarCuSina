@@ -49,7 +49,7 @@ public enum RomanianText {
     }
 
     /// A keyword ready to look for in folded text, compiled once and used on many lines.
-    public struct Keyword {
+    public struct Keyword: Sendable {
         public let phrase: String
         private let regex: NSRegularExpression?
 
@@ -67,7 +67,7 @@ public enum RomanianText {
             let mode = match ?? .natural(for: RomanianText.fold(phrase))
             let ending = mode == .word ? #"(?!\p{L})"# : ""
             let pattern = #"(?<!\p{L})"# + parts.joined(separator: #"(?![\p{L}])[^\p{L}\p{N}]+"#) + ending
-            regex = try? NSRegularExpression(pattern: pattern)
+            regex = TextPattern.make(pattern)
         }
 
         /// Whether the keyword is in `folded`, which is already folded (`RomanianText.fold`).

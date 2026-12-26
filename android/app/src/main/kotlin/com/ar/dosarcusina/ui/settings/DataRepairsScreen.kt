@@ -159,6 +159,9 @@ private fun RepairGroupBlock(
                 )
             }
         }
+        DataRepairWording.footnote(group.group)?.let {
+            DSText(it, DSTextStyle.FOOTNOTE, color = DS.colors.secondaryLabel)
+        }
     }
 }
 

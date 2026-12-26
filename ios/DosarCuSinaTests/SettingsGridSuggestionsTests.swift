@@ -167,10 +167,11 @@ struct SettingsGridSuggestionsTests {
 
     // MARK: Suggestions
 
-    @Test func onlyThePlantAndKitStepsAreSuggestions() {
-        #expect(DataRepairs.steps.filter { $0.isSuggestion }.map { type(of: $0).id } == [.sectionsIntoTheirHome, .kitAndExtinguisher])
+    @Test func onlyThePlantKitAndCodeStepsAreSuggestions() {
+        #expect(DataRepairs.steps.filter { $0.isSuggestion }.map { type(of: $0).id } == [.sectionsIntoTheirHome, .kitAndExtinguisher, .codesInNotes])
         #expect(DataRepairs.step(.kitAndExtinguisher).applyTitle == "Adaugă")
         #expect(DataRepairs.step(.sectionsIntoTheirHome).applyTitle == "Mută")
+        #expect(DataRepairs.step(.codesInNotes).applyTitle == "Păstrează ca secrete")
         #expect(DataRepairs.step(.counterOutliers).applyTitle == "Corectează")
     }
 

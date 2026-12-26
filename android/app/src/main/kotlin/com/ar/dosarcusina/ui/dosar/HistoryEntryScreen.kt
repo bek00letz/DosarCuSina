@@ -44,6 +44,7 @@ import com.ar.dosarcusina.store.schema.HistoryEntry
 import com.ar.dosarcusina.store.schema.Provider
 import com.ar.dosarcusina.store.schema.ServiceItem
 import com.ar.dosarcusina.store.schema.keptBlueprints
+import com.ar.dosarcusina.store.sections.CodePlace
 import com.ar.dosarcusina.store.templates.behavior
 import com.ar.dosarcusina.ui.ds.DS
 import com.ar.dosarcusina.ui.ds.DSButtonRole
@@ -141,7 +142,7 @@ private fun HistoryEntryContent(
             HistoryItemsCard(shape, items)
             HistoryProvidersCard(shape, snap, people, locks) { router.push(AppRoute.Provider(it.id)) }
             HistoryRatingCard(entry, shape, people, saves) { errorMessage = it }
-            HistoryNoteSection(entry.note) { editingNote = true }
+            HistoryNoteSection(remember(snap, entry) { CodePlace.of(entry, snap) }) { editingNote = true }
             HistoryPapersCard(papers) { router.push(AppRoute.Document(it.id)) }
             DSSecondaryButton(
                 title = Word.app("Șterge din istoric").written(),
@@ -322,13 +323,14 @@ private fun HistoryRatingCard(
 }
 
 @Composable
-private fun HistoryNoteSection(note: String?, onEdit: () -> Unit) {
-    val text = note?.takeIf { it.isNotBlank() }
+private fun HistoryNoteSection(note: CodePlace.RecordNote, onEdit: () -> Unit) {
+    val text = note.text?.takeIf { it.isNotBlank() }
     if (text != null) {
         Column(verticalArrangement = Arrangement.spacedBy(DSSpace.xs)) {
             DSSectionHeader(Word.app("Note").written())
             DSCard(padding = DSSpace.xs) {
                 DSText(text, DSTextStyle.BODY, modifier = Modifier.padding(DSSpace.m))
+                CodeNotice(note, Modifier.padding(start = DSSpace.s, end = DSSpace.s, bottom = DSSpace.s))
                 DSRowSeparator()
                 DSListRow(
                     title = Word.app("Schimbă nota").written(),

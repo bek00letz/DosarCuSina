@@ -229,11 +229,22 @@ public enum RomanianNumber {
         return text[text.index(after: colon)...].trimmingCharacters(in: .whitespaces)
     }
 
+    /// The words and signs that make a number an amount of money, folded.
+    static let moneyWords = ["lei", "leu", "ron", "eur", "euro", "€", "usd", "$"]
+
+    /// Whether `text` states an amount: a number read as money with one of `moneyWords` after it
+    /// („1.500 lei”, „350€”). A number alone states none.
+    static func statesMoney(_ text: String) -> Bool {
+        let folded = MeasurementUnit.fold(text)
+        guard moneyWords.contains(where: folded.hasSuffix) else { return false }
+        return (try? read(text, as: .money).get()) != nil
+    }
+
     /// Units a kind may carry after its number, folded (`MeasurementUnit.fold`). Measured
     /// units come from the unit catalog, in every spelling it reads.
     private static func units(for kind: NumberKind) -> [String] {
         switch kind {
-        case .money: return ["lei", "leu", "ron", "eur", "euro", "€", "usd", "$"]
+        case .money: return moneyWords
         case .kilometres: return Array(MeasurementUnit.kilometres.spellings)
         case .meterIndex: return MeasurementUnit.meterUnits.flatMap(\.spellings)
         case .count: return []

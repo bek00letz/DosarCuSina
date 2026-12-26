@@ -15,7 +15,8 @@ public enum RomanianFieldExtractor {
         let range: Range<String.Index>
     }
 
-    private static let monthNames: [(String, Int)] = [
+    /// The months' names as documents print them, folded, whole or short.
+    static let monthNames: [(String, Int)] = [
         ("ianuarie", 1), ("februarie", 2), ("martie", 3), ("aprilie", 4), ("mai", 5), ("iunie", 6),
         ("iulie", 7), ("august", 8), ("septembrie", 9), ("octombrie", 10), ("noiembrie", 11), ("decembrie", 12),
         ("ian", 1), ("feb", 2), ("mar", 3), ("apr", 4), ("iun", 6), ("iul", 7), ("aug", 8),
@@ -450,9 +451,14 @@ public enum RomanianFieldExtractor {
 
     /// Romanian phone numbers: mobile, landline, toll-free and short codes like `*1234`.
     static func phones(inLine line: String) -> [String] {
+        phoneMatches(inLine: line).map(\.phone)
+    }
+
+    /// The same numbers, with where each is printed.
+    static func phoneMatches(inLine line: String) -> [(phone: String, range: Range<String.Index>)] {
         let pattern = #"(?<!\d)((?:\+40|0040|0)\s?(?:7\d{2}|800|801|[23]\d{1,2})[\s.-]?\d{3}[\s.-]?\d{3,4}|\*\d{3,4})(?!\d)"#
         return TextPattern.matches(pattern, in: line).compactMap { match in
-            match[1].map { $0.filter { $0.isNumber || $0 == "+" || $0 == "*" } }
+            match[1].map { ($0.filter { $0.isNumber || $0 == "+" || $0 == "*" }, match.range) }
         }
     }
 

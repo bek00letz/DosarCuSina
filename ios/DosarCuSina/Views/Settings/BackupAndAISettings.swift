@@ -413,7 +413,8 @@ struct AISettings: View {
 
             if provider == .openAICompatible {
                 DSTextField("Adresa serviciului", text: $baseURL, kind: .url, prompt: "https://…/v1",
-                            footnote: "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.")
+                            footnote: "Pe rețeaua de acasă merge și http://, de exemplu un server LM Studio.",
+                            keeping: .notKept)
             }
             // Which model reads is for those who want to choose; the service's own is the default.
             // A compatible service names its model, so there it opens by itself.

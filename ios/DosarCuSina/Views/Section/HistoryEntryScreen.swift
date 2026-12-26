@@ -115,6 +115,8 @@ private struct HistoryEntryContent: View {
                     DSPocketCard(HistoryEntryWording.notes) {
                         Text(verbatim: note).dsFont(.body).textSelection(.enabled)
                             .padding(.bottom, DS.Space.s)
+                        CodeNotice(place: .recordNote(entry), toast: $toast)
+                            .padding(.bottom, DS.Space.s)
                         DSRowSeparator()
                         Button { noteRequest = HistoryNoteRequest(entryID: entry.id) } label: {
                             DSListRow(LocalizedStringKey(HistoryEntryWording.changeNote), systemImage: "square.and.pencil", showsChevron: true)

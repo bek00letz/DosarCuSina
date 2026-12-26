@@ -40,6 +40,8 @@ private struct ProviderContent: View {
     @State private var isConfirmingDelete = false
     @State private var error: UserFacingError?
     @State private var toast: DSToast?
+    /// The notes are being written: their notice waits until the field has lost the focus.
+    @State private var isWritingNotes = false
 
     init(provider: Provider) {
         self.provider = provider
@@ -147,12 +149,25 @@ private struct ProviderContent: View {
         }
     }
 
+    /// What the notes field shows is what is saved (the save waits for a pause in the typing).
+    private var notesAreSaved: Bool {
+        notes.trimmingCharacters(in: .whitespacesAndNewlines) == (provider.notes ?? "")
+    }
+
     private var notesCard: some View {
         VStack(alignment: .leading, spacing: DS.Space.xs) {
             DSSectionHeader("Note")
-            DSTextField("Note", text: $notes, kind: .longText, prompt: "Program, prețuri, cum ajungi la el", footnote: "Se salvează pe măsură ce scrii.")
+            DSTextField("Note", text: $notes, kind: .longText, prompt: "Program, prețuri, cum ajungi la el", footnote: "Se salvează pe măsură ce scrii.",
+                        onFocusChange: { isWritingNotes = $0 })
                 .onChange(of: notes) { _, _ in scheduleNotesSave() }
+            // A firm has no section to keep a code in: the notice only says so, once the field
+            // is left and what it shows is what is saved, so it never comes and goes while typing.
+            if !isWritingNotes, notesAreSaved {
+                CodeNotice(place: .firmNote(provider))
+                    .transition(.opacity)
+            }
         }
+        .dsAnimation(value: !isWritingNotes && notesAreSaved)
     }
 
     @ViewBuilder

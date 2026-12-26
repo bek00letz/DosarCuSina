@@ -79,21 +79,10 @@ public struct CustomFact: Hashable, Sendable, Codable, Identifiable {
 
     private enum CodingKeys: String, CodingKey { case id, label, value, isSensitive, isSecret }
 
-    /// Words that name a code rather than a fact: a row labelled with one starts
-    /// as a secret. Not "cod" alone: a client or POD code is an ordinary identifier.
-    static let codeWords = ["parola", "pin", "puk", "wifi", "wi-fi", "alarma", "interfon", "poarta", "seif", "acces"]
-
-    /// A word of the label also matches a code word it starts with, when the code word has at least
-    /// this many letters („seiful”, „interfonul”), never a shorter one („pinguin” isn't a PIN).
-    static let codeWordStemFrom = 4
-
-    /// Whether a label names a code (an alarm code, a Wi-Fi password), so the row
-    /// is offered as a secret. Ignores case and diacritics.
+    /// Whether a label names a code (an alarm code, a Wi-Fi password), so a new row is offered as
+    /// a secret: by `CodeWords`, the one list of the words that name one.
     public static func looksLikeCode(_ label: String) -> Bool {
-        let words = label.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .dosarDefault)
-            .split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "-" })
-            .map(String.init)
-        return words.contains { word in codeWords.contains { word == $0 || (word.hasPrefix($0) && $0.count >= codeWordStemFrom) } }
+        CodeWords.namesACode(label)
     }
 
     public init(from decoder: Decoder) throws {

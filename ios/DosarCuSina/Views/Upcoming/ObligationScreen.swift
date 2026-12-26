@@ -220,6 +220,8 @@ private struct ObligationPage: View {
                     .dsFont(.body)
                     .foregroundStyle(DS.Palette.secondaryLabel)
                     .padding(.top, DS.Space.xxs)
+                CodeNotice(place: .deadlineNote(obligation), toast: $toast)
+                    .padding(.top, DS.Space.xs)
             }
         }
     }

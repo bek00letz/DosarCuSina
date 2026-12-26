@@ -1,6 +1,5 @@
 package com.ar.dosarcusina.core.text
 
-import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 
 /**
@@ -17,7 +16,24 @@ object TextPattern {
         operator fun get(index: Int): String? = groups.getOrNull(index)
     }
 
-    private val compiled = ConcurrentHashMap<Pair<String, Boolean>, Pattern>()
+    /** How many patterns are kept: more than the app's own readers use. */
+    const val MOST_KEPT = 1_000
+
+    /** A map's own defaults, which have to be said to order it by use. */
+    private const val FIRST_ROOM = 16
+    private const val LOAD = 0.75f
+
+    /**
+     * The last [MOST_KEPT] patterns used, so patterns made from words that change never pile up; read and
+     * written only inside its own lock, since capture reads away from the main thread.
+     */
+    private val compiled = object : LinkedHashMap<Pair<String, Boolean>, Pattern>(FIRST_ROOM, LOAD, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, Boolean>, Pattern>?) =
+            size > MOST_KEPT
+    }
+
+    /** How many are kept now. */
+    internal val keptCount: Int get() = synchronized(compiled) { compiled.size }
 
     /** Every match of [pattern] in [text], in order. A pattern that doesn't compile is a mistake in code: it throws. */
     fun matches(pattern: String, text: String, caseInsensitive: Boolean = true): List<Match> {
@@ -34,5 +50,7 @@ object TextPattern {
         matches(pattern, text, caseInsensitive).firstOrNull()
 
     private fun compile(pattern: String, caseInsensitive: Boolean): Pattern =
-        compiled.getOrPut(pattern to caseInsensitive) { UnicodePattern.compile(pattern, caseInsensitive) }
+        synchronized(compiled) {
+            compiled.getOrPut(pattern to caseInsensitive) { UnicodePattern.compile(pattern, caseInsensitive) }
+        }
 }

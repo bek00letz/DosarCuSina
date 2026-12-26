@@ -15,6 +15,9 @@ object LockedWording {
     val section: String
         get() = Word.app("Secțiune protejată").written()
 
+    /** A locked section and what is said of it without its name: „Secțiune protejată: un cod de păstrat ca secret”. */
+    fun section(saying: String): String = Word.app("Secțiune protejată: %@", Word.text(saying)).written()
+
     val job: String
         get() = Word.app("O lucrare într-o secțiune protejată").written()
 

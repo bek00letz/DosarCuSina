@@ -119,6 +119,8 @@ fun KeyFactsRowsList(
     rows: List<FactRow>,
     copyKind: Clipboard.Kind,
     onEditFact: (FactRow) -> Unit,
+    /** Drawn right under each row: the notice about a code in it. */
+    under: @Composable (FactRow) -> Unit = {},
 ) {
     rows.forEachIndexed { idx, row ->
         if (idx > 0) DSRowSeparator()
@@ -141,6 +143,7 @@ fun KeyFactsRowsList(
                     .padding(horizontal = DSSpace.m, vertical = DSSpace.s),
             )
         }
+        under(row)
     }
 }
 
@@ -703,7 +706,7 @@ private fun KeyFactEditorBody(
                     title = Word.app("Cod secret").written(),
                     isOn = isSecret,
                     onToggle = onSecretToggle,
-                    footnote = Word.app("Ascuns ca un PIN. Nu intră în căutare, iar într-o copie de siguranță intră doar dacă are parolă.").written(),
+                    footnote = CodeKeepingWording.whatASecretRowIs,
                 )
                 if (!isSecret) {
                     DSToggleField(title = Word.app("Nu arăta în căutare").written(), isOn = isSensitive, onToggle = onSensitiveToggle)

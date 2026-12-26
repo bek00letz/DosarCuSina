@@ -567,6 +567,10 @@ private struct GalleryStates: View {
             DSNotice(.warning, title: galleryWords("Pașaportul expiră în 5 luni"), message: galleryWords("Multe țări din afara UE cer cel puțin 6 luni de valabilitate."))
             DSNotice(.error, title: galleryWords("Nu am putut salva"), message: galleryWords("Spațiul de pe telefon e plin. Eliberează puțin spațiu și încearcă din nou."))
             DSNotice(.success, title: galleryWords("Copia de siguranță e gata"))
+            DSNotice(.info, systemImage: "key.fill", title: Text(galleryWords("Nota pare să aibă un cod: „Parola Wi-Fi”.")),
+                     message: Text(galleryWords("Ascuns ca un PIN. Nu intră în căutare, iar într-o copie de siguranță intră doar dacă are parolă.")),
+                     actionTitle: Text(galleryWords("Păstrează-l ca cod secret")), action: {},
+                     secondaryTitle: Text(galleryWords("Nu e un cod")), secondary: {})
             DSNotice(.info, title: Text(verbatim: "Ai început asta pe 21 decembrie, la 14:30, și nu ai salvat."),
                      actionTitle: Text(verbatim: "Continuă"), action: {},
                      secondaryTitle: Text(verbatim: "Renunță"), secondary: {})

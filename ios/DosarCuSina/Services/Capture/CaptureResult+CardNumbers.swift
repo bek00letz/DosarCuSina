@@ -126,6 +126,12 @@ struct CaptureCardMask {
         PaymentCardNumbers.containsCardNumber(text, keeping: kept)
     }
 
+    /// The type a value of `key` on a document of `kind` is kept whole as, as this mask keeps it:
+    /// none on a bank card. What a review's field tells the person (`DSTextField.keptWholeAs`).
+    static func typeKeptWhole(_ key: CaptureFieldKey, on kind: CaptureDocumentKind) -> FieldType? {
+        kind == .bankCard ? nil : key.typeKeptWhole
+    }
+
     /// What of `values` stays whole: those read for a field whose type keeps them whole, as
     /// `PaymentCardNumbers.KeptWhole` keeps them (only those that pass that type's check).
     static func keptWhole(_ values: [(key: CaptureFieldKey, value: CaptureValue)]) -> PaymentCardNumbers.KeptWhole {

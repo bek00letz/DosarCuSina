@@ -43,8 +43,9 @@ struct KeyFactsPocket: View {
 
     var body: some View {
         let rows = DocumentPageFacts.keyFactRows(of: asset, definition: definition)
+        let notesNotice = PocketContents.holdsNoteNotice(asset)
         DSPocketCard(SectionPocket.keyFacts.title) {
-            if rows.isEmpty && editing == nil {
+            if rows.isEmpty && editing == nil && !notesNotice {
                 PocketEmptyLine(text: empty)
             }
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
@@ -55,8 +56,15 @@ struct KeyFactsPocket: View {
                     factRow(row)
                 }
             }
-            if let editing, !asset.customFacts.contains(where: { $0.id == editing.id }) {
+            // Under the rows, where the codes it finds in the section's own note land as rows.
+            if notesNotice {
                 if !rows.isEmpty { DSRowSeparator() }
+                CodeNotice(place: .sectionNote(asset), toast: $toast)
+                    .padding(.vertical, DS.Space.s)
+                    .transition(.opacity)
+            }
+            if let editing, !asset.customFacts.contains(where: { $0.id == editing.id }) {
+                if !rows.isEmpty || notesNotice { DSRowSeparator() }
                 CustomFactEditor(fact: editing, onSave: save, onDelete: { self.editing = nil }, onCancel: { self.editing = nil })
             }
         } footer: {
@@ -67,6 +75,8 @@ struct KeyFactsPocket: View {
             }
         }
         .sensoryFeedback(.success, trigger: copiedCount)
+        // The codes kept from the note take the notice's place with the page's spring.
+        .dsAnimation(value: notesNotice)
         .onAppear {
             if addsRow, editing == nil { editing = CustomFact(label: "", value: "") }
         }
@@ -79,6 +89,12 @@ struct KeyFactsPocket: View {
     private func factRow(_ row: FactRow) -> some View {
         if row.isSecret {
             secretRow(row)
+        } else if row.isCustom, let id = UUID(uuidString: row.id) {
+            // One of the person's own rows, saved: under it, whether it holds a code.
+            VStack(alignment: .leading, spacing: DS.Space.xs) {
+                plainRow(row)
+                CodeNotice(place: .row(asset, rowID: id), toast: $toast)
+            }
         } else {
             plainRow(row)
         }
@@ -243,7 +259,7 @@ private struct CustomFactEditor: View {
             } else {
                 DSTextField("Valoarea", text: $value)
             }
-            DSToggleField("Cod secret", isOn: Binding(get: { isSecret }, set: setSecret), footnote: "Ascuns ca un PIN. Nu intră în căutare, iar într-o copie de siguranță intră doar dacă are parolă.")
+            DSToggleField("Cod secret", isOn: Binding(get: { isSecret }, set: setSecret), footnote: LocalizedStringKey(CodeKeepingWording.whatASecretRowIs))
             if !isSecret {
                 DSToggleField("Nu arăta în căutare", isOn: $isSensitive)
             }

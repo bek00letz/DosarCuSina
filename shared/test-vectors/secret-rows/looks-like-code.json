@@ -22,7 +22,23 @@
     },
     {
       "hidden" : true,
+      "label" : "Parolele"
+    },
+    {
+      "hidden" : true,
+      "label" : "Parolă123"
+    },
+    {
+      "hidden" : true,
       "label" : "Parolă–rețea"
+    },
+    {
+      "hidden" : true,
+      "label" : "Password router"
+    },
+    {
+      "hidden" : true,
+      "label" : "Passcode"
     },
     {
       "hidden" : true,
@@ -34,7 +50,15 @@
     },
     {
       "hidden" : true,
+      "label" : "Wi Fi"
+    },
+    {
+      "hidden" : true,
       "label" : "Wi-Fi-ul"
+    },
+    {
+      "hidden" : true,
+      "label" : "Wifiul"
     },
     {
       "hidden" : true,
@@ -54,11 +78,27 @@
     },
     {
       "hidden" : true,
+      "label" : "Pin1"
+    },
+    {
+      "hidden" : true,
+      "label" : "PIN2"
+    },
+    {
+      "hidden" : true,
       "label" : "(PIN)"
     },
     {
       "hidden" : true,
       "label" : "PIN/PUK"
+    },
+    {
+      "hidden" : true,
+      "label" : "PIN-ul"
+    },
+    {
+      "hidden" : true,
+      "label" : "Pinul"
     },
     {
       "hidden" : true,
@@ -71,6 +111,14 @@
     {
       "hidden" : true,
       "label" : "Alarmă casă"
+    },
+    {
+      "hidden" : true,
+      "label" : "Codul alarmei"
+    },
+    {
+      "hidden" : true,
+      "label" : "Alarmei"
     },
     {
       "hidden" : true,
@@ -103,6 +151,10 @@
     {
       "hidden" : true,
       "label" : "Acces parcare"
+    },
+    {
+      "hidden" : true,
+      "label" : "Codul de acces"
     },
     {
       "hidden" : false,
@@ -151,22 +203,128 @@
     {
       "hidden" : false,
       "label" : "Spinner"
+    },
+    {
+      "hidden" : false,
+      "label" : "Accesorii"
+    },
+    {
+      "hidden" : false,
+      "label" : "Parolist"
+    },
+    {
+      "hidden" : false,
+      "label" : "Alarmant"
     }
   ],
-  "codeWordStemFrom" : 4,
-  "codeWords" : [
-    "parola",
-    "pin",
-    "puk",
-    "wifi",
-    "wi-fi",
-    "alarma",
-    "interfon",
-    "poarta",
-    "seif",
-    "acces"
+  "rule" : "A name is a code's, so a new row with it starts hidden, when one of the words' forms is in it as whole words: RomanianText.containsWord(form, in: name, as: .word) (shared/test-vectors/text/romanian-text-contains-word.json), folded, never the start or the middle of a longer word, while digits or anything else that isn't a letter part it from the rest. A form of several words matches them with anything but letters and digits between.",
+  "source" : "ios/DosarCuSina/Services/Security/CodeWords.swift (CodeWords.namesACode)",
+  "words" : [
+    {
+      "forms" : [
+        "parolă",
+        "parola",
+        "parole",
+        "parolei",
+        "parolele",
+        "parolelor"
+      ],
+      "name" : "parolă"
+    },
+    {
+      "forms" : [
+        "password",
+        "passwords"
+      ],
+      "name" : "password"
+    },
+    {
+      "forms" : [
+        "passcode",
+        "passcodes"
+      ],
+      "name" : "passcode"
+    },
+    {
+      "forms" : [
+        "pin",
+        "pinul",
+        "pinului",
+        "pinuri",
+        "pinurile",
+        "pinurilor"
+      ],
+      "name" : "pin"
+    },
+    {
+      "forms" : [
+        "puk",
+        "pukul",
+        "pukului",
+        "pukuri",
+        "pukurile"
+      ],
+      "name" : "puk"
+    },
+    {
+      "forms" : [
+        "wi fi",
+        "wifi",
+        "wifiul",
+        "wifiului"
+      ],
+      "name" : "wi-fi"
+    },
+    {
+      "forms" : [
+        "alarmă",
+        "alarma",
+        "alarme",
+        "alarmei",
+        "alarmele",
+        "alarmelor"
+      ],
+      "name" : "alarmă"
+    },
+    {
+      "forms" : [
+        "interfon",
+        "interfonul",
+        "interfonului",
+        "interfoane",
+        "interfoanele",
+        "interfoanelor"
+      ],
+      "name" : "interfon"
+    },
+    {
+      "forms" : [
+        "poartă",
+        "poarta",
+        "porțile",
+        "porților"
+      ],
+      "name" : "poartă"
+    },
+    {
+      "forms" : [
+        "seif",
+        "seiful",
+        "seifului",
+        "seifuri",
+        "seifurile",
+        "seifurilor"
+      ],
+      "name" : "seif"
+    },
+    {
+      "forms" : [
+        "acces",
+        "accesul",
+        "accesului"
+      ],
+      "name" : "acces"
+    }
   ],
-  "rule" : "A row's label names a code, so the row starts hidden, when one of its words is a code word or starts with one of at least codeWordStemFrom letters. The label is folded first (case and diacritics left out, in Romanian), then cut into words at every character that is neither a letter, a digit nor a hyphen (so „Wi-Fi” stays one word).",
-  "source" : "ios/DosarCuSina/Models/Templates/SectionPocket.swift (CustomFact.looksLikeCode)",
   "writtenBy" : "ios/DosarCuSinaTests/SecretRowVectorsTests.swift"
 }

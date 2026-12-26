@@ -820,7 +820,7 @@ private struct CaptureFieldEditor: View {
             DSTextField(title, text: Binding(
                 get: { Self.text(of: field.value) },
                 set: { text in field.confirm(Self.value(text, like: field.value)) }
-            ))
+            ), keptWholeAs: CaptureCardMask.typeKeptWhole(field.key, on: kind))
         }
     }
 

@@ -366,7 +366,8 @@ private struct TripForm: View {
                         draft.region = region
                     }
                 }
-                DSTextField("Țara sau orașul", text: $draft.destination, prompt: "Grecia", footnote: "Doar pentru tine, ca să recunoști călătoria.")
+                DSTextField("Țara sau orașul", text: $draft.destination, prompt: "Grecia", footnote: "Doar pentru tine, ca să recunoști călătoria.",
+                            keeping: .notKept)
             }
             question("Cine pleacă") {
                 if candidates.travellers.isEmpty {

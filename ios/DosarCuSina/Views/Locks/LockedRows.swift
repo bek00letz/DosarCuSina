@@ -15,6 +15,12 @@ enum LockedWording {
         String(localized: "Secțiune protejată", comment: "A row in place of a section behind Face ID, on another section's page or a firm's; nothing about it shows until unlock.")
     }
 
+    /// What is said of a locked section without naming it, in a list of suggestions: „Secțiune
+    /// protejată: un cod într-o notă”.
+    static func section(saying what: String) -> String {
+        String(localized: "Secțiune protejată: \(what)", comment: "A suggestion about a section behind Face ID, never named: the argument says what it is about („un cod într-o notă”).")
+    }
+
     /// A deadline whose section another device deleted (`ObligationSnapshot.sectionIsGone`), in
     /// Urmează and in the repair list that keeps it in „Recuperate”.
     static var lostSection: String {

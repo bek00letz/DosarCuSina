@@ -175,9 +175,10 @@ extension DSValidation {
                                                 comment: "Note under a field whose text holds a whole bank card number: only its last four digits are kept on save."))
     }
 
-    /// This validation, or the card number note when this one has nothing to say.
-    func notingCardNumber(in text: String, as type: FieldType? = nil) -> DSValidation {
-        guard case .valid = self else { return self }
+    /// This validation, or the card number note when this one has nothing to say and saving
+    /// keeps the text in the binder (`DSTextKeeping`).
+    func notingCardNumber(in text: String, as type: FieldType? = nil, keeping: DSTextKeeping = .lastFourOfACard) -> DSValidation {
+        guard case .valid = self, keeping == .lastFourOfACard else { return self }
         return Self.keepingCardNumberOut(of: text, as: type) ?? self
     }
 }

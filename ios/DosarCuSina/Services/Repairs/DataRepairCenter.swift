@@ -43,6 +43,15 @@ final class DataRepairCenter {
         }
     }
 
+    /// Looks again for one kind of suggestion, after what it suggests was done or put away from
+    /// somewhere else (the notice under a note, `CodeNotice`), so Urmează's note follows at once. The
+    /// other suggestions, the corrections and what the prompt has to say stay as they were.
+    func refreshSuggestions(of id: DataRepairStepID, in context: ModelContext) throws {
+        let found = try DataRepairs(context: context, ledger: ledger).detect(id).filter(DataRepairs.isSuggestion)
+        let all = suggestions.filter { $0.step != id } + found
+        suggestions = DataRepairs.steps.flatMap { step in all.filter { $0.step == type(of: step).id } }
+    }
+
     /// The owner opened the list: nothing pending is news any more.
     func seen() {
         ledger.markAnnounced(pending)
