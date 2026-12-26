@@ -14,6 +14,9 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 - **Follows from it:** opening a category before a lock made on another device has arrived doesn't count against that lock: the category locks when the lock arrives, and Face ID opens it again. A choice kept by an earlier version counts by when it was made, until the next choice.
 - **Changes:** "Locking travels, opening stays on the device" (2026-11-25), only in how a lock and a choice are put in order.
 
+### A lesson kept before lessons had a category gets it where only one is possible
+- **Decided:** a repair that runs by itself (`LessonCategoriesStep`) gives such a lesson the category its issuer's sections and papers in the binder are all of. With two categories, a paper whose section can't be found, or a kind of paper filed elsewhere, it stays without one and behind the locks, as before. *Why:* a power company's name was hidden in Settings › *Ce am învățat* only because the lesson was older than the field, and nobody can be asked about a lesson they never saw.
+
 ## 2026-12-25
 
 ### A code typed in a note is offered a place of its own

@@ -142,6 +142,72 @@ struct CaptureLearnsTests {
         #expect(issuers["Firma Exemplu SRL"] == true, "Not known where it was learned: kept behind the locks")
     }
 
+    @Test("A lesson kept before lessons had a category gets it only where the binder leaves one answer, by itself")
+    func olderLessonsGetTheirCategory() throws {
+        let context = try makeContext()
+        func section(_ name: String, _ key: String, _ values: [String: FieldValue] = [:]) -> Asset {
+            let section = Asset(name: name, templateKey: key, values: FieldValues(values))
+            context.insert(section)
+            return section
+        }
+        func firm(_ name: String, taxID: String? = nil, in sections: [Asset]) {
+            let firm = Provider(name: name)
+            firm.taxID = taxID
+            context.insert(firm)
+            firm.assets = sections
+        }
+        func lesson(_ issuer: String, _ name: String, _ kind: CaptureDocumentKind, _ label: String) -> IssuerLesson {
+            let record = IssuerLesson(CaptureLesson(issuer: IssuerKey(rawValue: issuer), kind: kind, field: .total, label: label), issuerName: name)
+            context.insert(record)
+            return record
+        }
+        let car = section("VW Golf 2018", BuiltInTemplates.Key.vehicle)
+        let health = section("Ana Exemplu", BuiltInTemplates.Key.health)
+        _ = section("Energie", BuiltInTemplates.Key.subscription, [SubscriptionFields.provider: .text("Energie Exemplu")])
+        firm("Service Exemplu SRL", taxID: "12345674", in: [car])
+        firm("Firma Exemplu SRL", in: [car, health])
+        firm("Clinica Exemplu SRL", in: [car])
+
+        let bill = lesson("name:ENERGIEEXEMPLU", "Energie Exemplu", .utilityInvoice, "Suma de achitat")
+        let service = lesson("cui:12345674", "Service Exemplu", .serviceInvoice, "Suma datorată")
+        let twoPlaces = lesson("name:FIRMAEXEMPLUSRL", "Firma Exemplu SRL", .serviceInvoice, "Suma finală")
+        let elsewhere = lesson("name:CLINICAEXEMPLUSRL", "Clinica Exemplu SRL", .medicalResult, "Suma achitată")
+        let unknown = lesson("name:ALTAFIRMA", "Altă Firmă", .serviceInvoice, "Suma facturii")
+        try context.save()
+        let before = bill.updatedAt
+
+        let repairs = DataRepairs(context: context, calendar: .bucharest,
+                                  ledger: DataRepairLedger(defaults: UserDefaults(suiteName: "lesson-categories-\(UUID().uuidString)")!))
+        #expect(try !repairs.detect().contains { $0.step == .lessonCategories }, "Nothing to ask")
+        #expect(bill.categoryKey == BuiltInTemplates.Key.subscription)
+        #expect(service.categoryKey == BuiltInTemplates.Key.vehicle, "The same firm by its CUI")
+        #expect(twoPlaces.categoryKey == nil, "In two categories: not certain")
+        #expect(elsewhere.categoryKey == nil, "Its kind of paper is filed in another category")
+        #expect(unknown.categoryKey == nil, "Nothing of the firm's in the binder")
+        #expect(bill.updatedAt == before, "The app's own step gives no change time")
+        #expect(try LessonCategoriesStep().migrate(in: context) == 0, "Twice is once")
+    }
+
+    @Test("A firm with a paper whose section can't be found keeps its lessons behind the locks")
+    func aLostPaperLeavesTheCategoryUnknown() throws {
+        let context = try makeContext()
+        let car = Asset(name: "VW Golf 2018", templateKey: BuiltInTemplates.Key.vehicle)
+        let firm = Provider(name: "Firma Exemplu SRL")
+        let visit = HistoryEntry(kind: .maintenance, title: "Revizie", occurredAt: noon("2026-03-01"))
+        let lesson = IssuerLesson(CaptureLesson(issuer: IssuerKey(rawValue: "name:FIRMAEXEMPLUSRL"), kind: .serviceInvoice, field: .total, label: "Suma finală"),
+                                  issuerName: "Firma Exemplu SRL")
+        context.insert(car)
+        context.insert(firm)
+        context.insert(visit)
+        context.insert(lesson)
+        firm.assets = [car]
+        firm.historyEntries = [visit]
+        visit.assetID = UUID()   // its section, deleted on another device
+        try context.save()
+        #expect(try LessonCategoriesStep().migrate(in: context) == 0)
+        #expect(lesson.categoryKey == nil)
+    }
+
     @Test("Anulează takes a filing's lessons back with it")
     func undoTakesTheLessonsBack() async throws {
         let context = try household()
