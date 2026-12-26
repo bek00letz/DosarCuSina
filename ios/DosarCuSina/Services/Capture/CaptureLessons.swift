@@ -1,10 +1,9 @@
 import Foundation
 
 /// Who issued a paper, as capture knows it again on the next one: its CUI when the page prints
-/// one whose control digit holds, else the name the page names it by (a provider the phone knows,
-/// `UtilityProviders`, else the company printed as the issuer). Read the same way when a lesson
-/// is learned and when it is used (`read(in:)`), so a lesson from one bill meets the next bill of
-/// the same issuer.
+/// one whose control digit holds, else the name the page names it by (`name(in:kind:)`). Read
+/// the same way when a lesson is learned and when it is used (`read(in:kind:)`), so a lesson
+/// from one bill meets the next bill of the same issuer.
 public struct IssuerKey: RawRepresentable, Hashable, Codable, Sendable, Comparable {
     public let rawValue: String
 
@@ -26,13 +25,22 @@ public struct IssuerKey: RawRepresentable, Hashable, Codable, Sendable, Comparab
         rawValue.hasPrefix("cui:") ? String(rawValue.dropFirst(4)) : nil
     }
 
-    /// The issuer a page names: its CUI, checked; else a provider the phone knows by name; else
-    /// the company printed as the issuer. Nil when the page names none.
-    static func read(in text: CaptureText) -> IssuerKey? {
+    /// The issuer a page of `kind` names: its CUI, checked; else its name. Nil when the page
+    /// names none.
+    static func read(in text: CaptureText, kind: CaptureDocumentKind) -> IssuerKey? {
         if let found = RomanianFieldExtractor.taxID(in: text), found.valid, let key = byTaxID(found.value) { return key }
-        if let known = UtilityProviders.named(in: text) { return byName(known.name) }
-        if let issuer = RomanianFieldExtractor.issuerName(in: text) { return byName(issuer.name) }
-        return nil
+        return name(in: text, kind: kind).flatMap(byName)
+    }
+
+    /// The issuer's name as a page of `kind` names it. On a subscription's paper (a bill, a
+    /// contract) a provider the phone knows (`UtilityProviders`) is its issuer wherever the page
+    /// names it, as its readers take it. On any other paper that word may be anything (a
+    /// product on a receipt): the issuer is the company printed as one, by the known provider's
+    /// name when that company is one.
+    static func name(in text: CaptureText, kind: CaptureDocumentKind) -> String? {
+        if kind.profile.filing == .subscription, let known = UtilityProviders.named(in: text) { return known.name }
+        guard let issuer = RomanianFieldExtractor.issuerName(in: text)?.name else { return nil }
+        return UtilityProviders.named(inFolded: RomanianText.fold(issuer))?.name ?? issuer
     }
 
     public static func < (lhs: IssuerKey, rhs: IssuerKey) -> Bool { lhs.rawValue < rhs.rawValue }
@@ -68,17 +76,18 @@ public struct CaptureLesson: Hashable, Codable, Sendable {
         NameBasedID.make("issuer-lesson", [issuer.rawValue, kind.rawValue, field.rawValue, folded])
     }
 
-    /// Whether the two give one label of one issuer's paper to two different values: the evidence
-    /// points two ways, and neither stands.
+    /// Whether the two give one label of one issuer's paper to two different values. Learned from
+    /// two papers, the newer stands (`LessonBook.outranked`); found on one paper, neither is learned.
     func contradicts(_ other: CaptureLesson) -> Bool {
         issuer == other.issuer && kind == other.kind && field != other.field && folded == other.folded
     }
 }
 
-/// Every lesson the binder keeps, as one capture's readers are told them. A value, so it goes with
-/// the reading (`CaptureReadingSource.lessons`) and a page read again as another kind is read with
-/// the same lessons.
+/// Every lesson the binder keeps, as one capture's readers are told them, the oldest first. A
+/// value, so it goes with the reading (`CaptureReadingSource.lessons`) and a page read again as
+/// another kind is read with the same lessons.
 public struct LessonBook: Hashable, Codable, Sendable {
+    /// In the order they were learned: of two that contradict each other, the later stands.
     public let lessons: [CaptureLesson]
 
     public init(_ lessons: [CaptureLesson]) {
@@ -100,17 +109,29 @@ public struct LessonBook: Hashable, Codable, Sendable {
 
     public var isEmpty: Bool { lessons.isEmpty }
 
-    /// The lessons two of them contradict (`CaptureLesson.contradicts`): one label given to two
-    /// values of one issuer's paper, by two papers, two devices or a backup. None of them stands.
-    static func contradicted(_ lessons: [CaptureLesson]) -> Set<CaptureLesson> {
-        let byLabel = Dictionary(grouping: lessons) { [$0.issuer.rawValue, $0.kind.rawValue, $0.folded] }
-        return Set(byLabel.values.filter { Set($0.map(\.field)).count > 1 }.joined())
+    /// The lessons a newer one contradicts (`CaptureLesson.contradicts`), of `lessons` in the order
+    /// they were learned: one label given to two values of one issuer's paper, by two papers, two
+    /// devices or a backup. The value learned last is what the issuer prints there now; the others
+    /// don't stand.
+    static func outranked(_ lessons: [CaptureLesson]) -> Set<CaptureLesson> {
+        Set(byLabel(lessons).values.flatMap { group in group.filter { $0.field != group.last?.field } })
     }
 
-    /// The lessons that stand for an issuer's papers of a kind: every one no other contradicts.
+    /// The lessons of one paper that contradict each other: a label it prints two values under says
+    /// neither, whichever was found first.
+    static func disputed(_ lessons: [CaptureLesson]) -> Set<CaptureLesson> {
+        Set(byLabel(lessons).values.filter { Set($0.map(\.field)).count > 1 }.joined())
+    }
+
+    /// `lessons` by the label they are about: one issuer's, on one kind of paper, in their order.
+    private static func byLabel(_ lessons: [CaptureLesson]) -> [[String]: [CaptureLesson]] {
+        Dictionary(grouping: lessons) { [$0.issuer.rawValue, $0.kind.rawValue, $0.folded] }
+    }
+
+    /// The lessons that stand for an issuer's papers of a kind: every one no newer one contradicts.
     func standing(for issuer: IssuerKey, kind: CaptureDocumentKind) -> [CaptureLesson] {
         let mine = lessons.filter { $0.issuer == issuer && $0.kind == kind }
-        let out = Self.contradicted(mine)
+        let out = Self.outranked(mine)
         return mine.filter { !out.contains($0) }
     }
 

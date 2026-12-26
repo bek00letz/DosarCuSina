@@ -83,9 +83,10 @@ struct DossierImporter {
         // changes keeps the time it had (the archive's, or the phone's), and the deadline it
         // makes has the time it was made, as at launch (`ChangeOrigin.app`).
         try HouseholdRules.reconcile(in: context, today: CalendarDay(now, calendar: calendar), calendar: calendar)
-        // What capture learned, as the binder and the backup learned it together: a label the two
-        // give two different values goes (`IssuerLessons.settle`'s rule, inside the import's step).
-        try IssuerLessons.dropContradicted(in: context)
+        // What capture learned, as the binder and the backup learned it together: of a label the two
+        // give two different values, the one learned last stands (`IssuerLessons.settle`'s rule,
+        // inside the import's step).
+        try IssuerLessons.dropOutranked(in: context)
         return result
     }
 

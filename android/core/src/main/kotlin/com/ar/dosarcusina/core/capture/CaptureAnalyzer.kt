@@ -91,6 +91,11 @@ class CaptureAnalyzer(
         val hasMachineReadableZone: Boolean,
         val readableText: String,
         val issuer: IssuerKey?,
+        /**
+         * What was read at the labels learned of the issuer, kept or not ([ReadingArbiter.admitsLearned]): what the
+         * lessons themselves say, apart from what the page's reading settled on.
+         */
+        val learnedValues: Map<String, CaptureValue> = emptyMap(),
     )
 
     private sealed interface TaughtLabel {
@@ -175,11 +180,12 @@ class CaptureAnalyzer(
         val template = IdentityTemplates.template(kind, text, mrz?.format)
         if (template != null) text = lines
 
-        val issuer = IssuerKey.read(text)
+        val issuer = IssuerKey.read(text, kind)
         val profile = lessons.teaching(profileOf(kind), issuer)
-        addLearned(lines, profile, years, underOwnLabels = true, fields)
+        val learnedValues = linkedMapOf<String, CaptureValue>()
+        addLearned(lines, profile, years, underOwnLabels = true, fields, learnedValues)
         extractKindFields(kind, text, profile, template, today, years, fields)
-        addLearned(lines, profile, years, underOwnLabels = false, fields)
+        addLearned(lines, profile, years, underOwnLabels = false, fields, learnedValues)
 
         if (profile.readsPaymentCode) {
             barcodes.firstOrNull { it.payload.isNotEmpty() }?.let { barcode ->
@@ -210,6 +216,7 @@ class CaptureAnalyzer(
             hasMachineReadableZone = mrz != null,
             readableText = readable.joinToString("\n"),
             issuer = issuer,
+            learnedValues = learnedValues,
         )
     }
 
@@ -378,12 +385,15 @@ class CaptureAnalyzer(
         addIssueDate(text, profile.labelsFor(CaptureFieldKeys.ISSUE_DATE), years, fields)
     }
 
+    /** Adds what the learned labels read to [fields] where it counts, and to [said] either way. */
+    @Suppress("LongParameterList")
     private fun addLearned(
         lines: CaptureText,
         profile: CaptureKindProfile,
         years: DateWindow,
         underOwnLabels: Boolean,
         fields: FieldSet,
+        said: MutableMap<String, CaptureValue>,
     ) {
         if (profile.learnedLabels.isEmpty()) return
         val learnedWords = profile.learnedLabels.flatMapTo(mutableSetOf()) { it.second }
@@ -411,6 +421,7 @@ class CaptureAnalyzer(
                 currency = currency,
                 confidence = LessonBook.READING_CONFIDENCE,
             ) ?: continue
+            said.putIfAbsent(key, found.value)
             if (underOwnLabels ||
                 ReadingArbiter.admitsLearned(found, fields.field(key), profile.wordingsOf(key))
             ) {

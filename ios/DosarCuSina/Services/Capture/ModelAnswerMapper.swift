@@ -175,16 +175,8 @@ enum ModelAnswerMapper {
                 add(key, .text(lastFour), printedEvidence(lastFour), inText: isPrinted(lastFour))
             case .text, .documentNumber, .country, .plate, .phone:
                 guard let text = raw.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty, text.lowercased() != "null" else { continue }
-                var value = field.format == .documentNumber || field.format == .plate ? text.uppercased() : text
-                if key == .phoneNumber {
-                    // The person's own number, written the way the phone reads it: "0700 000 000".
-                    guard ContractReader.isMobileNumber(value) else { continue }
-                    value = ContractReader.displayPhone(value)
-                }
-                // The same rules as the phone's reading: an address that names a place, and
-                // a statement that the bill is paid by direct debit, never an offer of it.
-                if key == .supplyAddress, PostalAddress(value) == nil || value.count > ContractReader.addressMaxLength { continue }
-                if key == .directDebit, !ContractReader.statesDirectDebit(value) { continue }
+                // The same rules as the phone's reading (`CaptureFieldKey.checked`).
+                guard let value = key.checked(field.format == .documentNumber || field.format == .plate ? text.uppercased() : text) else { continue }
                 add(key, .text(value), printedEvidence(value, as: key), inText: isPrinted(value, as: key))
             }
         }

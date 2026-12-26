@@ -77,6 +77,7 @@ struct CaptureReviewView: View {
     }
 
     @Environment(\.modelContext) private var context
+    @Environment(BiometricVaultManager.self) private var vault
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \CategoryTemplate.homeOrder) private var templates: [CategoryTemplate]
 
@@ -100,6 +101,13 @@ struct CaptureReviewView: View {
 
     private var templatesByKey: [String: CategoryTemplate] {
         Dictionary(templates.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The names the binder has for a holder's name read in doubt, never a locked section's
+    /// (`SectionRowLock`, the one answer for what is shown of a section from somewhere else).
+    private var knownNames: [CaptureFieldKey: String] {
+        let templates = templatesByKey
+        return review.knownNames(among: assets) { SectionRowLock.of($0, template: templates[$0.templateKey], vault: vault) == .open }
     }
 
     /// What saving will do, as the review stands now: what it shows is what happens.
@@ -479,9 +487,12 @@ struct CaptureReviewView: View {
                         Text(verbatim: review.kind.profile.noun.nothingReadWords)
                             .dsFont(.subheadline)
                     }
+                    let knownNames = knownNames
                     ForEach(fields) { field in
                         if let index = review.fields.firstIndex(where: { $0.id == field.id }) {
-                            CaptureFieldEditor(field: $review.fields[index], kind: review.kind)
+                            CaptureFieldEditor(field: $review.fields[index], kind: review.kind, knownName: knownNames[field.key]) { name in
+                                review.useKnownName(name, for: field.key, assets: assets)
+                            }
                                 // The summary's "Schimbă ziua" scrolls here.
                                 .id(field.key)
                         }
@@ -716,6 +727,9 @@ private struct CaptureFieldEditor: View {
     @Binding var field: CaptureReview.Field
     /// The document's kind, for how a checked value is named.
     let kind: CaptureDocumentKind
+    /// The name the binder already has, when this one was read in doubt and is close to it (`KnownNames`).
+    let knownName: String?
+    let onUseKnownName: (String) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -730,6 +744,12 @@ private struct CaptureFieldEditor: View {
             ForEach(field.alternatives, id: \.self) { alternative in
                 CaptureAlternativeNote(text: alternativeText(alternative)) {
                     withAnimation(DS.Motion.animation(DS.Motion.standard, reduceMotion: reduceMotion)) { field.use(alternative) }
+                }
+                .transition(.opacity)
+            }
+            if let knownName {
+                CaptureAlternativeNote(text: Words.inBinder(knownName)) {
+                    withAnimation(DS.Motion.animation(DS.Motion.standard, reduceMotion: reduceMotion)) { onUseKnownName(knownName) }
                 }
                 .transition(.opacity)
             }

@@ -281,16 +281,20 @@ class ImportRulesTest {
     }
 
     @Test
-    fun lessonsThatAreNoLabelOrContradictEachOtherStayOut() {
-        fun lesson(id: Int, field: String, label: String) =
+    fun lessonsThatAreNoLabelStayOutAndOfTwoThatContradictTheNewerStands() {
+        fun lesson(id: Int, field: String, label: String, day: Int = 1) =
             """{"id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd$id", "issuerKey": "name:ENGIEROMANIASA",
             "issuerName": "ENGIE Romania S.A.", "kind": "utilityInvoice", "field": "$field", "label": "$label",
-            "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z"}"""
+            "createdAt": "2026-01-0${day}T00:00:00Z", "updatedAt": "2026-01-05T00:00:00Z"}"""
         val binder = testBinder()
-        val lessons = "[${lesson(1, "dueDate", "Ultima zi de plată")}, ${lesson(2, "total", "Total de plată")}, " +
-            "${lesson(3, "issueDate", "Total de plată")}, ${lesson(4, "total", "Cod 1234")}]"
+        val lessons = "[${lesson(1, "dueDate", "Ultima zi de plată")}, ${lesson(2, "total", "Total de plată", 3)}, " +
+            "${lesson(3, "issueDate", "Total de plată", 2)}, ${lesson(4, "total", "Cod 1234")}, " +
+            "${lesson(5, "total", "nume@exemplu")}]"
         import(binder, pack(lessons = lessons), ArchiveImportMode.REPLACE)
-        assertEquals(listOf("Ultima zi de plată"), binder.binder.issuerLessons.map { it.label })
+        assertEquals(
+            setOf("dueDate" to "Ultima zi de plată", "total" to "Total de plată"),
+            binder.binder.issuerLessons.map { it.field to it.label }.toSet(),
+        )
     }
 
     @Test

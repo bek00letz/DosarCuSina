@@ -5398,6 +5398,9 @@
     "În curând" : {
       "comment" : "Status of an obligation due within the next days."
     },
+    "În dosar ai deja: %@" : {
+      "comment" : "Capture review: a person's name the binder already has, offered beside one read in doubt from a new document."
+    },
     "În fiecare an" : {
       "comment" : "Repeat option."
     },
