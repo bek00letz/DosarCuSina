@@ -46,6 +46,14 @@ private final class Asked: @unchecked Sendable {
     return provider
 }
 
+/// Adds a link to a sender that is asked for it and never answers; `stop` stops the share as it is asked.
+@MainActor private func neverAnswersForALink(_ provider: NSItemProvider, asked: Asked, stopping stop: ShareCancellation? = nil) {
+    provider.registerItem(forTypeIdentifier: UTType.fileURL.identifier) { _, _, _ in
+        asked.add()
+        stop?.stop()
+    }
+}
+
 @Suite("Share: a file too large never comes whole into memory")
 @MainActor
 struct ShareTooLargeTests {
@@ -103,6 +111,25 @@ struct ShareTooLargeTests {
         #expect(failure == .tooLarge)
         #expect(attempts.map(\.way) == ["size"])
         #expect(asked.times == 0, "Never asked for, so never downloaded")
+    }
+
+    /// Its size through the link only helps: without it the file is asked for as before.
+    @Test func aLinkThatNeverAnswersDoesNotKeepTheFileFromBeingAskedFor() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let small = folder.appending(path: "Factura.pdf")
+        try pdfBytes.write(to: small)
+        let holding = folder.appending(path: "holding", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: holding, withIntermediateDirectories: true)
+        let asked = Asked(), askedForLink = Asked()
+        let provider = sender(of: small, asked: asked)
+        neverAnswersForALink(provider, asked: askedForLink)
+
+        let outcome = await ShareReceiving.receive(provider, into: holding, index: 0, room: ShareInbox.maxFileBytes)
+        guard case .received(let received) = outcome else { Issue.record("Not received: \(outcome)"); return }
+        #expect(received.kind == .pdf && received.bytes == pdfBytes.count)
+        #expect(asked.times == 1)
+        #expect(askedForLink.times == 1, "Asked for its size only")
     }
 
     @Test func anEmptyFileIsNothingHandedOver() async throws {
@@ -281,6 +308,45 @@ struct ShareStopTests {
         #expect(inbox.contents().items.isEmpty, "Nothing lands in the inbox")
         #expect(try Self.stagingFolders(in: inbox).isEmpty, "What was staged for it is gone")
         #expect(await center.posted.isEmpty, "No notice")
+    }
+
+    @Test func aShareStoppedWhileALinkNeverAnswersEnds() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "Factura.pdf")
+        try pdfBytes.write(to: file)
+        // Asked for its size before its file, then with nothing but the link to give.
+        for offersAFile in [true, false] {
+            let inbox = ShareInbox(directory: folder.appending(path: "inbox-\(offersAFile)", directoryHint: .isDirectory))
+            let stop = ShareCancellation()
+            let asked = Asked(), askedForLink = Asked()
+            let provider = offersAFile ? sender(of: file, asked: asked) : NSItemProvider()
+            neverAnswersForALink(provider, asked: askedForLink, stopping: stop)
+
+            let phase = await ShareDelivery.deliver([provider], into: inbox, center: FakeInboxNoticeCenter(allowed: true),
+                                                    notificationsOn: true, stop: stop)
+            #expect(phase == nil)
+            #expect(askedForLink.times == 1)
+            #expect(asked.times == 0, "Nothing more is asked for")
+            #expect(inbox.contents().items.isEmpty && inbox.failureLog().isEmpty)
+            #expect(try Self.stagingFolders(in: inbox).isEmpty)
+        }
+    }
+
+    @Test func aShareStoppedWhileAFileNeverComesEnds() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let inbox = ShareInbox(directory: folder)
+        let stop = ShareCancellation()
+        let provider = NSItemProvider()
+        provider.registerFileRepresentation(forTypeIdentifier: UTType.pdf.identifier, fileOptions: [], visibility: .all) { _ in
+            stop.stop()
+            return nil
+        }
+        let phase = await ShareDelivery.deliver([provider], into: inbox, center: FakeInboxNoticeCenter(allowed: true),
+                                                notificationsOn: true, stop: stop)
+        #expect(phase == nil)
+        #expect(inbox.contents().items.isEmpty && inbox.failureLog().isEmpty)
     }
 
     @Test func aShareStoppedAsItAnnouncesTakesBackWhatItKeptAndPostsNothing() async throws {
