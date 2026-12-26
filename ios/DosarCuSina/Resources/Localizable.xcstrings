@@ -8971,7 +8971,7 @@
       "comment" : "Deleting an older completion leaves its deadline alone."
     },
     "Termenul revine la %@, ca și cum nu l-ai fi rezolvat." : {
-      "comment" : "Deleting the latest completion moves its deadline back to the day it was due."
+      "comment" : "Deleting the latest completion moves its deadline back to when it was due: a day, or a month such as „mai 2028”."
     },
     "Testează" : {
 
