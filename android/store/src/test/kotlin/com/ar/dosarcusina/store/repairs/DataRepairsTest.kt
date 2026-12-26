@@ -190,7 +190,7 @@ class DataRepairsTest {
     // Lessons whose label is the household's
 
     private fun lesson(label: String, issuer: String, category: String) = IssuerLesson(
-        issuerKey = "cui:12345674", issuerName = issuer, kindRaw = "utilityInvoice", fieldKey = "total",
+        issuerKey = "name:$issuer", issuerName = issuer, kindRaw = "utilityInvoice", fieldKey = "total",
         label = label, categoryKey = category,
     )
 
@@ -206,11 +206,14 @@ class DataRepairsTest {
             step.insert(lesson("Titular Exemplu", "ENGIE Romania S.A.", "subscription"))
             step.insert(lesson("Exempluville", "ENGIE Romania S.A.", "subscription"))
             step.insert(lesson("Mașina ABC", "Service Exemplu SRL", "vehicle"))
+            step.insert(Asset(name = "Carte de identitate – Exempluescu Ana", templateKey = "documents"))
+            step.insert(lesson("Termen Exempluescu", "ENGIE Romania S.A.", "subscription"))
+            step.insert(lesson("nume@adresa", "ENGIE Romania S.A.", "subscription"))
         }
         val found = applyTwice(binder, DataRepairStepId.PERSONAL_LESSON_LABELS) {
             assertEquals(listOf("Ultima zi de plată"), binder.snapshot().all(Tables.lessons).map { it.label })
         }
-        assertEquals(3, found.size)
+        assertEquals(5, found.size)
         assertTrue(found.all { it.isFixable })
         assertFalse(DataRepairs.step(DataRepairStepId.PERSONAL_LESSON_LABELS).isSuggestion)
         assertTrue(
@@ -226,12 +229,14 @@ class DataRepairsTest {
             step.insert(lesson("Pacient Exemplu", "Clinica Exemplu SRL", "health"))
             step.insert(lesson("Titular Exemplu", "", "subscription"))
             step.insert(lesson("Client Exemplu", "Service Exemplu SRL", "subscription").copy(categoryKey = null))
+            step.insert(lesson("Abonat Exemplu", "Clinica Exemplu SRL", "subscription"))
         }
         val found = repairs(binder).detect().filter { it.step == DataRepairStepId.PERSONAL_LESSON_LABELS }
-        assertEquals(3, found.size)
+        assertEquals(4, found.size)
         assertTrue(
             found.all { (it.subject as DataRepairSubject.LessonLabel).named == null },
-            "A locked category's, one with no issuer's name, and one whose category isn't known while a lock is on",
+            "A locked category's, another of the same firm's, one with no issuer's name, and one whose category " +
+                "isn't known while a lock is on",
         )
     }
 }

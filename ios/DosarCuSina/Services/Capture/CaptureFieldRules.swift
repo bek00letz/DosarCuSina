@@ -116,6 +116,27 @@ extension CaptureKindProfile {
     }
 }
 
+extension CaptureFieldKey {
+    /// `text` as this field keeps it, or nil when it isn't one: the field's own check, the same
+    /// for whoever read it (a label learned of an issuer, `LabelledLayout.field`; a model's
+    /// answer, `ModelAnswerMapper`). The person's own number is a mobile one, written the way the
+    /// phone reads it („0700 000 000”); an address names a place and is no paragraph; direct debit
+    /// is a statement that the bill is paid so, never an offer of it. A field with no check of
+    /// its own keeps the text as it is.
+    func checked(_ text: String) -> String? {
+        switch self {
+        case .phoneNumber:
+            ContractReader.isMobileNumber(text) ? ContractReader.displayPhone(text) : nil
+        case .supplyAddress:
+            text.count <= ContractReader.addressMaxLength && PostalAddress(text) != nil ? text : nil
+        case .directDebit:
+            ContractReader.statesDirectDebit(text) ? text : nil
+        default:
+            text
+        }
+    }
+}
+
 extension Array where Element == CaptureFieldKey {
     /// These keys, but those a reading has a value of that stands without a check: the one
     /// test of what a reading missed (`CaptureDocumentKind.missingExpectedFields`,

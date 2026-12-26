@@ -3,14 +3,15 @@ import SwiftData
 
 /// What capture learned of each issuer's papers, kept in the binder: the one path to read the
 /// lessons for a capture (`book`), to keep what a saved paper taught (`record`, in the filing's
-/// own step), to forget an issuer (`forget`, with its undo) and to drop lessons that contradict
-/// each other (`settle`, the app's own step).
+/// own step), to forget an issuer (`forget`, with its undo) and to drop the lessons newer ones
+/// contradict (`settle`, the app's own step).
 ///
 /// The lessons sync with the binder and travel in backups. Two devices that learn the same
 /// lesson make two records with the same id (`CaptureLesson.id`), joined by `RecordsMeet`; two
-/// that learn one label for two different values of one issuer's paper contradict each other,
-/// and `settle` removes both, the same on every device. What is learned from one paper stands
-/// beside what is learned from another: the union of everything that agrees.
+/// that learn one label for two different values of one issuer's paper contradict each other: the
+/// one learned last stands and `settle` removes the other, the same on every device (`inOrder`).
+/// What is learned from one paper stands beside what is learned from another: the union of
+/// everything that agrees.
 @MainActor
 struct IssuerLessons {
     let context: ModelContext
@@ -20,7 +21,15 @@ struct IssuerLessons {
 
     /// Every lesson the binder keeps, as a capture's readers are told them.
     func book() throws -> LessonBook {
-        LessonBook(try records().compactMap(\.lesson))
+        LessonBook(Self.inOrder(try records()).compactMap(\.lesson))
+    }
+
+    /// The records in the order they were learned (`createdAt`, never the change time, which moves
+    /// with the issuer's name), which says which of two that contradict each other stands
+    /// (`LessonBook.outranked`). Two learned at the same moment go by their ids, so every device
+    /// puts the same ones in the same order.
+    nonisolated static func inOrder(_ records: [IssuerLesson]) -> [IssuerLesson] {
+        records.sorted { $0.createdAt != $1.createdAt ? $0.createdAt < $1.createdAt : $0.id.uuidString < $1.id.uuidString }
     }
 
     /// The lessons of the binder the app runs on, for a capture about to read. A binder that
@@ -45,7 +54,7 @@ struct IssuerLessons {
     /// unit, so the paper and its lessons are kept together, and "Anulează" takes both back.
     /// A lesson already kept takes the issuer's name as saved now; a lesson shown wrong goes.
     /// Each new lesson keeps the category of the section the paper was filed in (`categoryKey`),
-    /// and one kept without a category takes it.
+    /// and one kept without a category takes it. A lesson learned again is as new as this paper.
     func record(_ outcome: CaptureLessonLearner.Outcome, learnedIn categoryKey: String?) throws {
         try UnitOfWork.perform(in: context, now: now()) {
             let kept = try records()
@@ -57,8 +66,11 @@ struct IssuerLessons {
                 if let here = kept.first(where: { $0.id == lesson.id && !$0.isDeleted }) {
                     if !outcome.issuerName.isEmpty, here.issuerName != outcome.issuerName { here.issuerName = outcome.issuerName }
                     if here.categoryKey == nil, let categoryKey { here.categoryKey = categoryKey }
+                    here.createdAt = now()
                 } else {
-                    context.insert(IssuerLesson(lesson, issuerName: outcome.issuerName, categoryKey: categoryKey))
+                    let new = IssuerLesson(lesson, issuerName: outcome.issuerName, categoryKey: categoryKey)
+                    new.createdAt = now()
+                    context.insert(new)
                 }
             }
             // One name for the issuer, the one saved last.
@@ -85,30 +97,31 @@ struct IssuerLessons {
 
     // MARK: Settling
 
-    /// The app's own step: lessons that give one label of one issuer's paper to two different
-    /// values (two devices, or a backup, that learned differently) all go, on every device alike.
+    /// The app's own step: of the lessons that give one label of one issuer's paper to different
+    /// values (two devices, or a backup, that learned differently), the one learned last stands
+    /// and the others go, on every device alike.
     /// Run where copies of records meet: at launch, after every synced change and every import.
     /// Returns whether anything changed.
     @discardableResult
     static func settle(in context: ModelContext) throws -> Bool {
-        guard try !contradicted(in: context).isEmpty else { return false }
+        guard try !outranked(in: context).isEmpty else { return false }
         return try UnitOfWork.perform(in: context, origin: .app) {
-            try dropContradicted(in: context)
+            try dropOutranked(in: context)
         }
     }
 
-    /// Deletes the lessons that contradict each other, inside a step already open: `settle`'s, or a
+    /// Deletes the lessons a newer one contradicts, inside a step already open: `settle`'s, or a
     /// backup's import (`DossierImporter`), which runs away from the main thread. Saves nothing.
     @discardableResult
-    nonisolated static func dropContradicted(in context: ModelContext) throws -> Bool {
-        let out = try contradicted(in: context)
+    nonisolated static func dropOutranked(in context: ModelContext) throws -> Bool {
+        let out = try outranked(in: context)
         for record in out { context.delete(record) }
         return !out.isEmpty
     }
 
-    nonisolated private static func contradicted(in context: ModelContext) throws -> [IssuerLesson] {
+    nonisolated private static func outranked(in context: ModelContext) throws -> [IssuerLesson] {
         let records = try context.fetch(FetchDescriptor<IssuerLesson>()).filter { !$0.isDeleted }
-        let out = Set(LessonBook.contradicted(records.compactMap(\.lesson)).map(\.id))
+        let out = Set(LessonBook.outranked(inOrder(records).compactMap(\.lesson)).map(\.id))
         return records.filter { out.contains($0.id) }
     }
 
@@ -120,8 +133,9 @@ struct IssuerLessons {
         let name: String
         /// Each learned value and its label, in the order the review shows values.
         let lessons: [CaptureLesson]
-        /// Everything learned of it comes from papers of locked categories (`isProtected`): its
-        /// name and labels show only once the binder is unlocked.
+        /// Something learned of it comes from a paper of a locked category (`protectedIssuers`): its
+        /// name and labels show only once the binder is unlocked, since they'd say that the
+        /// household has papers of it there.
         var isProtected = false
 
         var id: String { key.rawValue }
@@ -135,19 +149,27 @@ struct IssuerLessons {
         return locks.lockedKeys.contains(key)
     }
 
+    /// The issuers something was learned of from a protected paper (`isProtected`), by their keys:
+    /// none of them is named before Face ID, in Settings or in the repair list, whichever of its
+    /// lessons is meant.
+    nonisolated static func protectedIssuers(_ records: [IssuerLesson], locks: BinderLocks) -> Set<String> {
+        Set(records.filter { !$0.isDeleted && isProtected($0, locks: locks) }.map(\.issuerKey))
+    }
+
     /// The binder's locks as lessons read them: every category's record, and every category a
     /// section or a lesson names (`BinderLocks`).
     static func locks(templates: [CategoryTemplate], sections: [Asset], lessons: [IssuerLesson], in container: ModelContainer?) -> BinderLocks {
         BinderLocks(templates: templates, naming: sections.map(\.templateKey) + lessons.compactMap(\.categoryKey), in: container)
     }
 
-    /// The issuers `records` teach of, by name; a lesson another contradicts isn't shown, as it
+    /// The issuers `records` teach of, by name; a lesson a newer one contradicts isn't shown, as it
     /// isn't read. A record a newer build wrote that this one can't read is left out. An issuer
-    /// all of whose lessons are protected under `locks` is marked so (`Issuer.isProtected`).
+    /// any of whose lessons is protected under `locks` is marked so (`protectedIssuers`).
     static func issuers(_ records: [IssuerLesson], locks: BinderLocks? = nil) -> [Issuer] {
-        let lessons = records.filter { !$0.isDeleted }.compactMap { record in record.lesson.map { (record, $0) } }
-        let out = LessonBook.contradicted(lessons.map(\.1))
+        let lessons = inOrder(records.filter { !$0.isDeleted }).compactMap { record in record.lesson.map { (record, $0) } }
+        let out = LessonBook.outranked(lessons.map(\.1))
         let byIssuer = Dictionary(grouping: lessons.filter { !out.contains($0.1) }, by: \.1.issuer)
+        let hidden = locks.map { protectedIssuers(records, locks: $0) } ?? []
         let order = Dictionary(CaptureMapping.reviewOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         return byIssuer.map { key, entries in
             let newest = entries.max { $0.0.updatedAt < $1.0.updatedAt }?.0
@@ -158,8 +180,7 @@ struct IssuerLessons {
                 if lhs.kind != rhs.kind { return lhs.kind.rawValue < rhs.kind.rawValue }
                 return lhs.label < rhs.label
             }
-            let isProtected = locks.map { locks in entries.allSatisfy { isProtected($0.0, locks: locks) } } ?? false
-            return Issuer(key: key, name: name, lessons: sorted, isProtected: isProtected)
+            return Issuer(key: key, name: name, lessons: sorted, isProtected: hidden.contains(key.rawValue))
         }
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }

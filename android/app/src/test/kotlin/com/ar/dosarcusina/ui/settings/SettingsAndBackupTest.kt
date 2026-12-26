@@ -142,10 +142,20 @@ class SettingsAndBackupTest {
                     categoryKey = "o-categorie-care-nu-exista",
                 ),
             )
+            step.insert(
+                IssuerLesson(
+                    issuerKey = "cui:RO123",
+                    issuerName = "ENGIE Romania S.A.",
+                    fieldKey = "monthlyPrice",
+                    label = "Suma datorată",
+                    categoryKey = "subscription",
+                ),
+            )
         }
         val snapshot = runBlocking { binder.store.reading(BinderSnapshot::read) }
         val issuer = IssuerLessonsHelper.issuers(snapshot, binder.locks).single()
-        assertTrue(issuer.isProtected)
+        assertTrue(issuer.isProtected, "One of its lessons comes from a category that can't be found")
+        assertEquals(listOf("Suma datorată", "Total de plată"), issuer.lessons.map { it.label })
         assertEquals(1, IssuerLessonsHelper.issuerCount(snapshot))
     }
 

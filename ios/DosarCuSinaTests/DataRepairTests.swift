@@ -396,6 +396,23 @@ struct DataRepairTests {
         let found = try repairs(context).detect().filter { $0.step == .personalLessonLabels }
         #expect(found.count == 1)
         #expect(found.allSatisfy { !$0.message.contains("Clinica") && !$0.message.contains("Pacient") })
+
+        // The same firm's ordinary bill names it no more than that paper does.
+        context.insert(IssuerLesson(CaptureLesson(issuer: IssuerKey(rawValue: "name:CLINICAEXEMPLU"), kind: .serviceInvoice, field: .total,
+                                                  label: "Client Exemplu"), issuerName: "Clinica Exemplu SRL", categoryKey: BuiltInTemplates.Key.subscription))
+        try context.save()
+        let both = try repairs(context).detect().filter { $0.step == .personalLessonLabels }
+        #expect(both.count == 2)
+        #expect(both.allSatisfy { !$0.message.contains("Clinica") })
+    }
+
+    @Test("A learned label that is an email address is offered to be forgotten, though the binder names no one")
+    func anEmailAddressIsNoLabel() throws {
+        let context = try makeContext()
+        context.insert(IssuerLesson(CaptureLesson(issuer: IssuerKey(rawValue: "cui:12345674"), kind: .utilityInvoice, field: .dueDate, label: "nume@exemplu"),
+                                    issuerName: "ENGIE Romania S.A.", categoryKey: BuiltInTemplates.Key.subscription))
+        try context.save()
+        #expect(try repairs(context).detect().filter { $0.step == .personalLessonLabels }.count == 1)
     }
 
     @Test func everyStepHasItsOwnStoredID() {

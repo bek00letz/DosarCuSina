@@ -36,6 +36,9 @@ public struct CaptureAnalyzer: Sendable {
         public let readableText: String
         /// Who issued it, as the page names them (`IssuerKey.read`): whose lessons it was read with.
         public let issuer: IssuerKey?
+        /// What was read at the labels learned of the issuer, kept or not (`ReadingArbiter.admitsLearned`):
+        /// what the lessons themselves say, apart from what the page's reading settled on.
+        let learnedValues: [CaptureFieldKey: CaptureValue]
     }
 
     let specializedParsers: [any CaptureSpecializedParser]
@@ -167,9 +170,10 @@ public struct CaptureAnalyzer: Sendable {
         // them, what was learned of the issuer the page names (`LessonBook.teaching`), read where
         // the issuer prints it: a kind's own label first, one outside its table after them,
         // where the arbiter admits it (`addLearned`).
-        let issuer = IssuerKey.read(in: text)
+        let issuer = IssuerKey.read(in: text, kind: kind)
+        var learnedValues: [CaptureFieldKey: CaptureValue] = [:]
         let profile = lessons.teaching(self.profile(of: kind), issuer: issuer)
-        addLearned(lines, profile: profile, years: years, underOwnLabels: true, into: &fields)
+        addLearned(lines, profile: profile, years: years, underOwnLabels: true, into: &fields, said: &learnedValues)
         switch kind {
         case .passport, .identityCard, .residencePermit, .drivingLicence, .criminalRecord, .healthInsuranceCard, .bankCard, .greenCard, .electronicSignature:
             // Printed labels, read with the document's template. The MRZ (when on the
@@ -242,7 +246,7 @@ public struct CaptureAnalyzer: Sendable {
             addInvoiceBasics(text, profile: profile, years: years, into: &fields)
         }
 
-        addLearned(lines, profile: profile, years: years, underOwnLabels: false, into: &fields)
+        addLearned(lines, profile: profile, years: years, underOwnLabels: false, into: &fields, said: &learnedValues)
 
         if profile.readsPaymentCode,
            let barcode = barcodes.first(where: { !$0.payload.isEmpty }) {
@@ -261,7 +265,8 @@ public struct CaptureAnalyzer: Sendable {
         }
         return Analysis(
             text: text, kind: kind, kindConfidence: kindConfidence, kindEvidence: kindEvidence, fields: fields.fields, notices: notices,
-            hasMachineReadableZone: mrz != nil, readableText: readable.joined(separator: "\n"), issuer: issuer
+            hasMachineReadableZone: mrz != nil, readableText: readable.joined(separator: "\n"), issuer: issuer,
+            learnedValues: learnedValues
         )
     }
 
@@ -281,9 +286,9 @@ public struct CaptureAnalyzer: Sendable {
     /// read on rows joined across the page), weighed with their readings as any reading is. A
     /// lesson under a label outside the kind's table is read after the kind's readers and counts
     /// only where `ReadingArbiter.admitsLearned` says: never over a value they read at one of the
-    /// kind's own labels for the field.
+    /// kind's own labels for the field. `said` keeps what the lessons read either way.
     private func addLearned(_ lines: CaptureText, profile: CaptureKindProfile, years: DateWindow, underOwnLabels: Bool,
-                            into fields: inout FieldSet) {
+                            into fields: inout FieldSet, said: inout [CaptureFieldKey: CaptureValue]) {
         guard !profile.learnedLabels.isEmpty else { return }
         let learned = Set(profile.learnedLabels.flatMap(\.1))
         let known = (profile.labels + CaptureKindProfile.commonLabels).map { key, words in
@@ -298,6 +303,7 @@ public struct CaptureAnalyzer: Sendable {
         for (key, _) in profile.learnedLabels {
             guard let field = layout.field(.learned(key, own: underOwnLabels), as: key, kind: profile.kind, window: years, currency: currency,
                                            confidence: LessonBook.readingConfidence) else { continue }
+            if said[key] == nil { said[key] = field.value }
             if underOwnLabels || ReadingArbiter.admitsLearned(field, over: fields.field(key), ownLabels: profile.wordings(of: key)) {
                 fields.add(field)
             }

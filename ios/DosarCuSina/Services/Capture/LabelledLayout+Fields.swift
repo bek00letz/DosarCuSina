@@ -9,8 +9,11 @@ extension LabelledLayout {
     /// have in the order the layout reads them (`allCandidates(for:)`), the first that reads so.
     /// A value printed in parts is read whole (`composite`). The value goes through the shared
     /// readers: a day through the one date reader, an amount through `RomanianFieldExtractor.amounts`,
-    /// a number through `RomanianNumber`, text as printed. Nil for a field whose value is a
-    /// judgement about the page (a service, a cover, a reading's basis) rather than text after a label.
+    /// a number through `RomanianNumber`, a phone number through `RomanianFieldExtractor.phones`,
+    /// text as printed; and a text only where it passes the field's own check
+    /// (`CaptureFieldKey.checked`), so a label with something else beside it reads nothing. Nil for a
+    /// field whose value is a judgement about the page (a service, a cover, a reading's basis)
+    /// rather than text after a label.
     func field(_ key: Key, as field: CaptureFieldKey, kind: CaptureDocumentKind, window: DateWindow, currency: String,
                confidence: Double) -> CaptureField? {
         if let shape = CompositeValue.shape(of: field, kind: kind) {
@@ -45,10 +48,13 @@ extension LabelledLayout {
             guard let number = RomanianFieldExtractor.numbers(inLine: found.folded, as: kilometres ? .kilometres : .count).first else { return nil }
             let value: CaptureValue = kilometres ? .metric(value: number.reading.value, unit: .kilometres) : .number(number.reading.value)
             return (value, number.reading.needsCheck)
-        case .text, .documentNumber, .phone, .plate:
+        case .phone:
+            guard let phone = RomanianFieldExtractor.phones(inLine: found.folded).first.flatMap(field.checked) else { return nil }
+            return (.text(phone), false)
+        case .text, .documentNumber, .plate:
             let text = found.value.trimmingCharacters(in: valueSeparators)
-            guard RomanianText.compact(text).count >= CaptureLessonLearner.shortestText else { return nil }
-            return (.text(text), false)
+            guard RomanianText.compact(text).count >= CaptureLessonLearner.shortestText, let value = field.checked(text) else { return nil }
+            return (.text(value), false)
         default:
             return nil
         }
