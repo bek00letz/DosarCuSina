@@ -9,6 +9,7 @@ import com.ar.dosarcusina.core.deadlines.HistoryKind
 import com.ar.dosarcusina.core.deadlines.defaultProfile
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.reminders.ReminderClock
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.KeptObject
