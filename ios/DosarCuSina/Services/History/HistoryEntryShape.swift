@@ -202,7 +202,7 @@ enum HistoryEntryWording {
     }
 
     static func reopens(on day: String) -> String {
-        String(localized: "Termenul revine la \(day), ca și cum nu l-ai fi rezolvat.", comment: "Deleting the latest completion moves its deadline back to the day it was due.")
+        String(localized: "Termenul revine la \(day), ca și cum nu l-ai fi rezolvat.", comment: "Deleting the latest completion moves its deadline back to when it was due: a day, or a month such as „mai 2028”.")
     }
 
     static var keepsDeadline: String {

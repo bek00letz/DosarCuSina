@@ -1801,6 +1801,9 @@
     "Alege din poze" : {
       "comment" : "Photo source: library."
     },
+    "Alege luna aceasta sau una de după ea. Luna aleasă a trecut deja." : {
+      "comment" : "Under a new expiry or end picked as a month that is over: pick this month or a later one."
+    },
     "Alege luna în care expiră. De la ea îți amintesc din nou." : {
       "comment" : "Am rezolvat: why saving waits, while the new expiry month is empty."
     },

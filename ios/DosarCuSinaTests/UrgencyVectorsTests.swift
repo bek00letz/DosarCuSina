@@ -143,10 +143,13 @@ struct UrgencyVectorsTests {
     }
 
     static func written(_ rule: UrgencyRule) -> JSONValue {
-        .object([
+        var written: [String: JSONValue] = [
             "graceDays": .int(rule.graceDays), "firstLeadDays": .int(rule.firstLeadDays),
             "maxWindowDays": .int(rule.maxWindowDays), "travelMarginDays": .int(rule.travelMarginDays),
-        ])
+        ]
+        // Said only for a month, as the rule itself is stored.
+        if rule.duePrecision != .day { written["duePrecision"] = .string(rule.duePrecision.rawValue) }
+        return .object(written)
     }
 
     /// A deadline as a case gives it. Its snapshot's reminders are its stored profile as the cycle
@@ -343,6 +346,9 @@ struct UrgencyVectorsTests {
             ("a travel margin of 45 days", UrgencyRule(graceDays: 2, firstLeadDays: 14, maxWindowDays: 21, travelMarginDays: 45)),
             ("a year's lead", UrgencyRule(graceDays: 0, firstLeadDays: 365, maxWindowDays: 30)),
             ("lengths out of bounds", UrgencyRule(graceDays: -5, firstLeadDays: 99_999, maxWindowDays: -1, travelMarginDays: -30)),
+            ("a first-aid kit, known by its month", UrgencyRule(graceDays: 0, firstLeadDays: 7, maxWindowDays: 30, duePrecision: .month)),
+            ("known by its month, reminded only as it starts", UrgencyRule(graceDays: 0, firstLeadDays: 0, maxWindowDays: 30, duePrecision: .month)),
+            ("known by its month, with a week's grace", UrgencyRule(graceDays: 7, firstLeadDays: 30, maxWindowDays: 30, duePrecision: .month)),
         ]
         let dues = ["2026-03-31", "2028-02-29", "2027-08-31", "2026-12-25"]
         var cases: [JSONValue] = []
@@ -374,9 +380,9 @@ struct UrgencyVectorsTests {
         }
         return Vectors(
             name: "urgency-rule",
-            rule: "UrgencyRule(graceDays:firstLeadDays:maxWindowDays:travelMarginDays:): travelCutoff(before:), reminderAnchor(for:), attentionStart(before:), windowDays(before:) and urgency(of:today:)",
+            rule: "UrgencyRule(graceDays:firstLeadDays:maxWindowDays:travelMarginDays:duePrecision:): travelCutoff(before:), reminderAnchor(for:), attentionStart(before:), windowDays(before:) and urgency(of:today:)",
             source: "ios/Shared/Urgency.swift",
-            shape: "rule: the rule as made (every length held to 0…36500); due: its due day; then its travel cut-off (null without a margin), the day its reminders count from, the first day it needs the person and how many days ahead that is. sweep: its urgency on every day from from to to, written only where it changes: each change's first day and the urgency from then on.",
+            shape: "rule: the rule as made (every length held to 0…36500; duePrecision only when its day is known by its month); due: its due day; then its travel cut-off (null without a margin), the day its reminders count from, the first day it needs the person and how many days ahead that is. sweep: its urgency on every day from from to to, written only where it changes: each change's first day and the urgency from then on.",
             cases: cases
         )
     }

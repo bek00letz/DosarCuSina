@@ -564,7 +564,7 @@ struct CaptureFiler {
     }
 
     /// The day "Am rezolvat" moves the deadline to: the one the person left (the sheet refuses
-    /// one that isn't after today, `CompletionDraft.newDayProblem`, and so does
+    /// one that has passed, `CompletionDraft.newDayProblem`, and so does
     /// `ObligationActions.complete`), else the next date read off the paper (`paperDay`); nil
     /// when neither. The sheet says the paper's next date by this same rule.
     static func newDay(of completion: Completion, today: CalendarDay) -> CalendarDay? {
@@ -578,8 +578,9 @@ struct CaptureFiler {
     static func paperDay(in document: CaptureResult, closing obligation: Obligation, today: CalendarDay) -> CalendarDay? {
         // A month-only deadline goes on from the month's last day (`DuePrecision.stored`).
         guard let printed = nextDay(in: document) else { return nil }
-        let day = obligation.duePrecision.stored(printed)
-        guard day > obligation.dueDay, ObligationActions.continues(on: day, after: today) else { return nil }
+        let precision = obligation.duePrecision
+        let day = precision.stored(printed)
+        guard day > obligation.dueDay, ObligationActions.continues(on: DueDate(day, precision: precision), after: today) else { return nil }
         return day
     }
 
@@ -710,8 +711,10 @@ struct CaptureFiler {
             // device: nothing is filed against the next one.
             try actions.requireOpen(completion.obligation, cycle: completion.cycle)
             // A new end typed before today goes nowhere (the sheet already says so under it).
-            if let typed = completion.nextDue, !ObligationActions.continues(on: typed, after: CalendarDay(now(), calendar: calendar)) {
-                throw ObligationActionError.newDayHasPassed
+            let precision = completion.obligation.duePrecision
+            if let typed = completion.nextDue,
+               !ObligationActions.continues(on: DueDate(typed, precision: precision), after: CalendarDay(now(), calendar: calendar)) {
+                throw ObligationActionError.newDayHasPassed(precision)
             }
             // The counter the person read, as completing records it.
             let typed = actions.plannedReading(completion.metricReading, completing: completion.obligation, on: completion.date)
@@ -941,7 +944,8 @@ struct CaptureFiler {
         var entry: HistoryEntry?
         if done || obligation.recurrence.repeats {
             let today = CalendarDay(now(), calendar: calendar)
-            let continuing = day.flatMap { ObligationActions.continues(on: $0, after: today) ? $0 : nil }
+            let precision = obligation.duePrecision
+            let continuing = day.flatMap { ObligationActions.continues(on: DueDate($0, precision: precision), after: today) ? $0 : nil }
             entry = try actions.complete(obligation, on: date, cost: cost, metricReading: metricReading, note: note,
                                          lowerReading: lowerReading, cycle: cycle, continuingOn: continuing).value
             // The review's paper dated before today (an old report read now) still sets the

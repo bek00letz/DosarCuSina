@@ -2047,10 +2047,506 @@
       },
       "travelCutoff" : null,
       "windowDays" : 0
+    },
+    {
+      "attentionStart" : "2026-02-22",
+      "due" : "2026-03-31",
+      "name" : "a first-aid kit, known by its month",
+      "reminderAnchor" : "2026-03-01",
+      "rule" : {
+        "duePrecision" : "month",
+        "firstLeadDays" : 7,
+        "graceDays" : 0,
+        "maxWindowDays" : 30,
+        "travelMarginDays" : 0
+      },
+      "sweep" : {
+        "changes" : [
+          {
+            "from" : "2026-01-26",
+            "urgency" : "later"
+          },
+          {
+            "from" : "2026-01-30",
+            "urgency" : "upcoming"
+          },
+          {
+            "from" : "2026-02-22",
+            "urgency" : "soon"
+          },
+          {
+            "from" : "2026-03-31",
+            "urgency" : "today"
+          },
+          {
+            "from" : "2026-04-01",
+            "urgency" : "overdue"
+          }
+        ],
+        "from" : "2026-01-26",
+        "to" : "2026-04-03"
+      },
+      "travelCutoff" : null,
+      "windowDays" : 37
+    },
+    {
+      "attentionStart" : "2028-01-25",
+      "due" : "2028-02-29",
+      "name" : "a first-aid kit, known by its month",
+      "reminderAnchor" : "2028-02-01",
+      "rule" : {
+        "duePrecision" : "month",
+        "firstLeadDays" : 7,
+        "graceDays" : 0,
+        "maxWindowDays" : 30,
+        "travelMarginDays" : 0
+      },
+      "sweep" : {
+        "changes" : [
+          {
+            "from" : "2027-12-29",
+            "urgency" : "later"
+          },
+          {
+            "from" : "2028-01-02",
+            "urgency" : "upcoming"
+          },
+          {
+            "from" : "2028-01-25",
+            "urgency" : "soon"
+          },
+          {
+            "from" : "2028-02-29",
+            "urgency" : "today"
+          },
+          {
+            "from" : "2028-03-01",
+            "urgency" : "overdue"
+          }
+        ],
+        "from" : "2027-12-29",
+        "to" : "2028-03-03"
+      },
+      "travelCutoff" : null,
+      "windowDays" : 35
+    },
+    {
+      "attentionStart" : "2027-07-25",
+      "due" : "2027-08-31",
+      "name" : "a first-aid kit, known by its month",
+      "reminderAnchor" : "2027-08-01",
+      "rule" : {
+        "duePrecision" : "month",
+        "firstLeadDays" : 7,
+        "graceDays" : 0,
+        "maxWindowDays" : 30,
+        "travelMarginDays" : 0
+      },
+      "sweep" : {
+        "changes" : [
+          {
+            "from" : "2027-06-28",
+            "urgency" : "later"
+          },
+          {
+            "from" : "2027-07-02",
+            "urgency" : "upcoming"
+          },
+          {
+            "from" : "2027-07-25",
+            "urgency" : "soon"
+          },
+          {
+            "from" : "2027-08-31",
+            "urgency" : "today"
+          },
+          {
+            "from" : "2027-09-01",
+            "urgency" : "overdue"
+          }
+        ],
+        "from" : "2027-06-28",
+        "to" : "2027-09-03"
+      },
+      "travelCutoff" : null,
+      "windowDays" : 37
+    },
+    {
+      "attentionStart" : "2026-11-24",
+      "due" : "2026-12-25",
+      "name" : "a first-aid kit, known by its month",
+      "reminderAnchor" : "2026-12-01",
+      "rule" : {
+        "duePrecision" : "month",
+        "firstLeadDays" : 7,
+        "graceDays" : 0,
+        "maxWindowDays" : 30,
+        "travelMarginDays" : 0
+      },
+      "sweep" : {
+        "changes" : [
+          {
+            "from" : "2026-10-28",
+            "urgency" : "later"
+          },
+          {
+            "from" : "2026-11-01",
+            "urgency" : "upcoming"
+          },
+          {
+            "from" : "2026-11-24",
+            "urgency" : "soon"
+          },
+          {
+            "from" : "2026-12-25",
+            "urgency" : "today"
+          },
+          {
+            "from" : "2026-12-26",
+            "urgency" : "overdue"
+          }
+        ],
+        "from" : "2026-10-28",
+        "to" : "2026-12-28"
+      },
+      "travelCutoff" : null,
+      "windowDays" : 31
+    },
+    {
+      "attentionStart" : "2026-02-28",
+      "due" : "2026-03-31",
+      "name" : "known by its month, reminded only as it starts",
+      "reminderAnchor" : "2026-03-01",
+      "rule" : {
+        "duePrecision" : "month",
+        "firstLeadDays" : 0,
+        "graceDays" : 0,
+        "maxWindowDays" : 30,
+        "travelMarginDays" : 0
+      },
+      "sweep" : {
+        "changes" : [
+          {
+            "from" : "2026-01-26",
+            "urgency" : "later"
+          },
+          {
+            "from" : "2026-01-30",
+            "urgency" : "upcoming"
+          },
+          {
+            "from" : "2026-02-28",
+            "urgency" : "soon"
+          },
+          {
+            "from" : "2026-03-31",
+            "urgency" : "today"
+          },
+          {
+            "from" : "2026-04-01",
+            "urgency" : "overdue"
+          }
+        ],
+        "from" : "2026-01-26",
+        "to" : "2026-04-03"
+      },
+      "travelCutoff" : null,
+      "windowDays" : 31
+    },
+    {
+      "attentionStart" : "2028-01-31",
+      "due" : "2028-02-29",
+      "name" : "known by its month, reminded only as it starts",
+      "reminderAnchor" : "2028-02-01",
+      "rule" : {
+        "duePrecision" : "month",
+        "firstLeadDays" : 0,
+        "graceDays" : 0,
+        "maxWindowDays" : 30,
+        "travelMarginDays" : 0
+      },
+      "sweep" : {
+        "changes" : [
+          {
+            "from" : "2027-12-29",
+            "urgency" : "later"
+          },
+          {
+            "from" : "2028-01-02",
+            "urgency" : "upcoming"
+          },
+          {
+            "from" : "2028-01-31",
+            "urgency" : "soon"
+          },
+          {
+            "from" : "2028-02-29",
+            "urgency" : "today"
+          },
+          {
+            "from" : "2028-03-01",
+            "urgency" : "overdue"
+          }
+        ],
+        "from" : "2027-12-29",
+        "to" : "2028-03-03"
+      },
+      "travelCutoff" : null,
+      "windowDays" : 29
+    },
+    {
+      "attentionStart" : "2027-07-31",
+      "due" : "2027-08-31",
+      "name" : "known by its month, reminded only as it starts",
+      "reminderAnchor" : "2027-08-01",
+      "rule" : {
+        "duePrecision" : "month",
+        "firstLeadDays" : 0,
+        "graceDays" : 0,
+        "maxWindowDays" : 30,
+        "travelMarginDays" : 0
+      },
+      "sweep" : {
+        "changes" : [
+          {
+            "from" : "2027-06-28",
+            "urgency" : "later"
+          },
+          {
+            "from" : "2027-07-02",
+            "urgency" : "upcoming"
+          },
+          {
+            "from" : "2027-07-31",
+            "urgency" : "soon"
+          },
+          {
+            "from" : "2027-08-31",
+            "urgency" : "today"
+          },
+          {
+            "from" : "2027-09-01",
+            "urgency" : "overdue"
+          }
+        ],
+        "from" : "2027-06-28",
+        "to" : "2027-09-03"
+      },
+      "travelCutoff" : null,
+      "windowDays" : 31
+    },
+    {
+      "attentionStart" : "2026-11-30",
+      "due" : "2026-12-25",
+      "name" : "known by its month, reminded only as it starts",
+      "reminderAnchor" : "2026-12-01",
+      "rule" : {
+        "duePrecision" : "month",
+        "firstLeadDays" : 0,
+        "graceDays" : 0,
+        "maxWindowDays" : 30,
+        "travelMarginDays" : 0
+      },
+      "sweep" : {
+        "changes" : [
+          {
+            "from" : "2026-10-28",
+            "urgency" : "later"
+          },
+          {
+            "from" : "2026-11-01",
+            "urgency" : "upcoming"
+          },
+          {
+            "from" : "2026-11-30",
+            "urgency" : "soon"
+          },
+          {
+            "from" : "2026-12-25",
+            "urgency" : "today"
+          },
+          {
+            "from" : "2026-12-26",
+            "urgency" : "overdue"
+          }
+        ],
+        "from" : "2026-10-28",
+        "to" : "2026-12-28"
+      },
+      "travelCutoff" : null,
+      "windowDays" : 25
+    },
+    {
+      "attentionStart" : "2026-02-01",
+      "due" : "2026-03-31",
+      "name" : "known by its month, with a week's grace",
+      "reminderAnchor" : "2026-03-01",
+      "rule" : {
+        "duePrecision" : "month",
+        "firstLeadDays" : 30,
+        "graceDays" : 7,
+        "maxWindowDays" : 30,
+        "travelMarginDays" : 0
+      },
+      "sweep" : {
+        "changes" : [
+          {
+            "from" : "2026-01-26",
+            "urgency" : "later"
+          },
+          {
+            "from" : "2026-01-30",
+            "urgency" : "upcoming"
+          },
+          {
+            "from" : "2026-02-01",
+            "urgency" : "soon"
+          },
+          {
+            "from" : "2026-03-31",
+            "urgency" : "today"
+          },
+          {
+            "from" : "2026-04-01",
+            "urgency" : "withinGrace"
+          },
+          {
+            "from" : "2026-04-08",
+            "urgency" : "overdue"
+          }
+        ],
+        "from" : "2026-01-26",
+        "to" : "2026-04-10"
+      },
+      "travelCutoff" : null,
+      "windowDays" : 58
+    },
+    {
+      "attentionStart" : "2028-01-01",
+      "due" : "2028-02-29",
+      "name" : "known by its month, with a week's grace",
+      "reminderAnchor" : "2028-02-01",
+      "rule" : {
+        "duePrecision" : "month",
+        "firstLeadDays" : 30,
+        "graceDays" : 7,
+        "maxWindowDays" : 30,
+        "travelMarginDays" : 0
+      },
+      "sweep" : {
+        "changes" : [
+          {
+            "from" : "2027-12-29",
+            "urgency" : "later"
+          },
+          {
+            "from" : "2028-01-01",
+            "urgency" : "soon"
+          },
+          {
+            "from" : "2028-02-29",
+            "urgency" : "today"
+          },
+          {
+            "from" : "2028-03-01",
+            "urgency" : "withinGrace"
+          },
+          {
+            "from" : "2028-03-08",
+            "urgency" : "overdue"
+          }
+        ],
+        "from" : "2027-12-29",
+        "to" : "2028-03-10"
+      },
+      "travelCutoff" : null,
+      "windowDays" : 59
+    },
+    {
+      "attentionStart" : "2027-07-01",
+      "due" : "2027-08-31",
+      "name" : "known by its month, with a week's grace",
+      "reminderAnchor" : "2027-08-01",
+      "rule" : {
+        "duePrecision" : "month",
+        "firstLeadDays" : 30,
+        "graceDays" : 7,
+        "maxWindowDays" : 30,
+        "travelMarginDays" : 0
+      },
+      "sweep" : {
+        "changes" : [
+          {
+            "from" : "2027-06-28",
+            "urgency" : "later"
+          },
+          {
+            "from" : "2027-07-01",
+            "urgency" : "soon"
+          },
+          {
+            "from" : "2027-08-31",
+            "urgency" : "today"
+          },
+          {
+            "from" : "2027-09-01",
+            "urgency" : "withinGrace"
+          },
+          {
+            "from" : "2027-09-08",
+            "urgency" : "overdue"
+          }
+        ],
+        "from" : "2027-06-28",
+        "to" : "2027-09-10"
+      },
+      "travelCutoff" : null,
+      "windowDays" : 61
+    },
+    {
+      "attentionStart" : "2026-11-01",
+      "due" : "2026-12-25",
+      "name" : "known by its month, with a week's grace",
+      "reminderAnchor" : "2026-12-01",
+      "rule" : {
+        "duePrecision" : "month",
+        "firstLeadDays" : 30,
+        "graceDays" : 7,
+        "maxWindowDays" : 30,
+        "travelMarginDays" : 0
+      },
+      "sweep" : {
+        "changes" : [
+          {
+            "from" : "2026-10-28",
+            "urgency" : "later"
+          },
+          {
+            "from" : "2026-11-01",
+            "urgency" : "soon"
+          },
+          {
+            "from" : "2026-12-25",
+            "urgency" : "today"
+          },
+          {
+            "from" : "2026-12-26",
+            "urgency" : "withinGrace"
+          },
+          {
+            "from" : "2027-01-02",
+            "urgency" : "overdue"
+          }
+        ],
+        "from" : "2026-10-28",
+        "to" : "2027-01-04"
+      },
+      "travelCutoff" : null,
+      "windowDays" : 54
     }
   ],
-  "rule" : "UrgencyRule(graceDays:firstLeadDays:maxWindowDays:travelMarginDays:): travelCutoff(before:), reminderAnchor(for:), attentionStart(before:), windowDays(before:) and urgency(of:today:)",
-  "shape" : "rule: the rule as made (every length held to 0…36500); due: its due day; then its travel cut-off (null without a margin), the day its reminders count from, the first day it needs the person and how many days ahead that is. sweep: its urgency on every day from from to to, written only where it changes: each change's first day and the urgency from then on.",
+  "rule" : "UrgencyRule(graceDays:firstLeadDays:maxWindowDays:travelMarginDays:duePrecision:): travelCutoff(before:), reminderAnchor(for:), attentionStart(before:), windowDays(before:) and urgency(of:today:)",
+  "shape" : "rule: the rule as made (every length held to 0…36500; duePrecision only when its day is known by its month); due: its due day; then its travel cut-off (null without a margin), the day its reminders count from, the first day it needs the person and how many days ahead that is. sweep: its urgency on every day from from to to, written only where it changes: each change's first day and the urgency from then on.",
   "source" : "ios/Shared/Urgency.swift",
   "writtenBy" : "ios/DosarCuSinaTests/UrgencyVectorsTests.swift"
 }

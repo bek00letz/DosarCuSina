@@ -337,6 +337,230 @@
       "today" : "2026-11-26"
     },
     {
+      "due" : "2028-05-31",
+      "duePrecision" : "month",
+      "kind" : "legal",
+      "text" : "Expiră într-un an și 6 luni · mai 2028",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-12-31",
+      "duePrecision" : "month",
+      "kind" : "legal",
+      "text" : "Expiră într-o lună · decembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-11-26",
+      "duePrecision" : "month",
+      "kind" : "legal",
+      "text" : "Expiră azi · noiembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-10-31",
+      "duePrecision" : "month",
+      "kind" : "legal",
+      "text" : "A expirat acum 3 săptămâni · octombrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2028-05-31",
+      "duePrecision" : "month",
+      "kind" : "tax",
+      "text" : "De plătit într-un an și 6 luni · mai 2028",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-12-31",
+      "duePrecision" : "month",
+      "kind" : "tax",
+      "text" : "De plătit într-o lună · decembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-11-26",
+      "duePrecision" : "month",
+      "kind" : "tax",
+      "text" : "De plătit azi · noiembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-10-31",
+      "duePrecision" : "month",
+      "kind" : "tax",
+      "text" : "Trebuia plătit acum 3 săptămâni · octombrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2028-05-31",
+      "duePrecision" : "month",
+      "kind" : "insurance",
+      "text" : "Expiră într-un an și 6 luni · mai 2028",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-12-31",
+      "duePrecision" : "month",
+      "kind" : "insurance",
+      "text" : "Expiră într-o lună · decembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-11-26",
+      "duePrecision" : "month",
+      "kind" : "insurance",
+      "text" : "Expiră azi · noiembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-10-31",
+      "duePrecision" : "month",
+      "kind" : "insurance",
+      "text" : "A expirat acum 3 săptămâni · octombrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2028-05-31",
+      "duePrecision" : "month",
+      "kind" : "health",
+      "text" : "De făcut într-un an și 6 luni · mai 2028",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-12-31",
+      "duePrecision" : "month",
+      "kind" : "health",
+      "text" : "De făcut într-o lună · decembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-11-26",
+      "duePrecision" : "month",
+      "kind" : "health",
+      "text" : "De făcut azi · noiembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-10-31",
+      "duePrecision" : "month",
+      "kind" : "health",
+      "text" : "Trebuia făcut acum 3 săptămâni · octombrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2028-05-31",
+      "duePrecision" : "month",
+      "kind" : "renewal",
+      "text" : "Expiră într-un an și 6 luni · mai 2028",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-12-31",
+      "duePrecision" : "month",
+      "kind" : "renewal",
+      "text" : "Expiră într-o lună · decembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-11-26",
+      "duePrecision" : "month",
+      "kind" : "renewal",
+      "text" : "Expiră azi · noiembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-10-31",
+      "duePrecision" : "month",
+      "kind" : "renewal",
+      "text" : "A expirat acum 3 săptămâni · octombrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2028-05-31",
+      "duePrecision" : "month",
+      "kind" : "payment",
+      "text" : "De plătit într-un an și 6 luni · mai 2028",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-12-31",
+      "duePrecision" : "month",
+      "kind" : "payment",
+      "text" : "De plătit într-o lună · decembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-11-26",
+      "duePrecision" : "month",
+      "kind" : "payment",
+      "text" : "De plătit azi · noiembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-10-31",
+      "duePrecision" : "month",
+      "kind" : "payment",
+      "text" : "Trebuia plătit acum 3 săptămâni · octombrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2028-05-31",
+      "duePrecision" : "month",
+      "kind" : "maintenance",
+      "text" : "De făcut într-un an și 6 luni · mai 2028",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-12-31",
+      "duePrecision" : "month",
+      "kind" : "maintenance",
+      "text" : "De făcut într-o lună · decembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-11-26",
+      "duePrecision" : "month",
+      "kind" : "maintenance",
+      "text" : "De făcut azi · noiembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-10-31",
+      "duePrecision" : "month",
+      "kind" : "maintenance",
+      "text" : "Trebuia făcut acum 3 săptămâni · octombrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2028-05-31",
+      "duePrecision" : "month",
+      "kind" : "routine",
+      "text" : "De făcut într-un an și 6 luni · mai 2028",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-12-31",
+      "duePrecision" : "month",
+      "kind" : "routine",
+      "text" : "De făcut într-o lună · decembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-11-26",
+      "duePrecision" : "month",
+      "kind" : "routine",
+      "text" : "De făcut azi · noiembrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
+      "due" : "2026-10-31",
+      "duePrecision" : "month",
+      "kind" : "routine",
+      "text" : "Trebuia făcut acum 3 săptămâni · octombrie 2026",
+      "today" : "2026-11-26"
+    },
+    {
       "consequence" : "legal",
       "text" : "Dacă trece termenul, riști amendă sau probleme la control."
     },
@@ -354,7 +578,7 @@
     }
   ],
   "rule" : "DueWording.line(kind:due:today:calendar:) for distances of weeks, months and years, and DueWording.consequence",
-  "shape" : "kind, today and due: text is the due line; or consequence: text is why it matters. The shorter lines and a passport's are in shared/test-vectors/attention/due-line.json.",
+  "shape" : "kind, today and due (with duePrecision, known only by its month): text is the due line; or consequence: text is why it matters. The shorter lines and a passport's are in shared/test-vectors/attention/due-line.json.",
   "source" : "ios/DosarCuSina/Services/Attention/DueWording.swift",
   "writtenBy" : "ios/DosarCuSinaTests/WordingVectorsTests.swift"
 }

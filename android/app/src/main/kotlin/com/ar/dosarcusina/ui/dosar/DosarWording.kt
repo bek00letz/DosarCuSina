@@ -352,7 +352,7 @@ object HistoryEntryWording {
             reopened != null -> add(
                 Word.app(
                     "Termenul revine la %@, ca și cum nu l-ai fi rezolvat.",
-                    Word.text(DosarFormat.longDay(reopened)),
+                    Word.text(DosarFormat.longDay(reopened, effect.reopensPrecision)),
                 ).written(),
             )
             effect.keepsDeadline -> add(Word.app("Termenul rămâne cum e acum.").written())

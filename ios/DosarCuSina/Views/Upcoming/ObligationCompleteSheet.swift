@@ -74,7 +74,7 @@ struct ObligationCompleteSheet: View {
     }
 
     /// What is wrong with the new end typed, under its field (`CompletionDraft.newDayProblem`).
-    private var newDayProblem: String? { draft.newDayProblem(shape: shape) }
+    private var newDayProblem: String? { draft.newDayProblem(shape: shape, precision: precision) }
     /// A completion that goes on from a new day waits for it (`CompletionDraft.lacksNewDay`).
     private var lacksNewDay: Bool { draft.lacksNewDay(shape: shape) }
 

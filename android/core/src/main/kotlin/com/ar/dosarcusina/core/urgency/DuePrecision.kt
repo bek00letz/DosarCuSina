@@ -39,6 +39,16 @@ enum class DuePrecision(val stored: String) {
     }
 
     /**
+     * Whether a day picked with this precision is still ahead on [today], for a deadline that goes on
+     * from it (a new kit's expiry): a day after today, or a month that isn't over yet, today's own
+     * included, through its last day.
+     */
+    fun isAhead(day: CalendarDay, today: CalendarDay): Boolean = when (this) {
+        DAY -> day > today
+        MONTH -> day.firstDayOfMonth >= today.firstDayOfMonth
+    }
+
+    /**
      * Whether [old], picked again with this precision as [new], is the same choice: for a month, the
      * same month and year. A picker that hands back the month already chosen leaves a day typed
      * before as it was, never moved to the month's end.

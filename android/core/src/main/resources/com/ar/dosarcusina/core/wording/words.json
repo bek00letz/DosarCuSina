@@ -256,6 +256,7 @@
    "Alege data primului termen.": {"name": "app_alege_data_primului_termen_65859a", "args": [], "text": "Alege data primului termen."},
    "Alege din Contacte": {"name": "app_alege_din_contacte_adf87a", "args": [], "text": "Alege din Contacte"},
    "Alege din poze": {"name": "app_alege_din_poze_705cff", "args": [], "text": "Alege din poze"},
+   "Alege luna aceasta sau una de după ea. Luna aleasă a trecut deja.": {"name": "app_alege_luna_aceasta_sau_una_de_40ea43", "args": [], "text": "Alege luna aceasta sau una de după ea. Luna aleasă a trecut deja."},
    "Alege luna în care expiră. De la ea îți amintesc din nou.": {"name": "app_alege_luna_in_care_expira_de_la_ebf513", "args": [], "text": "Alege luna în care expiră. De la ea îți amintesc din nou."},
    "Alege luna în care se termină. De la ea îți amintesc din nou.": {"name": "app_alege_luna_in_care_se_termina_de_d8e106", "args": [], "text": "Alege luna în care se termină. De la ea îți amintesc din nou."},
    "Alege luna și anul.": {"name": "app_alege_luna_si_anul_4cf1ac", "args": [], "text": "Alege luna și anul."},
