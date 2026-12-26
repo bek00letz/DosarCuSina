@@ -20,9 +20,10 @@ import Foundation
 ///    when it stands alone: the last on its line, or before „,” „;” or „.” („Parola: casa”, never
 ///    „Alarmă: instalată de firmă”). A word there that ends in „:”, or that names a code itself
 ///    and has no digit, starts a name of its own („Parole:”, then „Wi-Fi: Soare2024”).
-/// 3. **Never** a day („12.05.2024”, „12 mai 2027”), a time („10:30”), a year after „în” or a
-///    month („parola schimbată în 2024”, „revizie mai 2027”), an amount with its currency
-///    („1200 lei”, „1500 de lei”) or a phone number, by the app's own readers
+/// 3. **Never** a day the calendar has („12.05.2024”, „12 mai 2027”; „12-34-56” is no day, so it is a
+///    code), a whole web or email address („www.exemplu.ro”, „nume@exemplu.ro”), a time („10:30”), a
+///    year after „în” or a month („parola schimbată în 2024”, „revizie mai 2027”), an amount with
+///    its currency („1200 lei”, „1500 de lei”) or a phone number, by the app's own readers
 ///    (`RomanianFieldExtractor`, `RomanianNumber.statesMoney`). Four to eight digits with nothing
 ///    between them are never read as a day or a phone („PIN 120527”).
 /// 4. **Nothing** when the name's line ends in a sentence („parola, …”, „parola.”), when more than
@@ -33,8 +34,8 @@ import Foundation
 /// after is done („Parola Wi-Fi: (cod secret)”).
 ///
 /// A word with „:” or „=” inside is two words there („PIN:1234”), unless digits stand on both
-/// sides („10:30”). Quotes and a pair of brackets around the value, and „,” „;” „.” „)” after it,
-/// stay in the text.
+/// sides („10:30”) or the word is an address („https://exemplu.ro”). Quotes and a pair of
+/// brackets around the value, and „,” „;” „.” „)” after it, stay in the text.
 ///
 /// The name never holds a digit, which may be part of a code: it ends before the first one
 /// („PIN 2: 0000” is „PIN”), and a name that would hold the value finds nothing. A value an
@@ -61,6 +62,10 @@ public enum CodesInText {
     public static let separators = [":", "=", "-", "–", "—"]
     /// Symbols that make a word among letters look like a code („Casa#1”, „soare!mare”).
     public static let valueSymbols = "!@#$%^&*_+?~"
+    /// All of a web address (one that starts with „www.” or a scheme such as „https://”) or an email
+    /// address, whatever its capitals, with „<” and „>” around it and a separator after it left in.
+    /// A word that only has an „@” or a dot in it may be a password („soare@mare”, „soare.mare”).
+    public static let addressPattern = #"^<?(?:[a-z0-9._%+\-]+@(?:[a-z0-9\-]+\.)+[a-z]{2,}|(?:[a-z][a-z0-9+.\-]*://[a-z0-9\-]+(?:\.[a-z0-9\-]+)*|www\.(?:[a-z0-9\-]+\.)+[a-z]{2,})(?::\d+)?(?:[/?#]\S*)?)>?[:=]?\z"#
     /// How many words other than a code's may stand between its word and the value.
     public static let mostWordsBetween = 3
     /// How long a value with no separator before it has to be: a PIN's four digits.
@@ -104,10 +109,10 @@ public enum CodesInText {
     }
 
     /// Whether `value`, all that a row named as a code's holds, can be one: not a day, a time, an
-    /// amount with its currency or a phone number, nor the `mark` of a code kept before.
+    /// address, an amount with its currency or a phone number, nor the `mark` of a code kept before.
     static func canBeACode(_ value: String) -> Bool {
         let whole = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        if whole == mark || isADayOrATime(whole[...]) { return false }
+        if whole == mark || isADayOrATime(whole[...]) || isAnAddress(whole) { return false }
         var words = whole.split(whereSeparator: \.isWhitespace)
         if words.count > 2, RomanianText.fold(String(words[words.count - 2])) == "de" { words.remove(at: words.count - 2) }
         if RomanianNumber.statesMoney(words.joined(separator: " ")) { return false }
@@ -210,11 +215,12 @@ public enum CodesInText {
     }
 
     /// Whether what stands at `range`, in the word at `index`, says something other than a code
-    /// wherever it stands: a day, a time, a year after a word that makes it one, an amount with its
-    /// currency, a phone number, or a part of one of them.
+    /// wherever it stands: an address, a day, a time, a year after a word that makes it one, an amount
+    /// with its currency, a phone number, or a part of one of them.
     private static func isSomethingElse(_ range: Range<String.Index>, at index: Int, in tokens: [Token]) -> Bool {
         let token = tokens[index]
         let value = token.source[range]
+        if isAnAddress(String(value)) { return true }
         guard value.contains(where: \.isNumber) else { return false }
         if isADayOrATime(value) { return true }
         if value.wholeMatch(of: #/(19|20)\d\d/#) != nil {
@@ -226,7 +232,24 @@ public enum CodesInText {
 
     /// „12.05.2024” or „10:30”, and nothing else.
     private static func isADayOrATime(_ value: Substring) -> Bool {
-        value.wholeMatch(of: #/\d{1,4}[.\/\-]\d{1,2}[.\/\-]\d{1,4}/#) != nil || value.wholeMatch(of: #/\d{1,2}:\d{2}/#) != nil
+        isADay(value) || value.wholeMatch(of: #/\d{1,2}:\d{2}/#) != nil
+    }
+
+    /// Whether three groups of digits are a day the calendar has, in a year a document prints: as
+    /// capture reads one („12.05.2024”), or with the year first („2024/05/12”). Any others may be a
+    /// code („12-34-56”).
+    private static func isADay(_ value: Substring) -> Bool {
+        guard let groups = value.wholeMatch(of: #/(\d{1,4})[.\/\-](\d{1,2})[.\/\-](\d{1,4})/#)?.output else { return false }
+        if groups.1.count == 4, groups.3.count <= 2, let year = Int(groups.1), let month = Int(groups.2), let day = Int(groups.3) {
+            return CalendarDay(printedYear: year, month: month, day: day) != nil
+        }
+        let written = String(value)
+        return RomanianFieldExtractor.dates(inLine: written, index: 0).contains { $0.range == written.startIndex..<written.endIndex }
+    }
+
+    /// Whether `value` is all of a web or email address (`addressPattern`).
+    private static func isAnAddress(_ value: String) -> Bool {
+        TextPattern.first(addressPattern, in: value) != nil
     }
 
     /// „1200 lei”, „1500 de lei”, „350€”: the number and the word after it, „de” between them left out.
@@ -299,7 +322,9 @@ public enum CodesInText {
 
         /// Where the value is in this word: without the quotes or the pair of brackets around it
         /// and the punctuation after it. Nil when nothing is left.
-        var valueRange: Range<String.Index>? {
+        var valueRange: Range<String.Index>? { Self.valueRange(in: range, of: source) }
+
+        private static func valueRange(in range: Range<String.Index>, of source: String) -> Range<String.Index>? {
             var lower = range.lowerBound
             var upper = range.upperBound
             while lower < upper, "„“\"'«".contains(source[lower]) { lower = source.index(after: lower) }
@@ -351,14 +376,17 @@ public enum CodesInText {
         }
 
         /// A word cut after its first „:” or „=” that has something after it, unless digits stand
-        /// on both sides.
+        /// on both sides or the word is an address („https://exemplu.ro”).
         private static func parts(of range: Range<String.Index>, in text: String) -> [Range<String.Index>] {
             var index = range.lowerBound
             while index < range.upperBound {
                 let next = text.index(after: index)
                 if ":=".contains(text[index]), next < range.upperBound {
                     let between = index > range.lowerBound && text[text.index(before: index)].isNumber && text[next].isNumber
-                    if !between { return [range.lowerBound..<next, next..<range.upperBound] }
+                    if !between {
+                        let isWhole = valueRange(in: range, of: text).map { CodesInText.isAnAddress(String(text[$0])) } ?? false
+                        return isWhole ? [range] : [range.lowerBound..<next, next..<range.upperBound]
+                    }
                 }
                 index = next
             }

@@ -1,4 +1,5 @@
 {
+  "addressPattern" : "^<?(?:[a-z0-9._%+\\-]+@(?:[a-z0-9\\-]+\\.)+[a-z]{2,}|(?:[a-z][a-z0-9+.\\-]*://[a-z0-9\\-]+(?:\\.[a-z0-9\\-]+)*|www\\.(?:[a-z0-9\\-]+\\.)+[a-z]{2,})(?::\\d+)?(?:[/?#]\\S*)?)>?[:=]?\\z",
   "beforeAYear" : [
     "in",
     "din",
@@ -402,6 +403,105 @@
     },
     {
       "found" : [
+        {
+          "label" : "Seif",
+          "value" : "12-34-56"
+        }
+      ],
+      "text" : "Seif: 12-34-56"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Seif",
+          "value" : "12-34-56"
+        }
+      ],
+      "text" : "Seif 12-34-56"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Cod alarmă",
+          "value" : "12.34.56"
+        }
+      ],
+      "text" : "Cod alarmă 12.34.56"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Seif",
+          "value" : "31-02-2027"
+        }
+      ],
+      "text" : "Seif: 31-02-2027"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola",
+          "value" : "soare@mare"
+        }
+      ],
+      "text" : "Parola: soare@mare"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola",
+          "value" : "soare.mare"
+        }
+      ],
+      "text" : "Parola: soare.mare"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola",
+          "value" : "p@rola.2024"
+        }
+      ],
+      "text" : "Parola: p@rola.2024"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola nume@exemplu.ro",
+          "value" : "Soare2024"
+        }
+      ],
+      "text" : "Parola nume@exemplu.ro: Soare2024"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola pe https://exemplu.ro",
+          "value" : "Soare2024"
+        }
+      ],
+      "text" : "Parola pe https://exemplu.ro e Soare2024"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola",
+          "value" : "Soare2024"
+        }
+      ],
+      "text" : "Cont nume@exemplu.ro, parola Soare2024"
+    },
+    {
+      "found" : [
+        {
+          "label" : "Parola Wi-Fi",
+          "value" : "Soare2024"
+        }
+      ],
+      "text" : "Parola Wi-Fi: Soare2024, www.exemplu.ro"
+    },
+    {
+      "found" : [
 
       ],
       "text" : "Schimbă parola"
@@ -711,6 +811,72 @@
 
       ],
       "text" : "Alarmă schimbată mai 2027"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Alarmă revizie: 12-05-2027"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Alarmă revizie: 12.05.27"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Alarmă revizie: 2027/05/12"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Alarma: 021-000-0000"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "PIN card: •••• 1111"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Parola: nume@exemplu.ro"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Acces: <nume@exemplu.ro>"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Parola Wi-Fi: www.exemplu.ro"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Acces: https://exemplu.ro/Cont1"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Acces https://exemplu.ro/cont1"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "Acces:https://exemplu.ro"
     }
   ],
   "identifierNames" : [
@@ -777,7 +943,7 @@
     "jul"
   ],
   "mostWordsBetween" : 3,
-  "rule" : "A text holds a code where a word that names one (CodeWords, looks-like-code.json's words, read with CodeWords.namesACode word by word, or two words together for a form of two) has a value after it on its line. The text is read in words apart by whitespace, each with its line; mark, wherever it stands, is part of one word with what stands against it; a word with \":\" or \"=\" inside is cut after the first one that has something after it, unless digits stand on both sides. The name starts at that word, with the word before it when that is one of leads (compared folded, letters and digits only); further words that name a code go on with it, and so do up to mostWordsBetween other words, joiners at its end left out. A word looks like a code when, without the quotes before it and the punctuation after it (the characters ”“\"'»,;. and a \")\" with no \"(\" before it), and then without a \"(\" and a \")\" around all of it when there is no other in it, it has at least shortestBareValue characters and has a digit, a letter with one of valueSymbols, or a capital after its first character with a small letter too. After a separator (a word of two characters or more ending in \":\" or \"=\", or one of separators alone) the next word, even on a later line, is the value when it looks like a code or stands alone: it has a letter or a digit and is the last on its line, or has , ; or . after it. When it is neither, or when it is a word of two characters or more ending in \":\", or names a code and has no digit, that name has no value. Without a separator the first word that looks like a code is the value. Never a value, with a separator or without: a day (d.m.y with . / or -, or any part of a day written in the line, in words too), a time (h:mm), a year 19xx or 20xx after one of beforeAYear or monthNames (the word before it, compared folded), a number followed by one of moneyWords, against it or as the next word, \"de\" between them left out, any part of a phone number written in the line, one that starts with + or 0. Four to eight digits with nothing between them are never a day or a phone number on their own. A word that holds mark is never a value or part of a name, and a name that comes to it has no value (its code was kept). Nothing is found when one of identifierNames stands, as whole words, in the text from the name's first word to the value (the value is that identifier's), when a word of the name ends in , . ; ! or ? without a separator, when the value isn't on the name's line without one, or when more than mostWordsBetween other words come first. The label is the text from the name's first word to its last, the punctuation at its end left out, its first letter a capital; the value the text where it stands. Reading goes on after the value, or after the code's word when none was found. The label ends before its first digit (a code's word with digits glued to it keeps the letters before them), and a find whose label, compared letters and digits only, holds its value is left out. wholeValues: a row named as a code's is one whatever its value looks like, unless all of the value, trimmed, is mark, a day, a time, an amount with its currency or a phone number, read the same way.",
+  "rule" : "A text holds a code where a word that names one (CodeWords, looks-like-code.json's words, read with CodeWords.namesACode word by word, or two words together for a form of two) has a value after it on its line. The text is read in words apart by whitespace, each with its line; mark, wherever it stands, is part of one word with what stands against it; a word with \":\" or \"=\" inside is cut after the first one that has something after it, unless digits stand on both sides or the word is an address (all of it, without the quotes and punctuation around it, matches addressPattern, in any case). The name starts at that word, with the word before it when that is one of leads (compared folded, letters and digits only); further words that name a code go on with it, and so do up to mostWordsBetween other words, joiners at its end left out. A word looks like a code when, without the quotes before it and the punctuation after it (the characters ”“\"'»,;. and a \")\" with no \"(\" before it), and then without a \"(\" and a \")\" around all of it when there is no other in it, it has at least shortestBareValue characters and has a digit, a letter with one of valueSymbols, or a capital after its first character with a small letter too. After a separator (a word of two characters or more ending in \":\" or \"=\", or one of separators alone) the next word, even on a later line, is the value when it looks like a code or stands alone: it has a letter or a digit and is the last on its line, or has , ; or . after it. When it is neither, or when it is a word of two characters or more ending in \":\", or names a code and has no digit, that name has no value. Without a separator the first word that looks like a code is the value. Never a value, with a separator or without: an address, a day (d.m.y or y.m.d with . / or -, only one the calendar has, in a year from 1900 to 2200, so 12-34-56 is a code; or any part of a day written in the line, in words too), a time (h:mm), a year 19xx or 20xx after one of beforeAYear or monthNames (the word before it, compared folded), a number followed by one of moneyWords, against it or as the next word, \"de\" between them left out, any part of a phone number written in the line, one that starts with + or 0. Four to eight digits with nothing between them are never a day or a phone number on their own. A word that holds mark is never a value or part of a name, and a name that comes to it has no value (its code was kept). Nothing is found when one of identifierNames stands, as whole words, in the text from the name's first word to the value (the value is that identifier's), when a word of the name ends in , . ; ! or ? without a separator, when the value isn't on the name's line without one, or when more than mostWordsBetween other words come first. The label is the text from the name's first word to its last, the punctuation at its end left out, its first letter a capital; the value the text where it stands. Reading goes on after the value, or after the code's word when none was found. The label ends before its first digit (a code's word with digits glued to it keeps the letters before them), and a find whose label, compared letters and digits only, holds its value is left out. wholeValues: a row named as a code's is one whatever its value looks like, unless all of the value, trimmed, is mark, an address, a day, a time, an amount with its currency or a phone number, read the same way.",
   "separators" : [
     ":",
     "=",
@@ -872,6 +1038,38 @@
     {
       "canBeACode" : false,
       "value" : "(cod secret)"
+    },
+    {
+      "canBeACode" : true,
+      "value" : "12-34-56"
+    },
+    {
+      "canBeACode" : true,
+      "value" : "31-02-2027"
+    },
+    {
+      "canBeACode" : true,
+      "value" : "soare@mare"
+    },
+    {
+      "canBeACode" : false,
+      "value" : "12.05.27"
+    },
+    {
+      "canBeACode" : false,
+      "value" : "2027/05/12"
+    },
+    {
+      "canBeACode" : false,
+      "value" : "nume@exemplu.ro"
+    },
+    {
+      "canBeACode" : false,
+      "value" : "www.exemplu.ro"
+    },
+    {
+      "canBeACode" : false,
+      "value" : "https://exemplu.ro/cont"
     }
   ],
   "writtenBy" : "ios/DosarCuSinaTests/CodesInTextVectorsTests.swift"
