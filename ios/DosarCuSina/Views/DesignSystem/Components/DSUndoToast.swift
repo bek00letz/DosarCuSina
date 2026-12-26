@@ -151,6 +151,7 @@ private struct DSToastModifier: ViewModifier {
                 .padding(.horizontal, DS.Space.m)
                 .padding(.bottom, DS.Space.xs + bottomInset)
                 .animation(DS.Motion.animation(DS.Motion.emphasized, reduceMotion: reduceMotion), value: toast?.id)
+                .leftOutOfFullPageScreenshot()
             }
             .sensoryFeedback(trigger: toast?.id) { _, newValue in
                 newValue == nil ? nil : toast?.feedback

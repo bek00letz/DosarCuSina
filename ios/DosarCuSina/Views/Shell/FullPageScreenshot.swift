@@ -64,6 +64,14 @@ enum FullPageScreenshot {
             let most = max(least, contentHeight + insetBottom - height)
             return min(max(y - insetTop, least), most)
         }
+
+        /// The offset that shows again what `before` showed: the very top when it was there,
+        /// however tall the bars are now (a large title folds as the content moves), else the same
+        /// place, as far as the content scrolls.
+        func offset(returningTo before: Viewport) -> CGFloat {
+            let wasAtTheTop = before.offset <= -before.insetTop + 0.5
+            return offset(showingFrom: wasAtTheTop ? 0 : before.offset + insetTop)
+        }
     }
 
     /// Whether a full page is offered at all: never while something is locked right now (the
@@ -84,13 +92,13 @@ enum FullPageScreenshot {
         cover == .lock
     }
 
-    /// The stretch a full page holds: the whole content when it fits in `mostScreens`, else
-    /// that many screens from the top when the visible part lies among them, else that many
-    /// ending with the visible part.
+    /// The stretch a full page may hold: `mostScreens` from the top when the visible part lies
+    /// among them, else that many ending with the visible part. The content may end before the
+    /// stretch does; how tall it is when the screenshot is taken only says where to start, never
+    /// where to stop, since a list measures its rows as they come on the screen and grows.
     static func captured(contentHeight: CGFloat, visible: Span, screenHeight: CGFloat) -> Span {
         let most = max(screenHeight, 1) * mostScreens
-        guard contentHeight > most else { return Span(top: 0, bottom: max(0, contentHeight)) }
-        guard visible.bottom > most else { return Span(top: 0, bottom: most) }
+        guard contentHeight > most, visible.bottom > most else { return Span(top: 0, bottom: most) }
         let top = min(max(0, visible.bottom - most), contentHeight - most)
         return Span(top: top, bottom: top + most)
     }
@@ -124,6 +132,36 @@ enum FullPageScreenshot {
     static func onPixels(_ y: CGFloat, scale: CGFloat) -> CGFloat {
         guard scale > 0 else { return y }
         return (y * scale).rounded(.down) / scale
+    }
+}
+
+// MARK: - What a full page leaves out
+
+/// Whether a full page of the window is being drawn right now. What floats over the content for
+/// a moment (a toast) would be drawn again on every screen of it, so it hides while this is on
+/// (`leftOutOfFullPageScreenshot`). The person sees none of it: a still copy covers the screen.
+@MainActor @Observable
+final class FullPageDrawing {
+    var isOn = false
+}
+
+extension EnvironmentValues {
+    /// Set by the shell for everything it shows, its sheets included; nil where there is none.
+    @Entry var fullPageDrawing: FullPageDrawing? = nil
+}
+
+extension View {
+    /// Keeps a view that floats over a screen's content out of its full page.
+    func leftOutOfFullPageScreenshot() -> some View {
+        modifier(LeftOutOfFullPage())
+    }
+}
+
+private struct LeftOutOfFullPage: ViewModifier {
+    @Environment(\.fullPageDrawing) private var drawing
+
+    func body(content: Content) -> some View {
+        content.opacity(drawing?.isOn == true ? 0 : 1)
     }
 }
 

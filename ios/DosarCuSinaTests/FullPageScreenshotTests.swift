@@ -75,12 +75,22 @@ struct FullPageScreenshotTests {
         #expect(abs(viewport.offset(showingFrom: 2_900) - (3_000 + 80 - 844)) < 0.001)
     }
 
+    @Test("Going back shows the same place, and the very top when it was there, whatever the bars' height is now")
+    func goingBack() {
+        #expect(phone().offset(returningTo: phone(offset: 900)) == 900)
+        // The large title folded: 60 less under the top bar than before.
+        let folded = Viewport(offset: 1_200, height: 844, insetTop: 40, insetBottom: 80, contentHeight: 3_000)
+        #expect(folded.offset(returningTo: phone(offset: 900)) == 900)
+        #expect(folded.offset(returningTo: phone(offset: -100)) == -40)
+        #expect(phone(content: 1_500).offset(returningTo: phone(offset: 2_000)) == 1_500 + 80 - 844, "As far as the content goes now")
+    }
+
     // MARK: What a full page holds
 
-    @Test("Content within the most screens is held whole")
+    @Test("Content within the most screens has room for all of them, since a list grows as it is measured")
     func wholeContent() {
         let span = FullPageScreenshot.captured(contentHeight: 3_000, visible: Span(top: 900, bottom: 1_564), screenHeight: 664)
-        #expect(span == Span(top: 0, bottom: 3_000))
+        #expect(span == Span(top: 0, bottom: 664 * FullPageScreenshot.mostScreens))
     }
 
     @Test("A very long list stops at the most screens, from the top while the visible part is among them")
@@ -334,13 +344,69 @@ struct FullPageScreenshotTests {
         defer { window.isHidden = true }
         let before = scroll.contentOffset
         let capture = try #require(FullPageCapture(in: window, cover: nil))
-        #expect(capture.planned == Span(top: 0, bottom: 3_000))
+        #expect(capture.planned.top == 0)
         let page = try #require(await capture.run(stillOffered: { true }))
         #expect(try pageBoxes(page.data) == [CGRect(x: 0, y: 0, width: window.bounds.width, height: 3_000)])
         #expect(page.index == 0)
         #expect(page.rect.height == capture.visible.height)
         #expect(scroll.contentOffset == before)
         #expect(window.isUserInteractionEnabled)
+    }
+
+    /// A list whose rows are measured as they come: its height changes as it scrolls.
+    private final class MeasuringList: NSObject, UIScrollViewDelegate {
+        let grownBy: CGFloat
+        let end: CGFloat
+        init(grownBy: CGFloat, end: CGFloat) {
+            self.grownBy = grownBy
+            self.end = end
+        }
+        func scrollViewDidScroll(_ scroll: UIScrollView) {
+            guard scroll.contentSize.height != end else { return }
+            let next = scroll.contentSize.height + grownBy
+            scroll.contentSize.height = grownBy > 0 ? min(end, next) : max(end, next)
+        }
+    }
+
+    @Test("Content that grows as its rows are measured is drawn to its end", .timeLimit(.minutes(1)))
+    func growingContent() async throws {
+        let (window, scroll) = try longScreen()
+        defer { window.isHidden = true }
+        let list = MeasuringList(grownBy: 900, end: 9_000)
+        let capture = try #require(FullPageCapture(in: window, cover: nil))
+        scroll.delegate = list
+        let page = try #require(await capture.run(stillOffered: { true }))
+        #expect(try pageBoxes(page.data) == [CGRect(x: 0, y: 0, width: window.bounds.width, height: 9_000)])
+        withExtendedLifetime(list) {}
+    }
+
+    @Test("Content that turns out shorter ends the page there", .timeLimit(.minutes(1)))
+    func shrinkingContent() async throws {
+        let (window, scroll) = try longScreen()
+        defer { window.isHidden = true }
+        let list = MeasuringList(grownBy: -200, end: 2_800)
+        let capture = try #require(FullPageCapture(in: window, cover: nil))
+        scroll.delegate = list
+        let page = try #require(await capture.run(stillOffered: { true }))
+        #expect(try pageBoxes(page.data) == [CGRect(x: 0, y: 0, width: window.bounds.width, height: 2_800)])
+        withExtendedLifetime(list) {}
+    }
+
+    @Test("What floats over the content is out of the page while it is drawn, and back after", .timeLimit(.minutes(1)))
+    func floatingViewsAreLeftOut() async throws {
+        let (window, _) = try longScreen()
+        defer { window.isHidden = true }
+        let drawing = FullPageDrawing()
+        let capture = try #require(FullPageCapture(in: window, cover: nil))
+        var hiddenWhileDrawn: [Bool] = []
+        _ = try #require(await capture.run(drawing: drawing, stillOffered: {
+            hiddenWhileDrawn.append(drawing.isOn)
+            return true
+        }))
+        // The last time it is asked is after the content went back.
+        #expect(hiddenWhileDrawn.count > 2)
+        #expect(hiddenWhileDrawn.dropLast().allSatisfy { $0 })
+        #expect(!drawing.isOn)
     }
 
     @Test("A capture covered on its way gives nothing and still puts the list back", .timeLimit(.minutes(1)))
