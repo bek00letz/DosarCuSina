@@ -123,13 +123,13 @@ Newest first. Copy this template:
   - **Names (iPhone):** a holder's name read in doubt is offered as the binder has it, when exactly one fits (`KnownNames`).
   - **Older lessons (iPhone):** one kept before lessons had a category gets it by itself where only one is possible (`LessonCategoriesStep`).
   - **Month-only deadlines, both phones:** picked and checked as whole months, open until the month's last day, and written as „mai 2028” when a completion is deleted.
-  - **Locks (iPhone):** a lock is compared with the lock before it, so devices whose clocks differ by a few minutes agree.
+  - **Locks (iPhone):** a lock is compared with the lock before it, so devices whose clocks differ agree, and Face ID opens a category whatever the phone's clock says.
   - **Full-page screenshots (iPhone)** reach the content's real end and leave a toast out.
   - **Sharing (iPhone):** a file's size is known before it is downloaded; a link that doesn't answer holds the share up two seconds at most, and „Renunță” ends it even then. Two iPad windows can each share a document at once.
-- **Tests:** new or changed on the iPhone: `KnownNamesTests`, `CaptureLearnsTests`, `CaptureVectorsTests`, `DataRepairTests` and the tests for records meeting, imports, locks, months, screenshots and shares; on Android: `CaptureLessonsTest` and the tests for imports, repairs, months and Settings. When this was written none of the iPhone's had run: the first run on GitHub ended before its first test. The release build and Android's checks passed there on the capture learning part; nothing after it had been built. On the Mac only the architecture, words, catalog and privacy checks ran, and the sharing code on its own with senders that never answer.
-- **Left open:** the lesson repair (`LessonCategoriesStep`) isn't on Android yet. Three wordings wait for the owner: „În dosar ai deja: …”, the month picker's line for a month that has passed, and the line for a phone whose clock is set back to before a lock, with whether Face ID should open the category then. Nothing here was seen on a phone.
-- **Next:** the owner's answers in a small change, then the iPhone build for TestFlight.
-- **Decisions:** 2026-12-26 (the newer of two lessons stands; a name is offered, never filled in; a lock is compared with a lock; an older lesson's category).
+- **Tests:** new or changed on the iPhone: `KnownNamesTests`, `CaptureLearnsTests`, `CaptureVectorsTests`, `DataRepairTests` and the tests for records meeting, imports, locks, months, screenshots and shares; on Android: `CaptureLessonsTest` and the tests for imports, repairs, months and Settings. When this was written none of the iPhone's had run: the first run on GitHub ended before its first test. The release build passed there on everything but the owner's answers (Face ID whatever the clock says, the sentence under a month that has passed); Android's checks passed on the capture learning part only. On the Mac only the architecture, words, catalog and privacy checks ran, and the sharing code on its own with senders that never answer.
+- **Left open:** the lesson repair (`LessonCategoriesStep`) isn't on Android yet. Nothing here was seen on a phone.
+- **Next:** the iPhone build for TestFlight.
+- **Decisions:** 2026-12-26 (the newer of two lessons stands; a name is offered, never filled in; a lock is compared with a lock, and Face ID opens whatever the clock says; an older lesson's category).
 
 ### 2026-12-26 — owner (with Claude) — forms, codes and saves on both phones, ended in `claude/codes-in-notes-days`
 - **Did:** pull requests `#274` to `#296`, and this one.
