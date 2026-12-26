@@ -6,12 +6,25 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ---
 
+## 2026-12-26
+
+### Of two lessons that contradict each other, the newer one stands
+- **Decided (replaces "a label two values claim is dropped" of „Capture learns from what the person saved”):** when a later paper of an issuer prints another value under a label capture learned, the later paper stands and the earlier lesson goes, by when each was learned (`createdAt`; a lesson learned again is as new as its last paper; two of the same moment by their ids, so every device keeps the same one). *Why:* issuers change their papers, and forgetting both meant learning nothing. A label one paper prints over two of its own values still teaches neither.
+- **Decided:** a lesson is forgotten for reading a wrong value only when it read that value itself, never for what another reader of the page read.
+- **Decided:** a value under a learned label passes its field's own check, the same one a model's answer passes (`CaptureFieldKey.checked`).
+- **Decided:** a known provider's name names the issuer only on a bill or a contract. On a receipt or an invoice the issuer is the company printed as one. *Why:* a product can carry a provider's name.
+- **Decided:** the household's words take in the holders its documents are named after and who its policies insure, a name written small after „Client:” and an email address; an issuer any of whose lessons comes from a locked category shows without its name.
+- **Decided:** both phones follow the same rules for lessons, so a backup's lessons mean the same on either.
+
+### A name the binder already has is offered, never filled in
+- **Decided:** a holder's name read in doubt from a new document is offered as the binder has it („În dosar ai deja: Exemplu”, with *Folosește*) when exactly one name fits (`KnownNames`, SPEC 5.8b). *Alternative not taken:* correcting it by itself; two people's names can be one letter apart, and only the person knows. The iPhone app for now: Android's capture is its own.
+
 ## 2026-12-25
 
 ### A code typed in a note is offered a place of its own
 - **Decided (owner, its words):** under a saved note or an ordinary row that holds a code, both apps say so by the code's name („Nota pare să aibă un cod: „Parola Wi-Fi”.”) and offer „Păstrează-l ca cod secret”: a sealed row of the same section under Date importante, with „(cod secret)” left in the text. *Why:* people write a password where it comes to hand; a secret row is hidden, stays out of search and goes only into a backup with a password.
 - **Decided:** it is offered, never done by itself, and blocks nothing: it shows only what is saved, never while the person types. „Nu e un cod” puts it away on that phone until the record changes. *Why:* only the person knows whether a word is a code.
-- **Decided:** a name alone („Schimbă parola”) says nothing; there has to be a value beside it, and one an identifier's name stands before (a client code) is the identifier's. After „:” a plain word is a code only where it stands alone („Parola: casa”, not „Alarmă: instalată de firmă”), and a day, a time, an amount or a phone number never is one. One rule finds codes on both phones, checked against the same answers (`shared/test-vectors/secret-rows/codes-in-text.json`).
+- **Decided:** a name alone („Schimbă parola”) says nothing; there has to be a value beside it, and one an identifier's name stands before (a client code) is the identifier's. After „:” a plain word is a code only where it stands alone („Parola: casa”, not „Alarmă: instalată de firmă”), and a day, a time, an amount, a phone number, an email or a web address never is one („Seif: 12-34-56” is: the calendar has no such day). One rule finds codes on both phones, checked against the same answers (`shared/test-vectors/secret-rows/codes-in-text.json`).
 - **Decided:** where no section holds the note (a household deadline, a firm), the notice only says that codes live in a section. *Alternative not taken:* asking for a section there, one more choice in the middle of something else. A deadline or a record whose section another device deleted isn't the household's: it says nothing until it has a section again.
 - **Decided:** notes saved before are a suggestion in Urmează › Din timp, one for each section, never a correction. It names the section and how many codes, never the code, and says that backups made before keep the notes as they were.
 - **Decided:** the notice stands under the note where a page draws it, and in Date importante where it doesn't: on the iPhone a section's and a document's page, on Android a document's.
