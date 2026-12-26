@@ -109,6 +109,16 @@ public struct LessonBook: Hashable, Codable, Sendable {
 
     public var isEmpty: Bool { lessons.isEmpty }
 
+    /// What keeps lessons, in the order they were learned (`learnedAt`), the order that says which
+    /// of two that contradict each other stands (`outranked`). Two learned at the same moment go by
+    /// their ids, so every phone puts the same ones in the same order.
+    static func inOrder<Row>(_ rows: [Row], learnedAt: (Row) -> Date, id: (Row) -> UUID) -> [Row] {
+        rows.sorted { one, other in
+            let first = learnedAt(one), second = learnedAt(other)
+            return first != second ? first < second : id(one).uuidString < id(other).uuidString
+        }
+    }
+
     /// The lessons a newer one contradicts (`CaptureLesson.contradicts`), of `lessons` in the order
     /// they were learned: one label given to two values of one issuer's paper, by two papers, two
     /// devices or a backup. The value learned last is what the issuer prints there now; the others

@@ -563,12 +563,18 @@ class DossierImporter(
             val named = dto.issuerKey.isNotEmpty() && dto.kind.isNotEmpty() && dto.field.isNotEmpty()
             val id = Ids.parse(dto.id)?.takeIf { named }
                 ?: throw ArchiveError.BrokenReference(DossierV3.Path.ISSUER_LESSONS)
-            if (place(id, dto.updatedAt, lessons) == Placement.Keep) continue
+            val here = lessons[id]
+            val learnedAt = ArchiveMerge.learnedAt(clamped(dto.createdAt), here?.createdAt, mode)
+            if (place(id, dto.updatedAt, lessons) == Placement.Keep) {
+                // The phone's copy stays as it is, but for when it was last learned.
+                if (here != null && here.createdAt != learnedAt) lessons.write(here.copy(createdAt = learnedAt))
+                continue
+            }
             lessons.write(
                 BinderIssuerLesson(
                     // Kept as the archive has it: a kind from a newer build stays, unread.
                     id = id, issuerKey = dto.issuerKey, issuerName = dto.issuerName, kind = dto.kind, field = dto.field,
-                    label = dto.label, categoryKey = dto.categoryKey, createdAt = clamped(dto.createdAt),
+                    label = dto.label, categoryKey = dto.categoryKey, createdAt = learnedAt,
                     updatedAt = changeTime(dto.updatedAt),
                 ),
             )

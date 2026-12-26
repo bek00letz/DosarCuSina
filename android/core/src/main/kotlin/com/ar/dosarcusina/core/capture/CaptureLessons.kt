@@ -3,6 +3,7 @@ package com.ar.dosarcusina.core.capture
 import com.ar.dosarcusina.core.values.NameBasedId
 import com.ar.dosarcusina.core.values.ProviderTaxID
 import com.ar.dosarcusina.core.values.RomanianText
+import java.time.Instant
 import java.util.UUID
 
 /** Known Romanian utility/telecom providers backed by `providers.json` in [CaptureCatalog]. */
@@ -121,6 +122,14 @@ data class LessonBook(val lessons: List<CaptureLesson> = emptyList()) {
         val EMPTY = LessonBook(emptyList())
         val ROW_REACH: Double = Double.POSITIVE_INFINITY
         const val READING_CONFIDENCE: Double = 0.85
+
+        /**
+         * What keeps lessons, in the order they were learned ([learnedAt]), the order that says which of two that
+         * contradict each other stands ([outranked]). Two learned at the same moment go by their ids, so every phone
+         * puts the same ones in the same order.
+         */
+        fun <R> inOrder(rows: Collection<R>, learnedAt: (R) -> Instant, id: (R) -> UUID): List<R> =
+            rows.sortedWith(compareBy<R> { learnedAt(it) }.thenBy { id(it).toString() })
 
         /**
          * The lessons a newer one contradicts ([CaptureLesson.contradicts]), of [lessons] in the order they were

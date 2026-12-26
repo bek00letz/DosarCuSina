@@ -63,6 +63,13 @@ object ArchiveMerge {
         archive > here -> Outcome.UPDATE
         else -> Outcome.KEEP_HERE
     }
+
+    /**
+     * When a lesson both sides have was learned: the later of the two, whichever copy stays, since that says which
+     * of two lessons that contradict each other stands. "Înlocuiește tot" takes the archive's.
+     */
+    fun learnedAt(archive: Instant, here: Instant?, mode: ArchiveImportMode = ArchiveImportMode.MERGE): Instant =
+        if (here == null || mode == ArchiveImportMode.REPLACE) archive else maxOf(archive, here)
 }
 
 /**
@@ -182,12 +189,11 @@ object FirmCopies {
 internal object LessonRules {
     /**
      * The lessons a newer one takes the place of: one label of one issuer's kind given to two fields says the one
-     * learned last. By when each was learned ([BinderIssuerLesson.createdAt], never the change time), two of the same
-     * moment by their ids, so every phone keeps the same one. A lesson of a kind this build doesn't read is kept,
-     * unread, and never counted against another.
+     * learned last ([LessonBook.inOrder], by [BinderIssuerLesson.createdAt], never the change time). A lesson of a
+     * kind this build doesn't read is kept, unread, and never counted against another.
      */
     fun outranked(lessons: Collection<BinderIssuerLesson>): Set<UUID> {
-        val learned = lessons.sortedWith(compareBy({ it.createdAt }, { it.id.toString() })).mapNotNull { row ->
+        val learned = LessonBook.inOrder(lessons, learnedAt = { it.createdAt }, id = { it.id }).mapNotNull { row ->
             val kind = CaptureDocumentKind.ofRaw(row.kind)
             val isWhole = row.issuerKey.isNotEmpty() && row.field.isNotEmpty() && row.label.isNotEmpty()
             if (kind == null || !isWhole) null

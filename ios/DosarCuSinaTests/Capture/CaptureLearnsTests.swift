@@ -368,6 +368,37 @@ struct CaptureLearnsTests {
             Sold curent: 5,00 lei
             Total de plată: 98,10 lei
             """
+    @Test("Two copies of a lesson meet: when it was last learned stays, though the other copy's name is newer")
+    func whenItWasLearnedNeverGoesBack() throws {
+        let issuer = IssuerKey(rawValue: "cui:12345674")
+        let due = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .dueDate, label: "Emisă pe")
+        let issued = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .issueDate, label: "Emisă pe")
+        for renamedStays in [true, false] {
+            let context = try makeContext()
+            // Learned here on 1 November, the issuer renamed on 5 December; learned again on
+            // another device on 3 December, after a paper of 2 December said otherwise.
+            let renamed = IssuerLesson(due, issuerName: "ENGIE Romania S.A.")
+            let again = IssuerLesson(due, issuerName: "ENGIE")
+            let between = IssuerLesson(issued, issuerName: "ENGIE")
+            for record in [renamed, again, between] { context.insert(record) }
+            renamed.copyID = UUID(uuidString: renamedStays ? "00000000-0000-4000-8000-000000000001" : "FFFFFFFF-0000-4000-8000-000000000002")
+            again.copyID = UUID(uuidString: renamedStays ? "FFFFFFFF-0000-4000-8000-000000000002" : "00000000-0000-4000-8000-000000000001")
+            try context.save()
+            (renamed.createdAt, renamed.updatedAt) = (noon("2026-11-01"), noon("2026-12-05"))
+            (again.createdAt, again.updatedAt) = (noon("2026-12-03"), noon("2026-12-03"))
+            (between.createdAt, between.updatedAt) = (noon("2026-12-02"), noon("2026-12-02"))
+            try context.save()
+
+            #expect(try RecordsMeet.join(in: context))
+            try IssuerLessons.settle(in: context)
+
+            let kept = try context.fetch(FetchDescriptor<IssuerLesson>())
+            #expect(kept.map(\.lesson) == [due])
+            #expect(kept.first?.createdAt == noon("2026-12-03"), "The later of the two")
+            #expect(kept.first?.issuerName == "ENGIE Romania S.A.", "The newer copy's name")
+        }
+    }
+
         func total(_ text: String) -> CaptureValue? {
             CaptureAnalyzer.standard().learning(book).analyze(text: text, referenceDate: noon("2026-12-02")).fields.first { $0.key == .total }?.value
         }
