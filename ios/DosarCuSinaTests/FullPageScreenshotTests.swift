@@ -71,8 +71,8 @@ struct FullPageScreenshotTests {
         #expect(viewport.offset(showingFrom: 0) == -100)
         #expect(viewport.offset(showingFrom: 1_000) == 900)
         // The last screen: the content's end sits on the tab bar.
-        // Worked out in points through the bars' insets: equal to the point, not to the bit.
-        #expect(abs(viewport.offset(showingFrom: 2_900) - (3_000 + 80 - 844)) < 0.001)
+        let end: CGFloat = 3_000 + 80 - 844
+        #expect(viewport.offset(showingFrom: 2_900) == end)
     }
 
     @Test("Going back shows the same place, and the very top when it was there, whatever the bars' height is now")
@@ -82,7 +82,8 @@ struct FullPageScreenshotTests {
         let folded = Viewport(offset: 1_200, height: 844, insetTop: 40, insetBottom: 80, contentHeight: 3_000)
         #expect(folded.offset(returningTo: phone(offset: 900)) == 900)
         #expect(folded.offset(returningTo: phone(offset: -100)) == -40)
-        #expect(phone(content: 1_500).offset(returningTo: phone(offset: 2_000)) == 1_500 + 80 - 844, "As far as the content goes now")
+        let end: CGFloat = 1_500 + 80 - 844
+        #expect(phone(content: 1_500).offset(returningTo: phone(offset: 2_000)) == end, "As far as the content goes now")
     }
 
     // MARK: What a full page holds
