@@ -83,6 +83,44 @@ struct ShareTooLargeTests {
         }
     }
 
+    /// Files hands over the file for its type and a link to it; asking for the file makes the
+    /// system download it whole first.
+    @Test func aFileTooLargeIsMeasuredThroughItsLinkBeforeItIsAskedFor() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let large = try largePDF(bytes: ShareInbox.maxFileBytes * 2, in: folder)
+        #expect(ShareInbox.sizeBeforeDownloading(large) == ShareInbox.maxFileBytes * 2)
+        let asked = Asked()
+        let provider = sender(of: large, asked: asked)
+        provider.registerItem(forTypeIdentifier: UTType.fileURL.identifier) { completion, _, _ in
+            completion?(large as NSURL, nil)
+        }
+        let holding = folder.appending(path: "holding", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: holding, withIntermediateDirectories: true)
+
+        let outcome = await ShareReceiving.receive(provider, into: holding, index: 0, room: ShareInbox.maxFileBytes)
+        guard case .failed(let failure, let attempts) = outcome else { Issue.record("Not refused: \(outcome)"); return }
+        #expect(failure == .tooLarge)
+        #expect(attempts.map(\.way) == ["size"])
+        #expect(asked.times == 0, "Never asked for, so never downloaded")
+    }
+
+    @Test func anEmptyFileIsNothingHandedOver() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let empty = folder.appending(path: "Factura.pdf")
+        try Data().write(to: empty)
+        let holding = folder.appending(path: "holding", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: holding, withIntermediateDirectories: true)
+
+        for provider in [sender(of: empty, asked: Asked()), NSItemProvider(item: empty as NSURL, typeIdentifier: UTType.fileURL.identifier)] {
+            let outcome = await ShareReceiving.receive(provider, into: holding, index: 0, room: ShareInbox.maxFileBytes)
+            guard case .failed(let failure, _) = outcome else { Issue.record("Not refused: \(outcome)"); return }
+            #expect(failure == .notHandedOver)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: holding.path()).isEmpty, "Nothing waits, nothing is announced")
+        }
+    }
+
     @Test func onceTheShareHasNoRoomLeftAnItemIsNotAskedForAtAll() async throws {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }

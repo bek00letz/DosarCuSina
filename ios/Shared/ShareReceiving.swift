@@ -16,8 +16,10 @@ import UniformTypeIdentifiers
 ///
 /// A file never comes whole into memory because of its size: one that says it is too large
 /// (its stated size, or the bytes counted as it streams) is refused at once, never asked for
-/// another way; once the share has no room left, an item isn't asked for at all; and an item's
-/// bytes are asked for only when no way had a file to give (`Way.data`).
+/// another way; one that carries a link says its size through it before it is asked for at all,
+/// so a large file still in iCloud isn't downloaded only to be refused; once the share has no
+/// room left, an item isn't asked for at all; and an item's bytes are asked for only when no way
+/// had a file to give (`Way.data`).
 public enum ShareReceiving {
     /// One way of asking the sending app for an item.
     public enum Way: Hashable, Sendable {
@@ -107,6 +109,10 @@ public enum ShareReceiving {
     /// main actor, where the share hands its items over; the copying itself runs on the
     /// system's queues and, for a link, on a queue of its own.
     ///
+    /// An item that would be asked for as a file and also carries a link to where it lives is
+    /// measured through the link first (`ShareInbox.sizeBeforeDownloading`): asking for the file
+    /// makes the system download it whole. An empty file counts as nothing handed over.
+    ///
     /// With no room left, the item is refused as too large without asking its sender for
     /// anything. A way that finds it too large ends it: no other way is asked, so its bytes
     /// never come whole into memory. Its bytes are asked for only after every way before said
@@ -125,6 +131,11 @@ public enum ShareReceiving {
         let room = textIsLimited ? ShareInbox.maxTextBytes : room
         let base = holding.appending(path: "received-\(index + 1)")
         var attempts: [ShareFailureLog.Attempt] = []
+        if plan.ways.first != .link, plan.ways.contains(.link), let stated = await size(of: provider, stop: stop), stated > room {
+            if stop?.isStopped == true { return .stopped }
+            let failure: ShareFailure = textIsLimited ? .textTooLong : .tooLarge
+            return .failed(failure, [ShareFailureLog.Attempt(way: "size", failure: failure, domain: "none", code: 0)])
+        }
         for way in plan.ways {
             if stop?.isStopped == true { return .stopped }
             if case .data = way, !attempts.allSatisfy({ $0.failure == .notHandedOver }) { break }
@@ -136,6 +147,10 @@ public enum ShareReceiving {
                 switch copy {
                 case .leave:
                     return .unsupported
+                case .copied(let file, 0, _, _):
+                    // Nothing in it to read: as if nothing was handed over, whichever way it came.
+                    try? FileManager.default.removeItem(at: file)
+                    attempts.append(ShareFailureLog.Attempt(way: way.logName, failure: .notHandedOver, domain: "none", code: 0))
                 case .copied(let file, let bytes, let hint, let name):
                     guard let settled = ShareInbox(directory: holding).settle(received: file, declared: plan.kind, hint: hint) else {
                         return .unsupported
@@ -263,6 +278,21 @@ public enum ShareReceiving {
         case .link:
             guard let url = try await link(from: provider) else { return nil }
             return try await copy(linkedFile: url, declared: declared, to: base, room: room, stop: stop)
+        }
+    }
+
+    /// The size of the file an item's link points to, without bringing anything of it down; nil
+    /// when the item gives no link after all, or its file states no size.
+    @MainActor
+    private static func size(of provider: NSItemProvider, stop: ShareCancellation?) async -> Int? {
+        guard let url = try? await link(from: provider) else { return nil }
+        return await withCheckedContinuation { continuation in
+            // Coordinated reading may wait: off the main thread, and off Swift's own threads.
+            DispatchQueue.global(qos: .userInitiated).async {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                continuation.resume(returning: ShareInbox.sizeBeforeDownloading(url, stop: stop))
+            }
         }
     }
 
