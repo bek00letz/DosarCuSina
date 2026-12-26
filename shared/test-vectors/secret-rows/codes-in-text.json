@@ -502,6 +502,51 @@
     },
     {
       "found" : [
+        {
+          "label" : "PIN card",
+          "value" : "0000"
+        }
+      ],
+      "text" : "PIN card •••• 1111: 0000"
+    },
+    {
+      "found" : [
+        {
+          "label" : "PIN card",
+          "value" : "0000"
+        }
+      ],
+      "text" : "PIN card •••• 1111 0000"
+    },
+    {
+      "found" : [
+        {
+          "label" : "PIN de la card",
+          "value" : "0000"
+        }
+      ],
+      "text" : "PIN de la card •••• 1111: 0000"
+    },
+    {
+      "found" : [
+        {
+          "label" : "PIN",
+          "value" : "0000"
+        }
+      ],
+      "text" : "Card •••• 1111, PIN 0000"
+    },
+    {
+      "found" : [
+        {
+          "label" : "PIN card",
+          "value" : "0000"
+        }
+      ],
+      "text" : "PIN card 0000"
+    },
+    {
+      "found" : [
 
       ],
       "text" : "Schimbă parola"
@@ -877,6 +922,42 @@
 
       ],
       "text" : "Acces:https://exemplu.ro"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "PIN card •••• 1111"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "PIN card - •••• 1111"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "PIN card:\n•••• 1111"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "PIN card ••••-1111"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "PIN: ••••1111"
+    },
+    {
+      "found" : [
+
+      ],
+      "text" : "PIN card •••• •••• •••• 1111"
     }
   ],
   "identifierNames" : [
@@ -901,6 +982,7 @@
     "code"
   ],
   "mark" : "(cod secret)",
+  "maskedCardNumberPattern" : "(?:••••[ -]?)+\\d{0,4}",
   "moneyWords" : [
     "lei",
     "leu",
@@ -943,7 +1025,7 @@
     "jul"
   ],
   "mostWordsBetween" : 3,
-  "rule" : "A text holds a code where a word that names one (CodeWords, looks-like-code.json's words, read with CodeWords.namesACode word by word, or two words together for a form of two) has a value after it on its line. The text is read in words apart by whitespace, each with its line; mark, wherever it stands, is part of one word with what stands against it; a word with \":\" or \"=\" inside is cut after the first one that has something after it, unless digits stand on both sides or the word is an address (all of it, without the quotes and punctuation around it, matches addressPattern, in any case). The name starts at that word, with the word before it when that is one of leads (compared folded, letters and digits only); further words that name a code go on with it, and so do up to mostWordsBetween other words, joiners at its end left out. A word looks like a code when, without the quotes before it and the punctuation after it (the characters ”“\"'»,;. and a \")\" with no \"(\" before it), and then without a \"(\" and a \")\" around all of it when there is no other in it, it has at least shortestBareValue characters and has a digit, a letter with one of valueSymbols, or a capital after its first character with a small letter too. After a separator (a word of two characters or more ending in \":\" or \"=\", or one of separators alone) the next word, even on a later line, is the value when it looks like a code or stands alone: it has a letter or a digit and is the last on its line, or has , ; or . after it. When it is neither, or when it is a word of two characters or more ending in \":\", or names a code and has no digit, that name has no value. Without a separator the first word that looks like a code is the value. Never a value, with a separator or without: an address, a day (d.m.y or y.m.d with . / or -, only one the calendar has, in a year from 1900 to 2200, so 12-34-56 is a code; or any part of a day written in the line, in words too), a time (h:mm), a year 19xx or 20xx after one of beforeAYear or monthNames (the word before it, compared folded), a number followed by one of moneyWords, against it or as the next word, \"de\" between them left out, any part of a phone number written in the line, one that starts with + or 0. Four to eight digits with nothing between them are never a day or a phone number on their own. A word that holds mark is never a value or part of a name, and a name that comes to it has no value (its code was kept). Nothing is found when one of identifierNames stands, as whole words, in the text from the name's first word to the value (the value is that identifier's), when a word of the name ends in , . ; ! or ? without a separator, when the value isn't on the name's line without one, or when more than mostWordsBetween other words come first. The label is the text from the name's first word to its last, the punctuation at its end left out, its first letter a capital; the value the text where it stands. Reading goes on after the value, or after the code's word when none was found. The label ends before its first digit (a code's word with digits glued to it keeps the letters before them), and a find whose label, compared letters and digits only, holds its value is left out. wholeValues: a row named as a code's is one whatever its value looks like, unless all of the value, trimmed, is mark, an address, a day, a time, an amount with its currency or a phone number, read the same way.",
+  "rule" : "A text holds a code where a word that names one (CodeWords, looks-like-code.json's words, read with CodeWords.namesACode word by word, or two words together for a form of two) has a value after it on its line. The text is read in words apart by whitespace, each with its line; mark, wherever it stands, is part of one word with what stands against it; a word with \":\" or \"=\" inside is cut after the first one that has something after it, unless digits stand on both sides or the word is an address (all of it, without the quotes and punctuation around it, matches addressPattern, in any case). The name starts at that word, with the word before it when that is one of leads (compared folded, letters and digits only); further words that name a code go on with it, and so do up to mostWordsBetween other words, joiners at its end left out. A word looks like a code when, without the quotes before it and the punctuation after it (the characters ”“\"'»,;. and a \")\" with no \"(\" before it), and then without a \"(\" and a \")\" around all of it when there is no other in it, it has at least shortestBareValue characters and has a digit, a letter with one of valueSymbols, or a capital after its first character with a small letter too. After a separator (a word of two characters or more ending in \":\" or \"=\", or one of separators alone) the next word, even on a later line, is the value when it looks like a code or stands alone: it has a letter or a digit and is the last on its line, or has , ; or . after it. When it is neither, or when it is a word of two characters or more ending in \":\", or names a code and has no digit, that name has no value. Without a separator the first word that looks like a code is the value. Never a value, with a separator or without: any part of a masked card number (a match of maskedCardNumberPattern in the text, over the spaces between words), an address, a day (d.m.y or y.m.d with . / or -, only one the calendar has, in a year from 1900 to 2200, so 12-34-56 is a code; or any part of a day written in the line, in words too), a time (h:mm), a year 19xx or 20xx after one of beforeAYear or monthNames (the word before it, compared folded), a number followed by one of moneyWords, against it or as the next word, \"de\" between them left out, any part of a phone number written in the line, one that starts with + or 0. Four to eight digits with nothing between them are never a day or a phone number on their own. A word that holds mark is never a value or part of a name, and a name that comes to it has no value (its code was kept). Nothing is found when one of identifierNames stands, as whole words, in the text from the name's first word to the value (the value is that identifier's), when a word of the name ends in , . ; ! or ? without a separator, when the value isn't on the name's line without one, or when more than mostWordsBetween other words come first. The label is the text from the name's first word to its last, the punctuation at its end left out, its first letter a capital; the value the text where it stands. Reading goes on after the value, or after the code's word when none was found. A word that is part of a masked card number isn't counted among the other words. The label ends before its first digit or masked card number (a code's word with digits glued to it keeps the letters before them), and a find whose label, compared letters and digits only, holds its value is left out. wholeValues: a row named as a code's is one whatever its value looks like, unless all of the value, trimmed, is mark, a masked card number, an address, a day, a time, an amount with its currency or a phone number, read the same way.",
   "separators" : [
     ":",
     "=",
@@ -1070,6 +1152,14 @@
     {
       "canBeACode" : false,
       "value" : "https://exemplu.ro/cont"
+    },
+    {
+      "canBeACode" : false,
+      "value" : "•••• 1111"
+    },
+    {
+      "canBeACode" : false,
+      "value" : "•••• •••• •••• 1111"
     }
   ],
   "writtenBy" : "ios/DosarCuSinaTests/CodesInTextVectorsTests.swift"

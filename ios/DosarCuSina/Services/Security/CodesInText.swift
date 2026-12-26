@@ -37,6 +37,11 @@ import Foundation
 /// sides („10:30”) or the word is an address („https://exemplu.ro”). Quotes and a pair of
 /// brackets around the value, and „,” „;” „.” „)” after it, stay in the text.
 ///
+/// A card number the app masked („•••• 1111”, by the mask's own rule,
+/// `PaymentCardNumbers.maskedPattern`) is never a value either: its digits are the card's. It is
+/// passed over where it says which card a code is for („PIN card •••• 1111: 0000”): it counts as
+/// none of the words before the value, and the name ends before it.
+///
 /// The name never holds a digit, which may be part of a code: it ends before the first one
 /// („PIN 2: 0000” is „PIN”), and a name that would hold the value finds nothing. A value an
 /// identifier's name stands before is the identifier's („PIN și cod client: 12345678”), by the
@@ -109,10 +114,12 @@ public enum CodesInText {
     }
 
     /// Whether `value`, all that a row named as a code's holds, can be one: not a day, a time, an
-    /// address, an amount with its currency or a phone number, nor the `mark` of a code kept before.
+    /// address, an amount with its currency, a phone number or a card number the app masked, nor
+    /// the `mark` of a code kept before.
     static func canBeACode(_ value: String) -> Bool {
         let whole = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if whole == mark || isADayOrATime(whole[...]) || isAnAddress(whole) { return false }
+        if maskedCardNumbers(in: whole).contains(whole.startIndex..<whole.endIndex) { return false }
         var words = whole.split(whereSeparator: \.isWhitespace)
         if words.count > 2, RomanianText.fold(String(words[words.count - 2])) == "de" { words.remove(at: words.count - 2) }
         if RomanianNumber.statesMoney(words.joined(separator: " ")) { return false }
@@ -164,7 +171,7 @@ public enum CodesInText {
                       !isSomethingElse(range, at: index, in: tokens) {
                 return Value(token: index, range: range, nameEnd: trimmingJoiners(nameEnd, tokens))
             } else {
-                between += 1
+                if !token.isOfAMaskedCardNumber { between += 1 }
                 guard between <= mostWordsBetween else { return nil }
                 nameEnd = index + 1
             }
@@ -215,12 +222,12 @@ public enum CodesInText {
     }
 
     /// Whether what stands at `range`, in the word at `index`, says something other than a code
-    /// wherever it stands: an address, a day, a time, a year after a word that makes it one, an amount
-    /// with its currency, a phone number, or a part of one of them.
+    /// wherever it stands: a masked card number, an address, a day, a time, a year after a word that
+    /// makes it one, an amount with its currency, a phone number, or a part of one of them.
     private static func isSomethingElse(_ range: Range<String.Index>, at index: Int, in tokens: [Token]) -> Bool {
         let token = tokens[index]
         let value = token.source[range]
-        if isAnAddress(String(value)) { return true }
+        if token.isOfAMaskedCardNumber || isAnAddress(String(value)) { return true }
         guard value.contains(where: \.isNumber) else { return false }
         if isADayOrATime(value) { return true }
         if value.wholeMatch(of: #/(19|20)\d\d/#) != nil {
@@ -250,6 +257,11 @@ public enum CodesInText {
     /// Whether `value` is all of a web or email address (`addressPattern`).
     private static func isAnAddress(_ value: String) -> Bool {
         TextPattern.first(addressPattern, in: value) != nil
+    }
+
+    /// Where the card numbers the app masked stand in `text`, their last digits included.
+    private static func maskedCardNumbers(in text: String) -> [Range<String.Index>] {
+        TextPattern.matches(PaymentCardNumbers.maskedPattern, in: text).map(\.range)
     }
 
     /// „1200 lei”, „1500 de lei”, „350€”: the number and the word after it, „de” between them left out.
@@ -284,13 +296,15 @@ public enum CodesInText {
     }
 
     /// The name in the text's words up to the first digit, which may be part of a code
-    /// („PIN 2: 0000” and „PIN2: 0000” are both „PIN”).
+    /// („PIN 2: 0000” and „PIN2: 0000” are both „PIN”), or to a card number the app masked.
     private static func label(_ tokens: ArraySlice<Token>) -> String {
         guard let first = tokens.first else { return "" }
         var end = first.range.lowerBound
         for token in tokens {
-            if let digit = token.text.firstIndex(where: \.isNumber) {
-                end = max(end, digit)
+            let digit = token.text.firstIndex(where: \.isNumber)
+            let mask = token.text.range(of: PaymentCardNumbers.mask)?.lowerBound
+            if let stop = [digit, mask].compactMap({ $0 }).min() {
+                end = max(end, stop)
                 break
             }
             end = token.range.upperBound
@@ -308,6 +322,8 @@ public enum CodesInText {
         let line: Int
         let lineStart: String.Index
         let holdsTheMark: Bool
+        /// Whether it is, or holds, a part of a card number the app masked: its dots or its last digits.
+        let isOfAMaskedCardNumber: Bool
         var text: Substring { source[range] }
 
         var endsInSeparator: Bool { text.count > 1 && (text.hasSuffix(":") || text.hasSuffix("=")) }
@@ -344,6 +360,7 @@ public enum CodesInText {
 
         static func split(_ text: String) -> [Token] {
             let mark = CodesInText.mark
+            let cardNumbers = maskedCardNumbers(in: text)
             var tokens: [Token] = []
             var line = 0
             var lineStart = text.startIndex
@@ -367,8 +384,10 @@ public enum CodesInText {
                         end = text.index(after: end)
                     }
                 }
-                tokens += parts(of: index..<end, in: text).map {
-                    Token(source: text, range: $0, line: line, lineStart: lineStart, holdsTheMark: holdsTheMark && text[$0].contains(mark))
+                tokens += parts(of: index..<end, in: text).map { part in
+                    Token(source: text, range: part, line: line, lineStart: lineStart,
+                          holdsTheMark: holdsTheMark && text[part].contains(mark),
+                          isOfAMaskedCardNumber: cardNumbers.contains { $0.overlaps(part) })
                 }
                 index = end
             }

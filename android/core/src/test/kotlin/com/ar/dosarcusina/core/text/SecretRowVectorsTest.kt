@@ -66,6 +66,7 @@ class SecretRowVectorsTest {
         assertEquals(rule.texts("separators"), CodesInText.separators)
         assertEquals(rule.text("valueSymbols"), CodesInText.VALUE_SYMBOLS)
         assertEquals(rule.text("addressPattern"), CodesInText.ADDRESS_PATTERN)
+        assertEquals(rule.text("maskedCardNumberPattern"), PaymentCardNumbers.MASKED_PATTERN)
         assertEquals(rule.int("mostWordsBetween"), CodesInText.MOST_WORDS_BETWEEN)
         assertEquals(rule.int("shortestBareValue"), CodesInText.SHORTEST_BARE_VALUE)
         assertEquals(rule.texts("identifierNames"), CodesInText.identifierNames)
