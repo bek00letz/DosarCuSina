@@ -6,12 +6,14 @@ import SwiftData
 /// lock (`CategoryTemplate.isSensitive` reads it, `CategoryTemplate.setLock` writes it).
 ///
 /// Locking travels, opening doesn't (DECISIONS, 2026-11-25). This device's choices live on it,
-/// beside the store, never in it, each with when it was made (`chosenAt`); locking a category
-/// also writes when on its record (`CategoryTemplate.lockedEverywhereAt`), which iCloud carries.
-/// A category is locked here when it was locked anywhere after this device last chose for it
-/// (or this device never chose), else as this device chose, else as the catalog says (Acte and
-/// Sănătate) or as it was made. So locking on one device locks it on every device, a new one
-/// included, and opening it with Face ID opens it only on the device that opens it: a lock
+/// beside the store, never in it, each with the newest lock it knew of (`knownLocks`); locking a
+/// category also writes when on its record (`CategoryTemplate.lockedEverywhereAt`), which iCloud
+/// carries. A category is locked here when its record carries a lock newer than the one this
+/// device knew of when it last chose (or this device never chose), else as this device chose,
+/// else as the catalog says (Acte and Sănătate) or as it was made. A lock is only ever compared
+/// with another lock, and a new one always comes after the one before it (`lockTime(_:after:)`),
+/// never one device's clock with another's, so clocks a few minutes apart decide nothing. So
+/// locking on one device locks it on every device, a new one included, and opening it with Face ID opens it only on the device that opens it: a lock
 /// turned off on one device can't open a section on another. Each device sends up the locks it
 /// already had once (`LockPublishing`).
 ///
@@ -47,9 +49,12 @@ final class SectionLocks: Observable, @unchecked Sendable {
     private let file: URL?
     private let mutex = NSLock()
     private var choices: [String: Bool]
-    /// When this device made each choice, kept beside the choices (`timesFile`). A choice without
-    /// a time (made before version 19, or its time lost) is older than any lock made anywhere.
-    private var chosenAt: [String: Date]
+    /// The newest lock of each category this device knew of when it chose (its record's
+    /// `lockedEverywhereAt` then), kept beside the choices (`timesFile`). A choice with none here
+    /// (no lock was known, or what was kept is lost) is older than any lock made anywhere. An
+    /// earlier version kept when the choice was made instead: every lock it knew of was made before
+    /// that, so it reads the same way, until this device chooses again.
+    private var knownLocks: [String: Date]
     /// Every category stays locked until the person keeps the locks (`chooseAgain`).
     private var untilChosenAgain: Bool
     /// The file is there and couldn't be read: it is read again before anything is written, and
@@ -65,24 +70,43 @@ final class SectionLocks: Observable, @unchecked Sendable {
         choices = loaded.choices
         untilChosenAgain = loaded.untilChosenAgain
         fileUnread = loaded.fileUnread
-        chosenAt = file.map { Self.loadTimes(Self.timesFile(for: $0)) } ?? [:]
+        knownLocks = file.map { Self.loadTimes(Self.timesFile(for: $0)) } ?? [:]
     }
 
     /// Whether `key` is locked on this device: locked anywhere (`lockedEverywhereAt`, from its
-    /// record) after this device last chose for it, else its choice here, else `byDefault`. While
+    /// record) since this device last chose for it, else its choice here, else `byDefault`. While
     /// the locks wait to be chosen again, every category is locked.
     func isLocked(_ key: String, byDefault: Bool, lockedEverywhereAt: Date? = nil) -> Bool {
         registrar.access(self, keyPath: \.generation)
         return mutex.withLock {
             if untilChosenAgain { return true }
-            if let lockedEverywhereAt, !(chosenAt[key].map { $0 > lockedEverywhereAt } ?? false) { return true }
+            // A device that never chose keeps every lock, even one it was about to choose about when the
+            // choice couldn't be written.
+            if let lockedEverywhereAt, choices[key] == nil || Self.isNewer(lockedEverywhereAt, than: knownLocks[key]) { return true }
             return choices[key] ?? byDefault
         }
     }
 
-    /// Whether this device chose to lock `key` itself, and when (`LockPublishing` sends it up).
-    func lockedHere(_ key: String) -> (locked: Bool, at: Date?)? {
-        mutex.withLock { choices[key].map { ($0, chosenAt[key]) } }
+    /// Whether this device chose to lock `key` itself (`LockPublishing` sends it up).
+    func isLockedHere(_ key: String) -> Bool {
+        mutex.withLock { choices[key] == true }
+    }
+
+    /// When a category locked `now` says it was locked: a whole second, always later than the lock
+    /// before it (`last`), so a device whose clock is behind still makes the newest lock.
+    static func lockTime(_ now: Date, after last: Date?) -> Date {
+        let now = second(now)
+        return Date(timeIntervalSinceReferenceDate: last.map { max(now, second($0) + 1) } ?? now)
+    }
+
+    /// Whether `lock` was made after `known`, in whole seconds, as a moment is kept beside the
+    /// choices and as iCloud brings it back.
+    private static func isNewer(_ lock: Date, than known: Date?) -> Bool {
+        known.map { second(lock) > second($0) } ?? true
+    }
+
+    private static func second(_ moment: Date) -> TimeInterval {
+        moment.timeIntervalSinceReferenceDate.rounded(.down)
     }
 
     /// Whether this device's locks couldn't be read and wait for the person to keep them as they
@@ -95,11 +119,12 @@ final class SectionLocks: Observable, @unchecked Sendable {
     /// Every choice this device made.
     var all: [String: Bool] { mutex.withLock { choices } }
 
-    /// Locks or opens `key` on this device, as chosen `now`: a newer choice than any lock made
-    /// elsewhere, so opening here opens it here. Throws when the choice can't be kept; then
-    /// nothing changes.
-    func set(_ locked: Bool, for key: String, at now: Date = Date()) throws {
-        try update(choosing: [key], at: now) { $0[key] = locked }
+    /// Locks or opens `key` on this device, knowing the last lock made anywhere
+    /// (`lockedEverywhereAt`, from its record): opening it opens it here, whatever any device's
+    /// clock says, until a newer lock arrives. Throws when the choice can't be kept; then nothing
+    /// changes.
+    func set(_ locked: Bool, for key: String, knowing lockedEverywhereAt: Date? = nil) throws {
+        try update(knowing: [key: lockedEverywhereAt]) { $0[key] = locked }
     }
 
     /// Takes `values` as this device's choices for the keys it hasn't decided on: an upgrade's
@@ -113,8 +138,8 @@ final class SectionLocks: Observable, @unchecked Sendable {
     /// Ends the wait after the locks couldn't be read: `locks` (every category's lock as it shows
     /// now: on) become this device's choices, and a category of one's own from another device starts
     /// open again. Only after Face ID (`TemplateStore.keepLocksAsTheyAre`).
-    func chooseAgain(_ locks: [String: Bool], at now: Date = Date()) throws {
-        try update(endingTheWait: true, choosing: Set(locks.keys), at: now) { choices in
+    func chooseAgain(_ locks: [String: Bool]) throws {
+        try update(endingTheWait: true) { choices in
             for (key, locked) in locks where key != Self.waitKey { choices[key] = locked }
         }
     }
@@ -128,13 +153,14 @@ final class SectionLocks: Observable, @unchecked Sendable {
             guard !again.fileUnread else { return false }
             choices = again.choices
             untilChosenAgain = again.untilChosenAgain
+            knownLocks = Self.loadTimes(Self.timesFile(for: file))
             fileUnread = false
             return true
         }
         if read { told() }
     }
 
-    private func update(endingTheWait: Bool = false, choosing: Set<String> = [], at now: Date = Date(), _ change: (inout [String: Bool]) -> Void) throws {
+    private func update(endingTheWait: Bool = false, knowing locks: [String: Date?] = [:], _ change: (inout [String: Bool]) -> Void) throws {
         let changed: Bool = try mutex.withLock {
             if fileUnread, let file {
                 // It may read now; then the change goes over what it says.
@@ -142,19 +168,20 @@ final class SectionLocks: Observable, @unchecked Sendable {
                 if !again.fileUnread {
                     choices = again.choices
                     untilChosenAgain = again.untilChosenAgain
+                    knownLocks = Self.loadTimes(Self.timesFile(for: file))
                     fileUnread = false
                 }
             }
             var next = choices
             change(&next)
             let waits = untilChosenAgain && !endingTheWait
-            var times = chosenAt
-            for key in choosing where key != Self.waitKey && next[key] != nil { times[key] = now }
-            guard next != choices || waits != untilChosenAgain || times != chosenAt else { return false }
+            var known = knownLocks
+            for (key, lock) in locks where key != Self.waitKey { known[key] = lock }
+            guard next != choices || waits != untilChosenAgain || known != knownLocks else { return false }
             if let file {
-                // The times first: a choice whose time didn't make it reads as older, so locked
-                // wherever a lock was made since (locks fail closed).
-                if times != chosenAt { try MachineText.jsonEncoder().encode(times).write(to: Self.timesFile(for: file), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+                // The locks known first: a choice whose known lock didn't make it reads as older, so
+                // locked wherever a lock was made since (locks fail closed).
+                if known != knownLocks { try MachineText.jsonEncoder().encode(known).write(to: Self.timesFile(for: file), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
                 if fileUnread { try Self.setAside(file) }
                 var stored = next
                 if waits { stored[Self.waitKey] = true }
@@ -164,7 +191,7 @@ final class SectionLocks: Observable, @unchecked Sendable {
                 fileUnread = false
             }
             choices = next
-            chosenAt = times
+            knownLocks = known
             untilChosenAgain = waits
             return true
         }
@@ -198,8 +225,8 @@ final class SectionLocks: Observable, @unchecked Sendable {
         return Loaded(choices: [:], untilChosenAgain: wasSetAside(file), fileUnread: false)
     }
 
-    /// When this device made each choice: beside the choices, under a name that starts with
-    /// theirs, so "Începe din nou" leaves it with them (`PersistenceController.moveStoreAside`).
+    /// The lock each choice knew of (`knownLocks`): beside the choices, under a name that starts
+    /// with theirs, so "Începe din nou" leaves it with them (`PersistenceController.moveStoreAside`).
     static func timesFile(for file: URL) -> URL {
         file.deletingLastPathComponent().appending(path: file.lastPathComponent + ".times")
     }

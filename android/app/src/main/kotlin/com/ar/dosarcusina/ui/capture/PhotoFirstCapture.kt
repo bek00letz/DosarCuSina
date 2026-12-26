@@ -348,7 +348,7 @@ internal fun CaptureResult?.applyToCompletionDraft(
             CaptureFieldKeys.NEXT_DOSE_DATE,
             CaptureFieldKeys.DUE_DATE,
         ),
-    )?.takeIf { it > today }
+    )?.takeIf { draft.precision.isAhead(it, today) }
     val money = fields.firstOrNull { it.key == CaptureFieldKeys.TOTAL }?.value?.money
     val reading = firstReadingIn(
         listOf(CaptureFieldKeys.ODOMETER, CaptureFieldKeys.METER_READING, CaptureFieldKeys.METER_INDEX),

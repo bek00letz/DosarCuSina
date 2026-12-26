@@ -25,6 +25,7 @@ import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.archive.v3.Ids
 import com.ar.dosarcusina.archive.v3.StoredFile
 import com.ar.dosarcusina.archive.v3.TemplateRecord
+import com.ar.dosarcusina.core.capture.CaptureLessonLearner
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.KeptList
 import com.ar.dosarcusina.core.values.MeasurementUnit
@@ -110,9 +111,9 @@ class DossierImporter(
         importAttachments()
         importIssuerLessons()
         val removed = if (mode == ArchiveImportMode.REPLACE) whatTheArchiveLacks() else Removed()
-        // What capture learned, as the binder and the backup learned it together: a label the two
-        // give two different values goes (`IssuerLessons.settle`'s rule, inside the import's step).
-        val contradicted = dropContradictedLessons(removed.issuerLessons)
+        // What capture learned, as the binder and the backup learned it together: of a label the two
+        // give two different values, the one learned last stands.
+        val outranked = LessonRules.outranked(lessons.byKey.values.filter { it.id !in removed.issuerLessons })
         val written = Binder(
             templates = templates.written(),
             assets = assets.written(),
@@ -122,9 +123,9 @@ class DossierImporter(
             providers = providers.written(),
             measurements = readings.written(),
             attachments = documents.written(),
-            issuerLessons = lessons.written().filter { it.id !in contradicted },
+            issuerLessons = lessons.written().filter { it.id !in outranked },
         )
-        val out = removed.copy(issuerLessons = removed.issuerLessons + contradicted.filter { it in lessons.onThePhone })
+        val out = removed.copy(issuerLessons = removed.issuerLessons + outranked.filter { it in lessons.onThePhone })
         return ImportPlan(
             BinderChanges(Links.without(written, out), out, locks),
             ArchiveImportResult(inserted, updated, skipped, movedToTop, incoming.notBack),
@@ -558,28 +559,27 @@ class DossierImporter(
      * backup says.
      */
     private fun importIssuerLessons() {
-        for (dto in pack.issuerLessons.filter { LessonRules.isLabelShaped(it.label) }) {
+        for (dto in pack.issuerLessons.filter { CaptureLessonLearner.isLabelShaped(it.label) }) {
             val named = dto.issuerKey.isNotEmpty() && dto.kind.isNotEmpty() && dto.field.isNotEmpty()
             val id = Ids.parse(dto.id)?.takeIf { named }
                 ?: throw ArchiveError.BrokenReference(DossierV3.Path.ISSUER_LESSONS)
-            if (place(id, dto.updatedAt, lessons) == Placement.Keep) continue
+            val here = lessons[id]
+            val learnedAt = ArchiveMerge.learnedAt(clamped(dto.createdAt), here?.createdAt, mode)
+            if (place(id, dto.updatedAt, lessons) == Placement.Keep) {
+                // The phone's copy stays as it is, but for when it was last learned.
+                if (here != null && here.createdAt != learnedAt) lessons.write(here.copy(createdAt = learnedAt))
+                continue
+            }
             lessons.write(
                 BinderIssuerLesson(
                     // Kept as the archive has it: a kind from a newer build stays, unread.
                     id = id, issuerKey = dto.issuerKey, issuerName = dto.issuerName, kind = dto.kind, field = dto.field,
-                    label = dto.label, categoryKey = dto.categoryKey, createdAt = clamped(dto.createdAt),
+                    label = dto.label, categoryKey = dto.categoryKey, createdAt = learnedAt,
                     updatedAt = changeTime(dto.updatedAt),
                 ),
             )
         }
     }
-
-    /** The lessons that contradict each other once the import is in, of those the binder keeps. */
-    private fun dropContradictedLessons(removed: Set<UUID>): Set<UUID> = LessonRules.contradicted(
-        lessons.byKey.values.filter {
-            it.id !in removed
-        }.map { LessonRules.Lesson(it.id, it.issuerKey, it.kind, it.field, it.label) },
-    )
 
     // Replace
 

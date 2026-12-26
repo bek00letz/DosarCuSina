@@ -106,6 +106,9 @@ class UrgencyVectorsTest {
                 firstLeadDays = given.int("firstLeadDays"),
                 maxWindowDays = given.int("maxWindowDays"),
                 travelMarginDays = given.int("travelMarginDays"),
+                duePrecision = DuePrecision.stored(
+                    if (given.containsKey("duePrecision")) given.text("duePrecision") else null,
+                ),
             )
             val due = day(case.text("due"))
             assertEquals(case.textOrNull("travelCutoff"), rule.travelCutoff(due)?.isoString)

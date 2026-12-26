@@ -1,8 +1,10 @@
 package com.ar.dosarcusina.ui.upcoming
 
+import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.v3.RecurrenceRule
 import com.ar.dosarcusina.core.deadlines.CompletionKind
 import com.ar.dosarcusina.core.deadlines.CompletionShape
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.wording.formattedCompact
@@ -57,6 +59,13 @@ class CompletionWordingAndDraftTest {
         assertNull(tomorrow.newDayProblem(today))
         assertTrue(tomorrow.canSave(today))
         assertTrue(tomorrow.hasChanges)
+
+        // Picked as a month: this month is fine until it is over, and a refusal speaks of months.
+        val month = draft.copy(precision = DuePrecision.MONTH)
+        assertNull(month.copy(newEndDay = today.lastDayOfMonth).newDayProblem(today))
+        val over = month.copy(newEndDay = today.firstDayOfMonth.addingDays(-1)).newDayProblem(today)
+        assertEquals(SaveFailureWording.newDayHasPassed(DuePrecision.MONTH), over)
+        assertTrue(over.orEmpty().contains("Luna"))
     }
 
     @Test

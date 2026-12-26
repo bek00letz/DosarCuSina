@@ -8,7 +8,8 @@ import SwiftUI
 enum ShareProblems {
     /// One file that didn't arrive, as the page says it.
     struct Row: Hashable, Identifiable {
-        let id: Int
+        /// The entry's own, so a row stays itself when the ones around it come and go.
+        let id: UUID
         /// „Azi la 14:05”, „Ieri la 09:30”, „Pe 12 noiembrie la 14:05”.
         let when: String
         /// What happened, in the share sheet's words for one file (`ShareFailureWording.title`).
@@ -25,8 +26,8 @@ enum ShareProblems {
     /// The page's rows, the latest first. Each entry is one item, worded for the files it held
     /// (photos sorted into one document, the files past the limit).
     static func rows(_ entries: [ShareFailureLog.Entry], now: Date = Date(), calendar: Calendar = .dosar) -> [Row] {
-        entries.sorted { $0.at > $1.at }.enumerated().map { index, entry in
-            Row(id: index,
+        entries.sorted { $0.at > $1.at }.map { entry in
+            Row(id: entry.id,
                 when: ShareProblemsWording.when(entry.at, now: now, calendar: calendar),
                 title: ShareFailureWording.title(entry.failure, count: entry.files),
                 advice: ShareFailureWording.advice(entry.failure, count: entry.files))

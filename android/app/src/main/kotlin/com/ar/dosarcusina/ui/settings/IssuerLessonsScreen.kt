@@ -18,6 +18,7 @@ import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.BinderSnapshot
 import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.learning.IssuerLessons
 import com.ar.dosarcusina.store.learning.LessonLocks
 import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.locks.CategoryLocks
@@ -58,20 +59,21 @@ object IssuerLessonsHelper {
 
     /**
      * The issuers learned of, each protected unless every category its lessons name is open, asked
-     * of every category a lesson names, a missing one included (iOS `IssuerLessons.isProtected`).
+     * of every category a lesson names, a missing one included (iOS `IssuerLessons.protectedIssuers`).
+     * A lesson a newer one contradicts isn't shown, as it isn't read.
      */
     fun issuers(snapshot: BinderSnapshot, locks: CategoryLocks): List<LearnedIssuer> {
         val lessons = snapshot.all(Tables.lessons)
         val lessonLocks = LessonLocks.of(snapshot) { templates, naming -> BinderLocks.of(templates, naming, locks) }
-        return lessons.groupBy { it.issuerKey }.map { (key, entries) ->
+        val hidden = LessonLocks.protectedIssuers(lessons, lessonLocks)
+        return IssuerLessons.standing(lessons).groupBy { it.issuerKey }.map { (key, entries) ->
             val newest = entries.maxByOrNull { it.updatedAt }
             val name = newest?.issuerName?.takeIf { it.isNotBlank() } ?: unnamed(key)
-            val isProtected = entries.all { LessonLocks.isProtected(it, lessonLocks) }
             LearnedIssuer(
                 key = key,
                 name = name,
                 lessons = entries.sortedWith(compareBy({ it.fieldKey }, { it.label })),
-                isProtected = isProtected,
+                isProtected = key in hidden,
             )
         }.sortedBy { it.name.lowercase() }
     }

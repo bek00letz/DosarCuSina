@@ -58,6 +58,20 @@ class DuePrecisionTest {
         assertTrue(DuePrecision.MONTH.isSame(day(picked), day(stored)))
     }
 
+    @ParameterizedTest
+    @CsvSource(
+        "2026-12-01, 2026-12-31, true",
+        "2026-12-31, 2026-12-31, true",
+        "2026-12-31, 2026-12-03, true",
+        "2026-12-31, 2027-01-31, true",
+        "2026-12-01, 2026-11-30, false",
+        "2027-01-01, 2026-12-31, false",
+    )
+    fun `a month is ahead until its last day, a day only after today`(today: String, picked: String, isAhead: Boolean) {
+        assertEquals(isAhead, DuePrecision.MONTH.isAhead(day(picked), day(today)))
+        assertEquals(day(picked) > day(today), DuePrecision.DAY.isAhead(day(picked), day(today)))
+    }
+
     @Test
     fun `an unknown stored precision reads as a day`() {
         assertEquals(DuePrecision.MONTH, DuePrecision.stored("month"))

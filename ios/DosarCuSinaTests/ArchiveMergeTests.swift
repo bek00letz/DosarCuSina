@@ -330,6 +330,55 @@ struct ArchiveMergeTests {
         #expect(try after.fetch(FetchDescriptor<MeasurementLog>()).contains { $0.notes == "Citit din nou." })
     }
 
+    @Test("Adding a backup keeps when a lesson was last learned, whichever copy stays; replacing everything takes the backup's")
+    func whenALessonWasLearnedNeverGoesBack() throws {
+        let issuer = IssuerKey(rawValue: "cui:12345674")
+        let due = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .dueDate, label: "Emisă pe")
+        let issued = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .issueDate, label: "Emisă pe")
+        /// A binder with `lessons`, each learned on one day and changed on another.
+        func binder(_ lessons: [(lesson: CaptureLesson, name: String, learned: String, changed: String)]) throws -> ModelContainer {
+            let container = try makeInMemoryContainer()
+            let context = ModelContext(container)
+            for row in lessons {
+                let record = IssuerLesson(row.lesson, issuerName: row.name)
+                context.insert(record)
+                record.createdAt = noon(row.learned)
+                record.updatedAt = noon(row.changed)
+            }
+            try context.save()
+            return container
+        }
+        func kept(_ container: ModelContainer) throws -> (lesson: CaptureLesson?, name: String, learned: Date, changed: Date) {
+            let context = ModelContext(container)
+            let lessons = try context.fetch(FetchDescriptor<IssuerLesson>())
+            #expect(lessons.count == 1)
+            let record = try #require(lessons.first)
+            return (record.lesson, record.issuerName, record.createdAt, record.updatedAt)
+        }
+        let renamed = (lesson: due, name: "ENGIE Romania S.A.", learned: "2025-11-01", changed: "2025-12-05")
+        let again = (lesson: due, name: "ENGIE", learned: "2025-12-03", changed: "2025-12-03")
+        let between = (lesson: issued, name: "ENGIE", learned: "2025-12-02", changed: "2025-12-02")
+
+        // The binder's copy changed later and stays; the backup's was learned later.
+        let here = try binder([renamed, between])
+        let backup = try DossierArchiveService(container: try binder([again]), calendar: calendar).exportData()
+        try DossierArchiveService(container: here, calendar: calendar).importArchive(backup, mode: .merge)
+        let stayed = try kept(here)
+        #expect(stayed.lesson == due && stayed.name == "ENGIE Romania S.A.")
+        #expect(stayed.learned == noon("2025-12-03") && stayed.changed == noon("2025-12-05"))
+
+        // The backup's copy changed later and comes in; the binder's was learned later.
+        let other = try binder([again, between])
+        let older = try DossierArchiveService(container: try binder([renamed]), calendar: calendar).exportData()
+        try DossierArchiveService(container: other, calendar: calendar).importArchive(older, mode: .merge)
+        let came = try kept(other)
+        #expect(came.lesson == due && came.name == "ENGIE Romania S.A.")
+        #expect(came.learned == noon("2025-12-03"))
+
+        try DossierArchiveService(container: other, calendar: calendar).importArchive(older, mode: .replace)
+        #expect(try kept(other).learned == noon("2025-11-01"), "Everything as the backup has it")
+    }
+
     @Test func theRuleIsTheSameForEveryRecord() {
         let earlier = noon("2026-01-01")
         let later = noon("2026-02-01")

@@ -16,8 +16,10 @@ import UniformTypeIdentifiers
 ///
 /// A file never comes whole into memory because of its size: one that says it is too large
 /// (its stated size, or the bytes counted as it streams) is refused at once, never asked for
-/// another way; once the share has no room left, an item isn't asked for at all; and an item's
-/// bytes are asked for only when no way had a file to give (`Way.data`).
+/// another way; one that carries a link says its size through it before it is asked for at all,
+/// so a large file still in iCloud isn't downloaded only to be refused; once the share has no
+/// room left, an item isn't asked for at all; and an item's bytes are asked for only when no way
+/// had a file to give (`Way.data`).
 public enum ShareReceiving {
     /// One way of asking the sending app for an item.
     public enum Way: Hashable, Sendable {
@@ -107,11 +109,17 @@ public enum ShareReceiving {
     /// main actor, where the share hands its items over; the copying itself runs on the
     /// system's queues and, for a link, on a queue of its own.
     ///
+    /// An item that would be asked for as a file and also carries a link to where it lives is
+    /// measured through the link first (`ShareInbox.sizeBeforeDownloading`): asking for the file
+    /// makes the system download it whole. An empty file counts as nothing handed over. The
+    /// measuring only helps: a link that doesn't answer in time (`measuringPatience`) says no
+    /// size, and the file is asked for.
+    ///
     /// With no room left, the item is refused as too large without asking its sender for
     /// anything. A way that finds it too large ends it: no other way is asked, so its bytes
     /// never come whole into memory. Its bytes are asked for only after every way before said
-    /// there was no file to give (`Way.data`). „Renunță” (`stop`) ends it between two ways and
-    /// between two pieces of a copy.
+    /// there was no file to give (`Way.data`). „Renunță” (`stop`) ends it between two ways,
+    /// between two pieces of a copy, and while a sender hasn't answered at all.
     @MainActor
     public static func receive(_ provider: NSItemProvider, into holding: URL, index: Int, room: Int,
                                stop: ShareCancellation? = nil) async -> Outcome {
@@ -125,6 +133,11 @@ public enum ShareReceiving {
         let room = textIsLimited ? ShareInbox.maxTextBytes : room
         let base = holding.appending(path: "received-\(index + 1)")
         var attempts: [ShareFailureLog.Attempt] = []
+        if plan.ways.first != .link, plan.ways.contains(.link), let stated = await size(of: provider, stop: stop), stated > room {
+            if stop?.isStopped == true { return .stopped }
+            let failure: ShareFailure = textIsLimited ? .textTooLong : .tooLarge
+            return .failed(failure, [ShareFailureLog.Attempt(way: "size", failure: failure, domain: "none", code: 0)])
+        }
         for way in plan.ways {
             if stop?.isStopped == true { return .stopped }
             if case .data = way, !attempts.allSatisfy({ $0.failure == .notHandedOver }) { break }
@@ -136,6 +149,10 @@ public enum ShareReceiving {
                 switch copy {
                 case .leave:
                     return .unsupported
+                case .copied(let file, 0, _, _):
+                    // Nothing in it to read: as if nothing was handed over, whichever way it came.
+                    try? FileManager.default.removeItem(at: file)
+                    attempts.append(ShareFailureLog.Attempt(way: way.logName, failure: .notHandedOver, domain: "none", code: 0))
                 case .copied(let file, let bytes, let hint, let name):
                     guard let settled = ShareInbox(directory: holding).settle(received: file, declared: plan.kind, hint: hint) else {
                         return .unsupported
@@ -221,7 +238,8 @@ public enum ShareReceiving {
     }
 
     /// Asks for the item one way. Nil when the sender answered with nothing. „Renunță” (`stop`)
-    /// cancels what the system is fetching for it.
+    /// cancels what the system is fetching for it, and ends the wait even for a sender that
+    /// never answers.
     @MainActor
     private static func copy(_ provider: NSItemProvider, by way: Way, declared: UTType?, to base: URL, room: Int,
                              stop: ShareCancellation?) async throws -> Copy? {
@@ -242,6 +260,7 @@ public enum ShareReceiving {
                     }
                 }
                 stop?.onStop { loading.cancel() }
+                answer.end(on: stop)
             }
         case .data(let identifier):
             return try await withCheckedThrowingContinuation { continuation in
@@ -259,10 +278,50 @@ public enum ShareReceiving {
                     }
                 }
                 stop?.onStop { loading.cancel() }
+                answer.end(on: stop)
             }
         case .link:
-            guard let url = try await link(from: provider) else { return nil }
+            guard let url = try await link(from: provider, stop: stop) else { return nil }
             return try await copy(linkedFile: url, declared: declared, to: base, room: room, stop: stop)
+        }
+    }
+
+    /// How long an item's link may take to say its file's size, in seconds. The size only saves a
+    /// download that would be refused anyway, so past this the file is asked for without it; long
+    /// enough for a file's metadata, which is there at once, and short enough that a sender
+    /// whose link never answers hardly holds the share up.
+    static let measuringPatience: TimeInterval = 2
+
+    /// The size of the file an item's link points to, without bringing anything of it down; nil
+    /// when the item gives no link after all, its file states no size, or neither answers in time
+    /// (`measuringPatience`) or before the share is stopped.
+    @MainActor
+    private static func size(of provider: NSItemProvider, stop: ShareCancellation?) async -> Int? {
+        try? await withCheckedThrowingContinuation { continuation in
+            measure(provider, stop: stop, answer: FirstAnswer(continuation))
+        }
+    }
+
+    /// Asks `provider` for its link and the link's file for its size, for `size(of:stop:)`. The
+    /// measuring has an end of its own (`measuring`), reached when the share is stopped or the
+    /// time is up: it answers with no size and ends a coordinated reading still waiting.
+    private static func measure(_ provider: NSItemProvider, stop: ShareCancellation?, answer: FirstAnswer<Int?>) {
+        let measuring = ShareCancellation()
+        measuring.onStop { answer.resume { nil } }
+        stop?.onStop { measuring.stop() }
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + measuringPatience) { measuring.stop() }
+        provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, error in
+            guard error == nil, !measuring.isStopped, let url = fileURL(from: item) else {
+                answer.resume { nil }
+                return
+            }
+            // Coordinated reading may wait: off the main thread, and off Swift's own threads.
+            DispatchQueue.global(qos: .userInitiated).async {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                let size = ShareInbox.sizeBeforeDownloading(url, stop: measuring)
+                answer.resume { size }
+            }
         }
     }
 
@@ -298,17 +357,19 @@ public enum ShareReceiving {
     }
 
     /// The link an item carries to its file, as the sender hands it (a URL, or its bytes).
-    /// Only a link to a file counts: a web address is no file to copy.
+    /// Only a link to a file counts: a web address is no file to copy. The system gives nothing to
+    /// cancel here, so „Renunță” (`stop`) ends the wait itself.
     @MainActor
-    private static func link(from provider: NSItemProvider) async throws -> URL? {
+    private static func link(from provider: NSItemProvider, stop: ShareCancellation?) async throws -> URL? {
         try await withCheckedThrowingContinuation { continuation in
+            let answer = FirstAnswer<URL?>(continuation)
             provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                    return
+                answer.resume {
+                    if let error { throw error }
+                    return fileURL(from: item)
                 }
-                continuation.resume(returning: fileURL(from: item))
             }
+            answer.end(on: stop)
         }
     }
 
@@ -326,7 +387,7 @@ public enum ShareReceiving {
 
 /// A system loader's answer, taken once. Cancelling a load answers it with the cancellation's
 /// error, and the item may still arrive after: only the first answer counts, and what comes
-/// after is neither copied nor kept.
+/// after is neither copied nor kept. A loader that never answers is ended by „Renunță” (`end`).
 private final class FirstAnswer<Value: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Value, any Error>?
@@ -343,6 +404,12 @@ private final class FirstAnswer<Value: Sendable>: @unchecked Sendable {
         }
         guard let waiting else { return }
         waiting.resume(with: Result { try body() })
+    }
+
+    /// Answers with the cancellation once the share is stopped, unless an answer came before; a
+    /// copy already under way ends by itself, between two pieces.
+    func end(on stop: ShareCancellation?) {
+        stop?.onStop { self.resume { throw CancellationError() } }
     }
 }
 

@@ -6,6 +6,28 @@ To propose a change to a decision, open an issue with the **Proposal** template 
 
 ---
 
+## 2026-12-26
+
+### A lock is compared with a lock, never one device's clock with another's
+- **Decided:** each device keeps, beside its choice for a category, the newest lock it knew of when it chose, and the category is locked again only by a lock newer than that one. A new lock is always later than the one before it, whatever the clock of the device that makes it. *Why:* devices whose clocks differ by a few minutes still agree on what is locked. *Alternative not taken:* comparing the times with a few minutes allowed either way, which only moves the edge.
+- **Decided (owner, 26 December; replaces the owner's decision of 21 December that a clock set back keeps what is locked locked):** Face ID opens a category whatever the phone's clock says, on that phone only, and it stays open there until a newer lock. *Why:* the clock no longer decides what is locked, so moving it opens nothing by itself, and only Face ID, Touch ID or the passcode does. Refusing the person then would only keep them from their own papers for a clock that is wrong.
+- **Follows from it:** opening a category before a lock made on another device has arrived doesn't count against that lock: the category locks when the lock arrives, and Face ID opens it again. A choice kept by an earlier version counts by when it was made, until the next choice.
+- **Changes:** "Locking travels, opening stays on the device" (2026-11-25), only in how a lock and a choice are put in order.
+
+### A lesson kept before lessons had a category gets it where only one is possible
+- **Decided:** a repair that runs by itself (`LessonCategoriesStep`) gives such a lesson the category its issuer's sections and papers in the binder are all of. With two categories, a paper whose section can't be found, or a kind of paper filed elsewhere, it stays without one and behind the locks, as before. *Why:* a power company's name was hidden in Settings › *Ce am învățat* only because the lesson was older than the field, and nobody can be asked about a lesson they never saw.
+
+### Of two lessons that contradict each other, the newer one stands
+- **Decided (replaces "a label two values claim is dropped" of „Capture learns from what the person saved”):** when a later paper of an issuer prints another value under a label capture learned, the later paper stands and the earlier lesson goes, by when each was learned (`createdAt`; a lesson learned again is as new as its last paper; two of the same moment by their ids, so every device keeps the same one; of two copies of one lesson the later time stays, whichever copy is newer). *Why:* issuers change their papers, and forgetting both meant learning nothing. A label one paper prints over two of its own values still teaches neither.
+- **Decided:** a lesson is forgotten for reading a wrong value only when it read that value itself, never for what another reader of the page read.
+- **Decided:** a value under a learned label passes its field's own check, the same one a model's answer passes (`CaptureFieldKey.checked`).
+- **Decided:** a known provider's name names the issuer only on a bill or a contract. On a receipt or an invoice the issuer is the company printed as one. *Why:* a product can carry a provider's name.
+- **Decided:** the household's words take in the holders its documents are named after and who its policies insure, a name written small after „Client:” and an email address; an issuer any of whose lessons comes from a locked category shows without its name.
+- **Decided:** both phones follow the same rules for lessons, so a backup's lessons mean the same on either.
+
+### A name the binder already has is offered, never filled in
+- **Decided:** a holder's name read in doubt from a new document is offered as the binder has it („În dosar ai deja: Exemplu”, with *Folosește*) when exactly one name fits (`KnownNames`, SPEC 5.8b). *Alternative not taken:* correcting it by itself; two people's names can be one letter apart, and only the person knows. The iPhone app for now: Android's capture is its own.
+
 ## 2026-12-25
 
 ### A code typed in a note is offered a place of its own

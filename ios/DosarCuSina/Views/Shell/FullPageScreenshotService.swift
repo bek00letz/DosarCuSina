@@ -21,6 +21,9 @@ import UIKit
 final class FullPageScreenshots: NSObject, UIScreenshotServiceDelegate {
     /// What covers the app right now (`LockCover.decide`), set by the shell on every update.
     var cover: LockCover?
+    /// Told while a page is drawn, for what floats over the content (`FullPageDrawing`), set by
+    /// the shell.
+    var drawing: FullPageDrawing?
     private weak var window: UIWindow?
     private var isCapturing = false
 
@@ -41,7 +44,7 @@ final class FullPageScreenshots: NSObject, UIScreenshotServiceDelegate {
         }
         isCapturing = true
         Task {
-            let page = await capture.run(stillOffered: { [weak self] in self.map { !FullPageScreenshot.withholds($0.cover) } ?? false })
+            let page = await capture.run(drawing: drawing, stillOffered: { [weak self] in self.map { !FullPageScreenshot.withholds($0.cover) } ?? false })
             isCapturing = false
             completionHandler(page?.data, page?.index ?? 0, page?.rect ?? .zero)
         }
@@ -51,6 +54,7 @@ final class FullPageScreenshots: NSObject, UIScreenshotServiceDelegate {
 /// Sets `FullPageScreenshots` as the delegate of the scene the shell's window is in.
 struct FullPageScreenshotHost: UIViewRepresentable {
     let cover: LockCover?
+    let drawing: FullPageDrawing
 
     func makeCoordinator() -> FullPageScreenshots { FullPageScreenshots() }
 
@@ -64,6 +68,7 @@ struct FullPageScreenshotHost: UIViewRepresentable {
 
     func updateUIView(_ probe: LockWindowHost.SceneProbe, context: Context) {
         context.coordinator.cover = cover
+        context.coordinator.drawing = drawing
         if let window = probe.window { context.coordinator.attach(to: window) }
     }
 }
@@ -150,7 +155,8 @@ struct FullPageCapture {
     let scroll: UIScrollView
     /// What the person saw when the screenshot was taken.
     let visible: FullPageScreenshot.Span
-    /// The stretch planned: the whole content, or `mostScreens` of it around what was seen.
+    /// The stretch it may hold: `mostScreens`, around what was seen. The content's own end, read
+    /// at every screen, may come before.
     let planned: FullPageScreenshot.Span
 
     /// The capture of the frontmost screen in `window`, or nil when no full page is offered.
@@ -171,24 +177,30 @@ struct FullPageCapture {
 
     /// Scrolls through the content a screen at a time, draws each, and puts the scroll view
     /// back where it was. Nil when it can't be finished, or when `stillOffered` stops saying yes
-    /// (the app was covered meanwhile).
-    func run(stillOffered: () -> Bool) async -> Page? {
+    /// (the app was covered meanwhile). What floats over the content (a toast) is hidden while
+    /// it draws (`drawing`), under the still copy.
+    func run(drawing: FullPageDrawing? = nil, stillOffered: () -> Bool) async -> Page? {
         let scale = max(1, window.traitCollection.displayScale)
         let width = scroll.bounds.width
         guard let document = FullPageDocument(width: width, top: planned.top) else { return nil }
-        let original = scroll.contentOffset
+        let original = FullPageScreenshotTarget.viewport(of: scroll)
         let still = StillScreen(over: window)
         let tapsWereOn = window.isUserInteractionEnabled
         window.isUserInteractionEnabled = false
+        drawing?.isOn = true
+        _ = await NextFrame.drawn(in: window)
 
         var covered = planned.top
         var finished = true
         while true {
-            // Lists measure their rows as they come, so the end is read again at every screen.
-            let end = min(planned.bottom, scroll.contentSize.height)
             guard covered < end - 0.5 else { break }
-            guard stillOffered(), let slice = await show(from: covered, until: end, scale: scale),
-                  let picture = picture(of: slice, scale: scale) else {
+            guard stillOffered(), let slice = await show(from: covered, scale: scale) else {
+                finished = false
+                break
+            }
+            // The content turned out to end where the last screen did.
+            guard slice.height > 0 else { break }
+            guard let picture = picture(of: slice, scale: scale) else {
                 finished = false
                 break
             }
@@ -196,20 +208,37 @@ struct FullPageCapture {
             covered = slice.bottom
         }
 
-        scroll.setContentOffset(original, animated: false)
-        scroll.layoutIfNeeded()
+        drawing?.isOn = false
         // The content back where it was is drawn before the still copy goes, so nothing flashes.
-        _ = await NextFrame.drawn()
+        await goBack(to: original)
         still.remove()
         window.isUserInteractionEnabled = tapsWereOn
         guard finished, stillOffered() else { return nil }
         return document.finish(visible: visible)
     }
 
+    /// Where the page ends as the content is now. A list measures its rows as they come on the
+    /// screen, so its content grows (or shrinks a little) as the page is drawn: read again every
+    /// time, never kept.
+    private var end: CGFloat { min(planned.bottom, scroll.contentSize.height) }
+
+    /// Scrolls back to what the person saw. A second try for a bar that changed height as the
+    /// content moved (a large title unfolding).
+    private func goBack(to original: FullPageScreenshot.Viewport) async {
+        for _ in 0..<2 {
+            let target = FullPageScreenshotTarget.viewport(of: scroll).offset(returningTo: original)
+            if abs(scroll.contentOffset.y - target) > 0.25 {
+                scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: target), animated: false)
+            }
+            scroll.layoutIfNeeded()
+            _ = await NextFrame.drawn(in: window)
+        }
+    }
+
     /// Scrolls so the content from `y` is under the top bar, and returns the stretch from `y`
-    /// that shows between the bars, at most to `end`. Nil when `y` can't be brought on the
-    /// screen (the content got shorter, the app left the screen).
-    private func show(from y: CGFloat, until end: CGFloat, scale: CGFloat) async -> FullPageScreenshot.Span? {
+    /// that shows between the bars, at most to the page's end: empty when the content, measured
+    /// again, ends at `y`. Nil when `y` can't be brought on the screen (the app left it).
+    private func show(from y: CGFloat, scale: CGFloat) async -> FullPageScreenshot.Span? {
         // A second try for a bar that changed height as the content moved (a large title folding).
         for _ in 0..<2 {
             let target = FullPageScreenshotTarget.viewport(of: scroll).offset(showingFrom: y)
@@ -219,10 +248,12 @@ struct FullPageCapture {
             scroll.layoutIfNeeded()
             window.layoutIfNeeded()
             // The rows that came on the screen are laid out and drawn on the next frame.
-            guard await NextFrame.drawn() else { return nil }
+            guard await NextFrame.drawn(in: window) else { return nil }
+            let contentEnd = end
+            guard y < contentEnd - 0.5 else { return FullPageScreenshot.Span(top: y, bottom: y) }
             guard let shown = FullPageScreenshotTarget.viewport(of: scroll).visible else { return nil }
             guard shown.top <= y + 0.5 else { continue }
-            let bottom = shown.bottom >= end ? end : FullPageScreenshot.onPixels(shown.bottom, scale: scale)
+            let bottom = shown.bottom >= contentEnd ? contentEnd : FullPageScreenshot.onPixels(shown.bottom, scale: scale)
             return bottom > y + 0.5 ? FullPageScreenshot.Span(top: y, bottom: bottom) : nil
         }
         return nil
@@ -347,23 +378,23 @@ private final class NextFrame: NSObject {
     private var link: CADisplayLink?
     private var leaving: NSObjectProtocol?
 
-    /// True once the next frame is drawn; false when the app leaves the screen first, where
-    /// no frame comes.
-    static func drawn() async -> Bool {
+    /// True once the next frame is drawn; false when the window's scene leaves the screen first,
+    /// where no frame comes. Another window of the app leaving (on an iPad) changes nothing.
+    static func drawn(in window: UIWindow) async -> Bool {
         let waiter = NextFrame()
         return await withCheckedContinuation { continuation in
-            waiter.start(continuation)
+            waiter.start(continuation, scene: window.windowScene)
         }
     }
 
-    private func start(_ continuation: CheckedContinuation<Bool, Never>) {
+    private func start(_ continuation: CheckedContinuation<Bool, Never>, scene: UIWindowScene?) {
         self.continuation = continuation
-        guard UIApplication.shared.applicationState != .background else {
+        guard let scene, scene.activationState != .background, scene.activationState != .unattached else {
             finish(drawn: false)
             return
         }
         leaving = NotificationCenter.default.addObserver(
-            forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main
+            forName: UIScene.didEnterBackgroundNotification, object: scene, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.finish(drawn: false) }
         }

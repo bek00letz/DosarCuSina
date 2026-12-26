@@ -5392,6 +5392,9 @@
     "În curând" : {
       "comment" : "Status of an obligation due within the next days."
     },
+    "În dosar ai deja: %@" : {
+      "comment" : "Capture review: a person's name the binder already has, offered beside one read in doubt from a new document."
+    },
     "În fiecare an" : {
       "comment" : "Repeat option."
     },
@@ -6166,6 +6169,9 @@
     },
     "Luna aceasta: %@" : {
       "comment" : "Reminder title for a deadline known only by its month (a first-aid kit's expiry), in that month"
+    },
+    "Luna aleasă a trecut deja, încearcă una viitoare." : {
+      "comment" : "Under a new expiry or end picked as a month that is over: this month is still accepted, or a later one."
     },
     "Luna viitoare: %@" : {
       "comment" : "Reminder title for a deadline known only by its month, the month before"
@@ -8968,7 +8974,7 @@
       "comment" : "Deleting an older completion leaves its deadline alone."
     },
     "Termenul revine la %@, ca și cum nu l-ai fi rezolvat." : {
-      "comment" : "Deleting the latest completion moves its deadline back to the day it was due."
+      "comment" : "Deleting the latest completion moves its deadline back to when it was due: a day, or a month such as „mai 2028”."
     },
     "Testează" : {
 

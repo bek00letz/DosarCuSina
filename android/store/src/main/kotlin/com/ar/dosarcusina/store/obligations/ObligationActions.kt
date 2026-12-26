@@ -9,6 +9,7 @@ import com.ar.dosarcusina.core.deadlines.HistoryKind
 import com.ar.dosarcusina.core.deadlines.defaultProfile
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.reminders.ReminderClock
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.DosarCalendar
 import com.ar.dosarcusina.core.values.KeptObject
@@ -64,8 +65,11 @@ sealed class ObligationActionError(message: String) : Exception(message) {
      */
     class CycleClosed : ObligationActionError("The cycle was closed meanwhile")
 
-    /** A new day to continue on that isn't after today ([ObligationActions.continues]). */
-    class NewDayHasPassed : ObligationActionError("The new day has passed")
+    /**
+     * A new day to continue on that has passed already ([ObligationActions.continues]), picked as a day
+     * or as a month ([precision]).
+     */
+    class NewDayHasPassed(val precision: DuePrecision) : ObligationActionError("The new day has passed")
 }
 
 /**
@@ -105,7 +109,8 @@ class ObligationActions(
      *   tap never closes the next cycle. Null: the cycle open now.
      * - [continuingOn] is a new day the deadline goes on from (a new kit's expiry, a renewed contract's
      *   end): the completion is recorded and the deadline stays active on that day, repeating or not. It
-     *   must be after today ([continues]), else it throws [ObligationActionError.NewDayHasPassed].
+     *   must be ahead: after today, or a month that isn't over ([continues]), else it throws
+     *   [ObligationActionError.NewDayHasPassed].
      * - A deadline whose closing replaces a document with a new one closes, whatever its repeat.
      * - A [metricReading] is recorded on the section through the one reading path, asked about first
      *   ([lowerReading] answers a lower counter).
@@ -138,7 +143,7 @@ class ObligationActions(
         // A month-only deadline goes on from its month's last day, whatever day was read or picked.
         val precision = DeadlineCategory.duePrecision(view, current)
         val newDay = continuingOn?.let(precision::storedDay)
-        requireNewDay(newDay, zone)
+        requireNewDay(newDay, precision, zone)
         val completedAt = on ?: now()
         // Every question first, before anything is written (`StepQuestion`).
         val reading = DeadlineMutations.plannedReading(view, metricReading, current, completedAt)
@@ -201,9 +206,10 @@ class ObligationActions(
         if (obligation.status != ObligationStatus.ACTIVE) throw ObligationActionError.NotActive()
     }
 
-    /** Throws [ObligationActionError.NewDayHasPassed] for a new day that isn't after today ([continues]). */
-    private fun requireNewDay(day: CalendarDay?, zone: ZoneId) {
-        if (day != null && !continues(day, CalendarDay.of(now(), zone))) throw ObligationActionError.NewDayHasPassed()
+    /** Throws [ObligationActionError.NewDayHasPassed] for a new day that isn't ahead ([continues]). */
+    private fun requireNewDay(day: CalendarDay?, precision: DuePrecision, zone: ZoneId) {
+        if (day == null || continues(day, CalendarDay.of(now(), zone), precision)) return
+        throw ObligationActionError.NewDayHasPassed(precision)
     }
 
     private fun isOpenIn(obligation: Obligation, cycle: CalendarDay): Boolean =
@@ -560,8 +566,10 @@ class ObligationActions(
     companion object {
         /**
          * The one rule for a new day a completion goes on from (a kit's new expiry, a renewed contract's
-         * end, a paper's next date): only a day after [today].
+         * end, a paper's next date): only a day after [today], or a month that isn't over yet
+         * ([DuePrecision.isAhead]).
          */
-        fun continues(day: CalendarDay, today: CalendarDay): Boolean = day > today
+        fun continues(day: CalendarDay, today: CalendarDay, precision: DuePrecision = DuePrecision.DAY): Boolean =
+            precision.isAhead(day, today)
     }
 }

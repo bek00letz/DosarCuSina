@@ -105,6 +105,8 @@ struct DocumentShareSheet: View {
     /// Every file this sheet wrote and hasn't removed yet, whatever way the share sheet closes.
     @State private var written: [URL] = []
     @State private var isPreparing = false
+    /// The files being written, stopped when the choices close first.
+    @State private var preparing: Task<Void, Never>?
     @State private var failure: String?
     @State private var sentCount = 0
 
@@ -201,6 +203,9 @@ struct DocumentShareSheet: View {
             }
             .ignoresSafeArea()
         }
+        .onDisappear {
+            if files == nil { preparing?.cancel() }
+        }
     }
 
     private var picturesTitle: Text {
@@ -215,16 +220,20 @@ struct DocumentShareSheet: View {
         isPreparing = true
         let request = request
         let choice = choice
-        Task {
+        preparing = Task {
             defer { isPreparing = false }
             let reason = String(localized: "Confirmă că vrei să trimiți actul.", comment: "Face ID reason before a document from a locked category is shared.")
             // A cancelled or failed Face ID leaves the choice as it was, to try again.
             guard await vault.confirmSharing(fromLockedCategory: request.isFromLockedCategory, reason: reason) == .success else { return }
             do {
                 let urls = try await Task.detached(priority: .userInitiated) {
-                    DocumentShareFiles.removeLeftovers()
-                    return try DocumentShareFiles.write(request.pages, choice: choice, name: request.name)
+                    try DocumentShareFiles.write(request.pages, choice: choice, name: request.name)
                 }.value
+                // Closed while they were written: no share sheet comes to take them away.
+                guard !Task.isCancelled else {
+                    DocumentShareFiles.remove(urls)
+                    return
+                }
                 written = urls
                 files = SharedFiles(urls: urls)
             } catch {

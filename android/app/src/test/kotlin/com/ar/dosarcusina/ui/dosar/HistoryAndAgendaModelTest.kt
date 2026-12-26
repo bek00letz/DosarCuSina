@@ -2,6 +2,7 @@ package com.ar.dosarcusina.ui.dosar
 
 import com.ar.dosarcusina.catalog.VisitKind
 import com.ar.dosarcusina.core.deadlines.HistoryKind
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.MeasurementUnit
 import com.ar.dosarcusina.store.history.HistoryDeletion
@@ -33,6 +34,11 @@ class HistoryAndAgendaModelTest {
         assertTrue(msg.contains("1\u00A0iunie 2026"))
         assertTrue(msg.contains("120.000\u00A0km"))
         assertTrue(msg.contains("Ce ai atașat rămâne în dosar."))
+
+        // Known only by its month (a first-aid kit): the month, never the day it is stored on.
+        val kit = deletion.copy(reopensCycle = CalendarDay(2028, 5, 31), reopensPrecision = DuePrecision.MONTH)
+        val month = HistoryEntryWording.deletionMessage(kit, shape, MeasurementUnit.KILOMETRES)
+        assertTrue(month.contains("mai 2028") && !month.contains("31"))
     }
 
     @Test

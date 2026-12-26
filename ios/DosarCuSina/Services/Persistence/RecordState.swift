@@ -159,6 +159,16 @@ public struct StoredProperty<Model: PersistentModel> {
         })
     }
 
+    /// The same for a moment every copy has (when a lesson was last learned): the later of the two
+    /// stays, though the newer copy may have changed something else since.
+    static func later(_ name: String, _ keyPath: ReferenceWritableKeyPath<Model, Date>) -> Self {
+        let plain = value(name, keyPath)
+        return Self(name: name, isOwn: plain.isOwn, isLink: false, read: plain.read, write: plain.write, bytes: nil, meet: { kept, other, _ in
+            guard kept[keyPath: keyPath] < other[keyPath: keyPath] else { return }
+            kept[keyPath: keyPath] = other[keyPath: keyPath]
+        })
+    }
+
     /// The newer copy's value, written only where it differs.
     private static func newerValue<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<Model, Value>) -> (Model, Model, RecordJoin) -> Void {
         { kept, other, join in
@@ -554,7 +564,7 @@ extension IssuerLesson: UndoableRecord {
         [
             .attribute("id", \.id), .attribute("copyID", \.copyID), .attribute("issuerKey", \.issuerKey),
             .attribute("issuerName", \.issuerName), .attribute("kindRaw", \.kindRaw), .attribute("fieldKey", \.fieldKey),
-            .attribute("label", \.label), .attribute("categoryKey", \.categoryKey), .attribute("createdAt", \.createdAt),
+            .attribute("label", \.label), .attribute("categoryKey", \.categoryKey), .later("createdAt", \.createdAt),
             .attribute("updatedAt", \.updatedAt),
         ]
     }

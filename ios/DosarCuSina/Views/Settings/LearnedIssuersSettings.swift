@@ -3,8 +3,8 @@ import SwiftUI
 
 /// „Ce am învățat”: the issuers capture learned of from papers the person saved, each with the
 /// labels it prints its values under, in plain words. Swiping a row forgets that issuer, and
-/// the toast's "Anulează" brings it back (`IssuerLessons.forget`). An issuer learned of only from
-/// papers of locked categories (`IssuerLessons.Issuer.isProtected`) shows without its name or
+/// the toast's "Anulează" brings it back (`IssuerLessons.forget`). An issuer learned of from
+/// any paper of a locked category (`IssuerLessons.Issuer.isProtected`) shows without its name or
 /// labels until Face ID opens the binder, as anything else of a locked category does.
 struct LearnedIssuersSettings: View {
     /// Settings' toast: forgetting an issuer can be taken back from it.
@@ -45,7 +45,7 @@ struct LearnedIssuersSettings: View {
         }
     }
 
-    /// An issuer learned of only from a locked category's papers, before Face ID: nothing of it
+    /// An issuer learned of from a locked category's papers, before Face ID: nothing of it
     /// shows; a tap unlocks.
     private var protectedRow: some View {
         Button(action: unlock) {

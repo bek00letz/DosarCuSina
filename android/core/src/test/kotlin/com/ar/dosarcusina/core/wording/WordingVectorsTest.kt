@@ -82,8 +82,17 @@ class WordingVectorsTest {
         WordingVectors.tests("when", { "${it.text("urgency")} ${it.int("daysRemaining")}" }) { case ->
             val urgency = AttentionUrgency.entries.first { it.stored == case.text("urgency") }
             val today = day(case.text("today"))
-            assertEquals(case.text("phrase"), WhenWording.phrase(urgency, case.int("daysRemaining"), today))
-            assertEquals(case.text("standalone"), WhenWording.standalone(urgency, case.int("daysRemaining"), today))
+            val days = case.int("daysRemaining")
+            if (case.containsKey("duePrecision")) {
+                // Known only by its month: a first-aid kit's „în mai 2028”.
+                val due = day(case.text("due"))
+                val precision = DuePrecision.stored(case.text("duePrecision"))
+                assertEquals(case.text("phrase"), WhenWording.phrase(urgency, days, today, due, precision))
+                assertEquals(case.text("standalone"), WhenWording.standalone(urgency, days, today, due, precision))
+                return@tests
+            }
+            assertEquals(case.text("phrase"), WhenWording.phrase(urgency, days, today))
+            assertEquals(case.text("standalone"), WhenWording.standalone(urgency, days, today))
         }
 
     @TestFactory
@@ -147,7 +156,10 @@ class WordingVectorsTest {
                 return@tests
             }
             val kind = ObligationKind.stored(case.text("kind"))
-            val line = DueWording.line(kind, day(case.text("due")), day(case.text("today")), DuePrecision.DAY)
+            val precision = if (case.containsKey("duePrecision")) case.text("duePrecision") else null
+            val line = DueWording.line(
+                kind, day(case.text("due")), day(case.text("today")), DuePrecision.stored(precision),
+            )
             assertEquals(case.text("text"), line)
         }
 

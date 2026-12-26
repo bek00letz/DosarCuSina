@@ -3,6 +3,7 @@ package com.ar.dosarcusina.app.wording
 import com.ar.dosarcusina.app.capture.CaptureInput
 import com.ar.dosarcusina.archive.ArchiveError
 import com.ar.dosarcusina.archive.DosarZipEngine
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.capture.CaptureFilingError
 import com.ar.dosarcusina.store.locks.LockLowering
@@ -59,8 +60,13 @@ object SaveFailureWording {
             "Termenul a fost bifat între timp, dintr-o notificare, din widget sau de pe alt dispozitiv. " +
                 "N-am salvat nimic, iar următorul termen a rămas cum era.",
         ).written()
-        is ObligationActionError.NewDayHasPassed ->
-            Word.app("Alege o zi de după azi. Data aceasta a trecut deja.").written()
+        is ObligationActionError.NewDayHasPassed -> newDayHasPassed(error.precision)
+    }
+
+    /** Under a new end that has passed: pick a later day, or this month or a later one. */
+    fun newDayHasPassed(precision: DuePrecision): String = when (precision) {
+        DuePrecision.DAY -> Word.app("Alege o zi de după azi. Data aceasta a trecut deja.").written()
+        DuePrecision.MONTH -> Word.app("Luna aleasă a trecut deja, încearcă una viitoare.").written()
     }
 
     fun assetMessage(error: AssetActionError): String = when (error) {

@@ -122,7 +122,7 @@ struct CaptureLearnsTests {
         #expect(kept.first?.categoryKey == BuiltInTemplates.Key.subscription)
     }
 
-    @Test("An issuer learned of only from a locked category's papers is protected in Settings; one with no category is while any lock is on")
+    @Test("An issuer learned of from any paper of a locked category is protected in Settings; one with no category is while any lock is on")
     func lockedCategoriesLessonsAreProtected() throws {
         let context = try makeContext()
         let bills = IssuerLesson(CaptureLesson(issuer: IssuerKey(rawValue: "cui:12345674"), kind: .utilityInvoice, field: .dueDate, label: "Ultima zi de plată"),
@@ -131,7 +131,13 @@ struct CaptureLearnsTests {
                                   issuerName: "Clinica Exemplu SRL", categoryKey: BuiltInTemplates.Key.health)
         let older = IssuerLesson(CaptureLesson(issuer: IssuerKey(rawValue: "name:FIRMAEXEMPLU"), kind: .serviceInvoice, field: .total, label: "Suma datorată"),
                                  issuerName: "Firma Exemplu SRL")
-        for lesson in [bills, clinic, older] { context.insert(lesson) }
+        // A firm with an ordinary bill and a paper of a locked category: naming it would say it has one there.
+        let both = IssuerKey(rawValue: "name:LABORATOREXEMPLU")
+        let bill = IssuerLesson(CaptureLesson(issuer: both, kind: .serviceInvoice, field: .total, label: "Suma datorată"),
+                                issuerName: "Laborator Exemplu SRL", categoryKey: BuiltInTemplates.Key.subscription)
+        let result = IssuerLesson(CaptureLesson(issuer: both, kind: .medicalResult, field: .issueDate, label: "Data recoltării"),
+                                  issuerName: "Laborator Exemplu SRL", categoryKey: BuiltInTemplates.Key.health)
+        for lesson in [bills, clinic, older, bill, result] { context.insert(lesson) }
         try context.save()
         let locks = BinderLocks.read(in: context)
         #expect(locks.lockedKeys.contains(BuiltInTemplates.Key.health), "Sănătate is locked as the catalog starts it")
@@ -140,6 +146,73 @@ struct CaptureLearnsTests {
         #expect(issuers["ENGIE Romania S.A."] == false)
         #expect(issuers["Clinica Exemplu SRL"] == true)
         #expect(issuers["Firma Exemplu SRL"] == true, "Not known where it was learned: kept behind the locks")
+        #expect(issuers["Laborator Exemplu SRL"] == true, "One of its papers is in a locked category")
+    }
+
+    @Test("A lesson kept before lessons had a category gets it only where the binder leaves one answer, by itself")
+    func olderLessonsGetTheirCategory() throws {
+        let context = try makeContext()
+        func section(_ name: String, _ key: String, _ values: [String: FieldValue] = [:]) -> Asset {
+            let section = Asset(name: name, templateKey: key, values: FieldValues(values))
+            context.insert(section)
+            return section
+        }
+        func firm(_ name: String, taxID: String? = nil, in sections: [Asset]) {
+            let firm = Provider(name: name)
+            firm.taxID = taxID
+            context.insert(firm)
+            firm.assets = sections
+        }
+        func lesson(_ issuer: String, _ name: String, _ kind: CaptureDocumentKind, _ label: String) -> IssuerLesson {
+            let record = IssuerLesson(CaptureLesson(issuer: IssuerKey(rawValue: issuer), kind: kind, field: .total, label: label), issuerName: name)
+            context.insert(record)
+            return record
+        }
+        let car = section("VW Golf 2018", BuiltInTemplates.Key.vehicle)
+        let health = section("Ana Exemplu", BuiltInTemplates.Key.health)
+        _ = section("Energie", BuiltInTemplates.Key.subscription, [SubscriptionFields.provider: .text("Energie Exemplu")])
+        firm("Service Exemplu SRL", taxID: "12345674", in: [car])
+        firm("Firma Exemplu SRL", in: [car, health])
+        firm("Clinica Exemplu SRL", in: [car])
+
+        let bill = lesson("name:ENERGIEEXEMPLU", "Energie Exemplu", .utilityInvoice, "Suma de achitat")
+        let service = lesson("cui:12345674", "Service Exemplu", .serviceInvoice, "Suma datorată")
+        let twoPlaces = lesson("name:FIRMAEXEMPLUSRL", "Firma Exemplu SRL", .serviceInvoice, "Suma finală")
+        let elsewhere = lesson("name:CLINICAEXEMPLUSRL", "Clinica Exemplu SRL", .medicalResult, "Suma achitată")
+        let unknown = lesson("name:ALTAFIRMA", "Altă Firmă", .serviceInvoice, "Suma facturii")
+        try context.save()
+        let before = bill.updatedAt
+
+        let repairs = DataRepairs(context: context, calendar: .bucharest,
+                                  ledger: DataRepairLedger(defaults: UserDefaults(suiteName: "lesson-categories-\(UUID().uuidString)")!))
+        #expect(try !repairs.detect().contains { $0.step == .lessonCategories }, "Nothing to ask")
+        #expect(bill.categoryKey == BuiltInTemplates.Key.subscription)
+        #expect(service.categoryKey == BuiltInTemplates.Key.vehicle, "The same firm by its CUI")
+        #expect(twoPlaces.categoryKey == nil, "In two categories: not certain")
+        #expect(elsewhere.categoryKey == nil, "Its kind of paper is filed in another category")
+        #expect(unknown.categoryKey == nil, "Nothing of the firm's in the binder")
+        #expect(bill.updatedAt == before, "The app's own step gives no change time")
+        #expect(try LessonCategoriesStep().migrate(in: context) == 0, "Twice is once")
+    }
+
+    @Test("A firm with a paper whose section can't be found keeps its lessons behind the locks")
+    func aLostPaperLeavesTheCategoryUnknown() throws {
+        let context = try makeContext()
+        let car = Asset(name: "VW Golf 2018", templateKey: BuiltInTemplates.Key.vehicle)
+        let firm = Provider(name: "Firma Exemplu SRL")
+        let visit = HistoryEntry(kind: .maintenance, title: "Revizie", occurredAt: noon("2026-03-01"))
+        let lesson = IssuerLesson(CaptureLesson(issuer: IssuerKey(rawValue: "name:FIRMAEXEMPLUSRL"), kind: .serviceInvoice, field: .total, label: "Suma finală"),
+                                  issuerName: "Firma Exemplu SRL")
+        context.insert(car)
+        context.insert(firm)
+        context.insert(visit)
+        context.insert(lesson)
+        firm.assets = [car]
+        firm.historyEntries = [visit]
+        visit.assetID = UUID()   // its section, deleted on another device
+        try context.save()
+        #expect(try LessonCategoriesStep().migrate(in: context) == 0)
+        #expect(lesson.categoryKey == nil)
     }
 
     @Test("Anulează takes a filing's lessons back with it")
@@ -172,17 +245,26 @@ struct CaptureLearnsTests {
         #expect(CaptureLessonLearner.lessons(from: source, saved: saved) == nil)
     }
 
-    @Test("A label two papers give two different values is no lesson, and the one kept goes")
-    func aContradictedLabelGoes() throws {
+    @Test("A lesson learned again from a later paper is as new as that paper, and the one it contradicts goes")
+    func aLessonLearnedAgainIsNew() throws {
         let issuer = IssuerKey(rawValue: "cui:12345674")
-        let earlier = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .issueDate, label: "Ultima zi de plată")
-        let source = Self.source(Self.firstBill, on: "2026-11-02", lessons: LessonBook([earlier]))
-        let saved = CaptureLessonLearner.Saved(kind: .utilityInvoice, values: [
-            .issueDate: .day(CalendarDay("2026-11-01")), .dueDate: .day(CalendarDay("2026-12-15")),
-        ])
-        let outcome = try #require(CaptureLessonLearner.lessons(from: source, saved: saved))
-        #expect(outcome.learned.isEmpty)
-        #expect(outcome.forgotten == [earlier])
+        let issued = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .issueDate, label: "Emisă pe")
+        let due = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .dueDate, label: "Emisă pe")
+        let context = try makeContext()
+        func learn(_ lesson: CaptureLesson, on iso: String) throws {
+            let date = noon(iso)
+            try IssuerLessons(context: context, now: { date }).record(
+                CaptureLessonLearner.Outcome(issuer: issuer, issuerName: "ENGIE Romania S.A.", learned: [lesson], forgotten: []),
+                learnedIn: BuiltInTemplates.Key.subscription)
+        }
+        func standing() throws -> [CaptureLesson] { try IssuerLessons(context: context).book().standing(for: issuer, kind: .utilityInvoice) }
+        try learn(issued, on: "2026-11-02")
+        try learn(due, on: "2026-12-02")
+        #expect(try standing() == [due])
+        try learn(issued, on: "2027-01-02")
+        #expect(try standing() == [issued])
+        #expect(try IssuerLessons.settle(in: context))
+        #expect(try context.fetch(FetchDescriptor<IssuerLesson>()).map(\.lesson) == [issued])
     }
 
     @Test("A label with digits, or longer than four words, is never a lesson")
@@ -234,9 +316,14 @@ struct CaptureLearnsTests {
         var car = FieldValues()
         car[VehicleFields.plate] = .text("B-123-ABC")
         car[VehicleFields.make] = .text("Volkswagen")
+        car[VehicleFields.policyholder] = .text("Popexemplu Dan")
         context.insert(Asset(name: "VW Golf 2018", templateKey: BuiltInTemplates.Key.vehicle, values: car))
+        context.insert(Asset(name: "Carte de identitate – Exempluescu Ana", templateKey: BuiltInTemplates.Key.documents))
         let words = try HouseholdValues.words(in: context)
         #expect(words.isSuperset(of: ["ion", "exemplu", "strada", "abc"]))
+        #expect(words.isSuperset(of: ["exempluescu", "ana"]), "A document's holder, though no person has that name")
+        #expect(words.isSuperset(of: ["popexemplu", "dan"]), "Who a policy insures")
+        #expect(!words.contains("identitate"), "The kind of document names no one")
         #expect(!words.contains("volkswagen"), "A make names no one")
         #expect(!words.contains("apartament"), "A home's name is no address")
     }
@@ -316,7 +403,7 @@ struct CaptureLearnsTests {
 
     // MARK: Two devices
 
-    @Test("Two devices' lessons meet: the same lesson is one, agreeing ones are all kept, contradicting ones go")
+    @Test("Two devices' lessons meet: the same lesson is one, agreeing ones are all kept, of two that contradict the newer stands")
     func twoDevicesLessonsMeet() throws {
         let context = try makeContext()
         let issuer = IssuerKey(rawValue: "cui:12345674")
@@ -330,6 +417,8 @@ struct CaptureLearnsTests {
         let other = [IssuerLesson(due, issuerName: "ENGIE Romania"), IssuerLesson(total, issuerName: "ENGIE Romania"),
                      IssuerLesson(otherIssued, issuerName: "ENGIE Romania")]
         for record in phone + other { context.insert(record) }
+        for record in phone { record.createdAt = noon("2026-11-02") }
+        for record in other { record.createdAt = noon("2026-12-02") }
         try UnitOfWork.save(context)
         #expect(Set((phone + other).map(\.copyID)).count == 5, "Every copy is named by the device that made it")
 
@@ -337,11 +426,43 @@ struct CaptureLearnsTests {
         try IssuerLessons.settle(in: context)
 
         let kept = try context.fetch(FetchDescriptor<IssuerLesson>())
-        #expect(kept.count == 2)
-        #expect(Set(try IssuerLessons(context: context).book().lessons) == [due, total], "The union of what agrees")
+        #expect(kept.count == 3)
+        #expect(Set(try IssuerLessons(context: context).book().lessons) == [due, total, otherIssued],
+                "The union of what agrees, and the one learned last where they don't")
         // Joining again changes nothing, the same on every device.
         #expect(try !RecordsMeet.join(in: context))
         #expect(try !IssuerLessons.settle(in: context))
+    }
+
+    @Test("Two copies of a lesson meet: when it was last learned stays, though the other copy's name is newer")
+    func whenItWasLearnedNeverGoesBack() throws {
+        let issuer = IssuerKey(rawValue: "cui:12345674")
+        let due = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .dueDate, label: "Emisă pe")
+        let issued = CaptureLesson(issuer: issuer, kind: .utilityInvoice, field: .issueDate, label: "Emisă pe")
+        for renamedStays in [true, false] {
+            let context = try makeContext()
+            // Learned here on 1 November, the issuer renamed on 5 December; learned again on
+            // another device on 3 December, after a paper of 2 December said otherwise.
+            let renamed = IssuerLesson(due, issuerName: "ENGIE Romania S.A.")
+            let again = IssuerLesson(due, issuerName: "ENGIE")
+            let between = IssuerLesson(issued, issuerName: "ENGIE")
+            for record in [renamed, again, between] { context.insert(record) }
+            renamed.copyID = UUID(uuidString: renamedStays ? "00000000-0000-4000-8000-000000000001" : "FFFFFFFF-0000-4000-8000-000000000002")
+            again.copyID = UUID(uuidString: renamedStays ? "FFFFFFFF-0000-4000-8000-000000000002" : "00000000-0000-4000-8000-000000000001")
+            try context.save()
+            (renamed.createdAt, renamed.updatedAt) = (noon("2026-11-01"), noon("2026-12-05"))
+            (again.createdAt, again.updatedAt) = (noon("2026-12-03"), noon("2026-12-03"))
+            (between.createdAt, between.updatedAt) = (noon("2026-12-02"), noon("2026-12-02"))
+            try context.save()
+
+            #expect(try RecordsMeet.join(in: context))
+            try IssuerLessons.settle(in: context)
+
+            let kept = try context.fetch(FetchDescriptor<IssuerLesson>())
+            #expect(kept.map(\.lesson) == [due])
+            #expect(kept.first?.createdAt == noon("2026-12-03"), "The later of the two")
+            #expect(kept.first?.issuerName == "ENGIE Romania S.A.", "The newer copy's name")
+        }
     }
 
     // MARK: Settings

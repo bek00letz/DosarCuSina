@@ -166,11 +166,26 @@ struct WordingVectorsTests {
                 ]))
             }
         }
+        // Known only by its month (a first-aid kit): the month until its last day has come.
+        let months: [(AttentionUrgency, String)] = [
+            (.later, "2028-05-31"), (.upcoming, "2026-12-31"), (.soon, "2026-11-30"), (.soon, "2026-11-27"),
+            (.today, "2026-11-26"), (.overdue, "2026-10-31"), (.withinGrace, "2026-11-25"),
+        ]
+        for (urgency, raw) in months {
+            let due = DueDate(day(raw), precision: .month)
+            let remaining = day(today).days(to: due.day, calendar: calendar)
+            cases.append(.object([
+                "urgency": .string(urgency.rawValue), "today": .string(today), "daysRemaining": .int(remaining),
+                "due": .string(raw), "duePrecision": .string(due.precision.rawValue),
+                "phrase": .string(WhenWording.phrase(urgency, due: due, daysRemaining: remaining, from: noonOf(today), calendar: calendar)),
+                "standalone": .string(WhenWording.standalone(urgency, due: due, daysRemaining: remaining, from: noonOf(today), calendar: calendar)),
+            ]))
+        }
         return Vectors(
             name: "when",
             rule: "WhenWording.phrase and standalone",
             source: "ios/Shared/DurationWording.swift",
-            shape: "urgency: as stored; today; daysRemaining; phrase: the words in a sentence; standalone: starting a line.",
+            shape: "urgency: as stored; today; daysRemaining; phrase: the words in a sentence; standalone: starting a line. With due and duePrecision, the deadline is known only by its month.",
             cases: cases
         )
     }
@@ -317,6 +332,16 @@ struct WordingVectorsTests {
                 ]))
             }
         }
+        // Known only by its month (a first-aid kit), counted to its last day and written as its month.
+        for kind in ObligationKind.allCases {
+            for due in ["2028-05-31", "2026-12-31", "2026-11-26", "2026-10-31"] {
+                cases.append(.object([
+                    "kind": .string(kind.rawValue), "today": .string(today), "due": .string(due),
+                    "duePrecision": .string(DuePrecision.month.rawValue),
+                    "text": .string(DueWording.line(kind: kind, due: DueDate(day(due), precision: .month), today: day(today), calendar: calendar)),
+                ]))
+            }
+        }
         for consequence in Consequence.allCases {
             cases.append(.object(["consequence": .string(consequence.rawValue), "text": .string(DueWording.consequence(consequence))]))
         }
@@ -324,7 +349,7 @@ struct WordingVectorsTests {
             name: "due-lines",
             rule: "DueWording.line(kind:due:today:calendar:) for distances of weeks, months and years, and DueWording.consequence",
             source: "ios/DosarCuSina/Services/Attention/DueWording.swift",
-            shape: "kind, today and due: text is the due line; or consequence: text is why it matters. The shorter lines and a passport's are in shared/test-vectors/attention/due-line.json.",
+            shape: "kind, today and due (with duePrecision, known only by its month): text is the due line; or consequence: text is why it matters. The shorter lines and a passport's are in shared/test-vectors/attention/due-line.json.",
             cases: cases
         )
     }

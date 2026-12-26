@@ -1,7 +1,6 @@
 package com.ar.dosarcusina.core.capture
 
 import com.ar.dosarcusina.core.readings.ReadingBasis
-import com.ar.dosarcusina.core.subscriptions.PostalAddress
 import com.ar.dosarcusina.core.subscriptions.ServiceKind
 import com.ar.dosarcusina.core.text.PaymentCardNetwork
 import com.ar.dosarcusina.core.text.PaymentCardNumbers
@@ -291,22 +290,9 @@ object ModelAnswerMapper {
         val rawStr = raw.stringValue()?.let { TextRules.trimming(it, TextRules::isWhitespaceOrNewline) } ?: return
         if (rawStr.isEmpty() || rawStr.lowercase() == "null") return
         val upper = field.format == ModelFieldFormat.DOCUMENT_NUMBER || field.format == ModelFieldFormat.PLATE
-        var value = if (upper) rawStr.uppercase() else rawStr
-        val valid = when (key) {
-            CaptureFieldKeys.PHONE_NUMBER -> {
-                if (ContractReader.isMobileNumber(value)) {
-                    value = ContractReader.displayPhone(value)
-                    true
-                } else {
-                    false
-                }
-            }
-            CaptureFieldKeys.SUPPLY_ADDRESS ->
-                PostalAddress.read(value) != null && value.length <= ContractReader.ADDRESS_MAX_LENGTH
-            CaptureFieldKeys.DIRECT_DEBIT -> ContractSupplyReader.statesDirectDebit(value)
-            else -> true
-        }
-        if (valid) ctx.add(key, CaptureValue.Text(value), ctx.printedEvidence(value, key), ctx.isPrinted(value, key))
+        // The same rules as the phone's reading.
+        val value = CaptureFieldRules.checked(key, if (upper) rawStr.uppercase() else rawStr) ?: return
+        ctx.add(key, CaptureValue.Text(value), ctx.printedEvidence(value, key), ctx.isPrinted(value, key))
     }
 
     private fun addHolderNameIfMissing(ctx: Context) {
