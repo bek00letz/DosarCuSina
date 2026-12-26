@@ -132,6 +132,7 @@ class DataRepairs(
             DecimalDoublesStep,
             KitAndExtinguisherStep,
             CodesInNotesStep,
+            LessonCategoriesStep,
         )
 
         private val byId: Map<DataRepairStepId, DataRepairStep> = steps.associateBy { it.id }
@@ -186,6 +187,7 @@ enum class DataRepairStepId(val raw: String) {
     DECIMAL_DOUBLES("decimal-doubles"),
     KIT_AND_EXTINGUISHER("kit-and-extinguisher"),
     CODES_IN_NOTES("codes-in-notes"),
+    LESSON_CATEGORIES("lesson-categories"),
 }
 
 /**
