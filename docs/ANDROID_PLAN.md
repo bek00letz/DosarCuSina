@@ -74,7 +74,7 @@ Recurrence, reminder profiles and urgency, the attention list behind Urmează, b
   - `BiometricPrompt` (`AndroidLockPrompt`) over one `UnlockSession` held by the application, so it survives recreating the screen.
   - Revealing a code never changes the session.
   - A backup and bringing one in ask every time while any lock is on (`confirmWholeBinder`).
-  - `KeystoreSecretSealer` seals codes; `AppGraph` takes its sealer from the application only.
+  - Codes are sealed to the binder's own pair of keys, which the phone's unlock or the recovery code opens (`CodeVault`, since `#280`); `KeystoreSecretSealer`, which sealed them before, only opens the codes still to be moved and seals until the pair is ready. `AppGraph` takes its sealer from the application only.
   - `LockCover` covers the recent-apps view.
 - **Platform limits:**
   - On Android 11 a notification's button can't require the phone to be unlocked.
@@ -114,6 +114,14 @@ An accessibility and "every size" pass, the break-it and framework reviews that 
   - version 1.0 (code 1), signed with the upload key when it is set on the machine that builds (`#214`, README).
 - **Size:** about 25 MB a phone downloads and 45 MB installed, with the stock text reader (decision 2026-12-14).
 - **Before Play** (21 December 2026, `#236` to `#244`): reminders that keep coming while the phone sleeps or restarts, the phone's look and text size, coming back where the person was, backups and links opened from other apps, other apps that aren't there said plainly, the AI service only over https, and the release build's main paths checked on every pull request.
+- **Before Play, second part** (22 to 26 December 2026, `#248` to `#296`; [HANDOFF.md](HANDOFF.md) has it in full):
+  - **Locks:** a deadline or a record whose section is gone stays locked while anything is (`#248`); the screen lock is followed in split screen (`#263`); a few minutes in a picker don't close a locked section (`#269`).
+  - **Backups:** each failure says what went wrong, documents are written a piece at a time, and a backup with a password carries the codes (`#250`, `#251`, `#255`, `#290`, `#292`).
+  - **Codes:** sealed to a pair of keys the phone's unlock opens, with a recovery code in Setări › Protecție (`#280` to `#283`); a code typed in a note is offered as a secret row (`#294`).
+  - **Files and pictures:** one bounded way to read a picked file, every picture drawn upright at the size it is used at (`#261`, `#264`, `#265`).
+  - **Saves:** every screen saves away from the main thread, through one path, in the order tapped (`#271`, `#272`, `#284`, `#285`, `#296`).
+  - **Unsaved forms:** a form, a capture's review and a document being read come back after Android makes the screen again or closes the app (`#275`, `#278`, `#295`).
+  - **Capture:** the automatic reading asks by the place the review proposes (`#289`).
 
 ## Parity, screen by screen
 
@@ -127,7 +135,8 @@ An accessibility and "every size" pass, the break-it and framework reviews that 
 | Visit form, deadline form, *Adaugă o secțiune* | The same, from the same kinds and the same words | Same |
 | Urmează, Caută | The same | Same |
 | Settings and its pages | The same, except iCloud (see question 2) | Mostly |
-| Backups (`.dosar`), with password | The same format, the same screens | Same |
+| Backups (`.dosar`), with password | The same format, the same screens; codes only in a backup with a password | Same |
+| Secret codes on a new phone | iCloud Keychain brings their key on the iPhone; on Android the recovery code opens them (Setări › Protecție › *Cod de recuperare*), or a backup with a password brings them | Differs |
 | Capture: camera scan, photos, files, typing | The same four ways in; the text reader differs (question 1) | Mostly |
 | The optional AI key (Gemini, OpenAI, Claude, compatible) | The same, the key kept in Android's Keystore on this phone only | Same |
 | Apple's on-device model (tier 3) | None on the Pixel 6a (question 1) | Differs |
