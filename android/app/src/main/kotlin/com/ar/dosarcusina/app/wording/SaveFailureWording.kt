@@ -66,7 +66,7 @@ object SaveFailureWording {
     /** Under a new end that has passed: pick a later day, or this month or a later one. */
     fun newDayHasPassed(precision: DuePrecision): String = when (precision) {
         DuePrecision.DAY -> Word.app("Alege o zi de după azi. Data aceasta a trecut deja.").written()
-        DuePrecision.MONTH -> Word.app("Alege luna aceasta sau una de după ea. Luna aleasă a trecut deja.").written()
+        DuePrecision.MONTH -> Word.app("Luna aleasă a trecut deja, încearcă una viitoare.").written()
     }
 
     fun assetMessage(error: AssetActionError): String = when (error) {

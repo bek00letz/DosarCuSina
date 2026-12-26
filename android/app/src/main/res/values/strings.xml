@@ -510,7 +510,6 @@
     <string name="app_alege_data_primului_termen_65859a">Alege data primului termen.</string>
     <string name="app_alege_din_contacte_adf87a">Alege din Contacte</string>
     <string name="app_alege_din_poze_705cff">Alege din poze</string>
-    <string name="app_alege_luna_aceasta_sau_una_de_40ea43">Alege luna aceasta sau una de după ea. Luna aleasă a trecut deja.</string>
     <string name="app_alege_luna_in_care_expira_de_la_ebf513">Alege luna în care expiră. De la ea îți amintesc din nou.</string>
     <string name="app_alege_luna_in_care_se_termina_de_d8e106">Alege luna în care se termină. De la ea îți amintesc din nou.</string>
     <string name="app_alege_luna_si_anul_4cf1ac">Alege luna și anul.</string>
@@ -1972,6 +1971,7 @@
     <string name="app_luna_323917">Lună</string>
     <!-- iOS: Luna aceasta: %@ -->
     <string name="app_luna_aceasta_x_cbc275">Luna aceasta: %1$s</string>
+    <string name="app_luna_aleasa_a_trecut_deja_487393">Luna aleasă a trecut deja, încearcă una viitoare.</string>
     <!-- iOS: Luna viitoare: %@ -->
     <string name="app_luna_viitoare_x_a71941">Luna viitoare: %1$s</string>
     <string name="app_lunar_c5e787">Lunar</string>

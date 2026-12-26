@@ -33,8 +33,8 @@ public enum ObligationActionError: LocalizedError, Equatable {
             return String(localized: "Termenul a fost bifat între timp, dintr-o notificare, din widget sau de pe alt dispozitiv. N-am salvat nimic, iar următorul termen a rămas cum era.",
                           comment: "Error: the deadline was closed elsewhere while the person was closing it; nothing was saved.")
         case .newDayHasPassed(.month):
-            return String(localized: "Alege luna aceasta sau una de după ea. Luna aleasă a trecut deja.",
-                          comment: "Under a new expiry or end picked as a month that is over: pick this month or a later one.")
+            return String(localized: "Luna aleasă a trecut deja, încearcă una viitoare.",
+                          comment: "Under a new expiry or end picked as a month that is over: this month is still accepted, or a later one.")
         case .newDayHasPassed(.day):
             // A fix, not a verdict, as a field's message: said under the date in "Am rezolvat".
             return String(localized: "Alege o zi de după azi. Data aceasta a trecut deja.",

@@ -1801,9 +1801,6 @@
     "Alege din poze" : {
       "comment" : "Photo source: library."
     },
-    "Alege luna aceasta sau una de după ea. Luna aleasă a trecut deja." : {
-      "comment" : "Under a new expiry or end picked as a month that is over: pick this month or a later one."
-    },
     "Alege luna în care expiră. De la ea îți amintesc din nou." : {
       "comment" : "Am rezolvat: why saving waits, while the new expiry month is empty."
     },
@@ -6172,6 +6169,9 @@
     },
     "Luna aceasta: %@" : {
       "comment" : "Reminder title for a deadline known only by its month (a first-aid kit's expiry), in that month"
+    },
+    "Luna aleasă a trecut deja, încearcă una viitoare." : {
+      "comment" : "Under a new expiry or end picked as a month that is over: this month is still accepted, or a later one."
     },
     "Luna viitoare: %@" : {
       "comment" : "Reminder title for a deadline known only by its month, the month before"

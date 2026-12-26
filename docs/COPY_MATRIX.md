@@ -468,7 +468,7 @@ No visits: offered nowhere, and Istoric adds nothing by hand.
 | The button | Salvează |
 | Not saved | Nu s-a salvat · Poza nu s-a putut deschide. Încearcă din nou. |
 | A new end before today, under its field | Alege o zi de după azi. Data aceasta a trecut deja. |
-| A new end picked as a month that is over, under its field | Alege luna aceasta sau una de după ea. Luna aleasă a trecut deja. |
+| A new end picked as a month that is over, under its field | Luna aleasă a trecut deja, încearcă una viitoare. |
 | Closed meanwhile (a reminder, the widget, another device) | Nu s-a salvat — Termenul a fost bifat între timp, dintr-o notificare, din widget sau de pe alt dispozitiv. N-am salvat nimic, iar următorul termen a rămas cum era. |
 | The toast | ITP: gata. Următorul termen e pe 3 mai 2027. / ITP: gata. Anulează |
 
