@@ -30,6 +30,9 @@ struct GoldenArchiveTests {
     /// When the archives say they were written: a fixed moment, so the manifest and every
     /// entry's date are the same each run.
     static let exportedAt = Date(timeIntervalSince1970: 1_795_168_800) // 2026-11-20T10:00:00Z
+    /// The app version the archives say wrote them: their own, never this build's, so a new
+    /// version of the app changes nothing in them.
+    static let appVersion = "1.0"
 
     static let regenerate = """
     shared/fixtures/golden/ios/ is out of date with what the iOS writer makes. Bring it up to date: \
@@ -68,9 +71,10 @@ struct GoldenArchiveTests {
         let folder = URL.temporaryDirectory.appending(path: "golden-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let plain = try service.exportFile(to: folder.appending(path: "plain", directoryHint: .isDirectory).creatingDirectory(), exportedAt: exportedAt)
+        let plain = try service.exportFile(to: folder.appending(path: "plain", directoryHint: .isDirectory).creatingDirectory(),
+                                           appVersion: appVersion, exportedAt: exportedAt)
         let protected = try service.exportFile(to: folder.appending(path: "protected", directoryHint: .isDirectory).creatingDirectory(),
-                                               password: password, exportedAt: exportedAt)
+                                               password: password, appVersion: appVersion, exportedAt: exportedAt)
         return (try Data(contentsOf: plain), try Data(contentsOf: protected))
     }
 
