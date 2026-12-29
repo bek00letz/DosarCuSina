@@ -62,10 +62,14 @@ App Store already searches the name and the subtitle, so the keywords add only w
 ITP,RCA,rovinietă,pașaport,buletin,garanție,revizie,centrală,CASCO,PAD,asigurare,factură,vaccin
 ```
 
-## Ce e nou în 1.0 (4000)
+## Ce e nou în 1.1 (4000)
 
 ```text
-Prima versiune. Pune în dosar mașina, locuința, actele și animalele casei, și îți amintesc la timp de ce urmează. Dosarul te urmează pe iPad și pe un telefon nou, prin iCloud-ul tău.
+- Dacă aplicația se închide înainte să salvezi, ce ai scris la un termen sau la o vizită te așteaptă șapte zile.
+- O copie de siguranță cu parolă păstrează și codurile PIN și cele secrete.
+- Un cod scris într-o notă poate deveni cod secret.
+- Trusa medicală și stingătorul mașinii au termene separate, pe lună și an.
+- Citesc mai bine actele și facturile.
 ```
 
 ## Adrese și contact
