@@ -14,7 +14,6 @@ import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.schema.IssuerLesson
 import com.ar.dosarcusina.store.view
 import java.time.Instant
-import java.util.UUID
 
 /** A summary of one issuer's standing learned labels, for Settings / Privacy. */
 data class LearnedIssuerSummary(
@@ -31,25 +30,22 @@ class IssuerLessons(
     private val unit: UnitOfWork,
     private val now: () -> Instant = unit.clock,
 ) {
-    /** Every standing lesson visible under the current locks as a [LessonBook] for capture reading. */
+    /** Every lesson visible under the current locks as a [LessonBook] for capture reading, the oldest first. */
     fun book(locks: BinderLocks? = null): LessonBook = book(unit.view(), locks)
 
     fun book(view: BinderView, locks: BinderLocks? = null): LessonBook {
         val activeLocks = locks ?: LessonLocks.of(view, unit.locks::binder)
-        val items = view.all(Tables.lessons).mapNotNull { row ->
-            if (LessonLocks.isProtected(row, activeLocks)) return@mapNotNull null
-            val kind = CaptureDocumentKind.ofRaw(row.kindRaw) ?: return@mapNotNull null
-            CaptureLesson(issuer = IssuerKey(row.issuerKey), kind = kind, field = row.fieldKey, label = row.label)
-        }
-        return LessonBook(items)
+        val visible = view.all(Tables.lessons).filter { !LessonLocks.isProtected(it, activeLocks) }
+        return LessonBook(inOrder(visible).mapNotNull { lesson(it) })
     }
 
-    /** Issuers with standing visible lessons, grouped and sorted by issuer name. */
+    /** Issuers with standing lessons, none learned of from a protected paper, grouped and sorted by issuer name. */
     fun issuers(locks: BinderLocks? = null): List<LearnedIssuerSummary> {
         val view = unit.view()
         val activeLocks = locks ?: LessonLocks.of(view, unit.locks::binder)
-        val visible = view.all(Tables.lessons).filter { !LessonLocks.isProtected(it, activeLocks) }
-        return visible.groupBy { it.issuerKey }
+        val lessons = view.all(Tables.lessons)
+        val hidden = LessonLocks.protectedIssuers(lessons, activeLocks)
+        return standing(lessons).filter { it.issuerKey !in hidden }.groupBy { it.issuerKey }
             .map { (key, rows) ->
                 val name = rows.maxByOrNull { it.updatedAt }?.issuerName?.takeIf { it.isNotBlank() } ?: key
                 LearnedIssuerSummary(issuerKey = key, issuerName = name, lessonCount = rows.size)
@@ -58,9 +54,10 @@ class IssuerLessons(
     }
 
     /**
-     * Records the lessons learned from one capture filing (new labels added, contradicted ones
-     * forgotten), skipping if the paper belongs to a locked category. In a unit of its own; a filing
-     * keeps them in its own unit with [record] on its step.
+     * Records the lessons learned from one capture filing (new labels added, those it shows wrong
+     * forgotten; one learned again is as new as this paper), skipping if the paper belongs to a
+     * locked category. In a unit of its own; a filing keeps them in its own unit with [record] on
+     * its step.
      */
     fun record(
         outcome: CaptureLessonLearner.Outcome,
@@ -112,6 +109,7 @@ class IssuerLessons(
                 issuerName = issuerName.ifBlank { existingRow.issuerName },
                 label = lesson.label,
                 categoryKey = categoryKey ?: existingRow.categoryKey,
+                createdAt = stamp,
                 updatedAt = stamp,
             )
             if (refreshed != existingRow) step.update(refreshed)
@@ -145,41 +143,23 @@ class IssuerLessons(
         }
     }
 
-    /** Removes any duplicate or contradicted lessons across the store. */
-    fun settle() {
-        unit.perform(now = now()) { step ->
-            dropContradicted(step)
-        }
-    }
-
     companion object {
-        /** Removes any older contradicted lessons within [step]. */
-        fun dropContradicted(step: Step) {
-            val parsed = step.all(Tables.lessons).mapNotNull { row ->
-                val kind = CaptureDocumentKind.ofRaw(row.kindRaw) ?: return@mapNotNull null
-                row to CaptureLesson(IssuerKey(row.issuerKey), kind, row.fieldKey, row.label)
-            }
-            val byId = LinkedHashMap<UUID, Pair<IssuerLesson, CaptureLesson>>()
-            for ((row, lesson) in parsed) {
-                val existing = byId[lesson.id]
-                if (existing != null) {
-                    val drop = if (row.updatedAt >= existing.first.updatedAt) existing.first else row
-                    val keep = if (drop === row) existing else (row to lesson)
-                    step.delete(drop)
-                    byId[lesson.id] = keep
-                } else {
-                    byId[lesson.id] = row to lesson
-                }
-            }
-            val survivors = byId.values.toList()
-            for ((row, lesson) in survivors) {
-                val hasNewerContradiction = survivors.any { (otherRow, otherLesson) ->
-                    otherRow.pk != row.pk &&
-                        lesson.contradicts(otherLesson) &&
-                        otherRow.updatedAt > row.updatedAt
-                }
-                if (hasNewerContradiction) step.delete(row)
-            }
+        /**
+         * The rows in the order they were learned ([LessonBook.inOrder]): by `createdAt`, never the change time,
+         * which moves with the issuer's name.
+         */
+        fun inOrder(rows: Collection<IssuerLesson>): List<IssuerLesson> =
+            LessonBook.inOrder(rows, learnedAt = { it.createdAt }, id = { it.id })
+
+        /** The lesson [row] keeps; none for a kind of paper this build doesn't read. */
+        fun lesson(row: IssuerLesson): CaptureLesson? = CaptureDocumentKind.ofRaw(row.kindRaw)
+            ?.let { CaptureLesson(IssuerKey(row.issuerKey), kind = it, field = row.fieldKey, label = row.label) }
+
+        /** The rows that stand: every one no newer one contradicts, as capture reads them. */
+        fun standing(rows: Collection<IssuerLesson>): List<IssuerLesson> {
+            val ordered = inOrder(rows)
+            val out = LessonBook.outranked(ordered.mapNotNull { lesson(it) })
+            return ordered.filterNot { row -> lesson(row)?.let { it in out } ?: false }
         }
     }
 }

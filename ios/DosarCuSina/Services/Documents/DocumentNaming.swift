@@ -14,6 +14,13 @@ public enum DocumentNaming {
         return document + separator + holder
     }
 
+    /// The holder a document's name ends with ("Manole Corina"), or nil when it names none.
+    public static func holder(in name: String) -> String? {
+        guard let range = name.range(of: separator, options: .backwards) else { return nil }
+        let holder = name[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        return holder.isEmpty ? nil : holder
+    }
+
     /// The name with the holder swapped, when the name ends with the old holder's
     /// name (ignoring case and diacritics). Nil when the name isn't the holder's,
     /// so a name the person chose ("Buletinul vechi") is never rewritten.

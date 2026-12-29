@@ -141,6 +141,17 @@ class DocumentSections(
     }
 
     /**
+     * Whether a section [document] belongs to can't be found, whatever is locked on this phone: its
+     * own, lost when another phone deleted it (its id still names it), or, with no section at all, it
+     * isn't the whole household's either ([belongsToTheHousehold]). The iOS app's
+     * `Attachment.hasUnknownSection`.
+     */
+    fun hasUnknownSection(document: Attachment): Boolean {
+        val lostItsOwn = document.asset == null && document.assetID != null
+        return lostItsOwn || (of(document).isEmpty() && !belongsToTheHousehold(document))
+    }
+
+    /**
      * Whether [document] is a paper of the whole household's: what holds it (a deadline, a record in
      * Istoric) is, and it names no section of its own. A deadline or a record that lost its section
      * doesn't open its papers.
@@ -171,13 +182,11 @@ class DocumentSections(
     internal fun lock(document: Attachment, isLocked: (Asset) -> Boolean): RecordLock {
         val belongs = of(document)
         val lockedSection = belongs.firstOrNull(isLocked)
-        val lostItsOwn = document.asset == null && document.assetID != null
         return when {
             lockedSection != null -> RecordLock.Section(lockedSection.id)
-            lostItsOwn -> RecordLock.UnknownSection
+            hasUnknownSection(document) -> RecordLock.UnknownSection
             belongs.isNotEmpty() -> RecordLock.Section(belongs.first().id)
-            belongsToTheHousehold(document) -> RecordLock.Open
-            else -> RecordLock.UnknownSection
+            else -> RecordLock.Open
         }
     }
 }

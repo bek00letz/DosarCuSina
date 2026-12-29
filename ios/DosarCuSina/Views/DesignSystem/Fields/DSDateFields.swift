@@ -171,7 +171,7 @@ private struct DSDateInput<Accessory: View>: View {
             DSMonthYearPicker(title: title, day: Binding(
                 get: { CalendarDay(selection.wrappedValue, calendar: calendar) },
                 set: { selection.wrappedValue = $0.startDate(in: calendar) }
-            ))
+            ), limits: range.map { DSMonthYearPicker.Limits($0, calendar: calendar) })
         } else if let range {
             DatePicker(selection: selection, in: range, displayedComponents: .date) { Text(title) }
                 .datePickerStyle(.compact)
@@ -185,27 +185,58 @@ private struct DSDateInput<Accessory: View>: View {
 /// A month and a year, for a date known only by its month (`DuePrecision.month`: a first-aid kit's
 /// „EXP 05/2028”). One row showing „mai 2028”, like the system's compact date picker; a tap opens
 /// two wheels under it, the month and the year. A month picked is its last day, the day such a date
-/// is stored as; picking the month already shown leaves the day as it was, so a day typed before
-/// the precision was declared is never moved later (`DuePrecision.isSame`).
+/// is stored as; picking a typed day's own month gives that day back, also after a look at another
+/// month or year, so a day typed before the precision was declared is never moved later
+/// (`DuePrecision.isSame`). With limits, only their months are offered.
 struct DSMonthYearPicker: View {
     let title: LocalizedStringKey
     @Binding var day: CalendarDay
+    var limits: Limits?
 
     @Environment(\.calendar) private var calendar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isOpen = false
+    /// A day this date had that isn't its month's last one: typed before, given back with its month.
+    @State private var typed: CalendarDay?
 
-    /// The years offered: from a few back (a date already passed) to well past any kit's life,
-    /// and always the one shown.
-    static func years(around day: CalendarDay, today: CalendarDay) -> ClosedRange<Int> {
-        min(day.year, today.year - 5)...max(day.year, today.year + 20)
+    /// The earliest and the latest month that can be picked, each a whole month.
+    struct Limits: Equatable {
+        let first: CalendarDay
+        let last: CalendarDay
+
+        init(first: CalendarDay, last: CalendarDay) {
+            self.first = first.firstDayOfMonth
+            self.last = last.firstDayOfMonth
+        }
+
+        init(_ range: ClosedRange<Date>, calendar: Calendar) {
+            self.init(first: CalendarDay(range.lowerBound, calendar: calendar), last: CalendarDay(range.upperBound, calendar: calendar))
+        }
     }
 
-    /// The day `month` of `year` is stored as: the one shown when it is the same month, else
-    /// that month's last day.
-    static func picking(month: Int, year: Int, current: CalendarDay, calendar: Calendar = .dosar) -> CalendarDay {
-        let picked = DuePrecision.month.stored(CalendarDay(year: year, month: month, day: 1), calendar: calendar)
-        return DuePrecision.month.isSame(current, as: picked) ? current : picked
+    /// The years offered: from a few back (a date already passed) to well past any kit's life,
+    /// within the limits, and always the one shown.
+    static func years(around day: CalendarDay, today: CalendarDay, limits: Limits? = nil) -> ClosedRange<Int> {
+        let first = max(today.year - 5, limits?.first.year ?? .min), last = min(today.year + 20, limits?.last.year ?? .max)
+        return min(day.year, first)...max(day.year, last)
+    }
+
+    /// The months of `day`'s year that can be picked, and always the one shown.
+    static func months(around day: CalendarDay, limits: Limits?) -> [Int] {
+        (1...12).filter { month in
+            guard month != day.month, let limits else { return true }
+            return (limits.first...limits.last).contains(CalendarDay(year: day.year, month: month, day: 1))
+        }
+    }
+
+    /// The day `month` of `year` is stored as: `typed` when it is that month's, else the month's
+    /// last day; the nearest month allowed when it is outside `limits`.
+    static func picking(month: Int, year: Int, typed: CalendarDay?, limits: Limits? = nil, calendar: Calendar = .dosar) -> CalendarDay {
+        var first = CalendarDay(year: year, month: month, day: 1)
+        if let limits { first = max(limits.first, min(first, limits.last)) }
+        let picked = DuePrecision.month.stored(first, calendar: calendar)
+        guard let typed, DuePrecision.month.isSame(typed, as: picked) else { return picked }
+        return typed
     }
 
     var body: some View {
@@ -232,19 +263,22 @@ struct DSMonthYearPicker: View {
         }
         .animation(DS.Motion.animation(DS.Motion.standard, reduceMotion: reduceMotion), value: isOpen)
         .sensoryFeedback(.selection, trigger: day)
+        .onChange(of: day, initial: true) { _, day in
+            if day != DuePrecision.month.stored(day, calendar: calendar) { typed = day }
+        }
     }
 
     private var wheels: some View {
-        let years = Self.years(around: day, today: CalendarDay(Date(), calendar: calendar))
+        let years = Self.years(around: day, today: CalendarDay(Date(), calendar: calendar), limits: limits)
         return HStack(spacing: 0) {
-            Picker(selection: Binding(get: { day.month }, set: { day = Self.picking(month: $0, year: day.year, current: day, calendar: calendar) })) {
-                ForEach(1...12, id: \.self) { month in
+            Picker(selection: Binding(get: { day.month }, set: { pick(month: $0, year: day.year) })) {
+                ForEach(Self.months(around: day, limits: limits), id: \.self) { month in
                     Text(verbatim: DosarFormat.monthName(month)).tag(month)
                 }
             } label: {
                 Text("Lună", comment: "The month wheel of a date picked as a month and a year.")
             }
-            Picker(selection: Binding(get: { day.year }, set: { day = Self.picking(month: day.month, year: $0, current: day, calendar: calendar) })) {
+            Picker(selection: Binding(get: { day.year }, set: { pick(month: day.month, year: $0) })) {
                 ForEach(Array(years), id: \.self) { year in
                     Text(verbatim: String(year)).tag(year)
                 }
@@ -254,5 +288,9 @@ struct DSMonthYearPicker: View {
         }
         .pickerStyle(.wheel)
         .labelsHidden()
+    }
+
+    private func pick(month: Int, year: Int) {
+        day = Self.picking(month: month, year: year, typed: typed, limits: limits, calendar: calendar)
     }
 }

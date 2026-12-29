@@ -1,10 +1,15 @@
 package com.ar.dosarcusina.archive
 
+import com.ar.dosarcusina.archive.binder.BinderIssuerLesson
 import com.ar.dosarcusina.archive.binder.BinderProvider
 import com.ar.dosarcusina.archive.v3.FieldDefinition
 import com.ar.dosarcusina.archive.v3.FieldValue
 import com.ar.dosarcusina.archive.v3.FieldValues
 import com.ar.dosarcusina.archive.v3.ProviderRecord
+import com.ar.dosarcusina.core.capture.CaptureDocumentKind
+import com.ar.dosarcusina.core.capture.CaptureLesson
+import com.ar.dosarcusina.core.capture.IssuerKey
+import com.ar.dosarcusina.core.capture.LessonBook
 import com.ar.dosarcusina.core.values.RomanianText
 import java.time.Instant
 import java.util.UUID
@@ -58,6 +63,13 @@ object ArchiveMerge {
         archive > here -> Outcome.UPDATE
         else -> Outcome.KEEP_HERE
     }
+
+    /**
+     * When a lesson both sides have was learned: the later of the two, whichever copy stays, since that says which
+     * of two lessons that contradict each other stands. "Înlocuiește tot" takes the archive's.
+     */
+    fun learnedAt(archive: Instant, here: Instant?, mode: ArchiveImportMode = ArchiveImportMode.MERGE): Instant =
+        if (here == null || mode == ArchiveImportMode.REPLACE) archive else maxOf(archive, here)
 }
 
 /**
@@ -171,44 +183,25 @@ object FirmCopies {
 }
 
 /**
- * What capture learned, as far as an import reads it (the iOS app's `CaptureLessonLearner.isLabelShaped`
- * and `LessonBook.contradicted`): a label of one to four words with no digits, and two lessons
- * that give one label of one issuer's kind to two fields contradict each other.
+ * What capture learned, as an import reads it: by capture's own rules (`CaptureLessonLearner.isLabelShaped`,
+ * [LessonBook.outranked]), as the iOS app's importer does.
  */
 internal object LessonRules {
-    private const val LONGEST_LABEL = 4
-
     /**
-     * The capture kinds this build reads (the iOS app's `CaptureDocumentKind`); a lesson of
-     * another kind is kept, unread, and never counted against another. Capture (Phase 5)
-     * brings the kinds themselves.
+     * The lessons a newer one takes the place of: one label of one issuer's kind given to two fields says the one
+     * learned last ([LessonBook.inOrder], by [BinderIssuerLesson.createdAt], never the change time). A lesson of a
+     * kind this build doesn't read is kept, unread, and never counted against another.
      */
-    val KNOWN_KINDS: Set<String> = setOf(
-        "passport", "identityCard", "residencePermit", "drivingLicence", "criminalRecord", "healthInsuranceCard",
-        "bankCard", "greenCard", "electronicSignature", "vehicleRegistration", "rcaPolicy", "insurancePolicy",
-        "utilityInvoice", "contract", "serviceInvoice", "fiscalReceipt", "warrantyCertificate", "itpReport",
-        "veterinaryRecord", "medicalResult", "other",
-    )
-
-    fun isLabelShaped(label: String): Boolean {
-        val words = Words.of(label)
-        return words.size in 1..LONGEST_LABEL && label.codePoints().noneMatch(Words::isNumber)
-            && words.any { it.codePointCount(0, it.length) >= 2 }
-    }
-
-    /** The lessons a label two fields claim takes out: one issuer, one kind, one folded label, more than one field. */
-    fun contradicted(lessons: List<Lesson>): Set<UUID> = lessons
-        .filter {
-            it.kind in KNOWN_KINDS && it.issuerKey.isNotEmpty() && it.field.isNotEmpty() && it.label.isNotEmpty()
+    fun outranked(lessons: Collection<BinderIssuerLesson>): Set<UUID> {
+        val learned = LessonBook.inOrder(lessons, learnedAt = { it.createdAt }, id = { it.id }).mapNotNull { row ->
+            val kind = CaptureDocumentKind.ofRaw(row.kind)
+            val isWhole = row.issuerKey.isNotEmpty() && row.field.isNotEmpty() && row.label.isNotEmpty()
+            if (kind == null || !isWhole) null
+            else row.id to CaptureLesson(IssuerKey(row.issuerKey), kind, row.field, row.label)
         }
-        .groupBy { Triple(it.issuerKey, it.kind, RomanianText.fold(it.label)) }
-        .values
-        .filter { group -> group.map(Lesson::field).toSet().size > 1 }
-        .flatten()
-        .map(Lesson::id)
-        .toSet()
-
-    data class Lesson(val id: UUID, val issuerKey: String, val kind: String, val field: String, val label: String)
+        val out = LessonBook.outranked(learned.map { it.second })
+        return learned.filter { it.second in out }.mapTo(mutableSetOf()) { it.first }
+    }
 }
 
 /** The folded words of a text, as the iOS app's `RomanianText.words`: runs of letters and digits. */
@@ -236,7 +229,7 @@ internal object Words {
     private fun isWordPart(codePoint: Int): Boolean = Character.isLetter(codePoint) || isNumber(codePoint)
 
     /** A digit or another number character, as Swift's `Character.isNumber`. */
-    fun isNumber(codePoint: Int): Boolean {
+    private fun isNumber(codePoint: Int): Boolean {
         val type = Character.getType(codePoint)
         return type == Character.DECIMAL_DIGIT_NUMBER.toInt() || type == Character.LETTER_NUMBER.toInt() ||
             type == Character.OTHER_NUMBER.toInt()

@@ -108,7 +108,7 @@ final class SyncedChanges: ContainerHolder {
     }
 
     /// The app's own steps that make two devices' binders one: records that share an id joined
-    /// into one (`RecordsMeet`), no lesson of capture's that another contradicts
+    /// into one (`RecordsMeet`), no lesson of capture's that a newer one contradicts
     /// (`IssuerLessons.settle`), one copy of each built-in category
     /// (`TemplateStore.installBuiltIns`), one copy of each household deadline
     /// (`HouseholdRules.reconcile`, which removes nothing while the binder is still arriving).

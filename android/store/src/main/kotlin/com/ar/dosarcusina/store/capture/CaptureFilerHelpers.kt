@@ -283,13 +283,14 @@ internal object CaptureFilerHelpers {
     ): HistoryEntry? {
         val row = step.row(Tables.obligations, obligation.pk) ?: return null
         // A month-only deadline goes on from the month's last day, whatever day the paper prints.
-        val day = DeadlineCategory.duePrecision(step, row).storedDay(printed)
+        val precision = DeadlineCategory.duePrecision(step, row)
+        val day = precision.storedDay(printed)
         if (day <= row.dueDay(zone)) return null
         val field = fieldDrivingDueDate(step, row, catalog)
         var entry: HistoryEntry? = null
         if (row.recurrence.repeats) {
             val today = CalendarDay.of(now, zone)
-            val continuing = day.takeIf { ObligationActions.continues(it, today) }
+            val continuing = day.takeIf { ObligationActions.continues(it, today, precision) }
             entry = obligations.complete(row, cost = cost, continuingOn = continuing).value
             // A paper dated before today (an old report read now) still sets the next day, late as it is.
             val after = step.row(Tables.obligations, row.pk)?.takeIf { it.status == ObligationStatus.ACTIVE }

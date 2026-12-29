@@ -1,6 +1,10 @@
 package com.ar.dosarcusina.store.learning
 
 import com.ar.dosarcusina.archive.v3.FieldValue
+import com.ar.dosarcusina.catalog.BlueprintFactRole
+import com.ar.dosarcusina.catalog.DocumentNaming
+import com.ar.dosarcusina.catalog.Role
+import com.ar.dosarcusina.catalog.factFields
 import com.ar.dosarcusina.core.values.RomanianText
 import com.ar.dosarcusina.store.BinderView
 import com.ar.dosarcusina.store.Tables
@@ -8,26 +12,32 @@ import com.ar.dosarcusina.store.locks.BinderLocks
 import com.ar.dosarcusina.store.schema.CategoryTemplate
 import com.ar.dosarcusina.store.schema.IssuerLesson
 import com.ar.dosarcusina.store.schema.keptBehavior
+import com.ar.dosarcusina.store.schema.keptBlueprints
 import com.ar.dosarcusina.store.schema.keptSections
 import com.ar.dosarcusina.store.schema.keptValues
 
 /**
  * What the binder keeps that names the household, wherever it is kept, as the iOS app's
- * `HouseholdValues`: the people's names (the sections whose category plays a holder), and every value
- * of a field that says where the household lives or what it drives (an address, with its locality; a
- * plate; an email), whatever section keeps it. A label capture would learn holding one of their words
- * is the person's, never an issuer's (`CaptureLessonLearner`), and a lesson kept from before that rule
- * holding one is offered to be forgotten (`PersonalLessonLabelsStep`).
+ * `HouseholdValues`: the people's names (the sections whose category plays a holder), as their papers
+ * print them too (the holder a personal document is named after, [DocumentNaming.holder]; the person a
+ * policy insures, [BlueprintFactRole.POLICYHOLDER]), and every value of a field that says where the
+ * household lives or what it drives (an address, with its locality; a plate; an email), whatever
+ * section keeps it. A label capture would learn holding one of their words is the person's, never an
+ * issuer's (`CaptureLessonLearner`), and a lesson kept from before that rule holding one is offered to
+ * be forgotten (`PersonalLessonLabelsStep`).
  *
- * By the field's type and the category's part, never by a built-in's key, so a category of one's own
- * is read the same way.
+ * By the field's type or the fact it holds, and the category's part, never by a built-in's key, so a
+ * category of one's own is read the same way.
  */
 object HouseholdValues {
     /** The kinds of field whose values name the household. */
     val fieldTypes: Set<String> = setOf("address", "plate", "email")
 
     /** The part a category plays whose sections are people. */
-    private const val HOLDER = "holder"
+    private val holder = Role.HOLDER.raw
+
+    /** The part of a category whose sections are the people's documents. */
+    private val personalDocument = Role.PERSONAL_DOCUMENT.raw
 
     /** The shortest word a label is checked against (`CaptureLessonLearner.shortestText`). */
     const val SHORTEST_WORD = 3
@@ -39,13 +49,16 @@ object HouseholdValues {
         val texts = ArrayList<String>()
         for (asset in view.all(Tables.assets)) {
             val template = categories[asset.templateKey]
-            if (template?.keptBehavior?.value?.role == HOLDER) texts += asset.name
-            val values = asset.keptValues.value
-            val fields = template?.keptSections?.items.orEmpty().flatMap { it.fields }
-            for (field in fields) {
-                if (field.type !in fieldTypes) continue
-                (values[field.key] as? FieldValue.Text)?.value?.let { texts += it }
+            when (template?.keptBehavior?.value?.role) {
+                holder -> texts += asset.name
+                personalDocument -> DocumentNaming.holder(asset.name)?.let { texts += it }
             }
+            val values = asset.keptValues.value
+            val naming = template?.keptSections?.items.orEmpty().flatMap { it.fields }
+                .filter { it.type in fieldTypes }.map { it.key } +
+                template?.keptBlueprints?.items.orEmpty()
+                    .mapNotNull { it.factFields?.field(BlueprintFactRole.POLICYHOLDER) }
+            for (key in naming.toSet()) (values[key] as? FieldValue.Text)?.value?.let { texts += it }
         }
         return words(texts)
     }
@@ -71,6 +84,14 @@ object LessonLocks {
         val key = lesson.categoryKey ?: return locks.anySectionLocked
         return key in locks.lockedKeys
     }
+
+    /**
+     * The issuers something was learned of from a protected paper, by their keys: none of them is named before the
+     * person's confirmation, in Settings or in the repair list, whichever of its lessons is meant
+     * (`IssuerLessons.protectedIssuers`).
+     */
+    fun protectedIssuers(lessons: Collection<IssuerLesson>, locks: BinderLocks): Set<String> =
+        lessons.filter { isProtected(it, locks) }.mapTo(mutableSetOf()) { it.issuerKey }
 
     /**
      * The binder's locks as lessons read them: every category's record, and every category a section

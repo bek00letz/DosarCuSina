@@ -380,14 +380,30 @@ public struct ShareInbox: Sendable {
         }
     }
 
+    /// The size of a file where it lives, known before anything of it is brought down: read with
+    /// coordinated reading of what is there at once (its metadata, never its contents), which a
+    /// file still in iCloud or another cloud service answers without downloading. Nil when it
+    /// states none. It may wait for the file's owner, so it never runs on the main thread;
+    /// „Renunță” (`stop`) ends the wait.
+    static func sizeBeforeDownloading(_ source: URL, stop: ShareCancellation? = nil) -> Int? {
+        var size: Int?
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        stop?.onStop { coordinator.cancel() }
+        coordinator.coordinate(readingItemAt: source, options: .immediatelyAvailableMetadataOnly, error: nil) { readable in
+            size = (try? readable.promisedItemResourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? statedSize(of: readable)
+        }
+        return size
+    }
+
     /// Copies a file where it lives (in Files, iCloud Drive or another app's storage) with
     /// coordinated reading (`NSFileCoordinator`), which first brings down a file whose
-    /// contents are still in the cloud, then streams it (`copyStreaming`). It waits while the
-    /// file downloads, so it never runs on the main thread; „Renunță” (`stop`) ends the wait.
+    /// contents are still in the cloud, then streams it (`copyStreaming`). A file too large is
+    /// refused before it is downloaded (`sizeBeforeDownloading`). It waits while the file downloads,
+    /// so it never runs on the main thread; „Renunță” (`stop`) ends the wait.
     @discardableResult
     public static func coordinatedCopy(of source: URL, to target: URL, limit: Int, stop: ShareCancellation? = nil) throws -> Int {
         try stop?.check()
-        if let stated = statedSize(of: source), stated > limit {
+        if let size = sizeBeforeDownloading(source, stop: stop), size > limit {
             throw InboxError.tooLarge
         }
         var coordination: NSError?

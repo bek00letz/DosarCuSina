@@ -125,10 +125,73 @@
       "standalone" : "Într-un an și o lună",
       "today" : "2026-11-26",
       "urgency" : "later"
+    },
+    {
+      "daysRemaining" : 552,
+      "due" : "2028-05-31",
+      "duePrecision" : "month",
+      "phrase" : "în mai 2028",
+      "standalone" : "În mai 2028",
+      "today" : "2026-11-26",
+      "urgency" : "later"
+    },
+    {
+      "daysRemaining" : 35,
+      "due" : "2026-12-31",
+      "duePrecision" : "month",
+      "phrase" : "în decembrie 2026",
+      "standalone" : "În decembrie 2026",
+      "today" : "2026-11-26",
+      "urgency" : "upcoming"
+    },
+    {
+      "daysRemaining" : 4,
+      "due" : "2026-11-30",
+      "duePrecision" : "month",
+      "phrase" : "în noiembrie 2026",
+      "standalone" : "În noiembrie 2026",
+      "today" : "2026-11-26",
+      "urgency" : "soon"
+    },
+    {
+      "daysRemaining" : 1,
+      "due" : "2026-11-27",
+      "duePrecision" : "month",
+      "phrase" : "în noiembrie 2026",
+      "standalone" : "În noiembrie 2026",
+      "today" : "2026-11-26",
+      "urgency" : "soon"
+    },
+    {
+      "daysRemaining" : 0,
+      "due" : "2026-11-26",
+      "duePrecision" : "month",
+      "phrase" : "azi",
+      "standalone" : "Azi",
+      "today" : "2026-11-26",
+      "urgency" : "today"
+    },
+    {
+      "daysRemaining" : -26,
+      "due" : "2026-10-31",
+      "duePrecision" : "month",
+      "phrase" : "depășit de 3 săptămâni",
+      "standalone" : "Depășit de 3 săptămâni",
+      "today" : "2026-11-26",
+      "urgency" : "overdue"
+    },
+    {
+      "daysRemaining" : -1,
+      "due" : "2026-11-25",
+      "duePrecision" : "month",
+      "phrase" : "întârziat cu o zi",
+      "standalone" : "Întârziat cu o zi",
+      "today" : "2026-11-26",
+      "urgency" : "withinGrace"
     }
   ],
   "rule" : "WhenWording.phrase and standalone",
-  "shape" : "urgency: as stored; today; daysRemaining; phrase: the words in a sentence; standalone: starting a line.",
+  "shape" : "urgency: as stored; today; daysRemaining; phrase: the words in a sentence; standalone: starting a line. With due and duePrecision, the deadline is known only by its month.",
   "source" : "ios/Shared/DurationWording.swift",
   "writtenBy" : "ios/DosarCuSinaTests/WordingVectorsTests.swift"
 }

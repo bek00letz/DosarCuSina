@@ -164,7 +164,7 @@ rule decimal-to-double "$app" '(^|/)RomanianNumber\.swift$' \
 # deadline's "when" takes its DueDate (Obligation.due, ObligationSnapshot.due), which says the
 # month until it is late. The day-only "when" stays for a due day that isn't a deadline's.
 rule due-day-written-as-a-day "$app" '(^|/)(DurationWording|DSStatusBadge)\.swift$' \
-    '(DosarFormat\.(day|longDay|dayMonth)|DueWording\.date)\([^)]*\.dueDay([^A-Za-z0-9_]|$)|WhenWording\.(phrase|standalone)\([^,()]*, *daysRemaining:' - \
+    '(DosarFormat\.(day|longDay|dayMonth)|DueWording\.date)\([^)]*\.(dueDay|cycleDueDay|nextDueDay)([^A-Za-z0-9_]|$)|WhenWording\.(phrase|standalone)\([^,()]*, *daysRemaining:' - \
     "Write a deadline's day from its DueDate (Obligation.due, ObligationSnapshot.due): DosarFormat.day(obligation.due), DueWording.date(_:today:), WhenWording.phrase(_:due:daysRemaining:). A deadline known only by its month (DuePrecision.month) is stored on its month's last day and must read \"mai 2028\", never \"31 mai 2028\" or \"în 40 de zile\"."
 
 # A kind's printed labels are data: its profile's table (CaptureKindProfile.labels), or the one

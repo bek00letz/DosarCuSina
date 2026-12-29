@@ -445,6 +445,18 @@ struct DocumentPicturesTests {
         }
     }
 
+    @Test("Two shares open at once keep their files apart, on an iPad with two windows")
+    func aShareLeavesAnothersFiles() throws {
+        let root = Self.folder()
+        defer { DocumentShareFiles.removeLeftovers(root: root) }
+        let pages = DocumentPages.sources(pageImages: [try Self.encoded(Self.marked())], original: nil, thumbnail: nil, framing: DocumentFraming())
+        let first = try DocumentShareFiles.write(pages, choice: DocumentShareChoice(), name: "Act", root: root)
+        let second = try DocumentShareFiles.write(pages, choice: DocumentShareChoice(), name: "Act", root: root)
+        #expect(first.allSatisfy { FileManager.default.fileExists(atPath: $0.path()) }, "The second share leaves the first's")
+        DocumentShareFiles.remove(second)
+        #expect(first.allSatisfy { FileManager.default.fileExists(atPath: $0.path()) })
+    }
+
     // MARK: Backups
 
     @Test("A backup carries how the pages are shown")

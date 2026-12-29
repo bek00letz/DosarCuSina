@@ -1,12 +1,12 @@
 package com.ar.dosarcusina.ui.upcoming
 
+import com.ar.dosarcusina.app.wording.SaveFailureWording
 import com.ar.dosarcusina.archive.v3.RecurrenceRule
 import com.ar.dosarcusina.catalog.RecurrenceEngine
 import com.ar.dosarcusina.core.deadlines.CompletionShape
 import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.Money
-import com.ar.dosarcusina.core.wording.Word
 import com.ar.dosarcusina.store.obligations.ObligationActions
 import java.math.BigDecimal
 
@@ -46,11 +46,12 @@ data class CompletionDraft(
         get() = shape.asksNewExpiry && newEndDay == null
 
     /**
-     * Error message when a chosen [newEndDay] is on or before [today], or null when valid or blank.
+     * Error message when a chosen [newEndDay] has passed on [today], as a day or as a month
+     * ([precision]), or null when valid or blank.
      */
     fun newDayProblem(today: CalendarDay): String? =
-        newEndDay?.takeIf { !ObligationActions.continues(it, today) }?.let {
-            Word.app("Alege o zi de după azi. Data aceasta a trecut deja.").written()
+        newEndDay?.takeIf { !ObligationActions.continues(it, today, precision) }?.let {
+            SaveFailureWording.newDayHasPassed(precision)
         }
 
     /** Whether the sheet can submit on [today]. */

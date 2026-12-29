@@ -97,12 +97,66 @@ struct KitAndExtinguisherTests {
 
     @Test func thePickerKeepsADayAlreadyInTheMonthChosen() {
         let typed = CalendarDay("2028-05-12")
-        #expect(DSMonthYearPicker.picking(month: 5, year: 2028, current: typed, calendar: calendar) == typed,
-                "A date typed before stays as stored, never moved later")
-        #expect(DSMonthYearPicker.picking(month: 6, year: 2028, current: typed, calendar: calendar) == CalendarDay("2028-06-30"))
-        #expect(DSMonthYearPicker.picking(month: 2, year: 2029, current: typed, calendar: calendar) == CalendarDay("2029-02-28"))
+        #expect(DSMonthYearPicker.picking(month: 5, year: 2028, typed: typed, calendar: calendar) == typed,
+                "A date typed before stays as stored, never moved later, also after a look at another year")
+        #expect(DSMonthYearPicker.picking(month: 5, year: 2028, typed: nil, calendar: calendar) == CalendarDay("2028-05-31"))
+        #expect(DSMonthYearPicker.picking(month: 6, year: 2028, typed: typed, calendar: calendar) == CalendarDay("2028-06-30"))
+        #expect(DSMonthYearPicker.picking(month: 2, year: 2029, typed: typed, calendar: calendar) == CalendarDay("2029-02-28"))
         let years = DSMonthYearPicker.years(around: CalendarDay("2010-03-31"), today: CalendarDay("2026-12-20"))
         #expect(years.contains(2010) && years.contains(2046), "Always the year shown")
+    }
+
+    @Test func thePickerOffersOnlyTheMonthsAllowed() {
+        let limits = DSMonthYearPicker.Limits(first: CalendarDay("2026-11-17"), last: CalendarDay("2028-03-02"))
+        let today = CalendarDay("2026-11-17")
+        #expect(DSMonthYearPicker.years(around: CalendarDay("2027-05-31"), today: today, limits: limits) == 2026...2028)
+        #expect(DSMonthYearPicker.months(around: CalendarDay("2026-11-30"), limits: limits) == [11, 12])
+        #expect(DSMonthYearPicker.months(around: CalendarDay("2027-05-31"), limits: limits) == Array(1...12))
+        #expect(DSMonthYearPicker.months(around: CalendarDay("2028-02-29"), limits: limits) == [1, 2, 3])
+        #expect(DSMonthYearPicker.months(around: CalendarDay("2026-04-30"), limits: limits) == [4, 11, 12], "Always the month shown")
+        #expect(DSMonthYearPicker.months(around: CalendarDay("2026-04-30"), limits: nil) == Array(1...12))
+        // A step to a year where the month isn't allowed lands on the nearest one that is.
+        #expect(DSMonthYearPicker.picking(month: 5, year: 2026, typed: nil, limits: limits, calendar: calendar) == CalendarDay("2026-11-30"))
+        #expect(DSMonthYearPicker.picking(month: 5, year: 2028, typed: nil, limits: limits, calendar: calendar) == CalendarDay("2028-03-31"))
+    }
+
+    // MARK: A new month
+
+    @Test(arguments: [
+        ("2026-12-01", "2026-12-31", true), ("2026-12-31", "2026-12-31", true), ("2026-12-31", "2026-12-03", true),
+        ("2026-12-31", "2027-01-31", true), ("2026-12-01", "2026-11-30", false), ("2027-01-01", "2026-12-31", false),
+    ])
+    func aNewMonthIsFineUntilItsLastDay(today: String, picked: String, isFine: Bool) throws {
+        let context = try makeContext()
+        let actions = ObligationActions(context: context, calendar: calendar, now: { noon(today) })
+        let kit = try actions.create(from: try blueprint(BuiltInBlueprints.vehicleKit, in: context), for: try car(in: context),
+                                     firstDue: CalendarDay("2026-05-31"))
+        let shape = kit.completion(in: context)
+        let problem = CompletionDraft(date: noon(today), newExpiry: noon(picked))
+            .newDayProblem(shape: shape, precision: kit.duePrecision, calendar: calendar, now: noon(today))
+        guard isFine else {
+            #expect(problem == CompletionWording.newDayHasPassed(.month), "It says a month, never a day")
+            #expect(throws: ObligationActionError.newDayHasPassed(.month)) { try actions.complete(kit, continuingOn: CalendarDay(picked)) }
+            #expect(kit.history.isEmpty && kit.dueDay == CalendarDay("2026-05-31"))
+            return
+        }
+        #expect(problem == nil)
+        try actions.complete(kit, continuingOn: CalendarDay(picked))
+        #expect(kit.status == .active && kit.dueDay == DuePrecision.month.stored(CalendarDay(picked), calendar: calendar))
+    }
+
+    @Test func deletingACompletionSaysTheMonthItGoesBackTo() throws {
+        let context = try makeContext()
+        let actions = ObligationActions(context: context, calendar: calendar, now: { noon("2026-12-20") })
+        let kit = try actions.create(from: try blueprint(BuiltInBlueprints.vehicleKit, in: context), for: try car(in: context),
+                                     firstDue: CalendarDay("2028-05-31"))
+        let entry = try actions.complete(kit, continuingOn: CalendarDay("2030-05-31")).value
+        let reopened = try #require(HistoryDeletion(of: entry).reopensCycle)
+        #expect(reopened == DueDate(CalendarDay("2028-05-31"), precision: .month))
+        #expect(HistoryEntryWording.reopens(on: DosarFormat.longDay(reopened)).contains("mai 2028"))
+        #expect(!HistoryEntryWording.reopens(on: DosarFormat.longDay(reopened)).contains("31"))
+        try HistoryActions(context: context).delete(entry)
+        #expect(kit.dueDay == CalendarDay("2028-05-31") && kit.status == .active)
     }
 
     // MARK: Reminders

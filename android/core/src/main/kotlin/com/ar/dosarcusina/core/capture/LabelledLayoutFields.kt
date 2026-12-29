@@ -6,7 +6,10 @@ import com.ar.dosarcusina.core.values.NumberKind
 import com.ar.dosarcusina.core.values.RomanianText
 import com.ar.dosarcusina.core.values.TextRules
 
-/** Field-typed reading extension for [LabelledLayout]. */
+/**
+ * Field-typed reading extension for [LabelledLayout]. A text counts only where it passes the field's own check
+ * ([CaptureFieldRules.checked]), so a label with something else beside it reads nothing.
+ */
 internal object LabelledLayoutFields {
     private val VALUE_SEPARATORS = setOf(':', ';', '=', '|', '-', '\u2013', '\u2014')
 
@@ -67,18 +70,15 @@ internal object LabelledLayoutFields {
             }
         }
         ModelFieldFormat.METER_INDEX, ModelFieldFormat.INTEGER -> extractNumeric(fieldKey, found)
-        ModelFieldFormat.TEXT,
-        ModelFieldFormat.DOCUMENT_NUMBER,
-        ModelFieldFormat.PHONE,
-        ModelFieldFormat.PLATE,
-        -> {
-            val cleaned = trimValueSeparators(found.value)
-            if (RomanianText.compact(cleaned).length >= CaptureLessonLearner.SHORTEST_TEXT) {
-                CaptureValue.Text(cleaned) to false
-            } else {
-                null
-            }
-        }
+        ModelFieldFormat.PHONE ->
+            RomanianFieldExtractor.phones(found.folded).firstOrNull()
+                ?.let { CaptureFieldRules.checked(fieldKey, it) }
+                ?.let { CaptureValue.Text(it) to false }
+        ModelFieldFormat.TEXT, ModelFieldFormat.DOCUMENT_NUMBER, ModelFieldFormat.PLATE ->
+            trimValueSeparators(found.value)
+                .takeIf { RomanianText.compact(it).length >= CaptureLessonLearner.SHORTEST_TEXT }
+                ?.let { CaptureFieldRules.checked(fieldKey, it) }
+                ?.let { CaptureValue.Text(it) to false }
         else -> null
     }
 

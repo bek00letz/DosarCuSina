@@ -57,6 +57,7 @@ struct DataRepairs {
         DecimalDoublesStep(),
         KitAndExtinguisherStep(),
         CodesInNotesStep(),
+        LessonCategoriesStep(),
     ]
 
     static func step(_ id: DataRepairStepID) -> any DataRepairStep {
@@ -148,6 +149,7 @@ enum DataRepairStepID: String, CaseIterable, Sendable, Hashable {
     case decimalDoubles = "decimal-doubles"
     case kitAndExtinguisher = "kit-and-extinguisher"
     case codesInNotes = "codes-in-notes"
+    case lessonCategories = "lesson-categories"
 }
 
 /// One thing a repair would change, in plain words, with what applying it needs.

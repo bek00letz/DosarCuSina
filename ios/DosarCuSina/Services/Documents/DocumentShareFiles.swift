@@ -63,8 +63,9 @@ public struct DocumentShareChoice: Hashable, Sendable {
 /// The files a share sends: the pages as they are shown (cut out, turned), as pictures or
 /// one PDF, with a neutral name. Never what was read off the document, its values, or
 /// anything written on it; pictures carry no location or camera details. Written into a
-/// folder of their own under `root`, removed once the share sheet closes (`remove`), and any
-/// a closed app left behind go when the app next starts or shares (`removeLeftovers`).
+/// folder of their own under `root`, removed once its share sheet closes (`remove`), and any
+/// a closed app left behind go when the app next starts (`removeLeftovers`), never when another
+/// share begins: on an iPad two windows can each have one open.
 public enum DocumentShareFiles {
     /// Where shares are written for the moment they take.
     public static var root: URL {
@@ -115,7 +116,8 @@ public enum DocumentShareFiles {
         }
     }
 
-    /// Removes whatever earlier shares left (the app closed while the share sheet was open).
+    /// Removes whatever earlier shares left (the app closed while the share sheet was open). Only
+    /// as the app starts, when no share can be open.
     public static func removeLeftovers(root: URL = root) {
         try? FileManager.default.removeItem(at: root)
     }

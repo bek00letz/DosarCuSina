@@ -580,7 +580,7 @@ struct HistoryDeletionTests {
         #expect(policy.dueDay == CalendarDay("2027-11-10"))
 
         let effect = HistoryDeletion(of: entry)
-        #expect(effect.reopensCycle == CalendarDay("2026-11-10"))
+        #expect(effect.reopensCycle == DueDate(CalendarDay("2026-11-10")))
         #expect(!effect.keepsDeadline)
         #expect(effect.removedReading == 101_000)
         #expect(effect.keptDocuments == 1)

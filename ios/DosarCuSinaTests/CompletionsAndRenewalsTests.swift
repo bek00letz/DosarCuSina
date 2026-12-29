@@ -261,12 +261,12 @@ struct CompletionsAndRenewalsTests {
         let shape = renewal.completion(in: context)
         for day in ["2026-11-01", today] {
             let draft = CompletionDraft(date: noon(today), newExpiry: noon(day))
-            #expect(draft.newDayProblem(shape: shape, calendar: calendar, now: noon(today)) == CompletionWording.newDayHasPassed, "\(day)")
+            #expect(draft.newDayProblem(shape: shape, precision: .day, calendar: calendar, now: noon(today)) == CompletionWording.newDayHasPassed(.day), "\(day)")
         }
-        #expect(CompletionDraft(date: noon(today), newExpiry: noon("2026-11-18")).newDayProblem(shape: shape, calendar: calendar, now: noon(today)) == nil)
-        #expect(CompletionDraft(date: noon(today)).newDayProblem(shape: shape, calendar: calendar, now: noon(today)) == nil, "Nothing typed")
+        #expect(CompletionDraft(date: noon(today), newExpiry: noon("2026-11-18")).newDayProblem(shape: shape, precision: .day, calendar: calendar, now: noon(today)) == nil)
+        #expect(CompletionDraft(date: noon(today)).newDayProblem(shape: shape, precision: .day, calendar: calendar, now: noon(today)) == nil, "Nothing typed")
         let chore = CompletionKind.chore.shape
-        #expect(CompletionDraft(date: noon(today), newExpiry: noon("2026-11-01")).newDayProblem(shape: chore, calendar: calendar, now: noon(today)) == nil,
+        #expect(CompletionDraft(date: noon(today), newExpiry: noon("2026-11-01")).newDayProblem(shape: chore, precision: .day, calendar: calendar, now: noon(today)) == nil,
                 "A kind that asks no end has nothing to say")
     }
 
@@ -274,11 +274,11 @@ struct CompletionsAndRenewalsTests {
     func aPastNewDayFilesNothing() async throws {
         let context = try makeContext()
         let renewal = try actions(context).create(title: "Abonament", kind: .renewal, dueDay: CalendarDay("2026-11-20"), for: nil)
-        await #expect(throws: ObligationActionError.newDayHasPassed) {
+        await #expect(throws: ObligationActionError.newDayHasPassed(.day)) {
             _ = try await file(CompletionDraft(date: noon(today), newExpiry: noon("2026-11-01")), closing: renewal, in: context, cycle: renewal.dueDay)
         }
         #expect(renewal.history.isEmpty && renewal.status == .active && renewal.dueDay == CalendarDay("2026-11-20"))
-        #expect(throws: ObligationActionError.newDayHasPassed) {
+        #expect(throws: ObligationActionError.newDayHasPassed(.day)) {
             try actions(context).complete(renewal, continuingOn: CalendarDay("2026-11-17"))
         }
         #expect(renewal.history.isEmpty)

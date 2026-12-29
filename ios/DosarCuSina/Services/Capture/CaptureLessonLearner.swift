@@ -25,11 +25,15 @@ import Foundation
 ///   a CNP; it holds only the issuer's words;
 /// - told to the readers, the label reads the saved value on this very page, and every value the
 ///   phone read right still reads the same;
-/// - no lesson of the same issuer gives that label to another value; when one does, both go.
+/// - no other value saved from this page is printed under that label: one that names two
+///   values says neither (`LessonBook.disputed`).
 ///
-/// A lesson that read a value the person corrected, from a label on this page, goes too
-/// (`Outcome.forgotten`). Pure: the filer records the outcome in the filing's own step
-/// (`CaptureLessons.record`).
+/// A label an earlier paper of the issuer taught for another value is what the issuer prints there
+/// now: the newer lesson stands and the earlier one goes, unless the value it teaches is right on
+/// this page too. A lesson that itself reads, from a label on this page, another value than the
+/// one saved goes as well; one that reads nothing here, or reads the value saved, stays, whoever
+/// read the value the person corrected (`Outcome.forgotten`). Pure: the filer records the outcome
+/// in the filing's own step (`IssuerLessons.record`).
 enum CaptureLessonLearner {
     /// The longest label a lesson keeps, in words: a label, never a sentence.
     static let longestLabel = 4
@@ -52,8 +56,8 @@ enum CaptureLessonLearner {
         /// The issuer's name, for Settings: as saved, else as the page names it.
         let issuerName: String
         let learned: [CaptureLesson]
-        /// Lessons this paper shows wrong: one that read a value the person corrected, or one
-        /// that gives a label this paper prints another value under.
+        /// Lessons this paper shows wrong: one that read another value than the one saved, or one
+        /// a newer lesson takes the place of, its label printed over another value now.
         let forgotten: [CaptureLesson]
     }
 
@@ -81,15 +85,15 @@ enum CaptureLessonLearner {
         let standing = book.standing(for: issuer, kind: kind)
         let right = Set(saved.values.keys.filter { key in phone[key].map { same($0, saved.values[key]) } ?? false })
 
-        var forgotten: [CaptureLesson] = []
-        // A label on this page that read a value the person corrected was wrong.
-        for lesson in standing {
-            guard let value = saved.values[lesson.field], let wrong = phone[lesson.field], !same(wrong, value),
-                  !text.lines(containing: [lesson.folded]).isEmpty else { continue }
-            forgotten.append(lesson)
+        // A lesson whose own label reads another value here than the one saved was wrong: what it
+        // reads alone, never what another reader of the page read for the field.
+        var forgotten = standing.filter { lesson in
+            guard let value = saved.values[lesson.field], !right.contains(lesson.field),
+                  let said = analyze(source, as: kind, with: analyzer.learning(LessonBook([lesson]))).learnedValues[lesson.field] else { return false }
+            return !same(said, value)
         }
 
-        var learned: [CaptureLesson] = []
+        var found: [(key: CaptureFieldKey, value: CaptureValue, lesson: CaptureLesson)] = []
         // What the kind's own readers read of the page without any lesson, when it is asked.
         var kindAlone: [CaptureFieldKey: CaptureValue]?
         for key in saved.values.keys.sorted(by: { $0.rawValue < $1.rawValue }) where kind.allows(key) && !right.contains(key) {
@@ -106,24 +110,31 @@ enum CaptureLessonLearner {
                 if kindAlone == nil { kindAlone = firstValues(analyze(source, as: kind, with: analyzer).fields) }
                 guard kindAlone?[key].map({ same($0, value) }) != true else { continue }
             }
-            // A label already taught for another value: the papers disagree, and neither stands.
-            let disagreeing = standing.filter { $0.contradicts(lesson) }
-            guard disagreeing.isEmpty else {
-                forgotten += disagreeing.filter { !forgotten.contains($0) }
-                continue
-            }
-            guard !learned.contains(where: { $0.contradicts(lesson) }) else { continue }
-            // Told to the readers, it reads the saved value here, and keeps what was right.
+            found.append((key, value, lesson))
+        }
+
+        var learned: [CaptureLesson] = []
+        // A label this page prints two of the saved values under names neither, one the phone
+        // read right included.
+        let known = right.compactMap { key in
+            saved.values[key].flatMap { label(of: $0, key: key, in: text, window: window) }
+                .map { CaptureLesson(issuer: issuer, kind: kind, field: key, label: $0) }
+        }
+        let disputed = LessonBook.disputed(found.map(\.lesson) + known)
+        for (key, value, lesson) in found where !disputed.contains(lesson) {
+            // Told to the readers after what they knew, so it stands over an earlier paper's label
+            // for another value, it reads the saved value here and keeps what was right.
             let trial = LessonBook(book.lessons.filter { !forgotten.contains($0) } + learned + [lesson])
             let again = firstValues(analyze(source, as: kind, with: analyzer.learning(trial)).fields)
             guard again[key].map({ same($0, value) }) == true,
                   right.allSatisfy({ key in again[key].map { same($0, saved.values[key]) } ?? false }) else { continue }
             learned.append(lesson)
+            forgotten += standing.filter { $0.contradicts(lesson) && !forgotten.contains($0) }
         }
         // Two lessons of this paper the same: once.
         learned = learned.filter { lesson in !standing.contains(lesson) }
         guard !learned.isEmpty || !forgotten.isEmpty else { return nil }
-        return Outcome(issuer: issuer, issuerName: issuerName(saved: saved.values, page: read.text) ?? "", learned: learned, forgotten: forgotten)
+        return Outcome(issuer: issuer, issuerName: issuerName(saved: saved.values, page: read.text, kind: kind) ?? "", learned: learned, forgotten: forgotten)
     }
 
     // MARK: The label
@@ -137,15 +148,18 @@ enum CaptureLessonLearner {
     }
 
     /// Whether `label` is shaped like a label a lesson may keep, whoever wrote it (a backup's
-    /// lessons are held to it too): one to four words, no digits, no card number, nothing shaped
-    /// like a CNP.
+    /// lessons are held to it too): one to four words, no digits, no email address, no card
+    /// number, nothing shaped like a CNP.
     static func isLabelShaped(_ label: String) -> Bool {
         let words = RomanianText.words(label)
-        guard (1...longestLabel).contains(words.count), !label.contains(where: \.isNumber),
+        guard (1...longestLabel).contains(words.count), !label.contains(where: isNoLabels),
               words.contains(where: { $0.count >= 2 }) else { return false }
         // No digits, so none of these; asked anyway, as of everything kept.
         return !PaymentCardNumbers.containsCardNumber(label) && SearchPrivacy.cnpShapedRanges(in: label).isEmpty
     }
+
+    /// Whether a character belongs to a value, never to a label: a digit, or an email address's @.
+    private static func isNoLabels(_ character: Character) -> Bool { character.isNumber || character == "@" }
 
     /// The words of every value saved that isn't the issuer's own name: a holder's name, an
     /// address, a code. A label holding one of them is the person's, never the issuer's.
@@ -160,9 +174,10 @@ enum CaptureLessonLearner {
     }
 
     /// The proper names the page prints in its buyer's block (`RomanianFieldExtractor.buyerBlock`):
-    /// the customer's name and address as printed, each word that starts with a capital and is no
-    /// word of a label any table knows (the kind's, every document's, the lexicon's), folded. A
-    /// label holding one is the person's.
+    /// the customer's name and address as printed. Every word of an email address there and of what
+    /// follows the buyer's label up to a value („client: ion exemplu”), and elsewhere in the block
+    /// each word that starts with a capital; none that is a word of a label any table knows (the
+    /// kind's, every document's, the lexicon's); folded. A label holding one is the person's.
     static func buyerBlockNames(in text: CaptureText, kind: CaptureDocumentKind) -> Set<String> {
         let block = RomanianFieldExtractor.buyerBlock(in: text)
         guard !block.isEmpty else { return [] }
@@ -170,12 +185,15 @@ enum CaptureLessonLearner {
         let known = words(of: tables.flatMap(\.1) + CaptureLexicon.buyerLabels + CaptureLexicon.nonItemWords
             + CaptureLexicon.holderAddressLabels + CaptureLexicon.policyholderNeighbourLabels)
         var names = Set<String>()
-        for line in block.sorted() {
-            for word in text.original[line].split(whereSeparator: { !$0.isLetter }) where word.first?.isUppercase == true {
-                for folded in words(of: [String(word)]) where !known.contains(folded) { names.insert(folded) }
-            }
+        for line in block {
+            let original = text.original[line], folded = text.folded[line]
+            let printed = original.split(whereSeparator: { !$0.isLetter }).filter { $0.first?.isUppercase == true }.map(String.init)
+            let emails = original.split(whereSeparator: \.isWhitespace).filter { $0.contains("@") }.map(String.init)
+            let beside = CaptureLexicon.buyerLabels.compactMap { folded.range(of: $0 + ":") }
+                .map { String(folded[$0.upperBound...].prefix { !$0.isNumber }) }
+            names.formUnion(words(of: printed + emails + beside))
         }
-        return names
+        return names.subtracting(known)
     }
 
     /// The one label the saved value is printed next to on the page; nil when it is printed next
@@ -281,7 +299,7 @@ enum CaptureLessonLearner {
         let end = end ?? folded.endIndex
         let start = afterLastValue(in: folded, before: end)
         let words = RomanianText.words(String(folded[start..<end]))
-        guard (1...longestLabel).contains(words.count), !folded[start..<end].contains(where: \.isNumber) else { return nil }
+        guard (1...longestLabel).contains(words.count), !folded[start..<end].contains(where: isNoLabels) else { return nil }
         let original = text.original[line]
         let printed: String
         if original.count == folded.count {
@@ -328,11 +346,11 @@ enum CaptureLessonLearner {
     }
 
     /// The issuer's name as saved, else as the page names it.
-    private static func issuerName(saved: [CaptureFieldKey: CaptureValue], page text: CaptureText) -> String? {
+    private static func issuerName(saved: [CaptureFieldKey: CaptureValue], page text: CaptureText, kind: CaptureDocumentKind) -> String? {
         for key in [CaptureFieldKey.provider, .retailer] {
             if let name = saved[key]?.text?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { return name }
         }
-        return UtilityProviders.named(in: text)?.name ?? RomanianFieldExtractor.issuerName(in: text)?.name
+        return IssuerKey.name(in: text, kind: kind)
     }
 
     private static func firstValues(_ fields: [CaptureField]) -> [CaptureFieldKey: CaptureValue] {

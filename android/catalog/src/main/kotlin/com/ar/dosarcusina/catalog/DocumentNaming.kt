@@ -19,6 +19,10 @@ object DocumentNaming {
         return if (who.isNullOrEmpty()) trimmed else trimmed + SEPARATOR + who
     }
 
+    /** The holder a document's name ends with ("Manole Corina"), or none when it names none. */
+    fun holder(name: String): String? =
+        name.substringAfterLast(SEPARATOR, missingDelimiterValue = "").trim().takeIf { it.isNotEmpty() }
+
     /**
      * The name with the holder swapped, when it ends with the old holder's name (ignoring case and
      * diacritics). None when the name isn't the holder's, so a name the person chose ("Buletinul

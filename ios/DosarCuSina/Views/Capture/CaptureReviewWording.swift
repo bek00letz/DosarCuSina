@@ -434,6 +434,9 @@ enum CaptureReviewWording {
     static func phoneRead(_ value: String) -> String {
         String(localized: "Pe telefon am citit: \(value)", comment: "The phone's value, beside the AI provider's.")
     }
+    static func inBinder(_ name: String) -> String {
+        String(localized: "În dosar ai deja: \(name)", comment: "Capture review: a person's name the binder already has, offered beside one read in doubt from a new document.")
+    }
     static var use: String { String(localized: "Folosește", comment: "Applies a value another reader read instead of the one shown. No pronoun: the value may be a date, a number or a name.") }
     static func useThis(_ text: String) -> String {
         String(localized: "Folosește: \(text)", comment: "VoiceOver label of the button that applies another reader's value.")

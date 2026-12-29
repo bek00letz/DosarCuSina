@@ -20,6 +20,7 @@ import com.ar.dosarcusina.core.deadlines.CompletionKind
 import com.ar.dosarcusina.core.deadlines.CompletionShape
 import com.ar.dosarcusina.core.readings.LowerReadingAnswer
 import com.ar.dosarcusina.core.readings.LowerReadingQuestion
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.Money
 import com.ar.dosarcusina.core.values.ObligationStatus
@@ -362,7 +363,8 @@ private fun CompletionFieldsCard(
                     title = CompletionWording.newEndTitle(newEnd, draft.precision),
                     day = draft.newEndDay,
                     onDayChange = { onDraftChange(draft.copy(newEndDay = it)) },
-                    minDay = today.addingDays(1),
+                    // This month is still ahead until it is over (DuePrecision.isAhead).
+                    minDay = if (draft.precision == DuePrecision.MONTH) today else today.addingDays(1),
                     isRequired = true,
                     allowsClearing = false,
                     validator = { day ->

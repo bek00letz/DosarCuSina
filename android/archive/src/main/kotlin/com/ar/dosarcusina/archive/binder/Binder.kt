@@ -245,8 +245,8 @@ data class Binder(
 )
 
 /**
- * The ids of records an import takes out ("Înlocuiește tot": what the archive lacks; lessons that contradict each
- * other).
+ * The ids of records an import takes out ("Înlocuiește tot": what the archive lacks; lessons a newer one takes the
+ * place of).
  */
 data class Removed(
     val templates: Set<String> = emptySet(),
