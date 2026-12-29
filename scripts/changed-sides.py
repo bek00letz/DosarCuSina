@@ -100,6 +100,10 @@ NOTES = [
     "docs/ANDROID_PLAN.md",
     "docs/DECISIONS.md",
     "docs/COPY_GUIDE.md",
+    # The stores' listing texts, pasted by hand; marketing/check-listing.py is run by hand too
+    # (`listing_readers` fails once a check names either).
+    "marketing/app-store/ro.md",
+    "marketing/google-play/ro.md",
 ]
 
 
@@ -356,6 +360,11 @@ FIXTURES = [
     (["docs/HANDOFF.md", "docs/DECISIONS.md"], False, False),
     (["README.md", "docs/ANDROID_PLAN.md"], False, False),
     (["docs/HANDOFF.md", "android/core/build.gradle.kts"], False, True),
+    # The stores' listing texts are notes; what is beside them isn't.
+    (["marketing/app-store/ro.md"], False, False),
+    (["marketing/google-play/ro.md"], False, False),
+    (["marketing/app-store/ro.md", "ios/DosarCuSina.xcodeproj/project.pbxproj"], True, False),
+    (["marketing/app-store/ro.md", "marketing/app-store/captions.json"], True, True),
     # Neither list nor a note: everything runs.
     (["marketing/frame-screenshots.swift"], True, True),
     (["docs/SOMETHING_NEW.md"], True, True),
@@ -441,6 +450,39 @@ def reads_a_new_file_found():
                 "ios/DosarCuSina/Services/D.swift", "ios/DosarCuSina/E.swift", "shared",
                 "scripts/android-new-check.sh", "ios/New.xcstrings"}
     return found == expected, found
+
+
+def listing_readers(root):
+    """Every workflow, script, test or Android source that names a store's listing text, or the
+    script that checks them: none does while they are notes. A comment, and a path a workflow's
+    filter leaves out ('!…'), don't count."""
+    names = [note for note in NOTES if note.startswith("marketing/")] + ["check-listing"]
+    found = set()
+    for folder in (".github", "scripts", "tests", "ios/DosarCuSinaTests", "android"):
+        for source in (root / folder).rglob("*"):
+            parts = source.relative_to(root).parts
+            if source.suffix not in {".yml", ".sh", ".py", ".swift", ".kt", ".kts"} or not source.is_file() \
+                    or "Legacy" in parts or "build" in parts or parts == ("scripts", Path(__file__).name):
+                continue
+            for line in source.read_text(encoding="utf-8", errors="replace").splitlines():
+                if not re.match(r"\s*(#|//|\*|/\*|- *['\"]?!)", line) and any(name in line for name in names):
+                    found.add(str(source.relative_to(root)))
+    return found
+
+
+def a_listing_reader_is_found():
+    """Whether listing_readers finds a check that starts reading a listing text, and only that."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / ".github/workflows").mkdir(parents=True)
+        (root / ".github/workflows/reads.yml").write_text("      - run: python3 marketing/check-listing.py\n")
+        (root / ".github/workflows/leaves-out.yml").write_text("      - '!marketing/app-store/ro.md'\n")
+        (root / "ios/DosarCuSinaTests").mkdir(parents=True)
+        (root / "ios/DosarCuSinaTests/Reads.swift").write_text('let text = read("marketing/google-play/ro.md")\n')
+        (root / "ios/DosarCuSinaTests/Comments.swift").write_text("// marketing/app-store/ro.md is pasted by hand.\n")
+        found = listing_readers(root)
+    return found == {".github/workflows/reads.yml", "ios/DosarCuSinaTests/Reads.swift"}, found
 
 
 def a_move_counts_both_ways():
@@ -613,6 +655,11 @@ def self_test():
     ok, found = reads_a_new_file_found()
     if not ok:
         failures.append(f"android_reads on a made-up tree found {sorted(found)}")
+    ok, found = a_listing_reader_is_found()
+    if not ok:
+        failures.append(f"listing_readers on a made-up tree found {sorted(found)}")
+    for reader in sorted(listing_readers(ROOT)):
+        failures.append(f"{reader} reads the stores' listing texts: they are a side's, not notes")
     repeat_failures, repeat_count = repeats_hold()
     failures += repeat_failures
     for files, ios, android in FIXTURES:
