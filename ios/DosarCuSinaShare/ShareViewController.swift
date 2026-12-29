@@ -45,12 +45,17 @@ final class ShareViewController: UIViewController {
         extensionContext?.completeRequest(returningItems: nil)
     }
 
-    /// „Renunță”: the share stops at once, and the sheet closes once what it staged is gone.
+    /// „Renunță”: the share stops at once, and the sheet closes once what it staged is gone. One
+    /// that had already ended as it was tapped shows how it ended instead, with „Închide”: what
+    /// arrived waits in the app, so closing without a word would say otherwise.
     private func stop() {
         guard !isStopping else { return }
         isStopping = true
         Task {
-            await model.stop()
+            guard await model.stop() else {
+                isStopping = false
+                return
+            }
             extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
         }
     }
@@ -88,11 +93,13 @@ final class ShareModel {
         }
     }
 
-    /// Stops the share („Renunță”) and returns once it has left nothing behind.
-    func stop() async {
+    /// Stops the share („Renunță”). Returns true once it has left nothing behind, false when it
+    /// had already ended and its confirmation shows.
+    func stop() async -> Bool {
         cancellation.stop()
         receiving?.cancel()
         await receiving?.value
+        return phase == .working
     }
 }
 

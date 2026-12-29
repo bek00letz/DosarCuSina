@@ -183,7 +183,7 @@ enum CompletionWording {
     }
     static var billRead: String { String(localized: "Am citit factura") }
     /// Under the new end, when it isn't after today: saving waits for another day.
-    static var newDayHasPassed: String { ObligationActionError.newDayHasPassed.errorDescription ?? "" }
+    static func newDayHasPassed(_ precision: DuePrecision) -> String { ObligationActionError.newDayHasPassed(precision).errorDescription ?? "" }
     /// Above the button, when the cycle the sheet opened for was closed meanwhile (a reminder,
     /// the widget, another device): nothing is filed.
     static var closedMeanwhile: String { ObligationActionError.cycleClosed.errorDescription ?? "" }

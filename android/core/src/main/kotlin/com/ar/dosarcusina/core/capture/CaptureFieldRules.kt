@@ -1,5 +1,6 @@
 package com.ar.dosarcusina.core.capture
 
+import com.ar.dosarcusina.core.subscriptions.PostalAddress
 import com.ar.dosarcusina.core.subscriptions.SubscriptionCode
 import java.math.BigDecimal
 
@@ -43,6 +44,22 @@ object CaptureFieldRules {
             keys.addAll(CaptureAnalyzer.machineReadableKeys)
         }
         return keys
+    }
+
+    /**
+     * [text] as the field [key] keeps it, or none when it isn't one: the field's own check, the same for whoever
+     * read it (a label learned of an issuer, [LabelledLayoutFields]; a model's answer, [ModelAnswerMapper]). The
+     * person's own number is a mobile one, written the way the phone reads it („0700 000 000”); an address names a
+     * place and is no paragraph; direct debit is a statement that the bill is paid so, never an offer of it. A
+     * field with no check of its own keeps the text as it is.
+     */
+    fun checked(key: String, text: String): String? = when (key) {
+        CaptureFieldKeys.PHONE_NUMBER ->
+            if (ContractReader.isMobileNumber(text)) ContractReader.displayPhone(text) else null
+        CaptureFieldKeys.SUPPLY_ADDRESS ->
+            text.takeIf { it.length <= ContractReader.ADDRESS_MAX_LENGTH && PostalAddress.read(it) != null }
+        CaptureFieldKeys.DIRECT_DEBIT -> text.takeIf(ContractSupplyReader::statesDirectDebit)
+        else -> text
     }
 
     fun realLineItems(items: List<CaptureLineItem>): List<CaptureLineItem> =

@@ -26,7 +26,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
 import java.time.Instant
 
-private val CaptureVectors = VectorFolder(
+/** The iPhone app's answers for capture, in shared/test-vectors/capture/. */
+internal val CaptureVectors = VectorFolder(
     folderName = "capture",
     files = setOf(
         "mrz",

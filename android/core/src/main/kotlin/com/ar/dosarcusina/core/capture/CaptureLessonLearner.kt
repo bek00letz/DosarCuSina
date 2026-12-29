@@ -35,6 +35,9 @@ object CaptureLessonLearner {
         val forgotten: List<CaptureLesson>,
     )
 
+    private val notLetters = UnicodePattern.regex("[^\\p{L}]+")
+    private val spaces = UnicodePattern.regex("\\s+")
+
     private data class Place(val line: Int, val start: Int)
 
     fun lessons(
@@ -60,105 +63,98 @@ object CaptureLessonLearner {
             phone[key]?.let { same(it, saved.values[key]) } ?: false
         }
 
-        val forgotten = findForgottenLessons(standing, saved, phone, text)
-        val learned = findLearnedLessons(
-            source, saved, kind, analyzer, book, issuer, text, window, personal, standing, right, forgotten,
-        ).filter { it !in standing }
+        val paper = Paper(source, saved, analyzer, issuer, text, window, right)
+        val forgotten = forgottenLessons(paper, standing).toMutableList()
+        val found = candidates(paper, personal)
+        val learned = learnedLessons(paper, found, standing, forgotten).filter { it !in standing }
 
         if (learned.isEmpty() && forgotten.isEmpty()) return null
-        val name = issuerName(saved.values, read.text).orEmpty()
+        val name = issuerName(saved.values, read.text, kind).orEmpty()
         return Outcome(issuer, name, learned, forgotten)
     }
 
-    private fun findForgottenLessons(
-        standing: List<CaptureLesson>,
-        saved: Saved,
-        phone: Map<String, CaptureValue>,
-        text: CaptureText,
-    ): MutableList<CaptureLesson> {
-        val forgotten = mutableListOf<CaptureLesson>()
-        for (lesson in standing) {
-            val value = saved.values[lesson.field]
-            val wrong = phone[lesson.field]
-            val shouldForget = value != null &&
-                wrong != null &&
-                !same(wrong, value) &&
-                text.lines(listOf(lesson.folded)).isNotEmpty()
-            if (shouldForget) forgotten.add(lesson)
-        }
-        return forgotten
+    /** The paper being learned from: what was read of it, what was saved, and which values the phone read [right]. */
+    @Suppress("LongParameterList")
+    private class Paper(
+        val source: CaptureReadingSource,
+        val saved: Saved,
+        val analyzer: CaptureAnalyzer,
+        val issuer: IssuerKey,
+        val text: CaptureText,
+        val window: DateWindow,
+        val right: Set<String>,
+    ) {
+        val kind: CaptureDocumentKind get() = saved.kind
+
+        /** What the kind's own readers read of the page without any lesson. */
+        val kindAlone: Map<String, CaptureValue> by lazy { firstValues(analyze(source, kind, analyzer).fields) }
+
+        fun readWith(book: LessonBook): CaptureAnalyzer.Analysis = analyze(source, kind, analyzer.learning(book))
     }
 
-    @Suppress("LongParameterList")
-    private fun findLearnedLessons(
-        source: CaptureReadingSource,
-        saved: Saved,
-        kind: CaptureDocumentKind,
-        analyzer: CaptureAnalyzer,
-        book: LessonBook,
-        issuer: IssuerKey,
-        text: CaptureText,
-        window: DateWindow,
-        personal: Set<String>,
+    /**
+     * The standing lessons whose own label reads another value here than the one saved: what each reads alone, never
+     * what another reader of the page read for the field.
+     */
+    private fun forgottenLessons(paper: Paper, standing: List<CaptureLesson>): List<CaptureLesson> =
+        standing.filter { lesson ->
+            val value = paper.saved.values[lesson.field].takeIf { lesson.field !in paper.right }
+            val said = value?.let { paper.readWith(LessonBook(listOf(lesson))).learnedValues[lesson.field] }
+            said != null && !same(said, value)
+        }
+
+    /** What each saved value the phone didn't read right would teach, before it is tried. */
+    private fun candidates(paper: Paper, personal: Set<String>): List<CaptureLesson> =
+        paper.saved.values.keys.sorted()
+            .filter { paper.kind.profile.allows(it) && it !in paper.right }
+            .mapNotNull { key ->
+                val value = paper.saved.values.getValue(key)
+                candidateLesson(key, value, paper, personal)?.takeUnless { lesson ->
+                    lesson.folded in paper.kind.profile.wordingsOf(key) &&
+                        paper.kindAlone[key]?.let { same(it, value) } == true
+                }
+            }
+
+    /**
+     * Of the lessons [found], those that stand: a label this page prints two of the saved values under names neither,
+     * one the phone read right included; and told to the readers after what they knew, so it stands over an earlier
+     * paper's label for another value, a lesson reads the saved value here and keeps what was right. The earlier
+     * lessons it takes the place of join [forgotten].
+     */
+    private fun learnedLessons(
+        paper: Paper,
+        found: List<CaptureLesson>,
         standing: List<CaptureLesson>,
-        right: Set<String>,
         forgotten: MutableList<CaptureLesson>,
     ): List<CaptureLesson> {
+        val saved = paper.saved.values
+        val known = paper.right.mapNotNull { key ->
+            label(saved.getValue(key), key, paper.text, paper.window)
+                ?.let { CaptureLesson(paper.issuer, paper.kind, key, it) }
+        }
+        val disputed = LessonBook.disputed(found + known)
         val learned = mutableListOf<CaptureLesson>()
-        val kindAlone by lazy { firstValues(analyze(source, kind, analyzer).fields) }
-        val eligibleKeys = saved.values.keys.sorted().filter { kind.profile.allows(it) && it !in right }
-        for (key in eligibleKeys) {
-            val value = saved.values[key]
-            val candidate = value?.let { candidateLesson(key, it, issuer, kind, text, window, personal) }
-            if (value != null && candidate != null &&
-                acceptsCandidate(key, value, candidate, kind, { kindAlone }, standing, learned, forgotten)
-            ) {
-                val trial = LessonBook(book.lessons.filter { it !in forgotten } + learned + candidate)
-                val again = firstValues(analyze(source, kind, analyzer.learning(trial)).fields)
-                val readsSaved = again[key]?.let { same(it, value) } == true
-                val keepsRight = right.all { rKey -> again[rKey]?.let { same(it, saved.values[rKey]) } == true }
-                if (readsSaved && keepsRight) learned.add(candidate)
+        for (lesson in found.filter { it !in disputed }) {
+            val trial = LessonBook(paper.source.lessons.lessons.filter { it !in forgotten } + learned + lesson)
+            val again = firstValues(paper.readWith(trial).fields)
+            if ((paper.right + lesson.field).all { key -> again[key]?.let { same(it, saved[key]) } == true }) {
+                learned.add(lesson)
+                forgotten += standing.filter { it.contradicts(lesson) && it !in forgotten }
             }
         }
         return learned
     }
 
-    @Suppress("LongParameterList")
-    private fun acceptsCandidate(
-        key: String,
-        value: CaptureValue,
-        candidate: CaptureLesson,
-        kind: CaptureDocumentKind,
-        kindAlone: () -> Map<String, CaptureValue>,
-        standing: List<CaptureLesson>,
-        learned: List<CaptureLesson>,
-        forgotten: MutableList<CaptureLesson>,
-    ): Boolean {
-        if (candidate.folded in kind.profile.wordingsOf(key) && kindAlone()[key]?.let { same(it, value) } == true) {
-            return false
-        }
-        val disagreeing = standing.filter { it.contradicts(candidate) }
-        if (disagreeing.isNotEmpty()) {
-            for (item in disagreeing) if (item !in forgotten) forgotten.add(item)
-            return false
-        }
-        return learned.none { it.contradicts(candidate) }
-    }
-
-    @Suppress("LongParameterList")
     private fun candidateLesson(
         key: String,
         value: CaptureValue,
-        issuer: IssuerKey,
-        kind: CaptureDocumentKind,
-        text: CaptureText,
-        window: DateWindow,
+        paper: Paper,
         personal: Set<String>,
     ): CaptureLesson? {
-        val label = label(value, key, text, window) ?: return null
+        val label = label(value, key, paper.text, paper.window) ?: return null
         if (!accepts(label, value, personal)) return null
-        val lesson = CaptureLesson(issuer, kind, key, label)
-        return lesson.takeUnless { it.folded in kind.profile.wordingsOtherThan(key) }
+        val lesson = CaptureLesson(paper.issuer, paper.kind, key, label)
+        return lesson.takeUnless { it.folded in paper.kind.profile.wordingsOtherThan(key) }
     }
 
     fun accepts(label: String, value: CaptureValue, personal: Set<String>): Boolean {
@@ -168,12 +164,23 @@ object CaptureLessonLearner {
         return RomanianText.words(label).none { it in personal }
     }
 
+    /**
+     * Whether [label] is shaped like a label a lesson may keep, whoever wrote it (a backup's lessons are held to it
+     * too): one to four words, no digits, no email address, no card number, nothing shaped like a CNP.
+     */
     fun isLabelShaped(label: String): Boolean {
         val words = RomanianText.words(label)
         if (words.size !in 1..LONGEST_LABEL) return false
-        if (label.any { it.isDigit() } || words.none { it.length >= 2 }) return false
+        if (holdsAValue(label) || words.none { it.length >= 2 }) return false
         return !PaymentCardNumbers.containsCardNumber(label) && !SearchPrivacy.containsCnpShaped(label)
     }
+
+    /** Whether [text] holds what belongs to a value, never to a label: a digit, „²” too, or an email address's @. */
+    private fun holdsAValue(text: String): Boolean =
+        TextRules.characters(text).any { TextRules.isNumber(it) || it == "@" }
+
+    /** Whether [character] is part of a word or a number, as the iPhone app's `isLetter` and `isNumber` read one. */
+    private fun isWordPart(character: String): Boolean = TextRules.isLetter(character) || TextRules.isNumber(character)
 
     fun personalWords(values: Map<String, CaptureValue>): Set<String> =
         words(values.filterKeys { it !in issuerFields }.values.mapNotNull { it.text })
@@ -183,6 +190,12 @@ object CaptureLessonLearner {
             RomanianText.words(text).filter { it.length >= SHORTEST_TEXT }
         }
 
+    /**
+     * The proper names the page prints in its buyer's block ([RomanianFieldExtractor.buyerBlock]): the customer's
+     * name and address as printed. Every word of an email address there and of what follows the buyer's label up to
+     * a value („client: ion exemplu”), and elsewhere in the block each word that starts with a capital; none that is
+     * a word of a label any table knows.
+     */
     fun buyerBlockNames(text: CaptureText, kind: CaptureDocumentKind): Set<String> {
         val block = RomanianFieldExtractor.buyerBlock(text)
         if (block.isEmpty()) return emptySet()
@@ -192,11 +205,20 @@ object CaptureLessonLearner {
             tableWords + lexicon.buyerLabels + lexicon.nonItemWords +
                 lexicon.holderAddressLabels + lexicon.policyholderNeighbourLabels,
         )
-        val upperTokens = block.sorted()
-            .flatMap { text.original[it].split(UnicodePattern.regex("[^\\p{L}]+")) }
-            .filter { it.isNotEmpty() && it.first().isUpperCase() }
-        return words(upperTokens).filterTo(mutableSetOf()) { it !in known }
+        val names = block.flatMapTo(mutableSetOf()) { line ->
+            val original = text.original[line]
+            val folded = text.folded[line]
+            val printed = original.split(notLetters).filter { it.firstOrNull()?.isUpperCase() == true }
+            val emails = original.split(spaces).filter { '@' in it }
+            val beside = lexicon.buyerLabels.map { "$it:" }.filter { it in folded }
+                .map { label -> upToANumber(folded.substringAfter(label)) }
+            words(printed + emails + beside)
+        }
+        return names - known
     }
+
+    private fun upToANumber(text: String): String =
+        TextRules.characters(text).takeWhile { !TextRules.isNumber(it) }.joinToString("")
 
     fun label(value: CaptureValue, key: String, text: CaptureText, window: DateWindow): String? {
         val found = places(value, key, text, window).mapNotNull { labelAt(it, text) }
@@ -238,7 +260,7 @@ object CaptureLessonLearner {
         }
         val wanted = target.toList()
         if (marks.size < wanted.size) return emptyList()
-        fun standsApart(idx: Int?): Boolean = idx == null || !line[idx].isLetterOrDigit()
+        fun standsApart(idx: Int?): Boolean = idx == null || !isWordPart(line[idx].toString())
         return (0..(marks.size - wanted.size)).mapNotNull { offset ->
             val matches = wanted.indices.all { k -> marks[offset + k].first == wanted[k] }
             if (!matches) return@mapNotNull null
@@ -253,7 +275,7 @@ object CaptureLessonLearner {
     private fun labelAt(place: Place, text: CaptureText): String? {
         val before = text.folded[place.line].substring(0, place.start)
         return when {
-            before.any { it.isLetterOrDigit() } -> printedOn(place.line, place.start, text)
+            TextRules.characters(before).any(::isWordPart) -> printedOn(place.line, place.start, text)
             text.boxes[place.line] == null -> {
                 val aboveIdx = place.line - 1
                 if (aboveIdx >= 0 && text.pages[aboveIdx] == text.pages[place.line]) {
@@ -282,7 +304,7 @@ object CaptureLessonLearner {
         val startIdx = afterLastValue(folded, endIdx)
         val slice = folded.substring(startIdx, endIdx)
         val words = RomanianText.words(slice)
-        if (words.size !in 1..LONGEST_LABEL || slice.any { it.isDigit() }) return null
+        if (words.size !in 1..LONGEST_LABEL || holdsAValue(slice)) return null
         val original = text.original[line]
         val printed = if (original.length == folded.length) {
             original.substring(startIdx, endIdx)
@@ -324,12 +346,16 @@ object CaptureLessonLearner {
         }
     }
 
-    private fun issuerName(saved: Map<String, CaptureValue>, page: CaptureText): String? {
+    private fun issuerName(
+        saved: Map<String, CaptureValue>,
+        page: CaptureText,
+        kind: CaptureDocumentKind,
+    ): String? {
         for (key in listOf(CaptureFieldKeys.PROVIDER, CaptureFieldKeys.RETAILER)) {
             val name = saved[key]?.text?.let { TextRules.trimming(it, TextRules::isWhitespaceOrNewline) }
             if (!name.isNullOrEmpty()) return name
         }
-        return UtilityProviders.named(page)?.name ?: RomanianFieldExtractor.issuerName(page)?.first
+        return IssuerKey.name(page, kind)
     }
 
     private fun firstValues(fields: List<CaptureField>): Map<String, CaptureValue> {

@@ -277,6 +277,23 @@ struct ShareLeftUntriedTests {
         #expect(row.advice == "Trimite cel mult 20 de fișiere odată, apoi restul separat.")
     }
 
+    @Test func aShareThatFailsBeforeAnyFileIsLoggedWithAllOfThem() throws {
+        let folder = try shareLogFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let inbox = ShareInbox(directory: folder)
+        let phase = ShareDelivery.failed(.noRoom, way: "inbox", in: inbox, files: 3)
+        #expect(phase == .failed(.noRoom, count: 3))
+        #expect(ShareProblems.files(inbox.failureLog()) == 3, "Settings counts what the sheet counted")
+    }
+
+    @Test func aRowStaysItselfWhenOthersComeAndGo() throws {
+        let first = failureEntry(.noRoom, at: 1_000), second = failureEntry(.tooLarge, at: 2_000)
+        let alone = try #require(ShareProblems.rows([first]).first)
+        let both = ShareProblems.rows([first, second])
+        #expect(Set(both.map(\.id)) == [first.id, second.id])
+        #expect(both.contains { $0.id == alone.id && $0.title == alone.title })
+    }
+
     @Test func aLogKeptBeforeFilesWereCountedReadsAsOneFileEach() throws {
         let folder = try shareLogFolder()
         defer { try? FileManager.default.removeItem(at: folder) }

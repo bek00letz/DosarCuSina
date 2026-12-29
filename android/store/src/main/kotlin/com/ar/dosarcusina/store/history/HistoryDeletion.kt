@@ -1,9 +1,11 @@
 package com.ar.dosarcusina.store.history
 
+import com.ar.dosarcusina.core.urgency.DuePrecision
 import com.ar.dosarcusina.core.values.CalendarDay
 import com.ar.dosarcusina.core.values.StoredDay
 import com.ar.dosarcusina.store.BinderView
 import com.ar.dosarcusina.store.Tables
+import com.ar.dosarcusina.store.obligations.DeadlineCategory
 import com.ar.dosarcusina.store.readings.HouseholdReadings
 import com.ar.dosarcusina.store.schema.HistoryEntry
 
@@ -36,6 +38,8 @@ data class HistoryDeletion(
     val removedReading: Double?,
     /** Documents filed with the record, which stay. */
     val keptDocuments: Int,
+    /** How exactly [reopensCycle] is known: a month for a deadline known only by its month. */
+    val reopensPrecision: DuePrecision = DuePrecision.DAY,
 ) {
     companion object {
         fun of(view: BinderView, entry: HistoryEntry): HistoryDeletion {
@@ -52,6 +56,7 @@ data class HistoryDeletion(
                 keepsDeadline = entry.isCompletion && owner != null && !isLatest,
                 removedReading = recorded,
                 keptDocuments = view.pointingAt(Tables.attachments, "historyEntry", entry.pk).size,
+                reopensPrecision = owner?.let { DeadlineCategory.duePrecision(view, it) } ?: DuePrecision.DAY,
             )
         }
     }

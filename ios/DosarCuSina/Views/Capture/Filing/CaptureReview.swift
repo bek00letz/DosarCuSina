@@ -61,6 +61,14 @@ struct CaptureReview: Identifiable {
             }
         }
 
+        /// Takes a value no reader of this document read (a name the binder has) instead of the one
+        /// shown: the person's own, with the reading offered in its place.
+        mutating func replace(with newValue: CaptureValue) {
+            let reading = isEdited ? nil : captureField.map { CaptureAlternative($0.value, source: ReadingArbiter.source(of: $0)) }
+            confirm(newValue)
+            if let reading, reading.value != newValue, !alternatives.contains(reading) { alternatives.append(reading) }
+        }
+
         /// The value as a capture field, for the checks.
         var captureField: CaptureField? {
             value.map { CaptureField(key: key, value: $0, confidence: confidence, sourceText: sourceText, tier: tier) }
@@ -370,6 +378,13 @@ struct CaptureReview: Identifiable {
             remindsToPay = kind.profile.isBill
             suggested.remindsToPay = remindsToPay
         }
+        suggestAgain(assets: assets)
+    }
+
+    /// The place, the title and a new section's name, worked out again from the values as they
+    /// are now, each unless the person already chose it themselves.
+    @MainActor
+    mutating func suggestAgain(assets: [Asset]) {
         let values = Dictionary(currentFields.map { ($0.key, $0.value) }, uniquingKeysWith: { first, _ in first })
         if destination == suggested.destination, !placeConfirmed {
             let place = Self.suggestPlace(kind: kind, suggestions: suggestions, fields: currentFields, assets: assets, behaviors: behaviors)

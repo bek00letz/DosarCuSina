@@ -94,16 +94,16 @@ public enum ShareDelivery {
         AppGroup.postInboxDidChange()
     }
 
-    /// A share that failed before any item could be received: logged, and told.
+    /// A share that failed before any item could be received: every file of it logged, and told.
     private static func failed(_ error: any Error, way: String, in inbox: ShareInbox?, files: Int) -> Phase {
         let attempt = ShareFailureLog.Attempt(way: way, error: error)
-        ShareFailureLog.record(ShareFailureLog.Entry(at: Date(), failure: attempt.failure, attempts: [attempt]), in: inbox)
+        ShareFailureLog.record(ShareFailureLog.Entry(at: Date(), failure: attempt.failure, attempts: [attempt], files: files), in: inbox)
         return .failed(attempt.failure, count: files)
     }
 
-    private static func failed(_ failure: ShareFailure, way: String, in inbox: ShareInbox?, files: Int) -> Phase {
+    static func failed(_ failure: ShareFailure, way: String, in inbox: ShareInbox?, files: Int) -> Phase {
         let attempt = ShareFailureLog.Attempt(way: way, failure: failure, domain: "none", code: 0)
-        ShareFailureLog.record(ShareFailureLog.Entry(at: Date(), failure: failure, attempts: [attempt]), in: inbox)
+        ShareFailureLog.record(ShareFailureLog.Entry(at: Date(), failure: failure, attempts: [attempt], files: files), in: inbox)
         return .failed(failure, count: files)
     }
 }

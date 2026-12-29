@@ -21,6 +21,7 @@ struct AppShell: View {
     @State private var router = ShellRouter()
     @State private var search = SearchQuery()
     @State private var toasts = DSToastCenter()
+    @State private var fullPageDrawing = FullPageDrawing()
     /// How far each tab's content keeps from the bottom edge (the tab bar), and the shell's own.
     @State private var tabInsets: [AppTab: CGFloat] = [:]
     @State private var shellInset: CGFloat = 0
@@ -101,12 +102,14 @@ struct AppShell: View {
         }
         // The shell's sheets announce through it too, once they close.
         .environment(\.dsToastCenter, toasts)
+        // Theirs and the shell's toasts stay out of a full page.
+        .environment(\.fullPageDrawing, fullPageDrawing)
         .dataRepairPrompt(isAllowed: !router.hasSheet && preferences.hasCompletedOnboarding && !vault.isAppLocked) {
             router.open(.settings(.repairs))
         }
         .background(LockWindowHost(cover: cover, scenePhase: scenePhase, vault: vault))
         // A screenshot's full page of the screen in front, never while a lock covers it.
-        .background(FullPageScreenshotHost(cover: cover))
+        .background(FullPageScreenshotHost(cover: cover, drawing: fullPageDrawing))
         .task { consumeRoute() }
         .onChange(of: navigator.pendingRoute) { _, _ in consumeRoute() }
         .onChange(of: vault.isAppLocked) { _, _ in consumeRoute() }

@@ -14,9 +14,9 @@ public enum ObligationActionError: LocalizedError, Equatable {
     /// The cycle the person saw was closed meanwhile (from a reminder, the widget, Siri or
     /// another device): nothing is filed against the next one.
     case cycleClosed
-    /// A new day to continue on (a kit's new expiry, a contract's new end) that isn't after
-    /// today (`ObligationActions.continues(on:after:)`).
-    case newDayHasPassed
+    /// A new day to continue on (a kit's new expiry, a contract's new end) that has passed
+    /// already (`ObligationActions.continues(on:after:)`), picked as a day or as a month.
+    case newDayHasPassed(DuePrecision)
 
     public var errorDescription: String? {
         switch self {
@@ -32,7 +32,10 @@ public enum ObligationActionError: LocalizedError, Equatable {
         case .cycleClosed:
             return String(localized: "Termenul a fost bifat între timp, dintr-o notificare, din widget sau de pe alt dispozitiv. N-am salvat nimic, iar următorul termen a rămas cum era.",
                           comment: "Error: the deadline was closed elsewhere while the person was closing it; nothing was saved.")
-        case .newDayHasPassed:
+        case .newDayHasPassed(.month):
+            return String(localized: "Luna aleasă a trecut deja, încearcă una viitoare.",
+                          comment: "Under a new expiry or end picked as a month that is over: this month is still accepted, or a later one.")
+        case .newDayHasPassed(.day):
             // A fix, not a verdict, as a field's message: said under the date in "Am rezolvat".
             return String(localized: "Alege o zi de după azi. Data aceasta a trecut deja.",
                           comment: "Under a new expiry or end date that isn't after today: pick a later day.")
@@ -70,8 +73,8 @@ public final class ObligationActions {
     ///   a step that closes whatever is due (a document filed from the review).
     /// - `continuingOn` is a new day the deadline goes on from (a new kit's expiry, a renewed
     ///   contract's end, the next date a paper prints): the completion is recorded and the
-    ///   deadline stays active on that day, repeating or not. It must be after today
-    ///   (`continues(on:after:)`), else it throws `newDayHasPassed`.
+    ///   deadline stays active on that day, repeating or not. It must be ahead: after today, or a
+    ///   month that isn't over (`continues(on:after:)`), else it throws `newDayHasPassed`.
     ///
     /// The one way a deadline is closed: the app's sheet and quick "Gata", Urmează, and every
     /// action from outside the app (`IntentEngine`) come here.
@@ -94,8 +97,8 @@ public final class ObligationActions {
         // A month-only deadline goes on from its month's last day, whatever day was read or picked.
         let precision = obligation.duePrecision
         let newDay = newDay.map { precision.stored($0, calendar: calendar) }
-        if let newDay, !Self.continues(on: newDay, after: CalendarDay(now(), calendar: calendar)) {
-            throw ObligationActionError.newDayHasPassed
+        if let newDay, !Self.continues(on: DueDate(newDay, precision: precision), after: CalendarDay(now(), calendar: calendar)) {
+            throw ObligationActionError.newDayHasPassed(precision)
         }
         let completedAt = date ?? now()
         // Every question first, before anything is written (`StepQuestion`).
@@ -152,11 +155,12 @@ public final class ObligationActions {
     }
 
     /// The one rule for a new day a completion goes on from (a kit's new expiry, a renewed
-    /// contract's end, a paper's next date): only a day after `today`. The sheet refuses an
-    /// earlier one it asks, with a note under its field (`CompletionDraft.newDayProblem`), and the
-    /// filer leaves out one read off a paper (`CaptureFiler`).
-    nonisolated static func continues(on day: CalendarDay, after today: CalendarDay) -> Bool {
-        day > today
+    /// contract's end, a paper's next date): only a day after `today`, or a month that isn't over
+    /// yet (`DuePrecision.isAhead`). The sheet refuses an earlier one it asks, with a note under its
+    /// field (`CompletionDraft.newDayProblem`), and the filer leaves out one read off a paper
+    /// (`CaptureFiler`).
+    nonisolated static func continues(on due: DueDate, after today: CalendarDay) -> Bool {
+        due.precision.isAhead(due.day, of: today)
     }
 
     /// Whether `cycle`, the one the person saw, is still the deadline's open one: active and due

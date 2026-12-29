@@ -40,7 +40,8 @@ import java.time.ZoneOffset
  * A date field over [CalendarDay] (never a `Date`, so time zones never shift the chosen day),
  * opening Material 3's [DatePicker] inside a router-known [DSSheet]. A date known only by its month
  * ([precision] [DuePrecision.MONTH]: a first-aid kit's „EXP 05/2028”) is shown as „mai 2028” and
- * picked as a month and a year ([DSMonthYear]), stored as the month's last day.
+ * picked as a month and a year ([DSMonthYear]), stored as the month's last day; [minDay] and [maxDay]
+ * then say the first and the last month offered.
  */
 @Composable
 fun DSDateField(
@@ -95,6 +96,7 @@ fun DSDateField(
                 // A month starts as its last day, the day a month-only date is stored as.
                 initialDay = day ?: precision.storedDay(clampedDay(today, minDay, maxDay)),
                 today = today,
+                limits = DSMonthYear.Limits(minDay, maxDay),
                 onConfirm = onConfirm,
                 onCancel = { isPicking = false },
             )
@@ -217,11 +219,16 @@ private fun MonthYearSheetContent(
     title: String,
     initialDay: CalendarDay,
     today: CalendarDay,
+    limits: DSMonthYear.Limits,
     onConfirm: (CalendarDay) -> Unit,
     onCancel: () -> Unit,
 ) {
+    // The day the sheet opened with comes back with its own month, whatever was looked at meanwhile.
     var day by remember { mutableStateOf(initialDay) }
-    val years = DSMonthYear.years(day, today)
+    val years = DSMonthYear.years(day, today, limits)
+    fun pick(month: Int, year: Int) {
+        day = DSMonthYear.picking(month, year, initialDay, limits)
+    }
     DSPinnedActionScaffold(
         action = { DSPrimaryButton(Word.app("Salvează").written(), onClick = { onConfirm(day) }) },
         secondary = { DSSecondaryButton(Word.app("Renunță").written(), onClick = onCancel) },
@@ -243,19 +250,19 @@ private fun MonthYearSheetContent(
                     label = Word.app("An").written(),
                     canStepDown = day.year > years.first,
                     canStepUp = day.year < years.last,
-                    onStepDown = { day = DSMonthYear.picking(day.month, day.year - 1, day) },
-                    onStepUp = { day = DSMonthYear.picking(day.month, day.year + 1, day) },
+                    onStepDown = { pick(day.month, day.year - 1) },
+                    onStepUp = { pick(day.month, day.year + 1) },
                 )
             }
             DSText(Word.app("Lună").written(), DSTextStyle.SUBHEADLINE, color = DS.colors.secondaryLabel)
             DSCard {
                 Column {
-                    for (month in 1..MONTHS_IN_YEAR) {
-                        if (month > 1) DSRowSeparator()
+                    DSMonthYear.months(day, limits).forEachIndexed { index, month ->
+                        if (index > 0) DSRowSeparator()
                         DSCheckRow(
                             title = DSMonthYear.monthTitle(month),
                             isOn = day.month == month,
-                            onToggle = { day = DSMonthYear.picking(month, day.year, day) },
+                            onToggle = { pick(month, day.year) },
                             isRadio = true,
                         )
                     }
@@ -273,20 +280,39 @@ object DSMonthYear {
     private const val YEARS_BACK = 5
     private const val YEARS_AHEAD = 20
 
-    /**
-     * The years offered: from a few back (a date already passed) to well past any kit's life, and
-     * always the one shown.
-     */
-    fun years(around: CalendarDay, today: CalendarDay): IntRange =
-        minOf(around.year, today.year - YEARS_BACK)..maxOf(around.year, today.year + YEARS_AHEAD)
+    /** The earliest and the latest month that can be picked, those of the days given; null for no limit. */
+    class Limits(first: CalendarDay? = null, last: CalendarDay? = null) {
+        val first: CalendarDay? = first?.firstDayOfMonth
+        val last: CalendarDay? = last?.firstDayOfMonth
+
+        fun allows(month: CalendarDay): Boolean = month == nearest(month)
+
+        /** The first day of [month], or of the nearest month allowed. */
+        fun nearest(month: CalendarDay): CalendarDay = clampedDay(month.firstDayOfMonth, first, last)
+    }
 
     /**
-     * The day [month] of [year] is stored as: [current] when it is the same month (a day typed before
-     * the precision was declared is never moved later), else that month's last day.
+     * The years offered: from a few back (a date already passed) to well past any kit's life, within
+     * the [limits], and always the one shown.
      */
-    fun picking(month: Int, year: Int, current: CalendarDay): CalendarDay {
-        val picked = DuePrecision.MONTH.storedDay(CalendarDay(year, month, 1))
-        return if (DuePrecision.MONTH.isSame(current, picked)) current else picked
+    fun years(around: CalendarDay, today: CalendarDay, limits: Limits = Limits()): IntRange {
+        val first = maxOf(today.year - YEARS_BACK, limits.first?.year ?: Int.MIN_VALUE)
+        val last = minOf(today.year + YEARS_AHEAD, limits.last?.year ?: Int.MAX_VALUE)
+        return minOf(around.year, first)..maxOf(around.year, last)
+    }
+
+    /** The months of [around]'s year that can be picked, and always the one shown. */
+    fun months(around: CalendarDay, limits: Limits = Limits()): List<Int> =
+        (1..MONTHS_IN_YEAR).filter { it == around.month || limits.allows(CalendarDay(around.year, it, 1)) }
+
+    /**
+     * The day [month] of [year] is stored as: [opened], the day the picker opened with, when it is that
+     * month's (a day typed before the precision was declared is never moved later), else the month's
+     * last day; the nearest month allowed when it is outside the [limits].
+     */
+    fun picking(month: Int, year: Int, opened: CalendarDay, limits: Limits = Limits()): CalendarDay {
+        val picked = DuePrecision.MONTH.storedDay(limits.nearest(CalendarDay(year, month, 1)))
+        return if (DuePrecision.MONTH.isSame(opened, picked)) opened else picked
     }
 
     /** A month's name as a row's title, in sentence case: „Mai”. */

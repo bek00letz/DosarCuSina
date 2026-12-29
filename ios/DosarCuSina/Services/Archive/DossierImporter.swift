@@ -83,9 +83,10 @@ struct DossierImporter {
         // changes keeps the time it had (the archive's, or the phone's), and the deadline it
         // makes has the time it was made, as at launch (`ChangeOrigin.app`).
         try HouseholdRules.reconcile(in: context, today: CalendarDay(now, calendar: calendar), calendar: calendar)
-        // What capture learned, as the binder and the backup learned it together: a label the two
-        // give two different values goes (`IssuerLessons.settle`'s rule, inside the import's step).
-        try IssuerLessons.dropContradicted(in: context)
+        // What capture learned, as the binder and the backup learned it together: of a label the two
+        // give two different values, the one learned last stands (`IssuerLessons.settle`'s rule,
+        // inside the import's step).
+        try IssuerLessons.dropOutranked(in: context)
         return result
     }
 
@@ -628,9 +629,14 @@ struct DossierImporter {
                 throw ArchiveError.brokenReference(DossierV3.Path.issuerLessons)
             }
             let lesson = CaptureLesson(issuer: IssuerKey(rawValue: dto.issuerKey), kind: .other, field: CaptureFieldKey(rawValue: dto.field), label: dto.label)
+            let learnedAt = ArchiveMerge.learnedAt(archive: clamped(dto.createdAt), here: map[id]?.createdAt, mode: mode)
             guard let record = place(id, changedAt: dto.updatedAt, in: &map, &result, make: {
                 IssuerLesson(lesson, issuerName: dto.issuerName)
-            }) else { continue }
+            }) else {
+                // The phone's copy stays as it is, but for when it was last learned.
+                if let here = map[id], here.createdAt != learnedAt { here.createdAt = learnedAt }
+                continue
+            }
             record.id = id
             record.issuerKey = dto.issuerKey
             record.issuerName = dto.issuerName
@@ -639,7 +645,7 @@ struct DossierImporter {
             record.fieldKey = dto.field
             record.label = dto.label
             record.categoryKey = dto.categoryKey
-            record.createdAt = clamped(dto.createdAt)
+            record.createdAt = learnedAt
             record.updatedAt = changeTime(dto.updatedAt)
         }
     }
@@ -732,5 +738,13 @@ enum ArchiveMerge {
         guard let here else { return .insert }
         if mode == .replace { return .update }
         return archive > here ? .update : .keepHere
+    }
+
+    /// When a lesson both sides have was learned: the later of the two, whichever copy stays, as
+    /// when two devices' copies meet (`StoredProperty.later`), since that says which of two lessons
+    /// that contradict each other stands. "Înlocuiește tot" takes the archive's.
+    static func learnedAt(archive: Date, here: Date?, mode: ArchiveImportMode = .merge) -> Date {
+        guard let here, mode == .merge else { return archive }
+        return max(archive, here)
     }
 }

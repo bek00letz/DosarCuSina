@@ -210,7 +210,8 @@ struct CopyMatrixTests {
             ("What it cost last time", CompletionWording.lastCost(sampleSum)),
             ("The button", CompletionWording.save),
             ("Not saved", "\(CompletionWording.notSaved) · \(CompletionWording.photoDidNotOpen)"),
-            ("A new end before today, under its field", CompletionWording.newDayHasPassed),
+            ("A new end before today, under its field", CompletionWording.newDayHasPassed(.day)),
+            ("A new end picked as a month that is over, under its field", CompletionWording.newDayHasPassed(.month)),
             ("Closed meanwhile (a reminder, the widget, another device)", "\(CompletionWording.notSaved) — \(CompletionWording.closedMeanwhile)"),
             ("The toast", "\(String(localized: CompletionWording.done("ITP", next: sampleDay))) / \(String(localized: CompletionWording.done("ITP"))) Anulează"),
         ]

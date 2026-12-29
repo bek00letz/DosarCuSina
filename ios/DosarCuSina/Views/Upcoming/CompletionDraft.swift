@@ -23,13 +23,14 @@ struct CompletionDraft {
             || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// What is wrong with the new end the sheet asks, said under its field: a day that isn't
-    /// after today goes nowhere (`ObligationActions.continues`), so saving waits until the
-    /// person picks another. Nil when the shape asks none, none is filled in, or it is fine.
-    func newDayProblem(shape: CompletionShape, calendar: Calendar = .dosar, now: Date = Date()) -> String? {
+    /// What is wrong with the new end the sheet asks, said under its field: one that has passed
+    /// goes nowhere (`ObligationActions.continues`), so saving waits until the person picks
+    /// another, by the day or by the month as the deadline is known (`precision`). Nil when the
+    /// shape asks none, none is filled in, or it is fine.
+    func newDayProblem(shape: CompletionShape, precision: DuePrecision, calendar: Calendar = .dosar, now: Date = Date()) -> String? {
         guard shape.asksNewExpiry, let newExpiry else { return nil }
-        let day = CalendarDay(newExpiry, calendar: calendar)
-        return ObligationActions.continues(on: day, after: CalendarDay(now, calendar: calendar)) ? nil : CompletionWording.newDayHasPassed
+        let due = DueDate(CalendarDay(newExpiry, calendar: calendar), precision: precision)
+        return ObligationActions.continues(on: due, after: CalendarDay(now, calendar: calendar)) ? nil : CompletionWording.newDayHasPassed(precision)
     }
 
     /// Whether saving still waits for the new day: a completion that goes on from one (a kit's

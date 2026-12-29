@@ -2,7 +2,128 @@
   "cases" : [
     {
       "admitsLearnedOverOwnLabel" : false,
+      "checked" : [
+        {
+          "field" : "phoneNumber",
+          "text" : "0700000000",
+          "value" : "0700 000 000"
+        },
+        {
+          "field" : "phoneNumber",
+          "text" : "vezi contractul",
+          "value" : null
+        },
+        {
+          "field" : "supplyAddress",
+          "text" : "Strada Exemplu nr. 1, Exempluville",
+          "value" : "Strada Exemplu nr. 1, Exempluville"
+        },
+        {
+          "field" : "supplyAddress",
+          "text" : "conform contractului",
+          "value" : null
+        },
+        {
+          "field" : "directDebit",
+          "text" : "se achită prin debit direct",
+          "value" : "se achită prin debit direct"
+        },
+        {
+          "field" : "directDebit",
+          "text" : "prin card online",
+          "value" : null
+        }
+      ],
+      "customers" : [
+        {
+          "id" : "written-small-with-an-email-address",
+          "names" : [
+            "adresaexemplu",
+            "exempluescu",
+            "ion",
+            "nume"
+          ],
+          "text" : "client: ion exempluescu m² suprafata\nnume@adresaexemplu.ro"
+        },
+        {
+          "id" : "a-label-after-the-customers-code",
+          "names" : [
+
+          ],
+          "text" : "Cod client: 1000000000 termen achitare: 15.12.2026"
+        }
+      ],
       "issuer" : "cui:12345674",
+      "issuers" : [
+        {
+          "id" : "a-provider-among-the-products",
+          "issuer" : "name:MAGAZINEXEMPLUSRL",
+          "kind" : "fiscalReceipt",
+          "text" : "Magazin Exemplu S.R.L.\nBON FISCAL\nFANTA ORANGE 7,50\nTOTAL 7,50 lei"
+        },
+        {
+          "id" : "the-providers-own-shop",
+          "issuer" : "name:ORANGEROMANIA",
+          "kind" : "fiscalReceipt",
+          "text" : "Orange Romania S.A.\nBON FISCAL\nFANTA ORANGE 7,50\nTOTAL 7,50 lei"
+        },
+        {
+          "id" : "a-providers-bill",
+          "issuer" : "name:ORANGEROMANIA",
+          "kind" : "utilityInvoice",
+          "text" : "Factura ta Orange\nTotal de plată: 40,00 lei"
+        }
+      ],
+      "labels" : [
+        {
+          "isLabel" : true,
+          "label" : "Ultima zi de plată"
+        },
+        {
+          "isLabel" : true,
+          "label" : "Suprafață mp"
+        },
+        {
+          "isLabel" : false,
+          "label" : "Suprafață m²"
+        },
+        {
+          "isLabel" : false,
+          "label" : "Nivel Ⅳ"
+        },
+        {
+          "isLabel" : false,
+          "label" : "Termen 30 zile"
+        },
+        {
+          "isLabel" : false,
+          "label" : "Index 1.8.0"
+        },
+        {
+          "isLabel" : false,
+          "label" : "nume@exemplu"
+        },
+        {
+          "isLabel" : false,
+          "label" : "nume@exemplu.ro"
+        },
+        {
+          "isLabel" : false,
+          "label" : "Trimis la nume@exemplu"
+        },
+        {
+          "isLabel" : false,
+          "label" : "Data la care trebuie plătită factura"
+        },
+        {
+          "isLabel" : false,
+          "label" : "S"
+        },
+        {
+          "isLabel" : false,
+          "label" : ""
+        }
+      ],
       "learned" : [
         {
           "field" : "dueDate",
@@ -13,6 +134,189 @@
         }
       ],
       "lessonId" : "d0fdcdef-490b-535d-8141-8ff41969a7d1",
+      "papers" : [
+        {
+          "forgotten" : [
+
+          ],
+          "id" : "a-label-over-one-value",
+          "known" : [
+
+          ],
+          "learned" : [
+            {
+              "field" : "dueDate",
+              "label" : "Reper"
+            }
+          ],
+          "saved" : {
+            "dueDate" : "2026-12-15",
+            "issueDate" : "2026-11-01"
+          },
+          "text" : "ENGIE Romania S.A.\nCUI: RO12345674\nFACTURĂ GAZE NATURALE\nSeria EXM nr. 0000001\nData emiterii: 01.11.2026\nReper: 15.12.2026\nUrmătoarea citire: 20.12.2026\nCod client: 1000000000\nTotal de plată: 123,45 lei"
+        },
+        {
+          "forgotten" : [
+
+          ],
+          "id" : "a-label-over-two-values",
+          "known" : [
+
+          ],
+          "learned" : [
+
+          ],
+          "saved" : {
+            "dueDate" : "2026-12-15",
+            "issueDate" : "2026-11-01"
+          },
+          "text" : "ENGIE Romania S.A.\nCUI: RO12345674\nFACTURĂ GAZE NATURALE\nSeria EXM nr. 0000001\nReper: 01.11.2026\nReper: 15.12.2026\nUrmătoarea citire: 20.12.2026\nCod client: 1000000000\nTotal de plată: 123,45 lei"
+        },
+        {
+          "forgotten" : [
+            {
+              "field" : "issueDate",
+              "label" : "Ultima zi de plată"
+            }
+          ],
+          "id" : "a-label-an-earlier-paper-taught-for-another-value",
+          "known" : [
+            {
+              "field" : "issueDate",
+              "label" : "Ultima zi de plată"
+            }
+          ],
+          "learned" : [
+            {
+              "field" : "dueDate",
+              "label" : "Ultima zi de plată"
+            }
+          ],
+          "saved" : {
+            "dueDate" : "2026-12-15",
+            "issueDate" : "2026-11-01"
+          },
+          "text" : "ENGIE Romania S.A.\nCUI: RO12345674\nFACTURĂ GAZE NATURALE\nSeria EXM nr. 0000001\nData emiterii: 01.11.2026\nUltima zi de plată: 15.12.2026\nUrmătoarea citire: 20.12.2026\nCod client: 1000000000\nTotal de plată: 123,45 lei"
+        },
+        {
+          "forgotten" : [
+
+          ],
+          "id" : "a-lesson-that-reads-nothing-here",
+          "known" : [
+            {
+              "field" : "dueDate",
+              "label" : "Termen achitare"
+            }
+          ],
+          "learned" : [
+            {
+              "field" : "dueDate",
+              "label" : "Ultima zi de plată"
+            }
+          ],
+          "saved" : {
+            "dueDate" : "2026-12-15"
+          },
+          "text" : "ENGIE Romania S.A.\nCUI: RO12345674\nFACTURĂ GAZE NATURALE\nSeria EXM nr. 0000001\nData emiterii: 01.11.2026\nUltima zi de plată: 15.12.2026\nUrmătoarea citire: 20.12.2026\nCod client: 1000000000\nTotal de plată: 123,45 lei"
+        },
+        {
+          "forgotten" : [
+            {
+              "field" : "dueDate",
+              "label" : "Următoarea citire"
+            }
+          ],
+          "id" : "a-lesson-that-reads-another-value-here",
+          "known" : [
+            {
+              "field" : "dueDate",
+              "label" : "Următoarea citire"
+            }
+          ],
+          "learned" : [
+            {
+              "field" : "dueDate",
+              "label" : "Ultima zi de plată"
+            }
+          ],
+          "saved" : {
+            "dueDate" : "2026-12-15"
+          },
+          "text" : "ENGIE Romania S.A.\nCUI: RO12345674\nFACTURĂ GAZE NATURALE\nSeria EXM nr. 0000001\nData emiterii: 01.11.2026\nUltima zi de plată: 15.12.2026\nUrmătoarea citire: 20.12.2026\nCod client: 1000000000\nTotal de plată: 123,45 lei"
+        },
+        {
+          "forgotten" : [
+
+          ],
+          "id" : "a-label-with-a-raised-digit",
+          "known" : [
+
+          ],
+          "learned" : [
+
+          ],
+          "saved" : {
+            "dueDate" : "2026-12-15"
+          },
+          "text" : "ENGIE Romania S.A.\nCUI: RO12345674\nFACTURĂ GAZE NATURALE\nSeria EXM nr. 0000001\nData emiterii: 01.11.2026\nReper m²: 15.12.2026\nUrmătoarea citire: 20.12.2026\nCod client: 1000000000\nTotal de plată: 123,45 lei"
+        },
+        {
+          "forgotten" : [
+
+          ],
+          "id" : "a-label-with-a-name",
+          "known" : [
+
+          ],
+          "learned" : [
+            {
+              "field" : "dueDate",
+              "label" : "Termen Exempluescu"
+            }
+          ],
+          "saved" : {
+            "dueDate" : "2026-12-15"
+          },
+          "text" : "ENGIE Romania S.A.\nCUI: RO12345674\nFACTURĂ GAZE NATURALE\nSeria EXM nr. 0000001\nData emiterii: 01.11.2026\nTermen Exempluescu: 15.12.2026\nUrmătoarea citire: 20.12.2026\nCod client: 1000000000\nTotal de plată: 123,45 lei"
+        },
+        {
+          "forgotten" : [
+
+          ],
+          "id" : "a-label-with-the-customers-name",
+          "known" : [
+
+          ],
+          "learned" : [
+
+          ],
+          "saved" : {
+            "dueDate" : "2026-12-15"
+          },
+          "text" : "ENGIE Romania S.A.\nCUI: RO12345674\nFACTURĂ GAZE NATURALE\nclient: ion exempluescu\nnume@adresaexemplu.ro\nSeria EXM nr. 0000001\nData emiterii: 01.11.2026\nTermen Exempluescu: 15.12.2026\nUrmătoarea citire: 20.12.2026\nCod client: 1000000000\nTotal de plată: 123,45 lei"
+        }
+      ],
+      "readings" : [
+        {
+          "field" : "phoneNumber",
+          "label" : "Contact abonat",
+          "text" : "ENGIE Romania S.A.\nCUI: RO12345674\nFACTURĂ GAZE NATURALE\nData emiterii: 01.11.2026\nContact abonat: 0700000000",
+          "value" : "0700 000 000"
+        },
+        {
+          "field" : "phoneNumber",
+          "label" : "Contact abonat",
+          "text" : "ENGIE Romania S.A.\nCUI: RO12345674\nFACTURĂ GAZE NATURALE\nData emiterii: 01.11.2026\nContact abonat: vezi contractul",
+          "value" : null
+        },
+        {
+          "field" : "supplyAddress",
+          "label" : "Unde livrăm",
+          "text" : "ENGIE Romania S.A.\nCUI: RO12345674\nFACTURĂ GAZE NATURALE\nData emiterii: 01.11.2026\nUnde livrăm: conform contractului",
+          "value" : null
+        }
+      ],
       "secondOpinionAlternatives" : [
         {
           "key" : "dueDate",
@@ -60,11 +364,138 @@
             "value" : "RO12345674"
           }
         }
+      ],
+      "standing" : [
+        {
+          "id" : "the-later-paper",
+          "kept" : [
+            {
+              "field" : "dueDate",
+              "id" : "cf8f34a9-1d49-5259-a4d0-dc74bad76d8d",
+              "label" : "Emisă pe",
+              "learnedOn" : "2026-12-02"
+            },
+            {
+              "field" : "total",
+              "id" : "cc1c1f22-ec6d-5f50-8d55-0f4b034dab92",
+              "label" : "Suma datorată",
+              "learnedOn" : "2026-11-10"
+            },
+            {
+              "field" : "issueDate",
+              "id" : "7676ecfa-611e-5156-bc06-4b21a47713e1",
+              "label" : "Emisă pe",
+              "learnedOn" : "2026-11-02"
+            }
+          ],
+          "standing" : [
+            {
+              "field" : "total",
+              "label" : "Suma datorată"
+            },
+            {
+              "field" : "dueDate",
+              "label" : "Emisă pe"
+            }
+          ]
+        },
+        {
+          "id" : "the-first-learned-again",
+          "kept" : [
+            {
+              "field" : "dueDate",
+              "id" : "cf8f34a9-1d49-5259-a4d0-dc74bad76d8d",
+              "label" : "Emisă pe",
+              "learnedOn" : "2026-12-02"
+            },
+            {
+              "field" : "issueDate",
+              "id" : "7676ecfa-611e-5156-bc06-4b21a47713e1",
+              "label" : "Emisă pe",
+              "learnedOn" : "2027-01-02"
+            }
+          ],
+          "standing" : [
+            {
+              "field" : "issueDate",
+              "label" : "Emisă pe"
+            }
+          ]
+        },
+        {
+          "id" : "the-same-day",
+          "kept" : [
+            {
+              "field" : "dueDate",
+              "id" : "cf8f34a9-1d49-5259-a4d0-dc74bad76d8d",
+              "label" : "Emisă pe",
+              "learnedOn" : "2026-12-02"
+            },
+            {
+              "field" : "issueDate",
+              "id" : "7676ecfa-611e-5156-bc06-4b21a47713e1",
+              "label" : "Emisă pe",
+              "learnedOn" : "2026-12-02"
+            }
+          ],
+          "standing" : [
+            {
+              "field" : "dueDate",
+              "label" : "Emisă pe"
+            }
+          ]
+        },
+        {
+          "id" : "the-same-day-the-other-way-round",
+          "kept" : [
+            {
+              "field" : "issueDate",
+              "id" : "7676ecfa-611e-5156-bc06-4b21a47713e1",
+              "label" : "Emisă pe",
+              "learnedOn" : "2026-12-02"
+            },
+            {
+              "field" : "dueDate",
+              "id" : "cf8f34a9-1d49-5259-a4d0-dc74bad76d8d",
+              "label" : "Emisă pe",
+              "learnedOn" : "2026-12-02"
+            }
+          ],
+          "standing" : [
+            {
+              "field" : "dueDate",
+              "label" : "Emisă pe"
+            }
+          ]
+        },
+        {
+          "id" : "written-another-way",
+          "kept" : [
+            {
+              "field" : "issueDate",
+              "id" : "7676ecfa-611e-5156-bc06-4b21a47713e1",
+              "label" : "EMISĂ PE",
+              "learnedOn" : "2026-12-02"
+            },
+            {
+              "field" : "dueDate",
+              "id" : "cf8f34a9-1d49-5259-a4d0-dc74bad76d8d",
+              "label" : "Emisa pe",
+              "learnedOn" : "2026-11-02"
+            }
+          ],
+          "standing" : [
+            {
+              "field" : "issueDate",
+              "label" : "EMISĂ PE"
+            }
+          ]
+        }
       ]
     }
   ],
   "rule" : "CaptureLesson deterministic UUID, IssuerKey, CaptureLessonLearner and ReadingArbiter",
-  "shape" : "{ lessonId, learned, issuer, secondOpinionFields, secondOpinionAlternatives, admitsLearnedOverOwnLabel }",
+  "shape" : "{ lessonId, learned, issuer, secondOpinionFields, secondOpinionAlternatives, admitsLearnedOverOwnLabel, standing: [{ id, kept: [{ id, field, label, learnedOn }], standing }], papers: [{ id, text, known, saved: { field: day }, learned, forgotten }], issuers: [{ id, kind, text, issuer }], checked: [{ field, text, value }], readings: [{ field, label, text, value }], labels: [{ label, isLabel }], customers: [{ id, text, names }] }",
   "source" : "CaptureLessons.swift, CaptureLessonLearner.swift, ReadingArbiter.swift",
   "writtenBy" : "ios/DosarCuSinaTests/CaptureVectorsTests.swift"
 }

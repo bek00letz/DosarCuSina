@@ -12,8 +12,9 @@ import Foundation
 ///
 /// Taking back the step just taken is different: that's the toast's undo receipt.
 public struct HistoryDeletion: Equatable {
-    /// The due day the deadline goes back to, when this is its latest completion.
-    public var reopensCycle: CalendarDay?
+    /// What the deadline goes back to being due on, when this is its latest completion: a day, or
+    /// a month for one known only by its month.
+    public var reopensCycle: DueDate?
     /// The deadline that stays as it is, when this is an older completion.
     public var keepsDeadline: Bool
     /// The reading that goes with the record.
@@ -23,7 +24,7 @@ public struct HistoryDeletion: Equatable {
 
     public init(of entry: HistoryEntry) {
         let isLatest = entry.isCompletion && entry.obligation?.latestCompletion?.id == entry.id
-        reopensCycle = isLatest ? entry.cycleDueDay : nil
+        reopensCycle = isLatest ? entry.cycleDueDay.map { DueDate($0, precision: entry.obligation?.duePrecision ?? .day) } : nil
         keepsDeadline = entry.isCompletion && entry.obligation != nil && !isLatest
         let recorded = entry.metricReading.flatMap { reading in
             (entry.asset?.measurements ?? []).contains { !$0.isDeleted && $0.recordedAt == entry.occurredAt && $0.value == reading } ? reading : nil
